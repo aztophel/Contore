@@ -402,6 +402,16 @@ def _setup_help_docs():
                 f"English) and calls it out when one forms. {cmd_mention('nitro toggle')} lets anyone use "
                 ":shortcode: for animated emoji the bot can see, even without Nitro, by rendering the real "
                 "emoji in place of the shortcode.")),
+            ("Moving to a new server", (
+                f"{cmd_mention('migrate')} copies Contore's data for a server you administer into the server you "
+                "run it in: levelling settings and XP, achievements, tags, role automation, birthday and "
+                "leave-message settings, and the other per-server toggles. Run it in the **new** server and pick "
+                "the old one as the source; you must be an administrator of both, and Contore has to still be in "
+                "the old one. Roles and channels are matched between the two servers by name, so create the ones "
+                "you want carried over first. Anything that can't be matched, or that would overwrite something "
+                "already set up in the new server, is listed up front and you're asked whether to continue before "
+                "anything changes. The old server's data is left untouched. Personal data like birthdays, family, "
+                "proxies and Pokémon belongs to you rather than a server, so it already works everywhere.")),
         ],
     },
 }

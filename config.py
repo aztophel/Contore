@@ -11,6 +11,10 @@ loaded here via `os.environ`, never committed as literals.
 from __future__ import annotations
 import os
 from discord import Permissions, Object
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Secrets / environment -------------------------------------------------
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
@@ -26,14 +30,14 @@ ARCANE_MIGRATION_TOKEN = os.environ.get("ARCANE_MIGRATION_TOKEN", "")
 
 # --- Fixed Discord IDs -------------------------------------------------
 OWNER_ID = int(os.environ.get("OWNER_ID", 657079914079715329))
-HOME_GUILD_ID = int(os.environ.get("HOME_GUILD_ID", 1225102857431420988))
+HOME_GUILD_ID = int(os.environ.get("HOME_GUILD_ID", 1498064994208710847))
 STORAGE_CHANNEL_ID = int(os.environ.get("STORAGE_CHANNEL_ID", 1498957290202464348))
-SUBMISSION_REVIEW_CHANNEL_ID = int(os.environ.get("SUBMISSION_REVIEW_CHANNEL_ID", 1507307115591766127))
+SUBMISSION_REVIEW_CHANNEL_ID = int(os.environ.get("SUBMISSION_REVIEW_CHANNEL_ID", 1578867136955293776))
 
 # Servers historically whitelisted for certain admin-only surfaces. Not
 # currently read anywhere load-bearing, but preserved from the monolith
 # rather than silently dropped.
-WHITELISTED_ADMIN_SERVERS = [Object(1096833116422799503), Object(1059607635499962408)]
+WHITELISTED_ADMIN_SERVERS = [Object(1096833116422799503), Object(1059607635499962408), Object(1498064994208710847)]
 
 # The permission bundle Contore's own moderation-adjacent admin commands
 # are gated behind (`@default_permissions(PERMS)`).
@@ -66,6 +70,7 @@ EXTENSIONS: list[str] = [
     "cogs.tags",
     "cogs.polls",
     "cogs.export",
+    "cogs.migrate",
     "cogs.misc",
     "cogs.help",
 ]
