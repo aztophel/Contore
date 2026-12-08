@@ -1,12 +1,3 @@
-"""Move *display* metadata: flavor text and a human-friendly name.
-
-Deliberately separate from `pokemon.battle.registry.MoveRegistry`, which
-owns move *mechanics* (power, accuracy, the `Move` hook object, ...) and is
-frozen-contract territory. This module only answers "what should `/pokemon
-move` print", and is safe for `pokemon/commands` to depend on without ever
-reaching into battle internals.
-"""
-
 from __future__ import annotations
 
 import json
@@ -14,11 +5,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "move_flavor_text.json"
+from config import DATA_DIR
 
-# A handful of move names PokeAPI/Showdown slugs don't title-case cleanly
-# (hyphenated proper nouns, apostrophes). Anything not listed here just
-# falls back to `slug.replace("-", " ").title()`.
+DEFAULT_DATA_PATH = DATA_DIR / "move_flavor_text.json"
+
 _DISPLAY_NAME_OVERRIDES: dict[str, str] = {
     "u-turn": "U-turn",
     "x-scissor": "X-Scissor",
@@ -34,7 +24,7 @@ _DISPLAY_NAME_OVERRIDES: dict[str, str] = {
     "trick-or-treat": "Trick-or-Treat",
     "topsy-turvy": "Topsy-Turvy",
     "baby-doll-eyes": "Baby-Doll Eyes",
-    "power-up-punch": "Power-Up Punch",
+    "power-up-punch": "Power-Up Punch"
 }
 
 
@@ -55,7 +45,7 @@ class MoveFlavorTextRepository:
         self._entries = entries
 
     @classmethod
-    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> "MoveFlavorTextRepository":
+    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> MoveFlavorTextRepository:
         path = Path(path)
         if not path.exists():
             return cls({})

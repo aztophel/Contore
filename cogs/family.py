@@ -1,9 +1,5 @@
-"""Family-tree system: `/family tree` (rendered via graphviz), `/marry`,
-`/divorce`, `/adopt`, `/disown`, `/makeparent`, `/runaway`, `/title`,
-`/restriction mode|set`, `/hidefromtree`, and the owner-only
-`/force{divorce,separate,marry,adopt}` overrides.
-"""
 from __future__ import annotations
+
 import os
 from collections.abc import AsyncIterable
 from html import escape
@@ -22,8 +18,6 @@ from core.discord_utils import ALL, ALL_INSTALLS
 from core.permissions import is_owner
 from core.views import Yes
 
-# Bespoke special-cases for one particular friend group, not a general
-# platform feature -- kept local rather than promoted to config.py.
 _MIU_ID = 1094378607046041803
 _MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID, 1037170273897689189)
 
@@ -222,7 +216,6 @@ class FamilyCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # region /family, /restriction
     family_group = Group(name="family", description="Family commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
     restriction_group = Group(name="restriction", description="Restriction commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
@@ -404,9 +397,7 @@ class FamilyCog(commands.Cog):
             msg = f"{user.mention} (and descendants) hidden from your tree."
         await db.db_set_family_hidden(ctx.user.id, hidden)
         await ctx.response.send_message(msg, allowed_mentions=AllowedMentions.none())
-    # endregion
 
-    # region owner-only force-* overrides
     @app_commands.command(name="forcedivorce", description="Force-divorce two users (owner only)")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
@@ -450,7 +441,6 @@ class FamilyCog(commands.Cog):
             return
         await db.db_add_family_child(parent.id, child.id)
         await ctx.response.send_message(f"Forcefully created parent-child bond between {parent.mention} and {child.mention}.", allowed_mentions=AllowedMentions.none())
-    # endregion
 
 
 async def setup(bot: commands.Bot):

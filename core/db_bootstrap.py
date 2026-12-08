@@ -1,19 +1,5 @@
-"""Local-Postgres auto-provisioning, run once before `bot.py` connects to
-Discord at all. If `DATABASE_URL` points at localhost and nothing's
-listening there yet, this installs Postgres via whichever of apt/pacman/
-dnf is available, creates a cluster, and creates the configured role/
-database -- all via passwordless `sudo`, meant for a fresh dev/personal-
-server setup. If the host isn't local, or sudo isn't configured
-non-interactively, this just checks reachability and otherwise gets out
-of the way.
-
-Worth reconsidering now that deployment is moving to a proper git-managed
-server rather than the ad-hoc single-machine setup this was written for --
-a bot process silently running `sudo apt install` and creating database
-roles on first boot is an unusual pattern for anything but a personal
-box. Left in as-is (preserving behavior) rather than removed unasked.
-"""
 from __future__ import annotations
+
 import os
 import shutil
 import socket
@@ -81,7 +67,6 @@ def _apt_ensure_cluster() -> bool:
 
 
 def _pacman_ensure_cluster() -> bool:
-    """Arch: raw initdb + hardcoded data dir (as before)."""
     if not shutil.which("initdb"):
         print("[PG Bootstrap] Installing postgresql via pacman...")
         r = _run(["sudo", "pacman", "-S", "--noconfirm", "postgresql"])
@@ -111,7 +96,6 @@ def _pacman_ensure_cluster() -> bool:
 
 
 def _dnf_ensure_cluster() -> bool:
-    """Fedora/RHEL: postgresql-setup wraps initdb, like Debian's wrapper style."""
     if not shutil.which("psql"):
         print("[PG Bootstrap] Installing postgresql-server via dnf...")
         r = _run(["sudo", "dnf", "install", "-y", "postgresql-server"])

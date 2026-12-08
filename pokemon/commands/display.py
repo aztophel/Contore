@@ -1,14 +1,11 @@
-"""Shared display helpers -- turning an owned-Pokémon row (or a `Species`)
-into the emoji/name/type text every command's embeds need. Split out
-because the monolith's `_pokemoji`/`_pokemon_display_name`/`_pokedisplay`/
-etc. were each called from a dozen-plus places across every Pokémon
-command; one copy here instead of each cog re-deriving its own.
-"""
-
 from __future__ import annotations
+
+import re
+from unicodedata import normalize
 
 from discord import PartialEmoji
 
+from pokemon.dex.items_repo import find_item
 from pokemon.dex.species import get_default_repository as get_species_repo
 
 SHINY = "<:shiny:1519556990429565140>"
@@ -38,24 +35,20 @@ TYPE_EMOJI: dict[str, str] = {
     "Typeless": "<:type_typeless:1543587296153174116>",
 }
 
-# Populated once at startup (see `load_pokemon_emojis`) from the bot's
-# uploaded application emojis, keyed (species_id, shiny, form_slug).
-# `pokemoji` degrades to a plain "?" ball if this hasn't been populated
-# yet (e.g. commands invoked before the loader task finishes), the same
-# way the monolith's `.get(..., "❔")` fallback did.
 _POKEMON_EMOJIS: dict[tuple[int, bool, str | None], object] = {}
+_EGG_EMOJI: list[str] = ["🥚"]
+
+
+def egg_emoji() -> str:
+    return _EGG_EMOJI[0]
 
 
 async def load_pokemon_emojis(bot) -> None:
-    """Populates `_POKEMON_EMOJIS` from the bot's uploaded application
-    emojis. Call once at startup (after the species repository is loaded).
-    Ported from `load_pokemon_emojis`, generalized to take a `bot` instead
-    of a module-global client instance."""
-    from pokemon.dex.species import get_default_repository
-
     emojis = await bot.fetch_application_emojis()
     by_name = {e.name: e for e in emojis}
-    for sp in get_default_repository().all():
+    if "egg" in by_name:
+        _EGG_EMOJI[0] = str(by_name["egg"])
+    for sp in get_species_repo().all():
         for slug in (None, *(f.slug for f in sp.forms)):
             base = slug or sp.name
             emoji = by_name.get(_emoji_name(base))
@@ -67,11 +60,6 @@ async def load_pokemon_emojis(bot) -> None:
 
 
 def _emoji_name(text: str) -> str:
-    """Ported verbatim from `emoji_name`: Discord emoji names are
-    ASCII-only, 2-32 chars, `[a-zA-Z0-9_]`."""
-    import re
-    from unicodedata import normalize
-
     base = normalize("NFKD", text).encode("ascii", "ignore").decode()
     base = re.sub(r"[^a-zA-Z0-9_]+", "_", base.replace("-", "_").replace("'", "")).strip("_")
     name = re.sub(r"_+", "_", base.strip("_"))
@@ -80,10 +68,7 @@ def _emoji_name(text: str) -> str:
     return name[:32].lower()
 
 
-def pokemoji(p: dict) -> "PartialEmoji | str":
-    """Ported verbatim from `_pokemoji`, including the cosmetic-appearance
-    override (a Pokémon holding a costume item displays as a different
-    species/form than it mechanically is)."""
+def pokemoji(p: dict) -> PartialEmoji | str:
     cosmetic_sid = p.get("cosmetic_species_id")
     if cosmetic_sid:
         return _POKEMON_EMOJIS.get(
@@ -94,28 +79,19 @@ def pokemoji(p: dict) -> "PartialEmoji | str":
         _POKEMON_EMOJIS.get((p["species_id"], bool(p["shiny"]), None), "❔"))
 
 
-def species_emoji(species_id: int, shiny: bool = False, form_slug: str | None = None) -> "PartialEmoji | str":
-    """Like `pokemoji`, but for contexts with no owned-Pokémon row yet --
-    e.g. a starter-selection preview. Not a direct port (the monolith
-    inlined this exact `_POKEMON_EMOJIS.get(...)` lookup at every such call
-    site instead of naming it), but it's the same lookup `pokemoji` does."""
+def species_emoji(species_id: int, shiny: bool = False, form_slug: str | None = None) -> PartialEmoji | str:
     return _POKEMON_EMOJIS.get((species_id, shiny, form_slug), _POKEMON_EMOJIS.get((species_id, shiny, None), "❔"))
 
 
 def poketypes(types: tuple[str, ...] | list[str]) -> str:
-    """Ported verbatim from `_poketypes`, taking a plain type list/tuple
-    instead of a species dict (every call site already has just the types
-    on hand -- `species.types` or `species.display_types(form_slug)`)."""
     return " / ".join(f"{TYPE_EMOJI.get(t, '❔')} **{t}**" for t in (types or ["?"]))
 
 
 def gender_str(gender: str) -> str | None:
-    """Ported verbatim from `_gender_str`."""
     return MALE if gender == "male" else FEMALE if gender == "female" else None
 
 
 def get_pronouns(gender: str) -> dict[str, str]:
-    """Ported verbatim from `_get_pronouns`."""
     if gender == "male":
         return {"s": "he", "S": "He", "o": "him", "O": "Him", "p": "his", "P": "His"}
     if gender == "female":
@@ -124,9 +100,6 @@ def get_pronouns(gender: str) -> dict[str, str]:
 
 
 def pokemon_display_name(p: dict) -> str:
-    """A Pokémon's nickname (or species/form name if unnamed), prefixed
-    with the shiny sparkle if applicable. Ported verbatim from
-    `_pokemon_display_name`."""
     species = get_species_repo().get(p["species_id"])
     base_name = "Unknown"
     if species:
@@ -137,45 +110,20 @@ def pokemon_display_name(p: dict) -> str:
 
 
 def pokedisplay(p: dict) -> str:
-    """Bold emoji + name, for prose ("You caught **{pokedisplay}**!").
-    Ported verbatim from `_pokedisplay`."""
     return f"**{pokemoji(p)} {pokemon_display_name(p)}**"
 
 
 def pokedisplay_naked(p: dict) -> str:
-    """Same as `pokedisplay` but unbolded, for list rows that apply their
-    own formatting. Ported verbatim from `_pokedisplay_naked`."""
     return f"{pokemoji(p)} {pokemon_display_name(p)}"
 
 
 def item_display(item: str) -> str:
-    """Ported verbatim from `_item_display`."""
-    from pokemon.dex.items_repo import find_item
-
     info = find_item(item)
     emoji = info.emoji if info else "🎁"
     return f"**{emoji} {item}**"
 
 
 def item_display_plural(item: str) -> str:
-    """Ported verbatim from `_item_display_plural`."""
-    from pokemon.dex.items_repo import find_item
-
     info = find_item(item)
     emoji = info.emoji if info else "🎁"
     return f"**{emoji} {item}{'s' if item[-1] != 's' else ''}**"
-
-
-def cmd_mention(qualified_name: str) -> str:
-    """A clickable slash-command mention if the command's Discord-assigned
-    id is known, else a plain `/name` code span. Ported from `cmd_mention`;
-    soft-depends on Track A's eventual `core.commands.CMD_IDS` (populated
-    after the bot syncs its command tree) the same way
-    `pokemon.commands._db` soft-depends on `core.db`."""
-    try:
-        from core.commands import CMD_IDS  # type: ignore[import-not-found]
-    except ImportError:
-        CMD_IDS = {}
-    top_level = qualified_name.split(" ", 1)[0]
-    cmd_id = CMD_IDS.get(top_level)
-    return f"</{qualified_name}:{cmd_id}>" if cmd_id else f"`/{qualified_name}`"

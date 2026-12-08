@@ -1,26 +1,20 @@
-"""Birthdays: `/birthday set|forget|view|remove|forceset|role|channel`,
-`/birthdays` (upcoming list), and the hourly role/announcement sweep."""
 from __future__ import annotations
-from datetime import datetime, timedelta
+
+from datetime import datetime
 from typing import Union
 
-from discord import AllowedMentions, Embed, Interaction, Member, Role, User, app_commands
-from discord.app_commands import describe, guild_only
+from discord import AllowedMentions, Embed, Interaction, Role, Thread, User, app_commands
 from discord.abc import GuildChannel, Messageable
+from discord.app_commands import describe, guild_only
 from discord.ext import commands, tasks
-from discord.ui import View
-from discord import Thread
 
 import core.db as db
 from core.discord_utils import ALL
-from core.permissions import OWNER_ID, is_owner
+from core.permissions import is_owner
 from core.scheduling import sleep_until_next_hour
 
 
 def _parse_birthday_input(date: str) -> tuple[str, str]:
-    """Parses a `YYYY-MM-DD` or `MM-DD` birthday string, returning
-    `(stored_value, display_format)`. Raises `ValueError` on anything
-    else -- callers turn that into a user-facing "invalid date" reply."""
     sep = "-" if "-" in date else "/" if "/" in date else None
     if not sep:
         raise ValueError("format")
@@ -117,8 +111,6 @@ class BirthdaysCog(commands.Cog):
     @describe(role="The role to assign")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def birthday_role(self, ctx: Interaction, role: Role = None):
-        # NOTE: kept the original two-permission-check redundancy (decorator
-        # + inline) exactly as the monolith had it.
         if not ctx.permissions.manage_guild:
             return
         if not ctx.guild_id:

@@ -1,11 +1,3 @@
-"""Shared rarity display scheme (color + emoji per rarity tier).
-
-Used by the achievement system for achievement rarities, and by the
-Pokémon side for species/encounter rarity (legendary/mythical display,
-etc.) -- both features independently referenced the same two dicts in the
-monolith, so this lives in `core/` rather than being owned by one track.
-Pokémon cogs: import straight from here rather than redefining these.
-"""
 from __future__ import annotations
 
 RARITY_COLORS: dict[str, int] = {

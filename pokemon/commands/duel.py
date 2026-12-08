@@ -1,50 +1,25 @@
-"""`/pokemon duel` -- challenge another trainer (or trainers, for Doubles
-2v2) to a battle, or a configured boss battle (see `pokemon.commands.boss`)
-if the opponent is one. Ported from `pokemon_duel`, with the monolith's
-hardcoded "Contore" branch generalized into `pokemon.commands.boss`'s
-any-user boss-battle system.
-
-The "open a live battle" step hands off to
-`pokemon.ui.battle_view.start_pvp_encounter` (added by Track E -- see
-`pokemon.commands.battle_bridge.build_pvp_battle_engine` for the actual
-roster -> Battler/Side construction, including the Doubles/Doubles 2v2
-active-slot split). `start_pvp_battle` below still degrades to a
-roster-summary preview embed if that import ever fails.
-
-One thing remains a deliberately documented gap: the `private` (secure
-DM'd choices) duel option is accepted as a parameter and passed through to
-`start_pvp_battle`, but nothing downstream implements it yet -- the new
-`BattleView` has no DM-fallback path the way the monolith's
-`viewer_messages`/`secure_fallback` internals did. `allow_items` is
-similarly accepted but not yet enforced (the Bag button has no
-"disabled because this duel excludes items" state).
-"""
-
 from __future__ import annotations
 
-import json
+from json import dumps, loads
 from math import inf
 from typing import Literal
 
-from discord import AllowedMentions, ButtonStyle, Embed, Interaction, User, app_commands
+from discord import AllowedMentions, ButtonStyle, Interaction, User, app_commands
 from discord.ui import Button, View
 
+from core.mentions import cmd_mention
 from pokemon.commands import repository
-from pokemon.commands.battle_state import is_in_battle
-from pokemon.commands.display import cmd_mention
+from pokemon.commands.boss import get_boss_team, is_boss, start_boss_battle
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.commands.team import get_battle_team
 from pokemon.dex.items_repo import BATTLE_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
-
-# (low_frac, high_frac, min_flat, max_flat) -- ported verbatim from
-# `POKEDOLLARS_GAIN["duel_win"]`.
-DUEL_WIN_REWARD_RANGE: tuple[float, float, float, float] = (0.03, 0.08, 50, 400)
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
+from pokemon.ui.battle_view import start_pvp_encounter
 
 
 def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_condition: bool) -> dict:
-    """Ported verbatim from `_normalize_pokemon_for_practice`."""
     q = dict(p)
     if set_level:
         q["level"] = 50
@@ -54,10 +29,10 @@ def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_conditio
         q["hurt_at"] = None
         q["status_cond"] = None
         q["pp_reset_at"] = None
-        moves = json.loads(q.get("moves") or "[]")
+        moves = loads(q.get("moves") or "[]")
         for mv in moves:
             mv["pp"] = mv.get("max_pp", mv.get("pp", 0))
-        q["moves"] = json.dumps(moves)
+        q["moves"] = dumps(moves)
     elif set_level and q.get("current_hp") is not None and not q.get("fainted_at"):
         species = get_species_repo().get(q["species_id"])
         if species:
@@ -68,23 +43,9 @@ def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_conditio
     return q
 
 
-async def duel_win_reward(loser_uid: int) -> int:
-    """A winner's Pokédollar prize, scaled off the loser's own balance
-    (capped so a duel can never bankrupt the loser). Ported verbatim from
-    `_duel_win_reward`. Exported for the battle engine's eventual win-
-    resolution hook to call -- see this module's docstring."""
-    import random
-
-    wallet = await repository.get_pokedollars(loser_uid)
-    lf, hf, lo, hi = DUEL_WIN_REWARD_RANGE
-    return min(max(int(wallet * random.uniform(lf, hf)), random.randint(int(lo), int(hi))), wallet)
 
 
 def find_cheapest_heal_plan(deficit: int, item_qties: dict[str, int]) -> tuple[float, list]:
-    """What combination of a trainer's healing items most cheaply covers
-    `deficit` HP -- used by the battle engine to offer an auto-heal
-    suggestion between duel rounds. Ported verbatim from
-    `_find_cheapest_heal_plan`."""
     if deficit <= 0:
         return 0, []
 
@@ -121,10 +82,6 @@ def find_cheapest_heal_plan(deficit: int, item_qties: dict[str, int]) -> tuple[f
 
 
 class DuelOfferView(View):
-    """Accept/decline for the recipients, plus a Cancel the challenger can
-    use to retract the offer at any time. Ported verbatim from
-    `_DuelOfferView`."""
-
     def __init__(self, challenger_id: int, required: list[int],
                  accept_label: str = "Accept", decline_label: str = "Decline"):
         super().__init__(timeout=120)
@@ -182,45 +139,9 @@ class DuelOfferView(View):
         self.declined = True
 
 
-async def start_pvp_battle(
-    bot, rosters: dict[int, list[dict]], side_a_ids: list[int], side_b_ids: list[int], *,
-    format: str, practice: bool, allow_items: bool, private: bool, channel_id: int, guild_id: int | None,
-):
-    """Hands off to the battle engine to actually open a live PvP battle.
-    Soft dependency -- see this module's docstring for why. Degrades to a
-    plain roster-summary embed (still useful for testing the offer/roster-
-    gathering flow end to end) until the real integration lands; whoever
-    adds it should match this signature.
-    """
-    try:
-        from pokemon.ui.battle_view import start_pvp_encounter
-    except ImportError:
-        def _side_line(ids: list[int]) -> str:
-            return ", ".join(f"<@{uid}> ({len(rosters[uid])} Pokémon)" for uid in ids)
-
-        embed = Embed(
-            title=f"⚔️ {format} Duel{' (Practice)' if practice else ''}",
-            description=(
-                f"{_side_line(side_a_ids)}\n**vs**\n{_side_line(side_b_ids)}\n\n"
-                "-# The battle engine isn't wired up yet, so this is a preview of the matchup only."),
-            color=0x3B4252)
-        return embed, None, None
-    return await start_pvp_encounter(
-        bot, rosters, side_a_ids, side_b_ids, format=format, practice=practice, allow_items=allow_items,
-        private=private, channel_id=channel_id, guild_id=guild_id)
-
-
 async def _handle_boss_duel(
     ctx: Interaction, opponent: User, format: str, your_partner: User | None, practice: bool, allow_items: bool,
 ) -> None:
-    """The boss-battle branch of `/pokemon duel` -- generalized from the
-    monolith's hardcoded `opponent.id == CONTORE.user.id` branch. Ported
-    behavior: practice mode is disabled against any boss, the boss never
-    needs to accept (only the challenger's optional Doubles 2v2 partner
-    does), and the challenge/accept UI uses the boss's configured
-    DEFY/BACK-DOWN-style labels instead of the generic duel offer."""
-    from pokemon.commands.boss import get_boss_team, is_boss, start_boss_battle
-
     if practice:
         await ctx.response.send_message("Practice battles aren't available against a boss.", ephemeral=True)
         return
@@ -229,7 +150,7 @@ async def _handle_boss_duel(
             f"You haven't started your Pokémon journey yet! Use {cmd_mention('pokemon starter')} first.",
             ephemeral=True)
         return
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
 
@@ -257,7 +178,7 @@ async def _handle_boss_duel(
                 f"{u.mention} hasn't started their Pokémon journey yet.", ephemeral=True,
                 allowed_mentions=AllowedMentions.none())
             return
-        if is_in_battle(u.id):
+        if u.id in ACTIVE_BATTLES:
             await ctx.response.send_message(
                 f"{u.mention} is already in a battle.", ephemeral=True, allowed_mentions=AllowedMentions.none())
             return
@@ -318,20 +239,20 @@ async def _handle_boss_duel(
     private="Hide your move/item/switch choices from your opponent (not yet supported -- see module docs)",
     allow_items="Allow using Bag items during the duel",
     normalize_levels="Practice only: sets every Pokémon's level to 50",
-    normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon")
+    normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon"
+)
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_duel(
     ctx: Interaction, opponent: User,
     format: Literal["Singles", "Doubles", "Doubles 2v2"] = "Singles",
     your_partner: User | None = None, opponent_partner: User | None = None,
-    practice: bool = False, private: bool = False, allow_items: bool = True,
+    practice: bool = False, private: bool = False, allow_items: bool = True,  # TODO: private needs per-player ephemeral control panels; the flag is accepted but ignored
     normalize_levels: bool = False, normalize_condition: bool = False,
 ):
     if opponent.id == ctx.user.id:
         await ctx.response.send_message("Pick a real opponent.", ephemeral=True)
         return
 
-    from pokemon.commands.boss import is_boss
     if await is_boss(opponent.id):
         await _handle_boss_duel(ctx, opponent, format, your_partner, practice, allow_items)
         return
@@ -339,7 +260,7 @@ async def pokemon_duel(
     if opponent.bot:
         await ctx.response.send_message(
             "Challenging a bot account isn't available unless it's set up as a boss battle "
-            "(see `/pokemon boss set`).", ephemeral=True)
+            "(see `/boss set`).", ephemeral=True)
         return
     if (normalize_levels or normalize_condition) and not practice:
         await ctx.response.send_message(
@@ -352,7 +273,7 @@ async def pokemon_duel(
             ephemeral=True)
         return
 
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
 
@@ -379,7 +300,7 @@ async def pokemon_duel(
 
     all_trainers = side_a_trainers + side_b_trainers
     for u in all_trainers:
-        if is_in_battle(u.id):
+        if u.id in ACTIVE_BATTLES:
             await ctx.response.send_message(
                 f"{u.mention} is already in a battle.", ephemeral=True, allowed_mentions=AllowedMentions.none())
             return
@@ -421,7 +342,7 @@ async def pokemon_duel(
             return
         rosters[u.id] = full_team
 
-    embed, file, view = await start_pvp_battle(
+    embed, file, view = await start_pvp_encounter(
         ctx.client, rosters, [u.id for u in side_a_trainers], [u.id for u in side_b_trainers],
         format=format, practice=practice, allow_items=allow_items, private=private,
         channel_id=ctx.channel_id, guild_id=ctx.guild_id)
@@ -433,5 +354,4 @@ async def pokemon_duel(
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

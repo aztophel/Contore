@@ -1,29 +1,25 @@
-"""Role management: `/auto role`, `/message role`, `/date role`,
-`/reset roles|role`, `/reposition`, plus the on-join auto-role listener
-and the hourly scheduled-role sweep.
-"""
 from __future__ import annotations
+
 import asyncio
 import re
 from datetime import datetime
-from typing import Literal, Union
+from typing import Literal
 
-from discord import AllowedMentions, Interaction, Member, Message, Role, app_commands
+from discord import AllowedMentions, Embed, Interaction, Member, Message, Role, app_commands
 from discord.abc import Snowflake
 from discord.app_commands import describe
 from discord.ext import commands, tasks
+from discord.utils import MISSING
 
 import core.db as db
 from config import OWNER_ID
 from core.discord_utils import GUILD, GUILD_INSTALL, get_highest_role
 from core.permissions import is_admin
 from core.scheduling import sleep_until_next_hour
+from core.views import SimplePageView
 
 
 def _format_text(content: str) -> str:
-    """Normalizes a message for loose matching against a configured
-    role-on-message trigger: strips mentions, lowercases, collapses runs
-    of whitespace."""
     return re.sub(r"\s{2,}", " ", re.sub(r" ?<@!?\d+> ?", "", content.lower()))
 
 
@@ -74,7 +70,6 @@ class RolesCog(commands.Cog):
     def cog_unload(self):
         self._scheduled_roles_task.cancel()
 
-    # region /auto
     auto_group = app_commands.Group(name="auto", description="Automatic commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @auto_group.command(name="role", description="Automatically apply a role to (specific) users when they join")
@@ -90,9 +85,7 @@ class RolesCog(commands.Cog):
         else:
             await db.db_add_auto_role(ctx.guild_id, user.id, role.id)
             await ctx.response.send_message(f"{user.display_name} will receive `{role.name}` on join.", ephemeral=True)
-    # endregion
 
-    # region /message
     message_group = app_commands.Group(name="message", description="Message commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @message_group.command(name="role", description="Automatically grant/revoke roles when a message is sent")
@@ -168,8 +161,6 @@ class RolesCog(commands.Cog):
     @message_group.command(name="rolelist", description="List all message-triggered role rules in this server")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def message_role_list(self, ctx: Interaction):
-        from core.views import SimplePageView
-        from discord import Embed, MISSING
 
         if not is_admin(ctx):
             await ctx.response.send_message("you cannot")
@@ -190,9 +181,7 @@ class RolesCog(commands.Cog):
             embed=embeds[0],
             view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
             ephemeral=True, allowed_mentions=AllowedMentions.none())
-    # endregion
 
-    # region /date
     date_group = app_commands.Group(name="date", description="Date commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @date_group.command(name="role", description="Schedule a role to be given to a user on a specific date")
@@ -255,9 +244,7 @@ class RolesCog(commands.Cog):
         except Exception as e:
             await ctx.response.send_message("An error occurred. Check your inputs.")
             print(f"[schedule_role] {e}")
-    # endregion
 
-    # region /reset
     reset_group = app_commands.Group(name="reset", description="Reset commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @reset_group.command(name="roles", description="Resets all role data for this server")
@@ -280,9 +267,7 @@ class RolesCog(commands.Cog):
             return
         await db.db_remove_auto_role(ctx.guild_id, uid)
         await ctx.response.send_message(f"Removed auto-role data for {user.name if user else 'everyone'}.")
-    # endregion
 
-    # region /reposition
     @app_commands.command(name="reposition", description="Move a role's position in the hierarchy")
     @describe(role="Role to move", places="Places to move up")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
@@ -292,9 +277,7 @@ class RolesCog(commands.Cog):
             return
         await role.edit(position=min(role.position + places, get_highest_role(ctx.guild.get_member(self.bot.user.id)).position - 1))
         await ctx.response.send_message(f"Moved {role.mention}'s position.", ephemeral=True)
-    # endregion
 
-    # region on_message (message-triggered role rules)
     @commands.Cog.listener()
     async def on_message(self, message: Message):
         if message.author.id == self.bot.user.id or message.guild is None:
@@ -340,9 +323,7 @@ class RolesCog(commands.Cog):
                         for user in message.mentions:
                             if isinstance(user, Member):
                                 await _add_role(user, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
-    # endregion
 
-    # region on_member_join / scheduled roles task
     @commands.Cog.listener()
     async def on_member_join(self, member: Member):
         roles = await db.db_get_auto_role_targets(member.guild.id)
@@ -401,7 +382,6 @@ class RolesCog(commands.Cog):
     async def _align_scheduled_roles_task(self):
         await self.bot.wait_until_ready()
         await sleep_until_next_hour()
-    # endregion
 
 
 async def setup(bot: commands.Bot):

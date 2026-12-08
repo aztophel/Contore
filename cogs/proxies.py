@@ -1,20 +1,9 @@
-"""Proxies: per-user "speak as" personas relayed through a per-channel
-webhook (PluralKit-style). Handles proxy CRUD, autoproxy (auto-apply the
-last-used proxy), and the `on_message` pipeline that matches a message
-against a proxy invocation (or autoproxy, or neither) and relays it --
-applying the sender's uwu/posh text filter and fake-nitro emoji rendering
-along the way, and forwarding any message-snapshot (Discord "forward")
-content/attachments/embeds it carries.
-"""
 from __future__ import annotations
+
 import re
 from datetime import datetime
-from io import BytesIO
 
-from discord import (
-    AllowedMentions, Attachment, Embed, File, Guild, Interaction, Message,
-    MessageReferenceType, NotFound, Thread, Webhook, app_commands,
-)
+from discord import AllowedMentions, Attachment, Embed, Guild, Interaction, Message, MessageReferenceType, NotFound, Thread, Webhook
 from discord.app_commands import Choice, Group, autocomplete, describe
 from discord.ext import commands
 from discord.utils import MISSING
@@ -26,8 +15,6 @@ from core.discord_utils import GUILD, GUILD_INSTALL
 from core.emoji import custom_hash_string, descape
 from core.text import filter_embeds, format_reply, poshify, uwuify
 
-# Per-channel webhook cache. Keyed by channel ID (a thread and its parent
-# share the parent's webhook, resolved via `get_or_create_webhook`).
 WEBHOOKS: dict[int, Webhook] = {}
 
 
@@ -110,9 +97,6 @@ async def _prepend_reply_quote(message: Message, text: str) -> str:
 
 async def _relay_through_webhook(bot: commands.Bot, message: Message, webhook: Webhook, chan, text: str,
                                   username: str, avatar_url: str | None, fwd_attachments: list, fwd_embeds: list):
-    """Shared tail end of every relay path: attach the message's own (plus
-    any forwarded) attachments/embeds, send through the proxy webhook with
-    matching allowed-mentions, then delete the original message."""
     all_attachments = list(message.attachments) + fwd_attachments
     all_embeds = filter_embeds(list(message.embeds) + fwd_embeds)
     try:
@@ -198,7 +182,6 @@ class ProxiesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # region /proxy
     proxy_group = Group(name="proxy", description="Proxy commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     async def _proxy_autocomplete(self, ctx: Interaction, current: str) -> list[Choice[str]]:
@@ -443,15 +426,9 @@ class ProxiesCog(commands.Cog):
             embeds.append(current_embed)
 
         await ctx.response.send_message(embeds=embeds, ephemeral=ephemeral)
-    # endregion
 
-    # region listener
     @commands.Cog.listener()
     async def on_message(self, message: Message):
-        # Matches the monolith's own check exactly (`author.id ==
-        # CONTORE.user.id`, not a general `.bot` check) -- proxy relay and
-        # the !react shorthand are still meant to work for other bots'
-        # messages, just never Contore's own.
         if message.author.id == self.bot.user.id or message.guild is None:
             return
         if await handle_react_command(self.bot, message):
@@ -461,7 +438,6 @@ class ProxiesCog(commands.Cog):
                 pass
             return
         await do_proxy_things(self.bot, message)
-    # endregion
 
 
 async def setup(bot: commands.Bot):

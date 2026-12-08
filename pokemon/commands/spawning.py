@@ -1,26 +1,3 @@
-"""Rolls a wild Pokémon encounter: species (weighted by rarity, respecting
-a server's configured generation cap), shininess, level, IVs, nature,
-gender, alternate form, and held item.
-
-Deliberately pure and synchronous -- no Discord, no database. The monolith
-had this logic fused directly into `spawn_pokemon(channel)`, which rolled
-an encounter *and* built+sent the silhouette embed *and* tracked it in
-`_ACTIVE_SPAWNS` all in one function; that's why every other subsystem
-that also needed "roll a wild Pokémon" (breeding's egg species selection
-never did, but the catch-flow's re-roll-on-flee and admin `/pokemon spawn`
-debug command both ended up half-copying pieces of it). Splitting the roll
-out means every caller -- the on_message spawn hook, `/pokemon hunt`, any
-future admin debug command -- shares one implementation and only differs
-in what it does with the resulting `WildEncounter`.
-
-Cross-generation integration point: `roll_wild_encounter` takes a
-`GenerationRuleset` (a server's configured `ServerPokemonRules.dex_ruleset`)
-and rolls only from `SpeciesRepository.for_ruleset(ruleset)` -- species
-above the server's configured generation cap simply aren't in the weighted
-pool, which is exactly the "SPAWN_ONLY" restriction mode
-`ruleset.py`'s module docstring describes.
-"""
-
 from __future__ import annotations
 
 import random
@@ -28,16 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
-from pokemon.dex.species import STAT_KEYS, Species, SpeciesForm, get_default_repository as get_species_repo
+from pokemon.dex.items_repo import EVOLUTION_ITEMS
+from pokemon.dex.species import Species, SpeciesForm
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.generations.ruleset import GenerationRuleset
-
-# ---------------------------------------------------------------------------
-# Constants -- ported verbatim from the monolith's top-level constant block
-# and the "Battling" region (where `_roll_*` lived despite not being
-# battle-specific). Values unchanged; only `IV_STATS`'s shorthand keys
-# became `STAT_KEYS`'s canonical ones (see `pokemon.commands.repository`'s
-# module docstring for why).
-# ---------------------------------------------------------------------------
 
 RARITY_WEIGHTS: dict[str, float] = {
     "common": 1000, "uncommon": 450, "rare": 120, "epic": 69, "legendary": 20, "mythical": 5,
@@ -72,7 +44,7 @@ NATURES: tuple[str, ...] = (
     "Quiet", "Bashful", "Rash", "Calm", "Gentle", "Sassy", "Careful", "Quirky",
 )
 
-SHINY_ODDS = 4096  # 1-in-N, both wild spawns and hatched eggs
+SHINY_ODDS = 4096
 
 _STARTER_BASE_IDS: frozenset[int] = frozenset({
     1, 4, 7, 152, 155, 158, 252, 255, 258,
@@ -142,20 +114,10 @@ RANDOM_FORM_WEIGHTS: dict[int, list[tuple[str | None, float]]] = {
     710: [("average", .55), ("small", .2), ("large", .2), ("super", .05)],
     711: [("average", .55), ("small", .2), ("large", .2), ("super", .05)],
 }
-# Meowstic: the female form isn't cosmetic (different ability/moveset), so
-# it's rolled the same way any other gendered-appearance species would be
-# if this bot had more of them.
 GENDER_FORM_SPECIES: dict[int, dict[str, str | None]] = {
     678: {"male": None, "female": "meowstic-female"},
 }
 
-
-# ---------------------------------------------------------------------------
-# Non-wild-evolved suppression: species that are (almost) never found in
-# the wild because in the real games they only exist post-evolution via a
-# stone/trade/friendship trigger. Computed once from `EvolutionRepository`
-# rather than requiring a species-data flag.
-# ---------------------------------------------------------------------------
 
 _non_wild_evolved_cache: frozenset[int] | None = None
 
@@ -176,24 +138,18 @@ def _non_wild_evolved_ids() -> frozenset[int]:
 
 
 def is_unevolved(species: Species) -> bool:
-    """Nothing evolves into this species."""
     return species.prevo is None
 
 
 def can_hold_eviolite(species: Species) -> bool:
-    """This species itself still has somewhere left to evolve."""
     return bool(species.evolves_to)
 
-
-# ---------------------------------------------------------------------------
-# The roll
-# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True, slots=True)
 class WildEncounter:
     species: Species
     level: int
-    fixed_level: bool  # True for legendaries/mythicals (LEGENDARY_MYTHICAL_LEVELS)
+    fixed_level: bool
     shiny: bool
     ivs: dict[str, int]
     nature: str
@@ -201,11 +157,6 @@ class WildEncounter:
     form_slug: str | None
     held_item: str | None
     leveled_as_rarity: str
-    """The rarity tier used for the level-range roll -- usually
-    `species.rarity`, but a "common upgraded to something rarer" roll (see
-    `roll_wild_species`) still levels like a common spawn even though the
-    species itself reports a higher rarity everywhere else (IV rolls,
-    catch-rate math, ...). Mirrors the monolith's `_leveled_as` field."""
 
     def form(self) -> SpeciesForm | None:
         return self.species.form(self.form_slug)
@@ -220,17 +171,6 @@ def roll_wild_species(
     rarity_bias: dict[str, float] | None = None,
     cr_neutral_legendary: bool = False,
 ) -> tuple[Species, str]:
-    """Weighted-random species pick, restricted to `ruleset`'s Pokédex
-    (see module docstring for the cross-gen integration point). Returns
-    `(species, leveled_as_rarity)` -- see `WildEncounter.leveled_as_rarity`.
-
-    `type_hints` (e.g. a fishing rod's Water bias) triples the weight of
-    any matching-typed species; `rarity_bias` is an optional per-rarity
-    multiplier (e.g. a Lure's rare/epic boost); `cr_neutral_legendary`
-    skips the catch-rate weighting for legendary/mythical species (used by
-    guaranteed-legendary encounters, where "hard to catch" shouldn't also
-    mean "hard to *find*"). All ported verbatim from `_roll_species`.
-    """
     non_wild_evolved = _non_wild_evolved_ids()
     pool = get_species_repo().for_ruleset(ruleset)
 
@@ -264,11 +204,6 @@ def roll_wild_species(
 
 
 def roll_wild_level(species: Species, leveled_as_rarity: str) -> tuple[int, bool]:
-    """Returns `(level, fixed)`; `fixed` is True for legendaries/mythicals
-    with a hardcoded level (no fuzzy-range display). Ported verbatim from
-    `_roll_wild_level` -- the monolith's dead `species.get("wild_level_range")`
-    override branch (never actually populated by any data-building path)
-    is dropped rather than ported; see TRACK_B_HANDOFF_2.md."""
     fixed = LEGENDARY_MYTHICAL_LEVELS.get(species.id)
     if fixed is not None:
         return fixed, True
@@ -277,18 +212,13 @@ def roll_wild_level(species: Species, leveled_as_rarity: str) -> tuple[int, bool
 
 
 def fuzzy_level_label(level: int) -> str:
-    """A deliberately-imprecise level range for the spawn embed (real level
-    is only revealed once battled/caught). Ported verbatim from
-    `_fuzzy_level_label`."""
     span = 6 if level < 15 else 7 if level < 35 else 8 if level < 55 else 10
     offset = random.randint(0, min(min(span, level - 1), 100 - level))
     lo = level - offset
-    return f"{lo}\u2013{lo + span}"
+    return f"{lo}–{lo + span}"
 
 
 def roll_ivs(floor: int = 0, ceiling: int = 31, rarity: str | None = None) -> dict[str, int]:
-    """Ported verbatim from `_roll_ivs`: legendaries/mythicals always get 3
-    guaranteed-31 stats on top of the normal roll."""
     ivs = {k: random.randint(floor, ceiling) for k in STAT_KEYS}
     if rarity in ("legendary", "mythical"):
         for stat in random.sample(STAT_KEYS, 3):
@@ -297,9 +227,6 @@ def roll_ivs(floor: int = 0, ceiling: int = 31, rarity: str | None = None) -> di
 
 
 def pick_ability(species: Species, force_hidden: bool = False) -> str:
-    """10% chance of the hidden ability (or guaranteed, if `force_hidden`
-    -- used by e.g. an Ability Capsule/Patch flow). Ported verbatim from
-    `_pick_ability`."""
     non_hidden = [a.name for a in species.abilities if not a.is_hidden]
     hidden = [a.name for a in species.abilities if a.is_hidden]
     if force_hidden and hidden:
@@ -310,7 +237,6 @@ def pick_ability(species: Species, force_hidden: bool = False) -> str:
 
 
 def roll_gender(species: Species) -> str:
-    """Ported verbatim from `_roll_gender` (PokeAPI's eighths-female convention)."""
     gr = species.gender_rate
     if gr is None or gr == -1:
         return "genderless"
@@ -322,10 +248,6 @@ def roll_gender(species: Species) -> str:
 
 
 def roll_form(species: Species, gender: str) -> str | None:
-    """Returns a form slug (or `None` for the base form). Ported verbatim
-    from `_roll_form`, plus the gendered-appearance reconciliation that
-    `spawn_pokemon` used to do as a separate step right after calling it
-    (folded in here since it's still just "what form did we land on")."""
     if species.id in SEASONAL_FORM_SPECIES:
         suffix = SEASON_SUFFIX_BY_MONTH[datetime.now().month]
         match = next((f for f in species.forms if f.slug.endswith(suffix)), None)
@@ -348,11 +270,6 @@ def roll_form(species: Species, gender: str) -> str | None:
 
 
 def roll_wild_held_item(species: Species) -> str | None:
-    """Ported verbatim from `_roll_wild_held_item`."""
-    from pokemon.dex.items_repo import EVOLUTION_ITEMS  # local import: avoids a
-    # module-load-order dependency for a rarely-hit branch (a 3% stone-drop
-    # chance) rather than importing the whole item catalog up front.
-
     evo_repo = get_evolution_repo()
     if random.random() < 0.03:
         stone_evo = next(
@@ -388,9 +305,6 @@ def roll_wild_encounter(
     rarity_bias: dict[str, float] | None = None,
     cr_neutral_legendary: bool = False,
 ) -> WildEncounter:
-    """The single entry point every spawn source should call. Equivalent
-    to the roll half of the monolith's `spawn_pokemon` (the embed/message/
-    view half is Discord-facing and lives in `spawn_message_hook.py`)."""
     species, leveled_as = roll_wild_species(
         ruleset, type_hints=type_hints, rarity_bias=rarity_bias, cr_neutral_legendary=cr_neutral_legendary)
     shiny = random.randint(1, SHINY_ODDS) == 1

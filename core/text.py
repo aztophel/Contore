@@ -1,25 +1,14 @@
-"""Text transformation utilities.
-
-`uwuify` and `poshify` are the full port of the monolith's text-filter
-engine (multi-script uwu transform driven by sentiment classification,
-plus a "posh"/Victorian-English filter that the monolith itself shipped
-disabled -- see `poshify`'s docstring for why it stays a no-op here too).
-`cogs/text_filters.py` just wires these two up to `/uwuify` and `/invert`;
-`cogs/proxies.py` calls them directly in its message-relay pipeline.
-"""
 from __future__ import annotations
+
+import asyncio
 import random
 import re
-from difflib import get_close_matches
 
 from discord import Embed, Message
 from discord.utils import escape_markdown  # noqa: F401  (re-exported for convenience)
 
 from core.nlp import get_classifier
 
-# Strips custom emoji / mentions / channel refs / role mentions out of text
-# before further processing -- used by both the translate command and haiku
-# syllable counting, which is why it lives here instead of either of those.
 _TAG_STRIP_RE = re.compile(r"<a?:\w+:\d+>|<@!?\d+>|<#\d+>|<@&\d+>")
 _URL_RE = re.compile(
     r"(?:(?:https?|ftp)://|www\.)\S+|(?<!\w)[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}(?!\w)",
@@ -28,8 +17,6 @@ _URL_RE = re.compile(
 
 
 def split_string_by_new_line(text: str, max_length: int = 4000) -> list[str]:
-    """Splits `text` into chunks no longer than `max_length`, preferring
-    to break on a newline near the boundary rather than mid-line."""
     parts = []
     while len(text) > max_length:
         idx = text.rfind("\n", 0, max_length)
@@ -45,16 +32,10 @@ def split_string_by_new_line(text: str, max_length: int = 4000) -> list[str]:
 
 
 def filter_embeds(embeds: list[Embed]) -> list[Embed]:
-    """Drops link-preview embeds (those with a `url` and a non-rich type,
-    e.g. auto-generated image/video previews) while keeping rich embeds
-    (bot-authored ones) -- used when forwarding a message's embeds through
-    a proxy webhook, so we don't duplicate Discord's own preview."""
     return [e for e in embeds if e.type == "rich" or not e.url]
 
 
 def vote_bar(count: int, total: int, bar_length: int = 20) -> str:
-    """Renders a filled/empty block bar plus a percentage and vote count --
-    shared by `/poll` and Would You Rather's live vote tallies."""
     pct = round(100 * count / total) if total else 0
     filled = round(bar_length * count / total) if total else 0
     bar = "█" * filled + "░" * (bar_length - filled)
@@ -63,9 +44,6 @@ def vote_bar(count: int, total: int, bar_length: int = 20) -> str:
 
 
 def format_reply(msg: Message | str) -> str:
-    """Renders a message (or raw string) as a quoted `> -#` blockquote,
-    describing attachments/embeds in place of empty text content. Used
-    both for proxy reply-context headers and the 8ball's echoed question."""
     is_msg = isinstance(msg, Message)
     content = (msg.system_content or msg.content) if is_msg else msg
     if content.strip() == "":
@@ -86,7 +64,6 @@ def format_reply(msg: Message | str) -> str:
     return content.replace("\n", "\n> -# ").replace("\n> -# \n", "\n\n")
 
 
-# --- uwuify ------------------------------------------------------------
 _ACTIONS = {
     "latin": {
         "general": ["***wags tail***", "***looks at u***", "***hugs tightly***", "***runs away***", "***blushes***", "***nuzzles ur neck***", "***pounces on u***", "***tilts head***", "***flops over***", "***wiggles***", "***licks ur face***", "***curls into a ball***", "***ears perk up***", "***swishes tail***", "***gives headpats***", "***rolls around***", "***squeaks***", "***boops ur nose***", "***clings to u***", "***spins in circles***", "***trips and falls***", "***peeks at u***", "***hides behind u***", "***mews softly***", "***paws at u***", "***starts purring***", "***glomps u***", "***does a little twirl***", "***bumps head against ur hand***", "***makes grabby hands***", "***ears twitch***", "***rolls over and shows tummy***", "***chases own tail***", "***sits on ur lap uninvited***"],
@@ -193,7 +170,6 @@ async def uwuify(text: str) -> str:
         return "general"
 
     async def classify_context(text):
-        import asyncio
         results = (await asyncio.to_thread(get_classifier(), text))[0]
         return map_label(max(results, key=lambda x: x["score"])["label"])
 
@@ -415,14 +391,6 @@ async def uwuify(text: str) -> str:
     return "\n".join(out_lines)
 
 
-# --- poshify (currently disabled) ---------------------------------
-# The tables and helper functions below implement a "posh"/formal-English
-# text transform, but the monolith shipped it disabled (the function body
-# was commented out, leaving only `return text`) because the output
-# quality wasn't good enough for regular use. Preserved verbatim as
-# dormant, callable machinery rather than deleted outright, in case
-# someone wants to pick this back up later -- flip `poshify` to call
-# `_poshify_impl` instead of returning `text` unchanged.
 _COPULAR_NEXT = frozenset({"so", "very", "rly", "really", "too", "quite", "rather", "pretty", "super", "hella", "absolutely", "definitely", "totally", "kinda", "sorta", "literally", "actually", "honestly", "truly", "just", "not", "never", "always", "basically", "lowkey", "highkey", "truthfully", "already", "completely", "here", "there", "where", "whereabouts", "good", "bad", "great", "fine", "wrong", "right", "crazy", "cool", "awesome", "amazing", "dumb", "stupid", "smart", "nice", "mean", "late", "early", "ready", "free", "safe", "lost", "done", "dead", "welcome", "correct", "perfect", "beautiful", "brilliant", "mad", "tired", "bored", "stressed", "hungry", "sick", "okay", "ok", "superb", "delectable", "the", "such", "my", "our", "their", "his", "her"})
 _COPULAR_VERB_NEXT = frozenset({"gonna", "gotta", "tryna", "about", "supposed", "going", "coming", "making", "being", "getting", "doing", "trying", "saying", "telling", "thinking", "feeling", "looking", "taking", "giving", "killing", "missing", "joking", "kidding", "lying", "winning", "losing"})
 _GERUND_RE = re.compile(r"[a-z]{3,}ing$", re.IGNORECASE)
@@ -487,7 +455,7 @@ WORD_REPLACEMENTS = {
     "worried": "troubled", "sorry": "my sincerest apologies", "please": "if it would please you",
     "thanks": "much obliged", "hi": "good day", "hey": "good day", "hello": "good day",
     "bye": "farewell", "cya": "until we meet again", "later": "at a later hour",
-    "now": "presently", "soon": "shortly", "later": "at a later hour",
+    "now": "presently", "soon": "shortly",
 }
 
 
@@ -556,28 +524,4 @@ def _split_sentences(text: str) -> list[str]:
 
 
 def poshify(text: str) -> str:
-    """The "posh"/Victorian-English filter behind `/invert`. Disabled in
-    the monolith (short-circuited to a no-op before the punctuation-restore
-    step) -- likely because the `PUNCTUATOR` dependency it originally
-    called out to was dropped, or the pass just wasn't reliable enough to
-    ship. Preserved as-is (still a no-op) rather than silently re-enabled,
-    since flipping it back on is a behavior change, not a refactor. The
-    original pipeline is kept below, commented, in case a future pass
-    wants to pick it back up -- it only needs a working punctuation
-    restorer to be viable again.
-    """
     return text
-    # if not text or not text.strip():
-    #     return text
-    # text = text.replace(".", "").replace(", ", "").replace("?", "").replace("!", "")
-    # result = _resolve_ur(text)
-    # result = re.sub(r"[^\w\s'\".,!?;:\--]", "", result)
-    # result = _apply_phrases(result); result = _apply_words(result)
-    # sentences = _split_sentences(result); polished = []
-    # for s in sentences:
-    #     s = _fix_i_pronoun(s); s = _fix_an_determinator(s); s = _clean_whitespace(s); s = _capitalise_first(s); polished.append(s)
-    # fixed_text = _fix_capitalization(" ".join(polished))
-    # try:
-    #     return PUNCTUATOR.restore_punctuation(fixed_text)
-    # except Exception:
-    #     return fixed_text

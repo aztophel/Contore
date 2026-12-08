@@ -1,56 +1,32 @@
-"""Collection-management commands: `nickname`, `favorite`, `release`,
-`wallet`, `notifications`, `list`, `leaderboard`, `eggs`. Ported from the
-monolith's `poke_commands` group; behavior unchanged.
-
-`/pokemon info` and `/pokemon species` are NOT in this file -- they're
-large, deeply cross-cutting (PIL hexagon stat charts, evolution-chain
-rendering, mega-stone lookups, move category/power display that also
-needs `data/moves_data.json`) and share a lot of machinery with each other
-that's cleanest to build together in one pass. See TRACK_B_HANDOFF_2.md
-for the concrete breakdown of what's left there.
-
-Free-function command style -- see `pokemon.commands.groups` for why.
-"""
-
 from __future__ import annotations
 
 import asyncio
-import json
 from datetime import datetime
 
 from discord import AllowedMentions, Embed, Interaction, User, app_commands
 from discord.app_commands import Choice
 from discord.utils import MISSING
 
-from pokemon.commands import repository
-from pokemon.commands import transfer
-from pokemon.commands.battle_state import is_in_battle
-from pokemon.commands.confirm import Yes
+from core.imaging import generate_generic_leaderboard_card
+from core.mentions import cmd_mention
+from core.views import SimplePageView, Yes
+from pokemon.commands import repository, transfer
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
-from pokemon.commands.display import (
-    FAINTED, HOLDING_ITEM, cmd_mention, gender_str, item_display, pokedisplay, pokedisplay_naked, pokemoji,
-    pokemon_display_name,
-)
+from pokemon.commands.display import FAINTED, HOLDING_ITEM, egg_emoji, gender_str, item_display, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
+from pokemon.commands.evolution import maybe_trigger_trade_evolution
 from pokemon.commands.groups import pokemon_group, profile_group
-from pokemon.commands.paging import SimplePageView
+from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 COLLECTION_COLOR = 0xF52754
 
 
-# ---------------------------------------------------------------------------
-# Cooldown-ready DM notifications -- scheduled by hunt.py/breeding.py,
-# gated by the `notifications` command below. Kept here (rather than in
-# each of those files) since both read the same `notify_hunt`/
-# `notify_breed` prefs this command writes.
-# ---------------------------------------------------------------------------
-
 async def notify_hunt_ready(bot, user_id: int, delay: float) -> None:
-    """Ported verbatim from `_notify_hunt_ready`."""
     await asyncio.sleep(delay)
     if not (await repository.get_notify_prefs(user_id))["notify_hunt"]:
         return
@@ -62,7 +38,6 @@ async def notify_hunt_ready(bot, user_id: int, delay: float) -> None:
 
 
 async def notify_breed_ready(bot, user_id: int, pokemon_id: int, delay: float) -> None:
-    """Ported verbatim from `_notify_breed_ready`."""
     await asyncio.sleep(delay)
     if not (await repository.get_notify_prefs(user_id))["notify_breed"]:
         return
@@ -75,14 +50,10 @@ async def notify_breed_ready(bot, user_id: int, pokemon_id: int, delay: float) -
         pass
 
 
-# ---------------------------------------------------------------------------
-# nickname / favorite / release
-# ---------------------------------------------------------------------------
-
 @pokemon_group.command(name="nickname", description="Give one of your Pokémon a nickname")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_nickname(ctx: Interaction, pokemon: str, nickname: str | None = None):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -117,7 +88,7 @@ async def pokemon_favorite(ctx: Interaction, pokemon: str):
 @pokemon_group.command(name="release", description="Release one of your Pokémon back into the wild")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_release(ctx: Interaction, pokemon: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
 
@@ -157,9 +128,6 @@ async def pokemon_release(ctx: Interaction, pokemon: str):
             await repository.set_trainer_flag(ctx.user.id, flag, False)
 
     if not remaining:
-        # Releasing your very last Pokémon undoes the starter kit, letting
-        # you pick a starter fresh -- ported verbatim, including the exact
-        # refund amounts, from the monolith's own "reset" behavior here.
         await repository.add_item(ctx.user.id, "Poké Ball", -8)
         await repository.add_item(ctx.user.id, "Potion", -5)
         await repository.add_item(ctx.user.id, "Revive", -3)
@@ -167,16 +135,7 @@ async def pokemon_release(ctx: Interaction, pokemon: str):
         await repository.delete_starter(ctx.user.id)
 
 
-# ---------------------------------------------------------------------------
-# wallet / notifications
-# ---------------------------------------------------------------------------
-
 @profile_group.command(name="wallet", description="View your Pokédollar balance")
-# Under `profile`, not directly on `pokemon_group` like its 8 siblings in
-# this file -- purely to keep `pokemon_group` at Discord's 25-child cap
-# once `dex_progress.py` added two more commands; see `groups.py`'s
-# `profile_group` comment. No behavior change, just which group it's
-# nested under.
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_wallet(ctx: Interaction, user: User | None = None):
     target = user or ctx.user
@@ -201,10 +160,6 @@ async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, bree
         f"💞 Breed cooldown DMs: **{'On' if prefs['notify_breed'] else 'Off'}**",
         ephemeral=True)
 
-
-# ---------------------------------------------------------------------------
-# list
-# ---------------------------------------------------------------------------
 
 @pokemon_group.command(name="list", description="View your (or someone else's) Pokémon collection")
 @app_commands.describe(
@@ -300,7 +255,7 @@ async def pokemon_boxes(
             faint = f"\n{FAINTED} fainted" if p["fainted_at"] else "\n\u200b"
             item_str = f" {HOLDING_ITEM}" if p.get("held_item") else ""
             name_line = f"{ball} {pokedisplay_naked(p)}{star}{item_str}\t"
-            value_line = f"{g}Lv.{p['level']} \u200b\u00b7\u200b `#{p['id']}`{faint}"
+            value_line = f"{g}Lv.{p['level']} \u200b·\u200b `#{p['id']}`{faint}"
             embed.add_field(name=name_line[:256], value=value_line[:1024], inline=True)
         if len(box) % 3 != 0:
             for _ in range(3 - (len(box) % 3)):
@@ -310,10 +265,6 @@ async def pokemon_boxes(
     await ctx.followup.send(
         embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING)
 
-
-# ---------------------------------------------------------------------------
-# leaderboard
-# ---------------------------------------------------------------------------
 
 @pokemon_group.command(name="leaderboard", description="See who in this server has caught the most Pokémon")
 @app_commands.describe(top="Number of users to show (default: 10)")
@@ -332,30 +283,12 @@ async def pokemon_leaderboard(ctx: Interaction, top: int = 10):
     ]
 
     try:
-        # Generic (non-Pokémon) leaderboard-card rendering is Track A's
-        # `core.imaging` territory, per its OWNER.md; soft-dependency, same
-        # pattern as `pokemon.commands._db`.
-        from core.imaging import generate_generic_leaderboard_card  # type: ignore[import-not-found]
-    except ImportError:
-        lines = [f"**{i + 1}.** <@{uid}> — {total} \u200b\u00b7\u200b {shiny_txt}"
-                 for i, (uid, total, shiny_txt) in enumerate(entries)]
-        await ctx.followup.send(
-            embed=Embed(title=f"{ctx.guild.name} Pokémon Leaderboard", description="\n".join(lines),
-                        color=COLLECTION_COLOR),
-            allowed_mentions=AllowedMentions.none())
-        return
-
-    try:
         f = await generate_generic_leaderboard_card(ctx.guild, entries, "Pokémon Leaderboard", ctx.guild.name)
         await ctx.followup.send(file=f)
     except Exception as e:
         print(f"[Pokémon] leaderboard card error: {e}")
         await ctx.followup.send("Failed to generate leaderboard.")
 
-
-# ---------------------------------------------------------------------------
-# eggs
-# ---------------------------------------------------------------------------
 
 @pokemon_group.command(name="eggs", description="View your pending Pokémon eggs")
 async def pokemon_eggs(ctx: Interaction):
@@ -368,7 +301,7 @@ async def pokemon_eggs(ctx: Interaction):
     for r in rows:
         hatch_dt = datetime.fromisoformat(r["hatch_at"])
         status = "Ready to hatch any moment now!" if hatch_dt <= now else f"Hatches <t:{int(hatch_dt.timestamp())}:R>"
-        lines.append(f"🥚 Egg `#{r['id']}` — {status}")
+        lines.append(f"{egg_emoji()} Egg `#{r['id']}` — {status}")
     await ctx.response.send_message(
         embed=Embed(title=f"{ctx.user.display_name}'s Eggs", description="\n".join(lines), color=0xF7E4C1),
         ephemeral=True)
@@ -377,7 +310,7 @@ async def pokemon_eggs(ctx: Interaction):
 @pokemon_group.command(name="give", description="Gift one of your Pokémon to another trainer")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     if user.id == ctx.user.id:
@@ -428,7 +361,6 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
     dex_seen = await repository.get_pokedex_seen(user.id)
     dex_seen.add(p["species_id"])
     await repository.set_pokedex_seen(user.id, dex_seen)
-    from pokemon.commands.milestones import check_and_notify_milestones
     await check_and_notify_milestones(ctx.client, user.id, dex_seen)
 
     if p.get("held_item") in MEGA_STONES:
@@ -438,10 +370,8 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
             await ctx.followup.send(f"⚠️ The {stone} the Pokémon was holding was destroyed!")
 
     await transfer.auto_add_to_team(user.id, pokemon_id)
-    from pokemon.commands.evolution import maybe_trigger_trade_evolution
     await maybe_trigger_trade_evolution(ctx.client, pokemon_id)
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

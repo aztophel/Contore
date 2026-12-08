@@ -1,62 +1,35 @@
-"""`/pokemon breed` and the background egg-hatching loop. Ported from
-`pokemon_breed` and the many small `_inherit_egg_*`/`_egg_*` helpers.
-
-Ball inheritance here is genuinely Gen VII+ (the monolith's own
-`_egg_ball_type`, which this ports) even though the rest of the bot's
-battle mechanics are Gen VI -- exactly the one deliberate exception the
-user's original brief called out, so it's kept as-is rather than
-"corrected" to Gen VI rules. The dead, never-called `_egg_ball_type_gen6`
-function isn't ported (confirmed unreferenced anywhere in the monolith).
-
-Two things are worth knowing about this port:
-`breed_ready_at`'s Naughty-nature discount is applied to the cooldown
-*duration* (25% shorter wait), not the absolute ready-at timestamp -- the
-monolith itself multiplied the timestamp directly, which (since
-`time.time()` is on the order of 1.7 billion) put the "discounted"
-ready-at decades in the past, i.e. instantly ready rather than 25% sooner.
-Fixed here at the user's request; see this file's git history / the
-duration-based computation in `make_egg` below for the corrected version.
-And Pokédex-milestone / cross-server-achievement notifications on hatch
-(`check_pokedex_milestones`, `check_automated_achievements`, generic
-server "progress" tracking) are a separate, not-yet-built subsystem this
-sandbox has no visibility into; the hatch loop below does the actual
-Pokémon-creation/data work but skips those notification calls, flagged
-inline.
-"""
-
 from __future__ import annotations
 
 import asyncio
-import json
-import random
 import time
 from datetime import datetime, timedelta
+from json import loads
+from random import choice, randint, random, sample
 
-from discord import Embed, Interaction, app_commands
+from discord import AllowedMentions, Embed, Interaction, app_commands
 from discord.ext import tasks
 
-from pokemon.commands import repository, transfer
-from pokemon.commands.battle_state import is_in_battle
-from pokemon.commands.confirm import Yes
-from pokemon.commands.dex_search import resolve_species
-from pokemon.commands.display import cmd_mention, pokedisplay, species_emoji
+from core.views import Yes
+from pokemon.commands import repository
+from pokemon.commands.collection import notify_breed_ready
+from pokemon.commands.display import pokedisplay, species_emoji
 from pokemon.commands.groups import pokemon_group
-from pokemon.commands.moveset import move_pp
-from pokemon.commands.resolve import (
-    PokemonPickView, find_pokemon_by_query, resolve_owned_pokemon, respond,
-)
+from pokemon.commands.milestones import check_and_notify_milestones
+from pokemon.commands.moveset import MoveSlot, move_pp
+from pokemon.commands.resolve import PokemonPickView, find_pokemon_by_query, resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES, pick_ability, roll_gender, roll_ivs
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import Species
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import STAT_KEYS
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
-BREED_COOLDOWN_SECONDS = 21600  # 6h per parent
+BREED_COOLDOWN_SECONDS = 21600
 BREED_COST_BY_RARITY: dict[str, int] = {
     "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000,
 }
 _UNINHERITABLE_BALLS: frozenset[str] = frozenset({"Master Ball", "Cherish Ball"})
 
-# canonical-keyed, unlike the monolith's shorthand -- see repository.py's
-# module docstring for the canonical-stat-key rationale.
 POWER_ITEM_IV_STAT: dict[str, str] = {
     "Power Weight": "hp", "Power Bracer": "attack", "Power Belt": "defense",
     "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed",
@@ -76,7 +49,6 @@ _GENDER_COUNTERPART_PAIRS: dict[int, tuple[int, int]] = {
     32: (29, 32), 33: (29, 32), 34: (29, 32),
     313: (313, 314), 314: (313, 314),
 }
-# base_species_id -> (required_held_item, non-baby fallback id)
 _INCENSE_BABY_OVERRIDE: dict[int, tuple[str, int]] = {
     298: ("Sea Incense", 183), 360: ("Lax Incense", 202), 406: ("Rose Incense", 315),
     433: ("Pure Incense", 358), 438: ("Rock Incense", 185), 439: ("Odd Incense", 122),
@@ -97,11 +69,6 @@ def _is_ditto(p: dict) -> bool:
 
 
 def find_base_species_id(species_id: int) -> int:
-    """Walks `Species.prevo` to the root of the evolutionary line. Ported
-    from `_find_base_species_id`, simplified: the monolith rebuilt a
-    reverse evolution-chain map on every call since it only had
-    "evolves-from" edges; `Species.prevo` already stores the reverse
-    pointer directly."""
     species_repo = get_species_repo()
     current = species_id
     seen: set[int] = set()
@@ -115,7 +82,6 @@ def find_base_species_id(species_id: int) -> int:
 
 
 def breeding_mother(mine: dict, partner: dict) -> dict | None:
-    """Ported verbatim from `_breeding_mother`."""
     ditto_mine, ditto_partner = _is_ditto(mine), _is_ditto(partner)
     if ditto_mine and ditto_partner:
         return None
@@ -132,7 +98,6 @@ def breeding_mother(mine: dict, partner: dict) -> dict | None:
 
 def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless",
               gender_b: str = "genderless") -> tuple[bool, str]:
-    """Ported verbatim from `can_breed`."""
     a_grps, b_grps = set(species_a.egg_groups), set(species_b.egg_groups)
     if (species_a.id in _MANAPHY_PHIONE_IDS and "ditto" in b_grps) or \
        (species_b.id in _MANAPHY_PHIONE_IDS and "ditto" in a_grps):
@@ -152,7 +117,6 @@ def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderles
 
 
 def determine_egg_species(mine: dict, partner: dict) -> int:
-    """Ported verbatim from `_determine_egg_species`."""
     if mine["species_id"] in _MANAPHY_PHIONE_IDS or partner["species_id"] in _MANAPHY_PHIONE_IDS:
         if _is_ditto(mine) or _is_ditto(partner):
             return 489  # Phione
@@ -161,7 +125,7 @@ def determine_egg_species(mine: dict, partner: dict) -> int:
         base = find_base_species_id(parent["species_id"])
         pair = _GENDER_COUNTERPART_PAIRS.get(base) or _GENDER_COUNTERPART_PAIRS.get(parent["species_id"])
         if pair is not None:
-            return random.choice(pair)
+            return choice(pair)
 
     mother = breeding_mother(mine, partner)
     base_id = find_base_species_id(mother["species_id"] if mother else mine["species_id"])
@@ -177,8 +141,6 @@ def determine_egg_species(mine: dict, partner: dict) -> int:
 
 
 def egg_ball_type(mine: dict, partner: dict) -> str:
-    """Gen VII+ ball inheritance -- see this module's docstring. Ported
-    verbatim from `_egg_ball_type`."""
     def _clean(ball: str | None) -> str:
         ball = ball or "Poké Ball"
         return ball if ball not in _UNINHERITABLE_BALLS else "Poké Ball"
@@ -201,23 +163,21 @@ def egg_ball_type(mine: dict, partner: dict) -> str:
 
 
 def inherit_egg_nature(mine: dict, partner: dict) -> str:
-    """Ported verbatim from `_inherit_egg_nature`."""
     mother = breeding_mother(mine, partner)
     father = partner if (mother is not None and mother is mine) else mine
 
     mother_holds = bool(mother and mother.get("held_item") == "Everstone" and mother.get("nature"))
     father_holds = bool(father and father.get("held_item") == "Everstone" and father.get("nature"))
     if mother_holds and father_holds:
-        return random.choice((mother["nature"], father["nature"]))
+        return choice((mother["nature"], father["nature"]))
     if mother_holds:
         return mother["nature"]
     if father_holds:
         return father["nature"]
-    return random.choice(NATURES)
+    return choice(NATURES)
 
 
 def inherit_egg_ability(mine: dict, partner: dict, child_species: Species) -> str:
-    """Ported verbatim from `_inherit_egg_ability`."""
     ditto_mine, ditto_partner = _is_ditto(mine), _is_ditto(partner)
     if ditto_mine and ditto_partner:
         return pick_ability(child_species)
@@ -241,13 +201,13 @@ def inherit_egg_ability(mine: dict, partner: dict, child_species: Species) -> st
 
     child_abilities = child_species.abilities
     if parent_entry.is_hidden:
-        if random.random() < 0.60:
+        if random() < 0.60:
             hidden_pool = [a.name for a in child_abilities if a.is_hidden]
             if hidden_pool:
-                return random.choice(hidden_pool)
+                return choice(hidden_pool)
         return pick_ability(child_species)
 
-    if random.random() < 0.80:
+    if random() < 0.80:
         child_non_hidden = [a.name for a in child_abilities if not a.is_hidden]
         if parent_entry.name in child_non_hidden:
             return parent_entry.name
@@ -263,9 +223,6 @@ def inherit_egg_ability(mine: dict, partner: dict, child_species: Species) -> st
 
 
 def inherit_egg_ivs(mine: dict, partner: dict) -> dict[str, int]:
-    """3 inherited IVs (5 with a Destiny Knot on either parent); a Power
-    item on a parent guarantees that stat from that parent first. Ported
-    verbatim from `_inherit_egg_ivs`."""
     ivs_a = repository.parse_ivs(mine.get("ivs"))
     ivs_b = repository.parse_ivs(partner.get("ivs"))
     num_slots = 5 if "Destiny Knot" in (mine.get("held_item"), partner.get("held_item")) else 3
@@ -279,14 +236,13 @@ def inherit_egg_ivs(mine: dict, partner: dict) -> dict[str, int]:
     child_ivs.update(guaranteed)
 
     remaining_slots = max(0, num_slots - len(guaranteed))
-    remaining_stats = [s for s in repository.IV_STAT_KEYS if s not in guaranteed]
-    for stat in random.sample(remaining_stats, min(remaining_slots, len(remaining_stats))):
-        child_ivs[stat] = random.choice((ivs_a, ivs_b))[stat]
+    remaining_stats = [s for s in STAT_KEYS if s not in guaranteed]
+    for stat in sample(remaining_stats, min(remaining_slots, len(remaining_stats))):
+        child_ivs[stat] = choice((ivs_a, ivs_b))[stat]
     return child_ivs
 
 
 def inherit_egg_form(mine: dict, partner: dict, child_species_id: int) -> str | None:
-    """Ported verbatim from `_inherit_egg_form`."""
     family = _INHERITABLE_FORM_LINES.get(child_species_id)
     if not family:
         return None
@@ -306,8 +262,6 @@ def inherit_egg_form(mine: dict, partner: dict, child_species_id: int) -> str | 
 
 
 def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list[dict]:
-    """Ported verbatim from `_inherit_egg_moves`, reading from
-    `LearnsetRepository` instead of a monolith-global species dict."""
     learnset = get_learnsets().get(child_species.id)
     base_moves = learnset.moves_at_exactly(1) or learnset.moves_at_or_below(1)
     if not base_moves:
@@ -319,7 +273,7 @@ def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list
     for parent in (mine, partner):
         if _is_ditto(parent):
             continue
-        for m in json.loads(parent.get("moves") or "[]"):
+        for m in loads(parent.get("moves") or "[]"):
             if m["name"] in egg_move_pool and m["name"] not in inherited:
                 inherited.append(m["name"])
 
@@ -337,23 +291,18 @@ def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list
 
 
 def egg_hatch_hours(species_id: int) -> int:
-    """Converts PokéAPI hatch_counter cycles to real hours. Ported
-    verbatim from `_egg_hatch_hours`."""
     sp = get_species_repo().get(species_id)
     cycles = sp.hatch_counter if sp else 20
     return max(2, round(cycles * 0.6))
 
 
 def breed_cost_for_species(species_id: int) -> int:
-    """Ported verbatim from `_breed_cost_for_species`."""
     sp = get_species_repo().get(species_id)
     rarity = sp.rarity if sp else "common"
     return BREED_COST_BY_RARITY.get(rarity, BREED_COST_BY_RARITY["common"])
 
 
 def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_ts: float) -> None:
-    from pokemon.commands.collection import notify_breed_ready
-
     old = _breed_notify_tasks.get(pokemon_id)
     if old and not old.done():
         old.cancel()
@@ -364,9 +313,10 @@ def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_t
 @pokemon_group.command(name="breed", description="Breed two compatible Pokémon (yours, or yours + a partner's)")
 @app_commands.describe(
     your_pokemon="Pokémon ID, nickname, or species name",
-    partner_pokemon="Your Pokémon (ID/nickname/species), or another trainer's Pokémon ID")
+    partner_pokemon="Your Pokémon (ID/nickname/species), or another trainer's Pokémon ID"
+)
 async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
 
@@ -378,15 +328,15 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             await ctx.response.send_message("That partner Pokémon doesn't exist.", ephemeral=True)
             return
         if await repository.pokemon_is_gts_listed(partner["id"]):
-            await ctx.response.send_message(
-                "That Pokémon is currently listed on the GTS and can't be bred.", ephemeral=True)
+            await ctx.response.send_message("That Pokémon is currently listed on the GTS and can't be bred.", ephemeral=True)
             return
     else:
         matches = await find_pokemon_by_query(ctx.user.id, partner_pokemon)
         if not matches:
             await ctx.response.send_message(
                 f"Couldn't find a Pokémon of yours matching `{partner_pokemon}`.\nTo breed with another "
-                "trainer's Pokémon, use its specific ID number instead of a name.", ephemeral=True)
+                "trainer's Pokémon, use its specific ID number instead of a name.", ephemeral=True
+            )
             return
         if len(matches) == 1:
             partner = matches[0]
@@ -395,7 +345,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             await respond(
                 ctx, f"Found **{len(matches):,}** of your Pokémon matching `{partner_pokemon}`. Which one did "
                 "you mean?\nTo breed with another trainer's Pokémon, use its specific ID number instead of a "
-                "name.", view=view, ephemeral=True)
+                "name.", view=view, ephemeral=True
+            )
             await view.wait()
             partner = view.chosen
     if not partner:
@@ -410,8 +361,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     for parent, label in ((mine, "Your Pokémon"), (partner, "That Pokémon")):
         ready_at = await repository.get_breed_cooldown(parent["id"])
         if ready_at and ready_at > now:
-            await respond(ctx, f"{label} needs to rest before breeding again. Ready <t:{int(ready_at)}:R>.",
-                          ephemeral=True)
+            await respond(ctx, f"{label} needs to rest before breeding again. Ready <t:{int(ready_at)}:R>.", ephemeral=True)
             return
 
     cross_trainer = partner["owner_id"] != ctx.user.id
@@ -439,7 +389,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     if balance < predicted_cost:
         await respond(
             ctx, f"Breeding these two would produce a **{predicted_sp.name if predicted_sp else '?'}** egg, "
-            f"costing **\u20b1{predicted_cost:,}**. You only have **\u20b1{balance:,}**.", ephemeral=True)
+            f"costing **₱{predicted_cost:,}**. You only have **₱{balance:,}**.", ephemeral=True
+        )
         return
 
     async def make_egg(owner_id: int, my_id: int, their_id: int) -> tuple[int, int] | None:
@@ -453,19 +404,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             return None
         await repository.add_pokedollars(ctx.user.id, -cost)
 
-        breed_ready_at1 = time.time() + BREED_COOLDOWN_SECONDS
-        breed_ready_at2 = time.time() + BREED_COOLDOWN_SECONDS
-        # Fixed at the user's request: the monolith multiplied the
-        # absolute ready-at *timestamp* by 0.75 for a Naughty-natured
-        # parent instead of scaling the cooldown *duration*, which (since
-        # `time.time()` is ~1.7 billion) put the "discounted" ready-at
-        # decades in the past -- i.e. instantly ready, not 25% sooner.
-        # This applies the 25% discount to the duration instead, which is
-        # what a "Naughty parents breed faster" nature bonus should mean.
-        if mine2.get("nature") == "Naughty":
-            breed_ready_at1 = time.time() + BREED_COOLDOWN_SECONDS * 0.75
-        if partner2.get("nature") == "Naughty":
-            breed_ready_at2 = time.time() + BREED_COOLDOWN_SECONDS * 0.75
+        breed_ready_at1 = time.time() + (BREED_COOLDOWN_SECONDS * 0.75 if mine2.get("nature") == "Naughty" else 1.0)
+        breed_ready_at2 = time.time() + (BREED_COOLDOWN_SECONDS * 0.75 if partner2.get("nature") == "Naughty" else 1.0)
         await repository.set_breed_cooldown(mine2["id"], breed_ready_at1)
         await repository.set_breed_cooldown(partner2["id"], breed_ready_at2)
         _schedule_breed_notification(ctx.client, mine2["owner_id"], mine2["id"], breed_ready_at1)
@@ -483,41 +423,42 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         await repository.add_egg(
             owner_id, mine2["id"], partner2["id"], child, child_ivs, child_form, child_moves,
             now2.isoformat(), (now2 + timedelta(hours=hatch_hours)).isoformat(), ball_type, child_nature,
-            child_ability, ctx.guild_id)
+            child_ability, ctx.guild_id
+        )
         return hatch_hours, cost
 
     if not cross_trainer:
         yes = Yes(
             users=[ctx.user.id],
             confirm={"embed": Embed(description="Breeding accepted! 💖", colour=0xFFD500)},
-            deny={"embed": Embed(description="Breeding cancelled.", colour=0xFF0000)})
+            deny={"embed": Embed(description="Breeding cancelled.", colour=0xFF0000)}
+        )
         await respond(
-            ctx, f"Breed {pokedisplay(mine)} with {pokedisplay(partner)} for **~\u20b1{predicted_cost:,}**? "
+            ctx, f"Breed {pokedisplay(mine)} with {pokedisplay(partner)} for **~₱{predicted_cost:,}**? "
             f"You'll receive the **{species_emoji(predicted_child)} "
-            f"{predicted_sp.name if predicted_sp else '?'}** egg.", view=yes, ephemeral=True)
+            f"{predicted_sp.name if predicted_sp else '?'}** egg.", view=yes, ephemeral=True
+        )
         await yes.wait()
         if not yes.value:
             return
         result = await make_egg(ctx.user.id, mine["id"], partner["id"])
         if result is None:
-            await respond(ctx, f"You can no longer afford the **\u20b1{predicted_cost:,}** breeding fee.",
-                          ephemeral=True)
+            await respond(ctx, f"You can no longer afford the **₱{predicted_cost:,}** breeding fee.", ephemeral=True)
             return
         hatch_hours, cost = result
-        await respond(ctx, f"💖 Paid **\u20b1{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.",
-                      ephemeral=True)
+        await respond(ctx, f"💖 Paid **₱{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.", ephemeral=True)
         return
-
-    from discord import AllowedMentions
 
     yes = Yes(
         users=[partner["owner_id"]],
         confirm={"embed": Embed(description="Breeding accepted! 💖", colour=0xFFD500)},
-        deny={"embed": Embed(description="Declined.", colour=0xFF0000)})
+        deny={"embed": Embed(description="Declined.", colour=0xFF0000)}
+    )
     await respond(
         ctx, f"<@{partner['owner_id']}>, {ctx.user.mention} wants to breed their {pokedisplay(mine)} with your "
-        f"{pokedisplay(partner)}! This will cost {ctx.user.mention} ~**\u20b1{predicted_cost:,}**. Do you accept?",
-        view=yes, allowed_mentions=AllowedMentions(users=True))
+        f"{pokedisplay(partner)}! This will cost {ctx.user.mention} ~**₱{predicted_cost:,}**. Do you accept?",
+        view=yes, allowed_mentions=AllowedMentions(users=True)
+    )
     await yes.wait()
     if not yes.value:
         return
@@ -526,75 +467,53 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     if result is None:
         await respond(
             ctx, "Either the breeding fee is no longer affordable, or one of the Pokémon involved has been "
-            "released and is no longer eligible for breeding.")
+            "released and is no longer eligible for breeding."
+        )
         return
     hatch_hours, cost = result
     await respond(
-        ctx, f"💖 Paid **\u20b1{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.",
-        allowed_mentions=AllowedMentions.none())
+        ctx, f"💖 Paid **₱{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.",
+        allowed_mentions=AllowedMentions.none()
+    )
 
 
 async def hatch_due_eggs(bot) -> None:
-    """Hatches every egg whose `hatch_at` has passed. Ported from
-    `egg_hatch_check`'s body (its `@tasks.loop(minutes=15)` wrapper is
-    `start_egg_hatch_loop` below, so this stays independently testable/
-    callable). Pokédex-milestone and cross-server-achievement
-    notifications on hatch are a separate, not-yet-built subsystem -- see
-    this module's docstring -- so those calls are skipped rather than
-    guessed at; the Pokémon itself is still fully, correctly created and
-    the Pokédex is still marked as seen.
-    """
     species_repo = get_species_repo()
     for egg in await repository.get_due_eggs(datetime.now().isoformat()):
         sp = species_repo.get(egg["species_id"])
         if not sp:
             continue
-        stored_moves = json.loads(egg["moves"]) if egg["moves"] else []
-        shiny = random.randint(1, 4096) == 1
-        from pokemon.commands.moveset import MoveSlot
+        stored_moves = loads(egg["moves"]) if egg["moves"] else []
+        shiny = randint(1, 4096) == 1
 
         initial_moves = [MoveSlot(**m) for m in stored_moves] if stored_moves else None
         await repository.add_pokemon(
-            egg["owner_id"], egg["species_id"], 1, json.loads(egg["ivs"]),
-            egg.get("nature") or random.choice(NATURES),
+            egg["owner_id"], egg["species_id"], 1, loads(egg["ivs"]),
+            egg.get("nature") or choice(NATURES),
             shiny=shiny, caught_guild_id=None, ball_type=egg["ball_type"],
             initial_moves=initial_moves, ability=egg.get("ability") or pick_ability(sp),
-            gender=roll_gender(sp), form=egg.get("form"), friendship=sp.base_friendship)
+            gender=roll_gender(sp), form=egg.get("form"), friendship=sp.base_friendship
+        )
         await repository.delete_egg(egg["id"])
 
         dex = await repository.get_pokedex_seen(egg["owner_id"])
         if egg["species_id"] not in dex:
             dex.add(egg["species_id"])
             await repository.set_pokedex_seen(egg["owner_id"], dex)
-            from pokemon.commands.milestones import check_and_notify_milestones
             await check_and_notify_milestones(bot, egg["owner_id"], dex)
 
 
 def start_egg_hatch_loop(bot) -> None:
-    """Registers and starts the 15-minute egg-hatch loop against `bot`.
-    Whoever owns bot startup should call this once after the bot is ready
-    (mirroring how `auto_heal_check`/`auto_revive_check` were started in
-    the monolith) -- `bot.py`'s `_load_pokemon_subsystem` is that call
-    site now."""
-
     @tasks.loop(minutes=15)
     async def _loop():
         await hatch_due_eggs(bot)
 
     @_loop.before_loop
     async def _wait_ready():
-        # Without this, `.start()` fires the first iteration immediately
-        # -- before the client has actually logged in -- and
-        # `hatch_due_eggs`'s any DM/channel-notification path would hit a
-        # not-yet-connected client. Same guard `cogs/roles.py`'s
-        # `_scheduled_roles_task` uses for the same reason.
         await bot.wait_until_ready()
 
     _loop.start()
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why. `start_egg_hatch_loop(bot)` still needs to be called
-    explicitly once the bot is ready; loading this extension alone doesn't
-    start the background loop."""
+    pass

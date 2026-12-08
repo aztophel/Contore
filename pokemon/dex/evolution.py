@@ -1,22 +1,13 @@
-"""Evolution chain lookups, loaded from the committed `data/evolution_chains.json`.
-
-Kept separate from `species.py` (which only stores the flat prevo/next-id
-links needed to *walk* a chain) because the full condition data — level,
-item, held item, time of day, known move, happiness, trade, region, and so
-on — is bulky and mostly only needed when actually deciding "can this
-Pokémon evolve right now", not every time a `Species` is loaded.
-"""
-
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "evolution_chains.json"
+from config import DATA_DIR
 
-# Mirrors the trigger vocabulary the original monolith derived from PokeAPI
-# evolution-chain data (`level-up`, `use-item`, `trade`, `shed`, ...).
+DEFAULT_DATA_PATH = DATA_DIR / "evolution_chains.json"
+
 EvolutionTrigger = str
 
 
@@ -28,23 +19,18 @@ class EvolutionCondition:
 
     min_level: int | None = None
     min_happiness: int | None = None
-    time_of_day: str | None = None  # "day" | "night" | None
+    time_of_day: str | None = None
     item: str | None = None
     held_item: str | None = None
     known_move: str | None = None
     known_move_type: str | None = None
-    gender: int | None = None  # 1 female, 2 male (PokeAPI convention)
+    gender: int | None = None
     needs_rain: bool = False
-    relative_physical_stats: int | None = None  # -1 def>atk, 0 equal, 1 atk>def
+    relative_physical_stats: int | None = None
     party_species: int | None = None
     party_type: str | None = None
     trade_species: int | None = None
 
-    # Conditions Contore has no gameplay way to fulfil (region checks,
-    # location checks, beauty, step counters, ...). Kept for completeness /
-    # display; `pokemon.commands.breeding` and friends should treat any
-    # condition with one of these set as "not currently achievable" the same
-    # way the original monolith's `_sanitize_unfulfillable_evolutions` did.
     location: str | None = None
     near_special_rock: bool = False
     min_beauty: int | None = None
@@ -75,7 +61,7 @@ class EvolutionRepository:
         self._chains = chains
 
     @classmethod
-    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> "EvolutionRepository":
+    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> EvolutionRepository:
         path = Path(path)
         if not path.exists():
             return cls({})
@@ -91,9 +77,6 @@ class EvolutionRepository:
         return list(self._chains.get(species_id, ()))
 
     def full_chain_text(self, species_id: int, species_names: dict[int, str]) -> list[tuple[int, str, int]]:
-        """Flattened (species_id, display_name, depth) walk of the whole
-        chain containing `species_id`, useful for `/pokemon species`."""
-        # find the root of the chain
         reverse: dict[int, int] = {}
         for from_id, entries in self._chains.items():
             for e in entries:

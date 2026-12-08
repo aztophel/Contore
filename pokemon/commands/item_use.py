@@ -1,43 +1,24 @@
-"""`/pokemon item use` -- the single largest item command, since almost
-every consumable in the game funnels through it: evolution stones and
-trade-evolution items, EV vitamins/berries, the EV Reorganizer and IV
-Booster tools, Ability Capsule, PP Up/PP Max, Revive/Max Revive, the
-general battle-item catalog (heal/cure/PP-restore types used outside
-battle), TMs, Deoxys' Meteorite/Gracidea/Reveal Glass/Prison Bottle form
-items, and Kyurem's DNA Splicers fusion. Ported from `pokemon_item_use`
-and its dozen or so small supporting views/helpers.
-
-This was deferred in earlier passes because most of its branches needed
-things that didn't exist yet (`evolve_pokemon`, `form_rules`,
-`MoveLearningView`'s TM-teaching reuse) -- now that those are built, this
-is a mechanical port. The `/pokedex rebuild` reference in the original
-DNA Splicers error message is dropped for the same reason `starter.py`'s
-is: that command no longer exists in this rewrite.
-"""
-
 from __future__ import annotations
 
 import asyncio
-import json
+from json import loads
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Modal, Select, TextInput, View, button
 
 from pokemon.commands import repository
-from pokemon.commands.battle_state import is_in_battle
 from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked
-from pokemon.commands.evolution import check_item_evolution, evolve_pokemon
+from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
 from pokemon.commands.groups import item_group
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
-from pokemon.dex.items_repo import (
-    BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS,
-    TRADE_EVOLUTION_ITEMS,
-)
-from pokemon.dex.species import STAT_KEYS, get_default_repository as get_species_repo
+from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import STAT_KEYS
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 
 def _move_pp_ups_cap(ups: int) -> int:
@@ -49,13 +30,7 @@ def _boosted_max_pp(base_pp: int, ups: int) -> int:
     return base_pp + (base_pp * ups) // 5
 
 
-# ---------------------------------------------------------------------------
-# DNA Splicers (Kyurem <-> Reshiram/Zekrom fusion)
-# ---------------------------------------------------------------------------
-
 class DNASplicersChoiceView(View):
-    """Ported verbatim from `_DNASplicersChoiceView`."""
-
     def __init__(self, kyurem_id: int):
         super().__init__(timeout=None)
         self.kyurem_id = kyurem_id
@@ -93,7 +68,6 @@ class DNASplicersChoiceView(View):
 
 
 async def _handle_dna_splicers(ctx: Interaction, p: dict) -> tuple[bool, str]:
-    """Ported verbatim from `_handle_dna_splicers`."""
     if p.get("form") in ("kyurem-white", "kyurem-black"):
         partner_id = await repository.unfuse_partner(p["id"])
         await repository.set_pokemon_form(p["id"], None)
@@ -127,13 +101,7 @@ async def _handle_dna_splicers(ctx: Interaction, p: dict) -> tuple[bool, str]:
     return True, f"🧬 Kyurem fused with **{pname}** into **{fname} Kyurem**! {pname} has been absorbed."
 
 
-# ---------------------------------------------------------------------------
-# PP Up / PP Max
-# ---------------------------------------------------------------------------
-
 class PPUpMoveSelectView(View):
-    """Ported verbatim from `_PPUpMoveSelectView`."""
-
     def __init__(self, user_id: int, pokemon_id: int, item: str, moves: list[dict]):
         super().__init__(timeout=60)
         self.user_id, self.pokemon_id, self.item = user_id, pokemon_id, item
@@ -146,8 +114,8 @@ class PPUpMoveSelectView(View):
             target_ups = 3 if item == "PP Max" else ups + 1
             options.append(SelectOption(
                 label=move_display_name(mv["name"])[:25], value=str(i),
-                description=f"Max PP {mv['max_pp']} \u2192 {_boosted_max_pp(base_pp, target_ups)} "
-                            f"\u200b\u00b7\u200b {ups}/3 used"[:100]))
+                description=f"Max PP {mv['max_pp']} → {_boosted_max_pp(base_pp, target_ups)} "
+                            f"\u200b·\u200b {ups}/3 used"[:100]))
         if not options:
             options = [SelectOption(label="No eligible moves", value="__none__")]
         sel = Select(placeholder="Choose a move...", options=options)
@@ -173,7 +141,7 @@ class PPUpMoveSelectView(View):
         if not p or p["owner_id"] != self.user_id:
             await ctx.response.edit_message(content="That Pokémon is no longer available.", view=None)
             return
-        moves = json.loads(p.get("moves") or "[]")
+        moves = loads(p.get("moves") or "[]")
         if idx >= len(moves):
             await ctx.response.edit_message(content="That move is no longer available.", view=None)
             return
@@ -195,15 +163,7 @@ class PPUpMoveSelectView(View):
                     f"**{new_max}** ({new_ups}/3 PP Ups).", view=None)
 
 
-# ---------------------------------------------------------------------------
-# IV Booster
-# ---------------------------------------------------------------------------
-
 class IVBoosterView(View):
-    """Lets the player spend a pool of IV points one at a time on whichever
-    stats actually need it, instead of blanket-applying to all six.
-    Ported verbatim from `IVBoosterView`."""
-
     def __init__(self, user_id: int, pokemon_id: int, pname: str, ivs: dict):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -219,7 +179,7 @@ class IVBoosterView(View):
                 self.remove_item(item)
         if self.pool > 0:
             options = [
-                SelectOption(label=f"{STAT_LABEL[stat]}: {self.ivs.get(stat, 0)} \u2192 {self.ivs.get(stat, 0) + 1}",
+                SelectOption(label=f"{STAT_LABEL[stat]}: {self.ivs.get(stat, 0)} → {self.ivs.get(stat, 0) + 1}",
                              value=stat)
                 for stat in STAT_KEYS if self.ivs.get(stat, 0) < 31
             ]
@@ -273,18 +233,12 @@ class IVBoosterView(View):
 
     @button(label="Cancel", style=ButtonStyle.danger, emoji="✖️")
     async def _cancel(self, ctx: Interaction, _: Button):
-        await ctx.response.edit_message(content="Cancelled \u2014 no IV Booster was used.", embed=None, view=None)
+        await ctx.response.edit_message(content="Cancelled — no IV Booster was used.", embed=None, view=None)
         self.stop()
 
 
-# ---------------------------------------------------------------------------
-# EV Reorganizer
-# ---------------------------------------------------------------------------
-
 class EVStatInputModal(Modal):
-    """Ported verbatim from `_EVStatInputModal`."""
-
-    def __init__(self, view: "EVReorganizeView", stat: str):
+    def __init__(self, view: EVReorganizeView, stat: str):
         super().__init__(title=f"Set {STAT_LABEL[stat]} EVs")
         self.view_ref = view
         self.stat = stat
@@ -319,8 +273,6 @@ class EVStatInputModal(Modal):
 
 
 class EVReorganizeView(View):
-    """Ported verbatim from `EVReorganizeView`."""
-
     def __init__(self, user_id: int, pokemon_id: int, pname: str, current_evs: dict):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -346,12 +298,12 @@ class EVReorganizeView(View):
         for stat in STAT_KEYS:
             v = self.evs.get(stat, 0)
             filled = v * 20 // 255
-            bar = "\u2588" * filled + "\u2591" * (20 - filled)
+            bar = "█" * filled + "░" * (20 - filled)
             lines.append(f"**{STAT_LABEL[stat]:<7}** `{bar}` {v:>3}/255")
         remaining = 510 - self.total_used
         embed = Embed(
             title=f"Reorganizing EVs for {self.pname}",
-            description="\n".join(lines) + f"\n\n**Total:** {self.total_used}/510 \u200b\u00b7\u200b "
+            description="\n".join(lines) + f"\n\n**Total:** {self.total_used}/510 \u200b·\u200b "
                                             f"**Free:** {remaining}", color=0xF52754)
         embed.set_footer(text="Pick a stat below to change its value, then press Save.")
         return embed
@@ -395,13 +347,9 @@ class EVReorganizeView(View):
 
     @button(label="Cancel", style=ButtonStyle.danger, emoji="✖️")
     async def _cancel(self, ctx: Interaction, _: Button):
-        await ctx.response.edit_message(content="Cancelled \u2014 no changes were made.", embed=None, view=None)
+        await ctx.response.edit_message(content="Cancelled — no changes were made.", embed=None, view=None)
         self.stop()
 
-
-# ---------------------------------------------------------------------------
-# The command itself
-# ---------------------------------------------------------------------------
 
 async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
     qties = await repository.get_item_qties(ctx.user.id)
@@ -414,10 +362,10 @@ async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[
     for name in sorted(names):
         qty = qties.get(name, 0)
         if qty > 0 and current.lower() in name.lower():
-            options.append(Choice(name=f"{name} (\u00d7{qty})", value=name))
+            options.append(Choice(name=f"{name} (×{qty})", value=name))
     for name, qty in qties.items():
         if name.startswith("TM: ") and qty > 0 and current.lower() in move_display_name(name[4:]).lower():
-            options.append(Choice(name=f"{move_display_name(name[4:])} (\u00d7{qty})", value=name))
+            options.append(Choice(name=f"{move_display_name(name[4:])} (×{qty})", value=name))
     return options[:25]
 
 
@@ -426,7 +374,7 @@ async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[
     pokemon="The Pokémon to use the item on (ID, nickname, or species name)", item="The item to use")
 @app_commands.autocomplete(item=_item_use_autocomplete)
 async def item_use(ctx: Interaction, pokemon: str, item: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message(
             "Finish your current battle first! Items used mid-battle go through the Bag menu there.",
             ephemeral=True)
@@ -502,7 +450,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         return
 
     if item_clean in EV_VITAMINS:
-        evs = json.loads(p.get("evs") or "{}")
+        evs = loads(p.get("evs") or "{}")
         stat = EV_VITAMINS[item_clean]["stat"]
         total = sum(evs.values())
         if evs.get(stat, 0) >= 100:
@@ -521,7 +469,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         return
 
     if item_clean in EV_BERRIES:
-        evs = json.loads(p.get("evs") or "{}")
+        evs = loads(p.get("evs") or "{}")
         stat = EV_BERRIES[item_clean]["stat"]
         if evs.get(stat, 0) <= 0:
             await respond(ctx, "That stat has no EVs to remove.", ephemeral=True)
@@ -534,7 +482,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         return
 
     if item_clean == "EV Reorganizer":
-        evs = json.loads(p.get("evs") or "{}")
+        evs = loads(p.get("evs") or "{}")
         if sum(evs.values()) <= 0:
             await respond(ctx, f"{pokedisplay(p)} has no EVs to reorganize yet.", ephemeral=True)
             return
@@ -572,7 +520,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         return
 
     if item_clean in ("PP Up", "PP Max"):
-        moves = json.loads(p.get("moves") or "[]")
+        moves = loads(p.get("moves") or "[]")
         if not moves:
             await respond(ctx, "This Pokémon has no moves to upgrade.", ephemeral=True)
             return
@@ -615,7 +563,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
 
         await repository.add_item(ctx.user.id, item_clean, -1)
         parts = []
-        moves = json.loads(p.get("moves") or "[]")
+        moves = loads(p.get("moves") or "[]")
         if d["type"] in ("heal", "full"):
             healed = min(d["hp"], mx - cur)
             cur = min(mx, cur + d["hp"])
@@ -653,7 +601,6 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         move_name = item_clean[4:]
 
         async def handle_move_learn():
-            from pokemon.commands.evolution import _offer_move_learn
             learned = await _offer_move_learn(ctx.client, pokemon_id, ctx.user.id, move_name)
             if learned:
                 await repository.add_item(ctx.user.id, item_clean, -1)
@@ -667,5 +614,4 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

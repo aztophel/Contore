@@ -1,15 +1,5 @@
-"""Fake Nitro: renders `:shortcode:` text as the bot's own animated emoji
-when the sender doesn't have Nitro (so `:name:` becomes the real emoji if
-the bot can see one by that name), plus the `!react <emoji>` shorthand that
-reacts to the previous/replied-to message and auto-removes its own
-reaction a few seconds later.
-
-`get_animated_emoji_lookup`, `convert_emoji_shortcodes`, and
-`handle_react_command` are public -- `proxies.py` calls all three while
-building a proxied message, and `on_raw_reaction_add` in this cog handles
-the react-command reaction's self-cleanup independently of proxies.
-"""
 from __future__ import annotations
+
 import asyncio
 import re
 
@@ -37,8 +27,6 @@ def get_animated_emoji_lookup(bot: commands.Bot) -> dict[str, str]:
 
 
 def convert_emoji_shortcodes(content: str, lookup: dict[str, str]) -> tuple[str, bool]:
-    """Replaces bare :name: shortcodes for animated emoji the bot can see with the real
-    rendered emoji, without touching already-valid <a:name:id> tags."""
     placeholders: dict[str, str] = {}
 
     def _stash(m):

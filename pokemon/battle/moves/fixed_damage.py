@@ -1,29 +1,18 @@
-"""Moves that deal a fixed amount of damage computed from something other
-than the normal power/Atk/Def formula entirely -- no crit, no STAB, no
-type effectiveness multiplier beyond the plain immunity check (Pokemon
-Showdown: these all skip straight to `damageCallback`, bypassing the
-usual damage() pipeline's modifiers). Old code: apply_move's per-move
-`if move_name == "seismic-toss": dmg = attacker_sp["level"]` -style
-branches.
-
-Each of these still needs the ordinary type-immunity check (a Ghost-type
-Night Shade fails outright against a Normal-type, same as it would if it
-dealt normal damage) since `damageCallback` moves are not exempt from
-that -- only from the power-formula math.
-"""
 from __future__ import annotations
 
-from ..move import Move
 from ..context import MoveContext
+from ..move import Move
+from ..move_spec import bypasses_substitute_move
 from ..registry import register_move
+from ..types import type_effectiveness
+from ..volatile import Substitute
+from ..volatile_base import EndureActive
 
 
 async def _check_type_immunity(ctx: MoveContext, move: Move, target) -> bool:
-    """Returns True if immune (caller should stop). Shared by every move in this file (they don't go through damage.py's formula, which would do this itself)."""
-    from ..types import type_effectiveness
     if type_effectiveness(move.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
         ctx.log(f"It doesn't affect **{target.name}**!")
-        ctx.hit_blocked = True                       # an immune target means the move did NOT land (no Life Orb recoil, no secondaries)
+        ctx.hit_blocked = True
         return True
     immune = await target.consult_first("on_type_immunity", ctx, move.spec.type_name)
     if immune:
@@ -33,27 +22,22 @@ async def _check_type_immunity(ctx: MoveContext, move: Move, target) -> bool:
 
 
 async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
-    """Shared by this file's own moves AND moves/counter.py's Counter / Mirror Coat / Metal Burst and the OHKO moves. Showdown's `getDamage` returns a fixed amount BEFORE `modifyDamage`, so no
-    multiplier (Life Orb, Solid Rock, Multiscale, a resist berry) applies -- but everything AFTER the amount is known does: a Substitute takes it, Focus Sash / Sturdy / Focus Band / Endure
-    clamp it, and every `on_after_damaged` reaction (contact abilities, Rocky Helmet, Rough Skin, Weakness Policy, Life Orb recoil, Shell Bell ...) runs. This function used to skip all of that."""
-    from ..volatile import Substitute
-    from ..move import bypasses_substitute_move
-    ctx.fixed_damage = True                                  # read by the multiplier hooks (Filter, Multiscale, resist berries) so they stay out of it
+    ctx.fixed_damage = True
     amount = max(1, amount)
     sub_ = target.get(Substitute)
     if sub_ is not None and not bypasses_substitute_move(ctx.move.slug, ctx.ruleset.number) and not await ctx.events.first("on_bypass_substitute", ctx):
         taken = min(amount, sub_.hp)
         sub_.hp = max(0, sub_.hp - taken)
         broke = sub_.hp == 0
-        ctx.sub_absorbed = getattr(ctx, "sub_absorbed", 0) + 1
+        ctx.sub_absorbed = ctx.sub_absorbed + 1
         ctx.hit_substitute = True
         if broke:
             target.remove(Substitute, ctx.events)
         ctx.log(f"The substitute took damage for **{target.name}**!" + (" It broke!" if broke else ""))
         return
     ctx.hit_substitute = False
-    amount = int(await ctx.events.reduce("on_modify_damage_taken", ctx, amount))      # the survival clamps (Sturdy, Focus Sash / Band)
-    if getattr(target, "endure_this_turn", False) and target.vitals.hp > 0 and amount >= target.vitals.hp:
+    amount = int(await ctx.events.reduce("on_modify_damage_taken", ctx, amount))
+    if target.has(EndureActive) and target.vitals.hp > 0 and amount >= target.vitals.hp:
         amount = target.vitals.hp - 1
         ctx.log(f"**{target.name}** endured the hit!")
     pre_hp = target.vitals.hp
@@ -121,10 +105,6 @@ class NaturesMadnessMove(Move):
 
 @register_move("endeavor")
 class EndeavorMove(Move):
-    """Old code / Pokemon Showdown agree: fails outright unless the
-    user's CURRENT HP is strictly less than the target's -- not a type
-    immunity, a dedicated onTryImmunity of its own (data/moves.ts's
-    endeavor)."""
     async def on_hit(self, ctx: MoveContext, target) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
@@ -136,8 +116,6 @@ class EndeavorMove(Move):
 
 @register_move("final-gambit")
 class FinalGambitMove(Move):
-    """Deals damage equal to the user's current HP, then the user faints. Showdown's `selfdestruct: "ifHit"`: the user only faints when the move actually HITS -- an immune target (Fighting vs Ghost)
-    means no damage and no self-KO (a miss / Protect never reaches here at all)."""
     async def on_hit(self, ctx: MoveContext, target) -> None:
         amount = ctx.user.vitals.hp
         if await _check_type_immunity(ctx, self, target):

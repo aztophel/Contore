@@ -1,8 +1,5 @@
-"""Thin `/uwuify` and `/invert` command wrapper. The actual text-transform
-engines (`uwuify`, `poshify`) live in `core/text.py` since `proxies.py`
-needs to call them directly too -- see that module's docstring.
-"""
 from __future__ import annotations
+
 from discord import Interaction, User, app_commands
 from discord.app_commands import default_permissions, describe, guild_only
 from discord.ext import commands

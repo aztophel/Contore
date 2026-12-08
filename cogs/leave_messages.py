@@ -1,11 +1,8 @@
-"""Leave-message system: the `${var}` template engine, `/leave
-variables|message|embed|preview`, and the `on_member_remove` listener that
-actually sends the configured message/embed.
-"""
 from __future__ import annotations
+
 from typing import Union
 
-from discord import Attachment, Embed, Interaction, Member, Thread, app_commands
+from discord import Attachment, Embed, Interaction, Member, Thread
 from discord.abc import GuildChannel
 from discord.app_commands import Group, default_permissions, describe, guild_only
 from discord.ext import commands
@@ -63,7 +60,6 @@ class LeaveMessagesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # region /leave
     leave_group = Group(name="leave", description="Leave commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @leave_group.command(name="variables", description="View a list of variables usable to configure the leave message")
@@ -175,9 +171,7 @@ class LeaveMessagesCog(commands.Cog):
             await ctx.response.send_message(content=content, ephemeral=True)
         else:
             await ctx.response.send_message("No leave message configured.", ephemeral=True)
-    # endregion
 
-    # region listener
     @commands.Cog.listener()
     async def on_member_remove(self, member: Member):
         leave = await db.db_get_leave_msg(member.guild.id)
@@ -195,7 +189,6 @@ class LeaveMessagesCog(commands.Cog):
             await channel.send(content=content, embed=img_embed)
         elif leave.get("msg"):
             await channel.send(content)
-    # endregion
 
 
 async def setup(bot: commands.Bot):

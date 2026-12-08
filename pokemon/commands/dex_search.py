@@ -1,23 +1,13 @@
-"""Resolving a free-text `pokemon:`/`species:` command argument (a dex
-number or a fuzzy species name) to a `Species` -- and the matching
-autocomplete callback. The monolith had this exact body duplicated at
-`_pokemon_list_species_autocomplete` and `_species_query_autocomplete`
-(and the equivalent match-logic inlined a third time in `/pokemon cr`);
-one copy here per the "repeated code -> utility function" ask.
-"""
-
 from __future__ import annotations
 
 from discord import Interaction
 from discord.app_commands import Choice
 
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import Species
+from pokemon.dex.species import get_default_repository as get_species_repo
 
 
 def resolve_species(query: str) -> Species | None:
-    """A dex number matches exactly; otherwise an exact (case-insensitive)
-    name match wins, falling back to the first substring match. Ported
-    verbatim from the matching logic in `/pokemon cr` and `/pokemon list`."""
     repo = get_species_repo()
     q = query.strip()
     if q.isdigit():
@@ -33,9 +23,6 @@ def resolve_species(query: str) -> Species | None:
 
 
 async def species_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
-    """Ported verbatim from `_species_query_autocomplete` /
-    `_pokemon_list_species_autocomplete` (identical bodies in the
-    monolith)."""
     repo = get_species_repo()
     all_species = repo.all()
     q = current.lower().strip()

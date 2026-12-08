@@ -1,32 +1,3 @@
-"""Server-to-server data migration -- the engine behind `/migrate`.
-
-Contore keys all of its per-server state by Discord guild ID, so moving to a
-new server means copying every row stamped with the old guild's ID over to
-the new one. Two things make that more than a find-and-replace:
-
-1. **IDs inside the data.** Roles and channels have per-server IDs, and they
-   show up in plain columns (`auto_roles.role_id`), inside JSON blobs (level
-   rewards, XP multipliers, achievement conditions) and inside message text
-   (a `<@&123>` in a tag). None of those IDs mean anything in the new server,
-   so `Remapper` matches roles and channels across the two servers *by name*
-   and rewrites every reference. Anything with no counterpart is dropped or
-   cleared -- and recorded, so the caller can warn the user about it before a
-   single row is written.
-2. **Data the new server already has.** Keyed data (tags, XP, achievements...)
-   is merged, with the migrated copy winning on a collision; data with no
-   natural key (message-role rules, scheduled roles) is replaced wholesale.
-   Either way the plan counts what would be overwritten so it can be flagged.
-
-The work is split in two so the user can be asked before anything changes:
-`build_plan()` only reads, and `apply_plan()` performs every write inside one
-transaction (all-or-nothing). Nothing here ever modifies or deletes the
-*source* server's rows.
-
-Deliberately not migrated: data that isn't tied to a server (birthdays,
-family, proxies, profiles, quotes, the Pokémon economy -- all keyed by user),
-and polls, which are bound to messages in the old server. Active polls are
-reported as a warning rather than silently dropped.
-"""
 from __future__ import annotations
 
 import json
@@ -38,19 +9,13 @@ from typing import Any, Callable, Mapping
 from discord import ChannelType, Guild, Thread
 
 import core.db as db
-# The defaults are how we tell "this server's levelling config was never touched"
-# apart from "this server has a real config we'd be overwriting".
 from core.db import _LVL_LEVELUP_DEFAULT, _LVL_ROLES_DEFAULT, _LVL_XP_CFG_DEFAULT
 
-# core.db's pool gives every command 30s, which a bulk copy of a big
-# leaderboard can exceed.
 _DB_TIMEOUT = 300
 
 _ROLE_MENTION = re.compile(r"<@&(\d+)>")
 _CHANNEL_MENTION = re.compile(r"<#(\d+)>")
 
-# Channels only ever map onto a channel of the same *kind* -- a voice channel
-# called "general" is not a stand-in for the text channel called "general".
 _CHANNEL_KIND = {
     ChannelType.text: "text", ChannelType.news: "text",
     ChannelType.voice: "voice", ChannelType.stage_voice: "voice",
@@ -59,35 +24,24 @@ _CHANNEL_KIND = {
 }
 
 
-# region Role / channel remapping
 @dataclass
 class _Lookup:
     name: str
     new_id: int | None
-    candidates: int = 0       # >1 means several destination roles/channels shared the name
-    deleted: bool = False     # the old ID no longer exists in the source server either
+    candidates: int = 0
+    deleted: bool = False
     is_thread: bool = False
-    where: dict[str, None] = field(default_factory=dict)   # insertion-ordered set of usages
+    where: dict[str, None] = field(default_factory=dict)
 
 
 class Remapper:
-    """Translates source-server role/channel IDs into destination-server ones.
-
-    Every lookup takes a `where` label describing what the ID was used for
-    *and what happens if it can't be mapped* (e.g. `"auto-roles (skipped)"`);
-    after the plan is built, `warnings()` turns the unmatched lookups into
-    one readable line per role/channel."""
-
     def __init__(self, source: Guild, dest: Guild):
         self.source, self.dest = source, dest
         self._roles: dict[int, _Lookup] = {}
         self._channels: dict[int, _Lookup] = {}
-        # Highest-position first, so that when several roles share a name the
-        # most senior one is the one picked.
         self._dest_roles = sorted((r for r in dest.roles if not r.is_default()), key=lambda r: -r.position)
         self._dest_channels = sorted(dest.channels, key=lambda c: c.position)
 
-    # -- lookups ------------------------------------------------------------
     def role(self, old_id: int | None, where: str) -> int | None:
         if old_id is None:
             return None
@@ -107,7 +61,7 @@ class Remapper:
         return lk.new_id
 
     def _resolve_role(self, old_id: int) -> _Lookup:
-        if old_id == self.source.id:                       # the @everyone role
+        if old_id == self.source.id:
             return _Lookup("@everyone", self.dest.id)
         old = self.source.get_role(old_id)
         if old is None:
@@ -120,7 +74,7 @@ class Remapper:
         old = self.source.get_channel_or_thread(old_id)
         if old is None:
             return _Lookup("deleted-channel", None, deleted=True)
-        if isinstance(old, Thread):                        # threads can't be recreated by name
+        if isinstance(old, Thread):
             return _Lookup(old.name, None, is_thread=True)
         kind = _CHANNEL_KIND.get(old.type)
         pool = [c for c in self._dest_channels if _CHANNEL_KIND.get(c.type) == kind]
@@ -128,12 +82,7 @@ class Remapper:
             or [c for c in pool if c.name.casefold() == old.name.casefold()]
         return _Lookup(old.name, cands[0].id if cands else None, len(cands))
 
-    # -- text / JSON ----------------------------------------------------------
     def text(self, s: str | None, where: str) -> str | None:
-        """Rewrites `<@&role>` / `<#channel>` mentions inside free text. A
-        mention with no counterpart becomes plain `@name` / `#name` text, so
-        the sentence still reads sensibly instead of pointing at a role or
-        channel from another server."""
         if not s:
             return s
 
@@ -150,8 +99,6 @@ class Remapper:
         return _CHANNEL_MENTION.sub(channel_sub, _ROLE_MENTION.sub(role_sub, s))
 
     def json_text(self, raw: str | None, where: str) -> str | None:
-        """`text()` applied to every string inside a JSON document (embed
-        definitions). Unparseable input is passed through untouched."""
         if not raw:
             return raw
         try:
@@ -168,7 +115,6 @@ class Remapper:
             return {k: self._walk(v, where) for k, v in node.items()}
         return node
 
-    # -- reporting ------------------------------------------------------------
     def warnings(self) -> list[str]:
         missing: list[str] = []
         ambiguous: list[str] = []
@@ -190,25 +136,23 @@ class Remapper:
                         f"{noun} **{lk.name}**: {lk.candidates} {noun.lower()}s here share that name, so the "
                         f"{'highest' if noun == 'Role' else 'first'} one was used. Affects: {uses}.")
         return missing + ambiguous
-# endregion
 
 
-# region Table specs
 @dataclass(frozen=True)
 class TableSpec:
     table: str
-    label: str                              # what the user sees in the report
-    columns: tuple[str, ...]                # every copied column except guild_id
-    key: tuple[str, ...] = ("guild_id",)    # ON CONFLICT target; () for tables with no natural key
-    replace: bool = False                   # delete the destination's rows first (no natural key to merge on)
-    on_conflict: str = "update"             # "update" (source wins) or "nothing" (keep the destination's row)
-    warn_overwrite: bool = True             # whether clobbering destination rows deserves a warning
-    where: str = ""                         # extra filter on the SOURCE select
+    label: str
+    columns: tuple[str, ...]
+    key: tuple[str, ...] = ("guild_id",)
+    replace: bool = False
+    on_conflict: str = "update"
+    warn_overwrite: bool = True
+    where: str = ""
     order: str = ""
-    optional: bool = False                  # table may not exist (created lazily by another subsystem)
-    transform: str = ""                     # name of the `_Planner` method that remaps a row
-    post: str = ""                          # name of a `_Planner` method run on the finished row list
-    is_default: Callable[[Mapping], bool] | None = None   # "an untouched destination row, safe to overwrite"
+    optional: bool = False
+    transform: str = ""
+    post: str = ""
+    is_default: Callable[[Mapping], bool] | None = None
 
 
 def _levelling_row_is_default(row: Mapping) -> bool:
@@ -263,8 +207,6 @@ SPECS: tuple[TableSpec, ...] = (
               ("enabled", "spawn_channel", "spawn_min", "spawn_chance", "catch_xp",
                "generation", "dex_cap_generation", "restrict_mode"),
               optional=True, transform="_t_pokemon_config"),
-    # Server-specific Truth/Dare/WYR questions. Pending ones belong to the bot
-    # owner's review queue (a review message + buttons), so only approved ones move.
     TableSpec("submissions", "Server-specific Truth/Dare/WYR questions",
               ("sub_id", "type", "question", "submitter_id", "submitter_name", "message_id",
                "origin_guild_id", "status"),
@@ -272,7 +214,6 @@ SPECS: tuple[TableSpec, ...] = (
               where="AND status = 'approved'", transform="_t_submissions"),
 )
 
-# Tables whose `user_id`s tell us how many migrated members haven't joined yet.
 _MEMBER_TABLES = {"levelling_users", "achievements_earned", "achievement_progress"}
 
 
@@ -287,16 +228,14 @@ def _insert_sql(spec: TableSpec) -> str:
         else:
             sql += f" ON CONFLICT ({', '.join(spec.key)}) DO NOTHING"
     return sql
-# endregion
 
 
-# region Plan
 @dataclass
 class TablePlan:
     spec: TableSpec
-    rows: list[tuple]            # ready to insert, in `(guild_id, *spec.columns)` order
-    skipped: int = 0             # source rows dropped because a role/channel had no counterpart
-    overwritten: int = 0         # existing destination rows this will replace
+    rows: list[tuple]
+    skipped: int = 0
+    overwritten: int = 0
 
 
 @dataclass
@@ -306,8 +245,8 @@ class MigrationPlan:
     dest_id: int
     dest_name: str
     tables: list[TablePlan]
-    warnings: list[str]          # things that won't transfer exactly -- the user must OK these
-    notes: list[str]             # purely informational
+    warnings: list[str]
+    notes: list[str]
 
     @property
     def row_count(self) -> int:
@@ -326,7 +265,6 @@ class MigrationPlan:
                 line += f" ({t.skipped:,} skipped)"
             lines.append(line)
         return lines
-# endregion
 
 
 class _Planner:
@@ -338,7 +276,7 @@ class _Planner:
         self.overwrite_warnings: list[str] = []
         self.notes: list[str] = []
         self._member_ids: set[int] = set()
-        self._unearnable: list[str] = []     # achievements whose role condition has no counterpart
+        self._unearnable: list[str] = []
 
     async def build(self) -> MigrationPlan:
         pool = db.get_pool()
@@ -373,7 +311,6 @@ class _Planner:
         return MigrationPlan(self.source.id, self.source.name, self.dest.id, self.dest.name,
                              self.tables, warnings, self.notes)
 
-    # -- generic per-table machinery -----------------------------------------
     async def _build_table(self, spec: TableSpec) -> TablePlan | None:
         pool = db.get_pool()
         cols = ", ".join(spec.columns)
@@ -427,7 +364,7 @@ class _Planner:
         if spec.replace:
             return len(existing)
         if spec.on_conflict == "nothing":
-            return 0                                        # existing rows are kept, not overwritten
+            return 0
         by_key = {tuple(e[k] for k in spec.key): e for e in existing}
         changed = 0
         for row in incoming:
@@ -438,11 +375,6 @@ class _Planner:
                 changed += 1
         return changed
 
-    # -- per-table row transforms ----------------------------------------------
-    # Each takes a source row (dict) and returns the row to write for the new
-    # server, or None to skip it because something it depends on has no
-    # counterpart there.
-
     def _t_auto_roles(self, r: dict) -> dict | None:
         role = self.rm.role(r["role_id"], "auto-roles (skipped)")
         return None if role is None else {**r, "role_id": role}
@@ -451,7 +383,7 @@ class _Planner:
         where = "message-triggered role rules (skipped)"
         role = self.rm.role(r["role_id"], where)
         auth_id, auth_ok = r["auth_id"], True
-        if r["auth_type"] == "Specific Role":       # `auth_id` is a role only for this auth type
+        if r["auth_type"] == "Specific Role":
             auth_id = self.rm.role(auth_id, where)
             auth_ok = auth_id is not None
         if role is None or not auth_ok:
@@ -462,8 +394,6 @@ class _Planner:
         role = self.rm.role(r["role_id"], "scheduled roles (skipped)")
         if role is None:
             return None
-        # `assigned_at` is "I already gave them this role"; nothing has been
-        # given out in the new server yet.
         return {**r, "role_id": role, "assigned_at": None}
 
     def _t_birthday_data(self, r: dict) -> dict | None:
@@ -471,7 +401,7 @@ class _Planner:
         chan = self.rm.channel(r["channel_id"], "birthday announcement channel (cleared)") \
             if r["channel_id"] not in (None, -1) else None
         role, chan = (-1 if role is None else role), (-1 if chan is None else chan)
-        if role == -1 and chan == -1:               # nothing left worth writing over the destination's settings
+        if role == -1 and chan == -1:
             return None
         return {**r, "role_id": role, "channel_id": chan}
 
@@ -511,10 +441,6 @@ class _Planner:
         return out
 
     def _remap_role_conditions(self, node: Any) -> bool:
-        """Rewrites `role` leaves of an achievement condition tree in place.
-        Returns True if any role had no counterpart. Such a leaf is left
-        pointing at the old ID (rather than deleted) so the tree's shape and
-        the author's intent survive for them to fix up."""
         if not isinstance(node, dict):
             return False
         bad = False
@@ -566,7 +492,7 @@ class _Planner:
                 new = rm.channel(m.get("id"), "XP multipliers (removed)")
             elif m.get("type") == "role":
                 new = rm.role(m.get("id"), "XP multipliers (removed)")
-            else:                                   # "global" / "time" multipliers carry no IDs
+            else:
                 mults.append(m)
                 continue
             if new is not None:
@@ -594,9 +520,6 @@ class _Planner:
         return {**r, "content": self.rm.text(r["content"], where), "embed_data": self.rm.json_text(r["embed_data"], where)}
 
     def _post_tags(self, incoming: list[dict], existing: list) -> None:
-        """A trigger phrase must stay unique within a server. If an incoming
-        tag's phrase is already used by a tag here that this migration isn't
-        overwriting, the incoming tag arrives without its trigger."""
         names = {r["name"] for r in incoming}
         taken = {e["trigger_phrase"]: e["name"] for e in existing if e["trigger_phrase"] and e["name"] not in names}
         for r in incoming:
@@ -612,22 +535,16 @@ class _Planner:
         return {**r, "spawn_channel": chan}
 
     def _t_submissions(self, r: dict) -> dict | None:
-        # Deterministic, so running the migration twice doesn't duplicate questions.
         new_id = uuid.uuid5(uuid.NAMESPACE_OID, f"contore-migrate:{self.dest.id}:{r['sub_id']}").hex[:12]
         origin = self.dest.id if r["origin_guild_id"] == self.source.id else r["origin_guild_id"]
-        # message_id is the owner's review message; two rows must not share one.
         return {**r, "sub_id": new_id, "message_id": None, "origin_guild_id": origin}
 
 
 async def build_plan(source: Guild, dest: Guild) -> MigrationPlan:
-    """Reads everything that would move from `source` to `dest` and works out
-    what can't be carried over exactly. Writes nothing."""
     return await _Planner(source, dest).build()
 
 
 async def apply_plan(plan: MigrationPlan) -> None:
-    """Writes the whole plan in one transaction: either everything lands or,
-    if anything fails, nothing does."""
     async with db.get_pool().acquire() as conn:
         async with conn.transaction():
             for tp in plan.tables:

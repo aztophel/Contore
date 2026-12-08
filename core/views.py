@@ -1,25 +1,15 @@
-"""Generic `discord.ui.View` building blocks with no feature attached to
-them. Every one of these is instantiated by several unrelated cogs, so it
-lives here instead of being copy-pasted (the monolith had 3 near-identical
-pagination views before this consolidation)."""
 from __future__ import annotations
+
 import asyncio
 import re
 
 from discord import ButtonStyle, Embed, Interaction
 from discord.ui import Button, View
 
-# Used by `MultipageMessage` to pull a `title="..."` override out of the
-# leading `<args>` tag some multi-page text blobs are stored with.
 ARGS_MATCH = r"^<[aA][rR][gG][sS]>title=['\"](.+)['\"]</[aA][rR][gG][sS]>"
 
 
 class Yes(View):
-    """The bot's canonical yes/no confirmation prompt. Optionally supports
-    a third "Cancel" button restricted to a different set of users (e.g.
-    the person who initiated the action, distinct from who's confirming
-    it)."""
-
     def __init__(self, users, confirm_text="", deny_text="", confirm=None, deny=None,
                  allow_cancel=False, cancel_users=[], cancel_text="", cancel=None, timeout=180):
         super().__init__(timeout=timeout)
@@ -79,10 +69,6 @@ class Yes(View):
 
 
 class MultiAcceptView(View):
-    """Requires every one of `required_ids` to press Accept before
-    resolving (used for e.g. multi-trainer duel proposals); any single
-    Decline cancels the whole thing."""
-
     def __init__(self, required_ids: list[int], *, accept_label: str = "Accept", decline_label: str = "Decline"):
         super().__init__(timeout=90)
         self.required = set(required_ids)
@@ -119,9 +105,6 @@ class MultiAcceptView(View):
 
 
 class SimplePageView(View):
-    """A `<` / `>` pager over a pre-rendered list of embeds, with optional
-    `<<` / `>>` jump-to-ends buttons."""
-
     def __init__(self, embeds: list[Embed], user_id: int, index: int = 0, timeout: float = None, big_jumps: bool = False):
         super().__init__(timeout=timeout)
         self.embeds, self.user_id, self.current_page = embeds, user_id, index
@@ -166,10 +149,6 @@ class SimplePageView(View):
 
 
 class MultipageMessage(View):
-    """Pager over raw text pages instead of pre-rendered embeds; each page
-    is wrapped in a fresh `Embed` on the fly, with an optional
-    `<args>title="..."</args>` prefix on a page overriding that page's title."""
-
     def __init__(self, pages, title="Page {pagenum}", color=0x111111, timeout=None):
         super().__init__(timeout=timeout)
         self.pages = pages
@@ -216,12 +195,6 @@ class MultipageMessage(View):
 
 
 class SelfTimeoutView(View):
-    """A `View` with no fixed Discord-side timeout, but which disables
-    itself after `idle_timeout` seconds of *inactivity* (any authorized
-    interaction resets the clock). Used for long-running interactive
-    surfaces -- e.g. Pokémon battles -- where a fixed timeout would cut
-    off an otherwise-active back-and-forth."""
-
     def __init__(self, idle_timeout: float = 300):
         super().__init__(timeout=None)
         self.idle_timeout = idle_timeout

@@ -1,35 +1,9 @@
-"""Database plumbing for `pokemon/commands/*`.
-
-`core/db.py` (Track A's territory, per `core/OWNER.md`) is meant to
-eventually expose a shared `asyncpg` pool for the whole bot, but doesn't
-exist yet. Rather than block every Pokémon economy command on Track A
-landing that file, this module tries it first and falls back to a small
-self-contained pool using the exact same `DATABASE_URL` env-var convention
-the monolith used -- so `pokemon/commands` is fully usable today, and
-transparently starts sharing Track A's pool the moment `core.db` exists
-(same connection string, same database, so either pool sees the same rows;
-this module just stops calling `asyncpg.create_pool` itself).
-
-Every `pokemon/commands` module that touches the database should do
-`from pokemon.commands._db import pool, affected` rather than importing
-`asyncpg`/`os.environ` directly, so this soft-dependency swap only has to
-happen in one place.
-"""
-
 from __future__ import annotations
-
-import os
 
 import asyncpg
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://contore:contore@localhost:5432/contore")
+from core.db import get_pool
 
-_fallback_pool: asyncpg.Pool | None = None
-
-# The tables `pokemon/commands/repository.py` owns (see ARCHITECTURE.md's
-# migration notes and TRACK_B_HANDOFF.md §3 item 3). `CREATE TABLE IF NOT
-# EXISTS` + `ALTER ... ADD COLUMN IF NOT EXISTS` throughout so this is safe
-# to run against a fresh database or one already populated by the monolith.
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS pokemon_config (
     guild_id           BIGINT PRIMARY KEY,
@@ -198,55 +172,16 @@ CREATE INDEX IF NOT EXISTS idx_gts_lister_active ON pokemon_gts_listings(lister_
 CREATE INDEX IF NOT EXISTS idx_pokemon_owned_team_scan ON pokemon_owned(id) WHERE fainted_at IS NULL;
 """
 
-
-async def _bootstrap_fallback_pool() -> asyncpg.Pool:
-    global _fallback_pool
-    if _fallback_pool is None:
-        _fallback_pool = await asyncpg.create_pool(
-            dsn=DATABASE_URL, min_size=2, max_size=10, command_timeout=30
-        )
-        await _fallback_pool.execute(_SCHEMA)
-    return _fallback_pool
-
-
 async def pool() -> asyncpg.Pool:
-    """The pool every `pokemon/commands` query function should use.
-
-    Tries `core.db.get_pool()` first (Track A's eventual shared pool);
-    falls back to a private pool against the same `DATABASE_URL` if that
-    module doesn't exist yet or doesn't expose that name. Both paths point
-    at the same database, so this is purely about *which process-level
-    connection pool* serves the query, not which data it sees.
-    """
-    try:
-        from core.db import get_pool  # type: ignore[import-not-found]
-    except ImportError:
-        return await _bootstrap_fallback_pool()
     return await get_pool()
 
 
 async def ensure_schema() -> None:
-    """Runs `_SCHEMA` against whichever pool `pool()` resolves to.
-
-    `_bootstrap_fallback_pool()` already does this the one time it's used
-    (no `core.db` present), but the moment `core.db` DOES exist -- true for
-    this merged tree, since it's Track A's module -- `pool()` returns
-    `core.db.get_pool()`'s shared pool instead, which was never told about
-    any of `pokemon_owned`/`pokemon_eggs`/`pokemon_gts_listings`/etc.
-    `core.db.db_init()` only creates ITS OWN tables. Call this once at
-    startup (see `bot.py`'s `_load_pokemon_subsystem`) whenever `core.db`
-    is present, or every `pokemon.commands.repository` query will fail
-    with `UndefinedTableError` the moment it runs against a fresh
-    database -- which is exactly what happens without this call."""
     p = await pool()
     await p.execute(_SCHEMA)
 
 
 def affected(status: str) -> int:
-    """Parses asyncpg's `execute()` return value (`"UPDATE 3"`,
-    `"DELETE 1"`, ...) into the row count, mirroring the monolith's
-    `_affected()` so every ported `db_*` function's `bool`/`int` return
-    semantics stay identical."""
     try:
         return int(status.rsplit(" ", 1)[-1])
     except (ValueError, IndexError):

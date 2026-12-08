@@ -1,58 +1,41 @@
-"""`/gts ...` -- the Global Trade Station: list a Pokémon with one or more
-OR'd "want" conditions (a species, min IVs, nature, ability, gender,
-shininess, and/or money), browse and filter other trainers' listings, and
-fulfill them. Ported from the monolith's `gts_commands` group, including
-trade-evolution triggering via
-`pokemon.commands.evolution.maybe_trigger_trade_evolution`.
-"""
-
 from __future__ import annotations
 
-import json
 import re
+from json import loads
 from typing import Literal
 
 from discord import AllowedMentions, ButtonStyle, Embed, Interaction, app_commands
 from discord.ui import Button, View, button
 
+from core.mentions import cmd_mention
 from pokemon.commands import repository, transfer
-from pokemon.commands.battle_state import is_in_battle
 from pokemon.commands.dex_search import resolve_species
-from pokemon.commands.display import SHINY, cmd_mention, gender_str, item_display, pokedisplay, pokedisplay_naked
+from pokemon.commands.display import SHINY, gender_str, item_display, pokedisplay, pokedisplay_naked
+from pokemon.commands.evolution import maybe_trigger_trade_evolution
 from pokemon.commands.groups import gts_group
+from pokemon.commands.milestones import check_and_notify_milestones
+from pokemon.commands.moveset import move_display_name
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES
 from pokemon.commands.stats import STAT_LABEL, iv_avg_percent
-from pokemon.dex.items_repo import MEGA_STONES
-from pokemon.dex.species import STAT_KEYS, get_default_repository as get_species_repo
-
-# Command-facing shorthand (`"atk:31 spe:31"`) -> the canonical stat keys
-# `repository.parse_ivs` and `Species.base_stats` use everywhere else. Kept
-# local to this module since it's purely a UX-string-parsing concern, not
-# a data-shape one -- see `repository.py`'s module docstring for the
-# canonical-key rationale.
-_IV_SHORTHAND = {
-    "hp": "hp", "atk": "attack", "attack": "attack", "def": "defense", "defense": "defense",
-    "spa": "special-attack", "special-attack": "special-attack",
-    "spd": "special-defense", "special-defense": "special-defense", "spe": "speed", "speed": "speed",
-}
+from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 
 def _parse_min_ivs(text: str | None) -> dict[str, int] | None:
-    """Ported from the `want_min_ivs`-parsing inlined at each GTS command's
-    call site (`"atk:31 spe:31"` -> canonical-keyed dict)."""
     if not text:
         return None
     parsed = {}
     for k, v in re.findall(r"([a-z-]+)\s*:\s*(\d+)", text.lower()):
-        canonical = _IV_SHORTHAND.get(k)
+        canonical = CANONICAL_STAT.get(k)
         if canonical:
             parsed[canonical] = int(v)
     return parsed or None
 
 
 def _achievable_genders(species) -> set[str]:
-    """Ported verbatim from `_achievable_genders`."""
     gr = species.gender_rate
     if gr is None or gr == -1:
         return {"genderless"}
@@ -65,7 +48,6 @@ def _achievable_genders(species) -> set[str]:
 
 def _validate_condition(species, min_ivs: dict | None, nature: str | None, ability: str | None,
                          gender: str | None) -> tuple[bool, str]:
-    """Ported verbatim from `_gts_validate_condition`."""
     if min_ivs:
         for stat, val in min_ivs.items():
             if stat not in STAT_KEYS:
@@ -85,7 +67,6 @@ def _validate_condition(species, min_ivs: dict | None, nature: str | None, abili
 
 
 def _condition_matches(cond: dict, candidate: dict, money: int | None = None) -> bool:
-    """Ported verbatim from `_gts_condition_matches`."""
     if cond.get("species_id") and candidate["species_id"] != cond["species_id"]:
         return False
     if cond.get("nature") and candidate["nature"] != cond["nature"]:
@@ -107,9 +88,6 @@ def _condition_matches(cond: dict, candidate: dict, money: int | None = None) ->
 
 
 def _matches_want(candidate: dict, conditions: list[dict]) -> dict | bool:
-    """Ported verbatim from `_gts_matches_want`: `True` for an
-    unconditional listing, the (preferably money-free) matching condition
-    dict otherwise, or falsy if nothing matches."""
     if not conditions:
         return True
     needs_money = None
@@ -126,14 +104,13 @@ def _matches_want(candidate: dict, conditions: list[dict]) -> dict | bool:
 
 
 def _condition_desc(cond: dict) -> list[str]:
-    """Ported verbatim from `_gts_condition_desc`."""
     species_repo = get_species_repo()
     parts = []
     if cond.get("species_id"):
         sp = species_repo.get(cond["species_id"])
         parts.append(f"a **{sp.name if sp else '?'}**")
     if cond.get("min_ivs"):
-        parts.append("IVs: " + ", ".join(f"{STAT_LABEL[k]}\u2265{v}" for k, v in cond["min_ivs"].items()))
+        parts.append("IVs: " + ", ".join(f"{STAT_LABEL[k]}≥{v}" for k, v in cond["min_ivs"].items()))
     if cond.get("nature"):
         parts.append(f"{cond['nature']} nature")
     if cond.get("ability"):
@@ -143,39 +120,32 @@ def _condition_desc(cond: dict) -> list[str]:
     if cond.get("shiny"):
         parts.append("shiny")
     if cond.get("money"):
-        parts.append(f"\u20b1{cond['money']:,}")
+        parts.append(f"₱{cond['money']:,}")
     return parts
 
 
 def _condition_needs_pokemon(cond: dict) -> bool:
-    """Ported verbatim from `_condition_needs_pokemon`."""
     return bool(
         cond.get("species_id") or cond.get("min_ivs") or cond.get("nature")
         or cond.get("ability") or cond.get("gender")) or cond.get("shiny") is not None
 
 
 def _pokemon_line(p: dict) -> str:
-    """Ported verbatim from `_gts_pokemon_line`."""
-    from pokemon.dex.items_repo import POKEBALL_EMOJI
-
     ball_emoji = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
     g = gender_str(p.get("gender"))
-    return f"{ball_emoji} {pokedisplay(p)}{f' {g}' if g else ''} \u200b\u00b7\u200b Lv.{p['level']}"
+    return f"{ball_emoji} {pokedisplay(p)}{f' {g}' if g else ''} \u200b·\u200b Lv.{p['level']}"
 
 
 def _build_detail_embed(listing: dict, p: dict) -> Embed:
-    """Ported verbatim from `_build_gts_detail_embed`."""
     ivs = repository.parse_ivs(p.get("ivs"))
-    moves = json.loads(p.get("moves") or "[]")
-    from pokemon.commands.moveset import move_display_name
+    moves = loads(p.get("moves") or "[]")
 
-    move_lines = "\n".join(f"\u2022 {move_display_name(m['name'])}" for m in moves) or "*None*"
+    move_lines = "\n".join(f"• {move_display_name(m['name'])}" for m in moves) or "*None*"
     g = gender_str(p.get("gender")) or "Genderless"
-    from pokemon.dex.items_repo import POKEBALL_EMOJI
 
     ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
 
-    embed = Embed(title=f"{pokedisplay_naked(p)} \u200b\u00b7\u200b Listing `#{listing['id']}`", color=0x2ECC71)
+    embed = Embed(title=f"{pokedisplay_naked(p)} \u200b·\u200b Listing `#{listing['id']}`", color=0x2ECC71)
     embed.add_field(name="Level", value=str(p["level"]), inline=True)
     embed.add_field(name="Nature", value=p.get("nature", "?"), inline=True)
     embed.add_field(name="Gender", value=g, inline=True)
@@ -191,7 +161,6 @@ def _build_detail_embed(listing: dict, p: dict) -> Embed:
 
 
 async def _user_can_fulfill_listing(user_id: int, listing: dict) -> bool:
-    """Ported verbatim from `_user_can_fulfill_listing`."""
     conditions = repository.listing_conditions(listing)
     if not conditions:
         return True
@@ -201,11 +170,6 @@ async def _user_can_fulfill_listing(user_id: int, listing: dict) -> bool:
 
 
 class GTSBrowseView(View):
-    """Ported from `_GTSBrowseView`. The "Details" button shows
-    `_build_detail_embed` (a plain stat/move readout) rather than the
-    full PIL-rendered `/pokemon info` card, which isn't built yet -- see
-    TRACK_B_HANDOFF_2.md."""
-
     def __init__(self, user_id: int, listings: list[dict], pokemons: dict[int, dict], filters: dict):
         super().__init__(timeout=180)
         self.user_id, self.listings, self.pokemons, self.filters = user_id, listings, pokemons, filters
@@ -307,7 +271,7 @@ async def gts_list(
     want_gender: Literal["Male", "Female", "Genderless"] | None = None,
     want_shiny: bool | None = None, want_money: int | None = None,
 ):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -398,7 +362,7 @@ async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
         await ctx.response.send_message("This listing has no conditions to remove.", ephemeral=True)
         return
     if index < 1 or index > len(conditions):
-        await ctx.response.send_message(f"Invalid index (1\u2013{len(conditions)}, got '{index}').", ephemeral=True)
+        await ctx.response.send_message(f"Invalid index (1–{len(conditions)}, got '{index}').", ephemeral=True)
         return
     if len(conditions) == 1:
         await ctx.response.send_message(
@@ -413,7 +377,7 @@ async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
         f"`#{listing_id}`.", ephemeral=True)
 
 
-@gts_group.command(name="browse", description="Browse active GTS listings")
+@gts_group.command(name="browse", description="Browse GTS listings")
 async def gts_browse(
     ctx: Interaction, species: str | None = None, min_ivs: str | None = None, nature: str | None = None,
     ability: str | None = None, gender: Literal["Male", "Female", "Genderless"] | None = None,
@@ -450,7 +414,7 @@ async def gts_browse(
         embed=view.current_embed(), view=view, ephemeral=True, allowed_mentions=AllowedMentions.none())
 
 
-@gts_group.command(name="mine", description="View your own active GTS listings")
+@gts_group.command(name="mine", description="View your own GTS listings")
 async def gts_mine(ctx: Interaction):
     listings = await repository.get_user_gts_listings(ctx.user.id)
     if not listings:
@@ -484,7 +448,7 @@ async def gts_cancel(ctx: Interaction, listing_id: int):
 @gts_group.command(name="fulfill", description="Complete a GTS trade")
 @app_commands.describe(listing_id="The GTS listing ID", offer_pokemon="The Pokémon you're offering (if the listing wants one)")
 async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | None = None):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     listing = await repository.get_gts_listing(listing_id)
@@ -511,17 +475,16 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
             return
         matched_cond = matched if isinstance(matched, dict) else {}
         if matched_cond.get("money") and await repository.get_pokedollars(ctx.user.id) < matched_cond["money"]:
-            await respond(ctx, f"You need **\u20b1{matched_cond['money']:,}** to fulfill this listing.", ephemeral=True)
+            await respond(ctx, f"You need **₱{matched_cond['money']:,}** to fulfill this listing.", ephemeral=True)
             return
         want_money = matched_cond.get("money")
     elif conditions:
         if not money_only_conditions:
-            await ctx.response.send_message(
-                "This listing wants a specific Pokémon. Specify `offer_pokemon`.", ephemeral=True)
+            await ctx.response.send_message("This listing wants a specific Pokémon. Specify `offer_pokemon`.", ephemeral=True)
             return
         cheapest = min(money_only_conditions, key=lambda cond: cond.get("money") or 0)
         if cheapest.get("money") and await repository.get_pokedollars(ctx.user.id) < cheapest["money"]:
-            await respond(ctx, f"You need **\u20b1{cheapest['money']:,}** to fulfill this listing.", ephemeral=True)
+            await respond(ctx, f"You need **₱{cheapest['money']:,}** to fulfill this listing.", ephemeral=True)
             return
         want_money = cheapest.get("money")
 
@@ -545,7 +508,7 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
     dex.add(target_p["species_id"])
     await repository.set_pokedex_seen(ctx.user.id, dex)
     await transfer.auto_add_to_team(ctx.user.id, target_p["id"])
-    from pokemon.commands.milestones import check_and_notify_milestones
+
     await check_and_notify_milestones(ctx.client, ctx.user.id, dex)
 
     lister = ctx.client.get_user(listing["lister_id"]) or await ctx.client.fetch_user(listing["lister_id"])
@@ -565,12 +528,11 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
         await lister.send(
             f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) for a{article} "
             f"**{offered_name}** was fulfilled!")
-        from pokemon.commands.evolution import maybe_trigger_trade_evolution
+
         await maybe_trigger_trade_evolution(ctx.client, target_p["id"], partner_species_id=offered["species_id"])
         await maybe_trigger_trade_evolution(ctx.client, offered["id"], partner_species_id=target_p["species_id"])
     else:
         await lister.send(f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) was fulfilled!")
-        from pokemon.commands.evolution import maybe_trigger_trade_evolution
         await maybe_trigger_trade_evolution(ctx.client, target_p["id"])
 
     if want_money is not None:
@@ -579,10 +541,9 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
 
     await repository.close_gts_listing(listing_id, "fulfilled", ctx.user.id)
     await ctx.channel.send(
-        f"GTS trade `#{listing_id}` complete! <@{listing['lister_id']}> \u2194 {ctx.user.mention}",
+        f"GTS trade `#{listing_id}` complete! <@{listing['lister_id']}> ↔ {ctx.user.mention}",
         allowed_mentions=AllowedMentions.none())
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

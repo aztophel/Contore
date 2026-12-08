@@ -1,12 +1,16 @@
-"""Moves that MOVE a held item: Trick, Switcheroo, Bestow (status) and Thief, Covet (damaging) -- none of them existed (only Knock Off did), so a Trick left both Pokemon with their own items.
-Ported from Showdown's data/moves.ts; `can_take_item` is `Pokemon.takeItem()` (Sticky Hold, Gen 4 Multitype). NOT ported: the species-specific un-takeable items (Mega Stones on their own
-Pokemon, Arceus' plates, Silvally's memories, Z-Crystals, Booster Energy ...)."""
 from __future__ import annotations
 
-from ..move import Move, BasicMove
+import json
+
+from config import DATA_DIR
+
+from ..ability_util import attacker_breaks_mold, lose_held_item
+from ..basic_move import BasicMove
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
-from ..abilities._util import lose_held_item, attacker_breaks_mold
+from ..status import inflict_status
+from ..volatile import Flinch
 
 
 def _failed(ctx) -> None:
@@ -14,7 +18,6 @@ def _failed(ctx) -> None:
 
 
 def can_take_item(ctx: MoveContext, holder, taker) -> bool:
-    """Showdown `takeItem(source)`: the holder must have an item, and Sticky Hold (not suppressed, not mold-broken) keeps it from anyone but itself (Sticky Barb excepted)."""
     item = holder.identity.held_item
     if not item:
         return False
@@ -27,7 +30,6 @@ def can_take_item(ctx: MoveContext, holder, taker) -> bool:
 
 
 def set_item(ctx: MoveContext, mon, item: str | None) -> None:
-    """Give `mon` `item` (or nothing), re-attaching the item's effect; losing one marks Unburden, gaining one ends it."""
     if item:
         mon.identity.held_item = item
         mon.unburden_active = False
@@ -70,11 +72,10 @@ class BestowMove(Move):
 
 
 class _Stealer(BasicMove):
-    """Thief / Covet: after a damaging hit that reached the target (not a Substitute), the user takes its item if the user has none (Showdown `onAfterHit`)."""
     async def on_hit(self, ctx: MoveContext, target) -> None:
         await super().on_hit(ctx, target)
         user = ctx.user
-        if user.identity.held_item or user.fainted or getattr(ctx, "hit_blocked", False) or getattr(ctx, "hits_on_target", 1) <= 0:
+        if user.identity.held_item or user.fainted or ctx.hit_blocked or ctx.hits_on_target <= 0:
             return
         if not can_take_item(ctx, target, user):
             return
@@ -94,25 +95,18 @@ class CovetMove(_Stealer):
     pass
 
 
-# -- Fling / Natural Gift ------------------------------------------------------------------------------------------------------------------------------------
-
 _ITEM_MOVE_DATA: dict | None = None
 
 
 def _item_move_data(gen: int) -> dict:
-    """data/item_move_data.json (tests/tools/make_item_move_data.js): Showdown's `item.fling` and `item.naturalGift` per generation (Fling / Natural Gift exist from Gen 4)."""
     global _ITEM_MOVE_DATA
     if _ITEM_MOVE_DATA is None:
-        import json
-        from pathlib import Path
-        _ITEM_MOVE_DATA = json.loads((Path(__file__).resolve().parents[3] / "data" / "item_move_data.json").read_text(encoding="utf-8"))
+        _ITEM_MOVE_DATA = json.loads((DATA_DIR / "item_move_data.json").read_text(encoding="utf-8"))
     return _ITEM_MOVE_DATA[str(max(4, min(9, gen)))]
 
 
 @register_move("fling")
 class FlingMove(BasicMove):
-    """Throws the held item: its Fling power, plus its status / flinch effect, and the item is used up (even if the move misses). Berry and Herb EFFECTS (the target eating the berry, White Herb,
-    Mental Herb) are NOT ported -- only their power and the loss of the item."""
     async def on_try_use(self, ctx: MoveContext):
         user = ctx.user
         item = user.identity.held_item
@@ -121,14 +115,14 @@ class FlingMove(BasicMove):
             return "But it failed!"
         ctx.fling = (item, data)
         if ctx.ruleset.number <= 4:
-            ctx.fling_defer = True                     # Gen 4: the item is still held while the move resolves (Life Orb still recoils); it goes AFTER the move
+            ctx.fling_defer = True
         else:
-            lose_held_item(user, ctx)                  # Showdown: the `fling` volatile removes it at the next update, hit or miss
+            lose_held_item(user, ctx)
         return None
 
     async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
         await super().on_after_move(ctx, connected)
-        if getattr(ctx, "fling_defer", False):
+        if ctx.fling_defer:
             lose_held_item(ctx.user, ctx)
 
     async def on_base_power(self, ctx: MoveContext, target) -> int | None:
@@ -136,21 +130,18 @@ class FlingMove(BasicMove):
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
         await super().on_hit(ctx, target)
-        if ctx.hit_blocked or getattr(ctx, "hits_on_target", 1) <= 0 or target.fainted:
+        if ctx.hit_blocked or ctx.hits_on_target <= 0 or target.fainted:
             return
         _, data = ctx.fling
         if data.get("status"):
-            from ..status import inflict_status
             await inflict_status(ctx, target, {"psn": "poison", "tox": "bad_poison", "brn": "burn", "par": "paralysis", "slp": "sleep", "frz": "freeze"}[data["status"]])
         elif data.get("volatile") == "flinch":
-            from ..volatile import Flinch
-            if not getattr(target, "acted_this_turn", False):
+            if not target.acted_this_turn:
                 target.add(Flinch(), ctx.engine.events)
 
 
 @register_move("natural-gift")
 class NaturalGiftMove(BasicMove):
-    """Power and TYPE come from the held berry, which is used up (Showdown `onModifyType` / `onPrepareHit`); fails without a berry (or with the item suppressed)."""
     async def on_try_use(self, ctx: MoveContext):
         user = ctx.user
         item = user.identity.held_item
@@ -162,7 +153,7 @@ class NaturalGiftMove(BasicMove):
         return None
 
     async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
-        return getattr(ctx, "natural_gift", {}).get("type")
+        return ctx.natural_gift.get("type")
 
     async def on_base_power(self, ctx: MoveContext, target) -> int | None:
         return ctx.natural_gift["bp"]

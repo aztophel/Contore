@@ -1,12 +1,10 @@
-"""Slash commands wrapping deploy/update_command.py. Replaces the
-monolith's /update and /open; /stop and /terminate stay roughly as they
-were elsewhere (process control, not deployment)."""
 from __future__ import annotations
+
 from discord import Interaction, app_commands
 from discord.ext import commands
 
-from deploy.update_command import check_for_updates, deploy, rollback, respawn
 from core.permissions import is_owner
+from deploy.update_command import check_for_updates, deploy, respawn, rollback
 
 
 class DeployCog(commands.Cog):

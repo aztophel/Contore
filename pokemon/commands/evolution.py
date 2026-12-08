@@ -1,45 +1,25 @@
-"""Actually evolving a Pokémon (species/ability/HP/move transition,
-offering newly-learnable moves, Pokédex-milestone notification, the
-Nincada->Shedinja special case) and checking whether a trade should
-trigger one. Ported from `evolve_pokemon`/`check_trade_evolution`/
-`_try_spawn_shedinja`/`_offer_move_learn`.
-
-This was deferred out of the original `give`/`trade`/`gts fulfill` ports;
-now that it exists, `transfer.apply_transfer_friendship`'s callers should
-also call `maybe_trigger_trade_evolution` right after transferring
-ownership -- see that function's docstring for the exact call shape.
-
-What's still NOT here: evolution triggered by *leveling up* in battle
-(`_process_level_up`/`_offer_evolution`'s level-up path) and evolution via
-an item used through `/pokemon item use` (stones, King's Rock, etc.) --
-both call this same `evolve_pokemon`, but the surrounding flows that
-*decide* an evolution should happen (a level-up check inside the battle
-engine; the item-use command itself) are still deferred, per
-TRACK_B_HANDOFF_2.md.
-"""
-
 from __future__ import annotations
 
 import asyncio
-import json
+from json import loads
 
 from pokemon.commands import repository
-from pokemon.commands.display import pokedisplay, pokedisplay_naked
+from pokemon.commands.display import pokedisplay, pokedisplay_naked, species_emoji
 from pokemon.commands.milestones import check_and_notify_milestones
-from pokemon.commands.moveset import roll_initial_moveset
+from pokemon.commands.moveset import MoveSlot, move_summary, roll_initial_moveset
+from pokemon.commands.relearn import MoveLearningView, sync_keldeo_form
 from pokemon.commands.spawning import pick_ability
-from pokemon.commands.stats import pokemon_max_hp
+from pokemon.commands.stats import pokemon_max_hp, pokemon_stats
+from pokemon.commands.transfer import auto_add_to_team
+from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import Species
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.time_slot import time_slot
 
 
 async def check_item_evolution(pokemon: dict, item_name: str):
-    """The evolution condition using `item_name` directly (a stone, etc.)
-    should trigger for `pokemon`, or `None`. Ported verbatim from
-    `check_item_evolution`."""
-    from pokemon.dex.evolution import get_default_repository as get_evolution_repo
-
     item_slug = item_name.lower().replace(" ", "-")
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
         if cond.trigger == "use-item" and cond.item == item_slug:
@@ -48,11 +28,6 @@ async def check_item_evolution(pokemon: dict, item_name: str):
 
 
 async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = None):
-    """The evolution condition a trade should trigger for `pokemon`, or
-    `None`. Ported verbatim from `check_trade_evolution`, reading from
-    `EvolutionRepository` instead of a live-fetched PokeAPI chain."""
-    from pokemon.dex.evolution import get_default_repository as get_evolution_repo
-
     held_name = pokemon.get("held_item")
     if held_name == "Everstone":
         return None
@@ -68,14 +43,66 @@ async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = 
     return None
 
 
+_UNSUPPORTED_LEVEL_CONDITIONS = ("location", "needs_rain", "party_species", "party_type", "near_special_rock",
+                                 "min_beauty", "min_steps", "min_damage_taken", "min_move_count")
+
+
+async def check_level_evolution(pokemon: dict):
+    if pokemon.get("held_item") == "Everstone":
+        return None
+    species = get_species_repo().get(pokemon["species_id"])
+    known = {m["name"] for m in loads(pokemon.get("moves") or "[]")}
+    held_slug = (pokemon.get("held_item") or "").lower().replace(" ", "-")
+    for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
+        if cond.trigger != "level-up" or any(getattr(cond, f) for f in _UNSUPPORTED_LEVEL_CONDITIONS):
+            continue
+        if cond.min_level and pokemon["level"] < cond.min_level:
+            continue
+        if cond.min_happiness and (pokemon.get("friendship") or 0) < cond.min_happiness:
+            continue
+        if cond.time_of_day and (time_slot() == "night") != (cond.time_of_day == "night"):
+            continue
+        if cond.held_item and cond.held_item != held_slug:
+            continue
+        if cond.known_move and cond.known_move not in known:
+            continue
+        if cond.gender is not None and pokemon.get("gender") != {1: "female", 2: "male"}.get(cond.gender):
+            continue
+        if cond.relative_physical_stats is not None:
+            stats = pokemon_stats(pokemon, species)
+            if (stats["attack"] > stats["defense"]) - (stats["attack"] < stats["defense"]) != cond.relative_physical_stats:
+                continue
+        return cond
+    return None
+
+
+async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, log: list[str]) -> None:
+    p = await repository.get_pokemon(pokemon_id)
+    if not p:
+        return
+    learnset = get_learnsets().get(p["species_id"])
+    new_moves = [mv for lvl in range(old_level + 1, new_level + 1) for mv in learnset.moves_at_exactly(lvl)]
+    cond = await check_level_evolution(p)
+    if cond:
+        log.append(f"What? **{pokedisplay_naked(p)}** is evolving!")
+
+    async def _after_level_up():
+        for mv in new_moves:
+            await _offer_move_learn(bot, pokemon_id, p["owner_id"], mv)
+        if cond:
+            await evolve_pokemon(bot, pokemon_id, cond.to_id)
+            new_sp = get_species_repo().get(cond.to_id)
+            try:
+                user = bot.get_user(p["owner_id"]) or await bot.fetch_user(p["owner_id"])
+                await user.send(f"✨ {pokedisplay(p)} evolved into **{new_sp.name if new_sp else cond.to_name}**!")
+            except Exception:
+                pass
+
+    if new_moves or cond:
+        asyncio.create_task(_after_level_up())
+
+
 async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id: int | None = None) -> None:
-    """Call right after a trade/gift/GTS-fulfillment transfers ownership
-    of `pokemon_id`. If a trade-evolution condition is met, consumes the
-    triggering held item (if any), evolves the Pokémon in the background,
-    and DMs its new owner about it. Ported from the trade-evolution
-    handling inlined at each of the monolith's three trade-evolution call
-    sites (`give`, `trade`, `gts fulfill`) -- consolidated into one
-    function since all three did the exact same three steps."""
     p = await repository.get_pokemon(pokemon_id)
     if not p:
         return
@@ -100,25 +127,19 @@ async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id
 
 
 async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str) -> bool:
-    """DMs the trainer that their Pokémon wants to learn `move_name`,
-    auto-learning it if there's a free slot or prompting a swap (via
-    `relearn.MoveLearningView`) if not. Ported verbatim from
-    `_offer_move_learn`."""
-    from pokemon.commands.moveset import move_summary
-    from pokemon.commands.relearn import MoveLearningView
-
     p = await repository.get_pokemon(pokemon_id)
     if not p or p["owner_id"] != owner_id:
         return False
 
     summary = move_summary(move_name)
-    moves = json.loads(p.get("moves") or "[]")
+    moves = loads(p.get("moves") or "[]")
     if any(m["name"] == move_name for m in moves):
         return False
 
     if len(moves) < 4:
         moves.append({"name": move_name, "pp": summary["pp"], "max_pp": summary["pp"]})
         await repository.set_pokemon_moves(pokemon_id, moves)
+        await sync_keldeo_form(pokemon_id)
         try:
             user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
             await user.send(f"{pokedisplay(p)} learned **{summary['display_name']}**!")
@@ -142,10 +163,6 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
 
 
 async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
-    """Gen III mechanic: when Nincada evolves into Ninjask, if the trainer
-    has an open party slot and a spare Poké Ball, they also receive a
-    Shedinja, consuming that Poké Ball. Ported verbatim from
-    `_try_spawn_shedinja`."""
     owner_id = nincada_before["owner_id"]
     if not get_species_repo().get(292):
         return
@@ -157,10 +174,9 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
     await repository.add_item(owner_id, "Poké Ball", -1)
 
     ivs = repository.parse_ivs(nincada_before.get("ivs"))
-    moves = json.loads(nincada_before.get("moves") or "[]")
+    moves = loads(nincada_before.get("moves") or "[]")
     initial_moves = None
     if moves:
-        from pokemon.commands.moveset import MoveSlot
         initial_moves = [MoveSlot(**m) for m in moves]
     shiny = bool(nincada_before["shiny"])
     pid = await repository.add_pokemon(
@@ -169,7 +185,6 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
         initial_moves=initial_moves, ability="wonder-guard", gender="genderless")
     await repository.set_pokemon_original_trainer(pid, nincada_before.get("original_trainer_id", owner_id))
 
-    from pokemon.commands.transfer import auto_add_to_team
     await auto_add_to_team(owner_id, pid)
 
     dex = await repository.get_pokedex_seen(owner_id)
@@ -179,7 +194,6 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
         await check_and_notify_milestones(bot, owner_id, dex)
 
     try:
-        from pokemon.commands.display import species_emoji
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         await user.send(
             f"A Poké Ball trembled just as your **{species_emoji(290, shiny)} Nincada** evolved...\n"
@@ -189,13 +203,6 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
 
 
 async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
-    """Evolves a Pokémon in place: species/ability/HP transition, keeps
-    its existing moveset (evolution never resets moves in these games),
-    offers any moves it's now old enough to know that it doesn't already
-    have, unlocks Pokédex milestones for the newly-seen species, and
-    handles the Nincada->Shedinja special case. Ported verbatim from
-    `evolve_pokemon`.
-    """
     species_repo = get_species_repo()
     new_sp: Species | None = species_repo.get(to_species_id)
     if not new_sp:
@@ -225,7 +232,7 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
     else:
         new_ability = pick_ability(new_sp)
 
-    existing = json.loads(p.get("moves") or "[]")
+    existing = loads(p.get("moves") or "[]")
     if existing:
         new_moves = existing
     else:
@@ -255,5 +262,5 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
         await repository.set_pokedex_seen(owner_id, dex)
         await check_and_notify_milestones(bot, owner_id, dex)
 
-    if p["species_id"] == 290 and to_species_id == 291:  # Nincada -> Ninjask
+    if p["species_id"] == 290 and to_species_id == 291:
         asyncio.create_task(try_spawn_shedinja(bot, p))

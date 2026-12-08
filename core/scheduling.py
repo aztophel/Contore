@@ -1,11 +1,5 @@
-"""Time-alignment helpers for `tasks.loop`-based background jobs.
-
-The monolith re-implemented "sleep until the top of the next hour" as a
-`before_loop` callback on three separate loops (birthdays/scheduled roles,
-egg hatching, auto-revive) with a copy-pasted body each time. Centralized
-here since any future periodic job wants the same alignment.
-"""
 from __future__ import annotations
+
 import asyncio
 from datetime import datetime, timedelta
 

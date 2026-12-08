@@ -1,22 +1,5 @@
-"""`/migrate`: copies Contore's per-server data (levelling, achievements, tags,
-role automation, leave message, settings, ...) from another server into the
-one the command is run in. All of the actual work lives in
-`core/migration.py`; this cog is the Discord-facing half -- who's allowed to
-run it, the "this can't transfer cleanly, continue?" prompt, and refreshing
-the in-memory caches that would otherwise keep serving the new server's
-pre-migration state.
-
-Run it in the NEW server, naming the old one:
-
-    /migrate source:<old server>
-
-Both servers require Administrator: the new one because this overwrites
-settings and XP there, the old one so nobody can copy another server's data
-just by knowing its ID. Contore has to still be in the old server (that's how
-roles and channels are matched up by name). Nothing in the old server is
-changed.
-"""
 from __future__ import annotations
+
 import re
 import sys
 import traceback
@@ -32,14 +15,10 @@ from core.views import Yes
 
 _GREEN, _ORANGE, _RED = 0x24AB38, 0xFFA500, 0xFF0000
 
-# Guild IDs currently being migrated from or into. Two overlapping runs
-# touching the same server would interleave their plans and writes.
 _ACTIVE: set[int] = set()
 
 
 def _bullets(lines: list[str], limit: int) -> str:
-    """`lines` as a bullet list, cut short (with a count of what's left out)
-    to stay inside Discord's embed size limits."""
     out: list[str] = []
     used = 0
     for i, line in enumerate(lines):
@@ -65,10 +44,6 @@ async def _is_admin_in(guild: Guild, user_id: int) -> bool:
 
 
 def _refresh_caches(dest_id: int) -> None:
-    """Drops everything cached for the destination server, so the migrated
-    data is what the next message sees rather than whatever was cached
-    before. (Other modules are looked up in `sys.modules` instead of imported:
-    if a cog failed to load there's nothing cached in it to refresh.)"""
     db.db_clear_levelling_guild_cache(dest_id)
     db.db_clear_achievement_guild_cache(dest_id)
     tags = sys.modules.get("cogs.tags")
@@ -77,9 +52,6 @@ def _refresh_caches(dest_id: int) -> None:
 
 
 async def _sync_submission_pool(dest_id: int) -> None:
-    """Approved Truth/Dare/WYR questions are served from in-memory lists
-    that are only built at startup, so questions that were just copied have
-    to be added to them by hand."""
     tod = sys.modules.get("cogs.truth_or_dare")
     if tod is None:
         return
@@ -121,9 +93,6 @@ class MigrateCog(commands.Cog):
             return
         await ctx.response.defer(ephemeral=True)
 
-        # Same answer whether the server doesn't exist, Contore isn't in it, or
-        # the caller isn't an admin there -- so this can't be used to probe
-        # which servers the bot is in.
         digits = re.sub(r"\D", "", source)
         src = self.bot.get_guild(int(digits)) if digits else None
         if src is None or not await _is_admin_in(src, ctx.user.id):
@@ -154,7 +123,7 @@ class MigrateCog(commands.Cog):
     async def _run(self, ctx: Interaction, src: Guild, dest: Guild):
         plan = await build_plan(src, dest)
         if plan.row_count == 0:
-            if plan.warnings:       # there was data, but none of it could be matched up
+            if plan.warnings:
                 await ctx.followup.send(f"Nothing from **{src.name}** could be migrated:\n"
                                         + _bullets(plan.warnings, 1800))
             else:
@@ -185,8 +154,6 @@ class MigrateCog(commands.Cog):
         await ctx.edit_original_response(content=None, embed=embed, view=None)
 
     async def _confirm(self, ctx: Interaction, plan: MigrationPlan) -> bool:
-        """Shows everything that won't transfer cleanly and asks whether to
-        go ahead anyway. Returns True only on an explicit yes."""
         embed = Embed(
             colour=_ORANGE, title="⚠️ Some data can't be carried over exactly",
             description=(f"Migrating **{plan.source_name}** → **{plan.dest_name}**.\n\n"

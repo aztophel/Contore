@@ -1,9 +1,5 @@
-"""Dice notation engine (`2d20+5`, `4d6kh3`, `6(4d6dl1)`, advantage/
-disadvantage suffixes, ...). Pure logic, no Discord objects -- the
-`/roll` command and the passive `d20`-style message trigger both live in
-`cogs/misc.py` and call into this.
-"""
 from __future__ import annotations
+
 import random
 import re
 
@@ -21,8 +17,6 @@ _FULL_EXPR_RE = re.compile(
 )
 _ADV_SUFFIX_RE = re.compile(r"-\s*([ad])\s*$", re.IGNORECASE)
 
-# Simple `d20`/`2d6-a` etc. embedded naturally in chat messages (as opposed
-# to an explicit `/roll` invocation), handled passively in on_message.
 DICE_MATCH = r"^(\d+|)([dD])(\d+)( |)(-[aAdD]|)$"
 
 
@@ -91,11 +85,6 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
 
 
 def _roll_expression_with_adv(expr: str, adv_mode: str | None) -> tuple[int, list[str]]:
-    """Rolls a single dice expression once, or twice-and-picks for
-    advantage/disadvantage. Shared by both a top-level roll and each
-    repetition inside an N(...) group, so advantage/disadvantage behaves
-    identically whether applied to the whole roll or to just one
-    repetition within a batch."""
     if adv_mode is None:
         return _roll_expression_once(expr)
 
@@ -112,8 +101,8 @@ def _roll_expression_with_adv(expr: str, adv_mode: str | None) -> tuple[int, lis
 
     combined_details = [
         f"**{mode_label}**",
-        f"Roll A: " + " ​ · ​ ".join(details_a) + f" ​ · ​ Total {total_a:,}",
-        f"Roll B: " + " ​ · ​ ".join(details_b) + f" ​ · ​ Total {total_b:,}",
+        "Roll A: " + " ​ · ​ ".join(details_a) + f" ​ · ​ Total {total_a:,}",
+        "Roll B: " + " ​ · ​ ".join(details_b) + f" ​ · ​ Total {total_b:,}",
         f"Kept **{chosen_label}** ({chosen_total:,} vs {other_total:,})",
     ]
     return chosen_total, combined_details

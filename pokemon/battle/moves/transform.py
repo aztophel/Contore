@@ -1,8 +1,7 @@
-"""Transform -- the move half of `volatile.transform_into` (Imposter is the ability half)."""
 from __future__ import annotations
 
-from ..move import Move
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
 from ..volatile import transform_into
 

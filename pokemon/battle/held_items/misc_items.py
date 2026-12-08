@@ -1,31 +1,30 @@
-"""Held items that had no implementation, ported from Showdown's data/items.ts (Big Root, Power Herb, Covert Cloak, Clear Amulet, Throat Spray, the four Terrain Seeds,
-Absorb Bulb / Luminous Moss / Cell Battery / Snowball, Ability Shield). Goes in contore/pokemon/battle/held_items/misc_items.py (auto-discovered)."""
 from __future__ import annotations
 
 import math
 
+from ..ability_util import lose_held_item
 from ..fixed import modify_raw
 from ..items import HeldItem, register_item
-from ..abilities._util import lose_held_item
+from ..move_spec import MoveFlag
 
 
 @register_item("Big Root")
 class BigRoot(HeldItem):
     async def on_modify_incoming_drain(self, ctx, owner, amount: int) -> int | None:
         if ctx.ruleset.number <= 4:
-            return math.floor(amount * 1.3)                       # Showdown gen4 mod: a plain `Math.floor(damage * 1.3)`
+            return math.floor(amount * 1.3)
         return modify_raw(amount, 5324)
 
 
 @register_item("Power Herb")
 class PowerHerb(HeldItem):
-    """The effect is in moves/charging.py (`effective_item() == "Power Herb"`); this just registers the item."""
+    pass
 
 
 @register_item("Covert Cloak")
 class CovertCloak(HeldItem):
     async def on_modify_secondary_chance(self, ctx, owner, chance: int) -> int | None:
-        if owner not in ctx.targets or getattr(ctx, "secondary_on_user", False):
+        if owner not in ctx.targets or ctx.secondary_on_user:
             return None
         return 0
 
@@ -40,7 +39,6 @@ class ClearAmulet(HeldItem):
 @register_item("Throat Spray")
 class ThroatSpray(HeldItem):
     async def on_after_move_self(self, ctx, owner) -> None:
-        from ..move import MoveFlag
         if owner is not ctx.user or owner.fainted or not ctx.move.has_flag(MoveFlag.SOUND):
             return
         msg = await owner.clamp_stage(ctx, "spa", 1)
@@ -85,4 +83,4 @@ for _n, _ty, _s in (("Absorb Bulb", "Water", "spa"), ("Luminous Moss", "Water", 
 
 @register_item("Ability Shield")
 class AbilityShield(HeldItem):
-    """A marker: the ability-changing moves check `effective_item() == "Ability Shield"` (moves/ability_moves.py `_shielded`)."""
+    pass

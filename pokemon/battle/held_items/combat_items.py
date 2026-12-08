@@ -1,27 +1,18 @@
-"""Damage/stat-modifying held items -- everything that isn't an
-end-of-turn tick (see end_of_turn.py for those). Old code: the item-
-multiplier block at contore.py:18780-18885, King's Rock/Razor Fang
-(19309-19311).
-"""
 from __future__ import annotations
 
-from ..fixed import modify_raw, chain_mod
-from ..items import HeldItem, register_item, DRIVE_NAMES, PLATE_NAMES
-from ..abilities._util import lose_held_item, attacker_breaks_mold
-from ..move import MoveCategory
+from random import random
 
-CHOICE_ITEM_STAT = {"Choice Band": "atk", "Choice Specs": "spa", "Choice Scarf": "spe"}
+from ..ability_util import lose_held_item, makes_contact
+from ..fixed import chain_mod, modify_raw
+from ..items import DRIVE_NAMES, PLATE_NAMES, HeldItem, register_item
+from ..move_spec import MoveCategory, MoveFlag
+from ..volatile import Attract
+from .end_of_turn import _consume
 
 
 def _choice_item(item_name: str, stat: str, hook_name: str):
     @register_item(item_name)
     class _ChoiceItem(HeldItem):
-        """The 1.5x half is a plain stat hook. The move-lock half needs
-        engine support (whatever resolves move selection has to check
-        `owner.identity.held_item in CHOICE_ITEM_STAT and owner.locked_move`
-        and reject anything else) -- flagged in NOTES_FOR_TRACK_C.md
-        rather than faked here, since a real lock can't be expressed as a
-        pure stat/damage hook."""
         async def _boost(self, ctx, owner, value: int) -> int | None:
             return int(value * 1.5)
     setattr(_ChoiceItem, hook_name, _ChoiceItem._boost)
@@ -39,31 +30,25 @@ class LifeOrb(HeldItem):
     async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
         if owner is not ctx.user or ctx.ruleset.number <= 4:
             return None
-        return modify_raw(damage, 5324)   # Life Orb: Showdown uses 5324, not the 5325 of the x1.3 abilities
+        return modify_raw(damage, 5324)
 
     async def on_modify_damage_phase2(self, ctx, owner, damage) -> float | None:
-        """Gens 3-4 (Showdown gen4 mod `onModifyDamagePhase2`): `damage * 1.3`, floored by the caller -- not the chained 5324/4096, which rounds up on e.g. 16 (20.8 -> 21 instead of 20)."""
-        if owner is not ctx.user or ctx.ruleset.number > 4 or getattr(ctx, "future_hit", False):
-            return None                    # (Showdown's Gen 3-4 Future Sight / Doom Desire damage is computed at use time without it)
+        if owner is not ctx.user or ctx.ruleset.number > 4 or ctx.future_hit:
+            return None
         return damage * 1.3
 
     async def on_after_move_self(self, ctx, owner) -> None:
-        """Runs ONCE per move that landed (Showdown `onAfterMoveSecondarySelf`), not per hit. Old code skips this recoil when Sheer Force suppressed the
-        move's secondary effect this use (contore.py:19191's
-        `not sheer_force_active`) -- checked here via the same
-        on_suppress_secondary_effect hook Sheer Force implements, rather
-        than re-deriving "does this move have a secondary" independently."""
         if (owner is not ctx.user or owner.fainted or owner.identity.ability_slug == "magic-guard"
-                or ctx.move.category is MoveCategory.STATUS or (getattr(ctx, "future_hit", False) and ctx.ruleset.number < 5)
-                or (getattr(ctx, "fixed_damage", False) and ctx.ruleset.number < 5)          # Gens 3-4: recoil needs the damage to have gone through "phase 2" (a fixed-damage move doesn't)
-                or (ctx.move.spec.is_ohko and ctx.ruleset.number <= 6)):                      # ... and in Gens 5-6 an OHKO move doesn't recoil either
+                or ctx.move.category is MoveCategory.STATUS or (ctx.future_hit and ctx.ruleset.number < 5)
+                or (ctx.fixed_damage and ctx.ruleset.number < 5)
+                or (ctx.move.spec.is_ohko and ctx.ruleset.number <= 6)):
             return
-        suppressed = await ctx.engine.events.first("on_suppress_secondary_effect", ctx)   # (ctx, reg.owner) is how EventBus.first calls each handler
+        suppressed = await ctx.engine.events.first("on_suppress_secondary_effect", ctx)
         if suppressed:
             return
         recoil = max(1, owner.vitals.max_hp // 10)
         owner.vitals.hp = max(0, owner.vitals.hp - recoil)
-        ctx.log(f"**{owner.name}** was hurt by its Life Orb! (\u2212**{recoil:,}** HP)")
+        ctx.log(f"**{owner.name}** was hurt by its Life Orb! (−**{recoil:,}** HP)")
 
 
 @register_item("Shell Bell")
@@ -80,15 +65,14 @@ class ShellBell(HeldItem):
 @register_item("Rocky Helmet")
 class RockyHelmet(HeldItem):
     async def on_after_damaged(self, ctx, owner, damage: int) -> None:
-        from ..move import MoveFlag
-        if owner not in ctx.targets or not ctx.move.has_flag(MoveFlag.CONTACT):
+        if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
         if attacker.identity.ability_slug == "magic-guard" or attacker.fainted:
             return
         recoil = max(1, attacker.vitals.max_hp // 6)
         attacker.vitals.hp = max(0, attacker.vitals.hp - recoil)
-        ctx.log(f"**{attacker.name}** was hurt by **{owner.name}**'s Rocky Helmet! (\u2212**{recoil:,}** HP)")
+        ctx.log(f"**{attacker.name}** was hurt by **{owner.name}**'s Rocky Helmet! (−**{recoil:,}** HP)")
 
 
 @register_item("Focus Sash")
@@ -106,8 +90,7 @@ class FocusSash(HeldItem):
 @register_item("Focus Band")
 class FocusBand(HeldItem):
     async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
-        import random
-        if owner not in ctx.targets or damage < owner.vitals.hp or random.random() >= 0.10:
+        if owner not in ctx.targets or damage < owner.vitals.hp or random() >= 0.10:
             return None
         ctx.log(f"**{owner.name}** hung on using its Focus Band!")
         return owner.vitals.hp - 1
@@ -135,27 +118,22 @@ class ExpertBelt(HeldItem):
     async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
         if owner is not ctx.user or ctx.result.effectiveness <= 1.0:
             return None
-        return modify_raw(damage, 4915)   # Expert Belt
+        return modify_raw(damage, 4915) # Expert Belt
 
 
 @register_item("Air Balloon")
 class AirBalloon(HeldItem):
     consumable = True
 
-    # Ground immunity itself is `Battler.is_grounded` (Air Balloon makes its
-    # holder airborne), so Gravity / Smack Down can override it; this class
-    # only models the pop.
     async def on_after_damaged(self, ctx, owner, damage: int) -> None:
         if owner not in ctx.targets:
             return
-        lose_held_item(owner, ctx, taken=True)          # a POP, not a use: Showdown sets no `lastItem` for it
+        lose_held_item(owner, ctx, taken=True)
         ctx.log(f"**{owner.name}**'s Air Balloon popped!")
 
 
 @register_item("Eviolite")
 class Eviolite(HeldItem):
-    """x1.5 Def / Sp.Def while the holder can still evolve (`Identity.can_evolve`; the hook used to read a nonexistent
-    `can_still_evolve`, so it never fired and Battler.effective_stat's hardcoded copy did the work)."""
     async def on_modify_def(self, ctx, owner, value: int) -> int | None:
         if not owner.identity.can_evolve:
             return None
@@ -169,10 +147,6 @@ class Eviolite(HeldItem):
 
 @register_item("Assault Vest")
 class AssaultVest(HeldItem):
-    """The Sp.Def boost is a plain stat hook; "cannot select status
-    moves" is a move-legality constraint that needs engine support in
-    whatever builds the legal-move list, same category as the Choice
-    items' lock above."""
     async def on_modify_spd(self, ctx, owner, value: int) -> int | None:
         return int(value * 1.5)
 
@@ -193,8 +167,6 @@ RazorClaw = _crit_stage_item("Razor Claw")
 
 
 def _accuracy_item(item_name: str, *, holder_is_target: bool, chain: int, legacy: float, legacy_gen3: float | None = None, needs_target_moved: bool = False):
-    """The accuracy items. Gen 5+: a chained fixed-point multiplier (`chainModify([n, 4096])`). Gens 3-4 (Showdown's old item definitions): a DIRECT float
-    multiplication of the accuracy as the handler runs -- `accuracy * 0.9` -- so it is a SETTER-style hook (`on_set_accuracy`) rather than a chain element."""
     @register_item(item_name)
     class _AccuracyItem(HeldItem):
         def _applies(self, ctx, owner) -> bool:
@@ -229,11 +201,10 @@ TYPE_BOOST_ITEMS = {
     "Poison Barb": "Poison", "Soft Sand": "Ground", "Sharp Beak": "Flying",
     "Twisted Spoon": "Psychic", "Silver Powder": "Bug", "Hard Stone": "Rock",
     "Spell Tag": "Ghost", "Dragon Fang": "Dragon", "Black Glasses": "Dark",
-    "Metal Coat": "Steel", "Silk Scarf": "Normal", "Fairy Feather": "Fairy",
+    "Metal Coat": "Steel", "Silk Scarf": "Normal", "Fairy Feather": "Fairy"
 }
 
 
-# Gen 3 splits physical / special by TYPE, and its type-boost items multiply the matching ATTACKING STAT by 1.1 (Showdown data/mods/gen3/items.ts) instead of the move's power by 1.2.
 _GEN3_PHYSICAL_TYPES = frozenset({"Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel"})
 
 
@@ -261,20 +232,13 @@ def _type_boost_item(item_name: str, move_type: str, gen3_stat: bool = True, gen
 for _item_name, _move_type in TYPE_BOOST_ITEMS.items():
     _type_boost_item(_item_name, _move_type)
 
-# The Incenses (Showdown items.ts: x1.2 power = 4915/4096, Gen 4+). Sea Incense also exists in Gen 3, where (data/mods/gen3/items.ts) it multiplies the Special Attack stat by 1.05 (= 4301/4096) instead.
 _type_boost_item("Sea Incense", "Water", gen3_stat=True, gen3_mult=4301)
 for _item_name, _move_type in (("Wave Incense", "Water"), ("Odd Incense", "Psychic"), ("Rock Incense", "Rock"), ("Rose Incense", "Grass")):
     _type_boost_item(_item_name, _move_type, gen3_stat=False)
 
 
 def _arceus_plate(item_name: str, move_type: str):
-    """Plates also change Judgment's own type to match, which is a
-    move-level concern for Track C's Judgment implementation -- this class
-    only covers the shared 1.2x power boost, same as any other type-boost
-    item (contore.py's ARCEUS_PLATES data confirms Plates behave exactly
-    like the named type-boost items above, just also holding the
-    Judgment-type-change side effect elsewhere)."""
-    return _type_boost_item(item_name, move_type, gen3_stat=False)       # Plates are Gen 4+ items: no Gen 3 behaviour of their own
+    return _type_boost_item(item_name, move_type, gen3_stat=False)
 
 
 _PLATE_TYPES = {
@@ -283,15 +247,13 @@ _PLATE_TYPES = {
     "Toxic Plate": "Poison", "Earth Plate": "Ground", "Sky Plate": "Flying",
     "Mind Plate": "Psychic", "Insect Plate": "Bug", "Stone Plate": "Rock",
     "Spooky Plate": "Ghost", "Draco Plate": "Dragon", "Dread Plate": "Dark",
-    "Iron Plate": "Steel", "Pixie Plate": "Fairy",
+    "Iron Plate": "Steel", "Pixie Plate": "Fairy"
 }
 for _item_name in PLATE_NAMES:
     _arceus_plate(_item_name, _PLATE_TYPES[_item_name])
 
 
 def _genesect_drive(item_name: str):
-    """Drives are INERT for damage. (They used to be registered as 1.2x type-boost items like Plates, which Showdown does not
-    do: a Drive only changes Techno Blast's type -- a move-level concern, not a held-item hook.)"""
     @register_item(item_name)
     class _GenesectDrive(HeldItem):
         pass
@@ -303,9 +265,7 @@ for _item_name in DRIVE_NAMES:
     _genesect_drive(_item_name)
 
 
-# ---- Showdown items that were missing entirely (found by diffing Showdown's item data against the registry) ----------------
 def _power_item(item_name: str, applies, mult: int):
-    """A held item whose `onBasePower` is a fixed 4096ths multiplier under a condition. `applies(ctx, owner)`."""
     @register_item(item_name)
     class _PowerItem(HeldItem):
         async def on_modify_power(self, ctx, owner, power: int) -> int | None:
@@ -320,13 +280,11 @@ def _is_category(name: str):
     return lambda ctx, owner: ctx.move.spec.category.value == name
 
 
-_power_item("Muscle Band", _is_category("physical"), 4505)     # chainModify([4505, 4096])
+_power_item("Muscle Band", _is_category("physical"), 4505)
 _power_item("Wise Glasses", _is_category("special"), 4505)
 
 
 def _species_type_item(item_name: str, species_ids: frozenset[int], move_types: frozenset[str]):
-    """Adamant / Lustrous / Griseous Orb, Soul Dew: x4915/4096 for the named species' moves of the named types
-    (Showdown tests `user.baseSpecies.num`; `identity.species_id` is the base form's dex number)."""
     return _power_item(item_name, lambda ctx, owner: owner.identity.species_id in species_ids and ctx.move.spec.type_name in move_types, 4915)
 
 
@@ -337,7 +295,6 @@ _species_type_item("Griseous Orb", frozenset({487}), frozenset({"Ghost", "Dragon
 
 @register_item("Soul Dew")
 class SoulDew(HeldItem):
-    """Gen 7+: x4915/4096 to Latios/Latias Psychic and Dragon moves (base power). Gen 3-6 (Showdown's older mods): x1.5 Sp.Atk/Sp.Def."""
     _HOLDERS = frozenset({380, 381})
 
     async def on_modify_power(self, ctx, owner, power: int) -> int | None:
@@ -357,9 +314,7 @@ class SoulDew(HeldItem):
 
 @register_item("Punching Glove")
 class PunchingGlove(HeldItem):
-    """x4506/4096 to punching moves. (It also removes their contact flag -- not modelled yet.)"""
     async def on_modify_power(self, ctx, owner, power: int) -> int | None:
-        from ..move import MoveFlag
         if owner is not ctx.user or not ctx.move.has_flag(MoveFlag.PUNCH):
             return None
         return modify_raw(power, 4506)
@@ -367,20 +322,18 @@ class PunchingGlove(HeldItem):
 
 @register_item("Light Ball")
 class LightBall(HeldItem):
-    """Pikachu's Attack and Sp. Atk x2 (`baseSpecies.baseSpecies === 'Pikachu'`)."""
     @staticmethod
     def _is_pikachu(owner) -> bool:
         return owner.identity.species_name.lower().startswith("pikachu")
 
     async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
-        return value * 2 if self._is_pikachu(owner) and ctx.ruleset.number != 3 else None       # Gen 3: Sp. Atk only
+        return value * 2 if self._is_pikachu(owner) and ctx.ruleset.number != 3 else None
 
     async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
         return value * 2 if self._is_pikachu(owner) else None
 
 
 def _speed_halving_item(item_name: str):
-    """Iron Ball and the Power items: Speed x0.5 (`chainModify(0.5)`). (Iron Ball's grounding half lives in Battler.is_grounded.)"""
     @register_item(item_name)
     class _SpeedHalver(HeldItem):
         async def on_modify_spe(self, ctx, owner, value: int) -> int | None:
@@ -397,19 +350,15 @@ _RESIST_BERRIES = {
     "Occa Berry": "Fire", "Passho Berry": "Water", "Wacan Berry": "Electric", "Rindo Berry": "Grass", "Yache Berry": "Ice",
     "Chople Berry": "Fighting", "Kebia Berry": "Poison", "Shuca Berry": "Ground", "Coba Berry": "Flying", "Payapa Berry": "Psychic",
     "Tanga Berry": "Bug", "Charti Berry": "Rock", "Kasib Berry": "Ghost", "Haban Berry": "Dragon", "Colbur Berry": "Dark",
-    "Babiri Berry": "Steel", "Roseli Berry": "Fairy", "Chilan Berry": "Normal",
+    "Babiri Berry": "Steel", "Roseli Berry": "Fairy", "Chilan Berry": "Normal"
 }
 
 
 def _resist_berry(item_name: str, move_type: str):
-    """Showdown `onSourceModifyDamage`: halves one super-effective hit of `move_type` and is eaten doing so (Chilan: any Normal
-    hit). Not eaten when a Substitute takes the hit. (Ripen's x0.25 is not modelled.)"""
-    from .end_of_turn import _consume
-
     @register_item(item_name)
     class _ResistBerry(HeldItem):
         async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
-            if owner is not ctx.current_target or ctx.move.spec.type_name != move_type or getattr(ctx, "hit_substitute", False) or getattr(ctx, "fixed_damage", False):
+            if owner is not ctx.current_target or ctx.move.spec.type_name != move_type or ctx.hit_substitute or ctx.fixed_damage:
                 return None
             if move_type != "Normal" and ctx.result.effectiveness <= 1:
                 return None
@@ -428,7 +377,6 @@ def _flinch_chance_item(item_name: str):
     @register_item(item_name)
     class _FlinchChanceItem(HeldItem):
         async def on_modify_secondary_chance(self, ctx, owner, chance: int) -> int | None:
-            from ..move import MoveCategory
             if owner is not ctx.user or chance or ctx.move.category is MoveCategory.STATUS:
                 return None
             return 10
@@ -442,23 +390,11 @@ RazorFang = _flinch_chance_item("Razor Fang")
 
 @register_item("Mental Herb")
 class MentalHerb(HeldItem):
-    """Old code's `_check_mental_herb` cures Taunt/Encore/Attract/Disable/
-    Torment/Heal Block the instant one of those is inflicted, not at end
-    of turn -- since that's a reactive check tied to each of those
-    specific moves rather than a generic hook, `on_afflicted_with_status`
-    doesn't fit (those are volatiles, not `status`). Flagged for whichever
-    of those five move implementations lands first to call
-    `owner.identity.held_item == "Mental Herb"` directly and consume it,
-    the same pattern Sticky Hold's docstring uses for theft-blocking."""
+    pass
 
 
 @register_item("White Herb")
 class WhiteHerb(HeldItem):
-    """Restores any lowered stat once. Old code's real trigger is
-    immediately after a stat-lowering event; approximated here as an
-    end-of-turn check since on_modify_stat_change only sees the delta,
-    not a stable "current stages" snapshot to restore from -- flagged as
-    an approximation, not exact parity."""
     STATS = ("atk", "defense", "spa", "spd", "spe", "accuracy", "evasion")
 
     async def on_end_turn(self, ctx, owner) -> None:
@@ -483,21 +419,18 @@ class RingTarget(HeldItem):
 class RedCard(HeldItem):
     consumable = True
     async def on_after_move_secondary(self, ctx, owner) -> None:
-        from ..move import MoveCategory
         attacker = ctx.user
         if (owner not in ctx.targets or owner.fainted or attacker.fainted or attacker.side is None or ctx.move.category is MoveCategory.STATUS
-                or getattr(ctx, "hit_substitute", False) or not attacker.side.alive_bench()):
+                or ctx.hit_substitute or not attacker.side.alive_bench()):
             return
-        lose_held_item(owner, ctx)                                   # used up even if the drag is vetoed
+        lose_held_item(owner, ctx)
         ctx.log(f"**{owner.name}** held up its Red Card against **{attacker.name}**!")
         await ctx.engine._force_switch(ctx, ctx.move, owner, attacker)
 
 
 @register_item("Destiny Knot")
 class DestinyKnot(HeldItem):
-    """Showdown `destinyknot` (`onAttract`): when the holder falls in love, whoever attracted it falls in love with the holder too (unless it already is, or Oblivious)."""
     async def on_attract(self, ctx, owner, source) -> None:
-        from ..volatile import Attract
         if source is None or source is owner or source.has(Attract) or source.effective_ability() == "oblivious":
             return
         source.add(Attract(source_id=owner.id), ctx.events)
@@ -506,8 +439,6 @@ class DestinyKnot(HeldItem):
 
 @register_item("Eject Pack")
 class EjectPack(HeldItem):
-    """Showdown `ejectpack`: ANY stat drop of the holder (not Parting Shot's) arms it; at the next any-move / any-switch-in / residual it is used up and the holder switches out -- unless it cannot
-    switch right now (no bench, or another switch is already pending), in which case it stays armed."""
     consumable = True
     async def on_stat_drop_landed(self, ctx, owner, stat: str, diff: int) -> None:
         move = getattr(ctx, "move", None)
@@ -517,9 +448,9 @@ class EjectPack(HeldItem):
 
     async def on_eject_pack_check(self, ctx, owner) -> None:
         eng = ctx.engine
-        if not getattr(owner, "eject_pack_pending", False) or owner.fainted or owner.side is None or not owner.side.alive_bench():
+        if not owner.eject_pack_pending or owner.fainted or owner.side is None or not owner.side.alive_bench():
             return
-        if eng._pending_pivot is not None:                           # Showdown `onUseItem`: false if any active already has a `switchFlag`
+        if eng._pending_pivot is not None:
             return
         owner.eject_pack_pending = False
         lose_held_item(owner, ctx)
@@ -531,22 +462,16 @@ class EjectPack(HeldItem):
 class EjectButton(HeldItem):
     consumable = True
     async def on_after_move_secondary(self, ctx, owner) -> None:
-        from ..move import MoveCategory
         eng = ctx.engine
-        if (owner not in ctx.targets or owner.fainted or owner.side is None or ctx.move.category is MoveCategory.STATUS or getattr(ctx, "hit_substitute", False)
+        if (owner not in ctx.targets or owner.fainted or owner.side is None or ctx.move.category is MoveCategory.STATUS or ctx.hit_substitute
                 or not owner.side.alive_bench()):
             return
         lose_held_item(owner, ctx)
         ctx.log(f"**{owner.name}** is switched out with the Eject Button!")
-        # WINS over the attacker's own pending pivot (Showdown `source.switchFlag = false`): verified vs U-turn.
         eng._pending_pivot = {"user": owner, "kind": "switch"}
 
 
-# -- [ADDITIVE / Track C] --------------------------------------------------
 def _crit_boost_item(item_name: str):
-    """Scope Lens / Razor Claw: +1 crit-rate stage. Old code: `crit_rate +=
-    1` when `attacker_state.effective_item() in ("Scope Lens", "Razor
-    Claw")` (apply_move_full.txt:1907-1908 in this session's extraction)."""
     @register_item(item_name)
     class _CritBoostItem(HeldItem):
         async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
@@ -563,15 +488,7 @@ RazorClaw = _crit_boost_item("Razor Claw")
 
 @register_item("Safety Goggles")
 class SafetyGoggles(HeldItem):
-    """Blocks powder moves outright and (see field.py's weather_chip)
-    Sandstorm/Hail chip damage. A Gen 6+ item -- the powder-immunity
-    MECHANISM it uses (MoveFlag.POWDER) only actually matters starting
-    Gen 6 anyway, since that's also when the game started checking powder
-    immunity at all (Pokemon Showdown: sim/battle-actions.ts's
-    `this.battle.gen >= 6 && move.flags['powder']`), so no separate
-    generation gate is needed here specifically."""
     async def on_try_hit(self, ctx, owner) -> bool | None:
-        from ..move import MoveFlag
         if owner not in ctx.targets or ctx.user is owner:
             return None
         if not ctx.move.has_flag(MoveFlag.POWDER):

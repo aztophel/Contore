@@ -1,15 +1,9 @@
-"""Polls: `/poll` creates either an anonymous poll (vote via buttons,
-tally hidden until you vote) or a public one (vote via reactions, live
-tally visible to everyone). Both persist across restarts via fixed
-`custom_id`s registered in `cog_load`.
-"""
 from __future__ import annotations
+
 import asyncio
 from collections import defaultdict
 
-from discord import (
-    ButtonStyle, Embed, Interaction, Object, RawReactionActionEvent, app_commands,
-)
+from discord import ButtonStyle, Embed, Interaction, Object, RawReactionActionEvent, app_commands
 from discord.app_commands import allowed_contexts, describe
 from discord.ext import commands
 from discord.ui import Button, View, button
@@ -237,23 +231,22 @@ class PollsCog(commands.Cog):
                 try:
                     await msg.add_reaction(_POLL_EMOJIS[i])
                 except Exception:
-                    break  # e.g. missing Add Reactions permission
+                    break
 
         await db.db_create_poll(msg.id, msg.channel.id, ctx.guild_id, ctx.user.id, question, options, anonymous)
 
-    # region reaction listeners (public, non-anonymous polls only)
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: RawReactionActionEvent):
         if payload.user_id == self.bot.user.id:
-            return  # ignore the bot adding its own option reactions
+            return
 
         poll = await db.db_get_poll(payload.message_id)
         if poll is None or poll["anonymous"]:
-            return  # not a public poll, ignore
+            return
 
         emoji = str(payload.emoji)
         if emoji not in _POLL_EMOJIS:
-            return  # unrelated reaction some user added, leave it alone
+            return
         idx = _POLL_EMOJIS.index(emoji)
         if idx >= len(poll["options"]):
             return
@@ -267,7 +260,7 @@ class PollsCog(commands.Cog):
                 try:
                     await message.remove_reaction(payload.emoji, Object(id=payload.user_id))
                 except Exception:
-                    pass  # can't strip it (e.g. DMs), vote isn't recorded either way
+                    pass
                 return
 
             prev_idx = poll["votes"].get(payload.user_id)
@@ -316,7 +309,6 @@ class PollsCog(commands.Cog):
             name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"])
             embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, anonymous=False)
             await message.edit(embed=embed)
-    # endregion
 
 
 async def setup(bot: commands.Bot):

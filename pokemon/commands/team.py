@@ -1,10 +1,3 @@
-"""`/pokemon team ...` -- managing a trainer's active 6-Pokémon battle
-team and named presets. Ported from the monolith's `team_commands` group;
-behavior unchanged.
-
-Free-function command style -- see `pokemon.commands.groups` for why.
-"""
-
 from __future__ import annotations
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
@@ -12,24 +5,18 @@ from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
 from pokemon.commands import repository
-from pokemon.commands.battle_state import is_in_battle
-from pokemon.commands.display import (
-    FAINTED, HEALTHY, HOLDING_ITEM, gender_str, pokedisplay_naked, pokemoji, pokemon_display_name,
-)
+from pokemon.commands.display import FAINTED, HEALTHY, HOLDING_ITEM, gender_str, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.groups import team_group
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.dex.items_repo import POKEBALL_EMOJI
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 TEAM_COLOR = 0xF52754
 
 
 async def get_battle_team(user_id: int) -> list[dict]:
-    """A trainer's active battle team, falling back to their single
-    highest-id Pokémon if they've never set one up (so a brand-new trainer
-    can always field *something*). Ported verbatim from `get_battle_team`;
-    used by team.py itself and, later, duel.py's roster building."""
     ids = await repository.get_team_slots(user_id)
     batch = await repository.get_pokemon_batch(ids) if ids else {}
     team = [batch[pid] for pid in ids if pid in batch and batch[pid]["owner_id"] == user_id]
@@ -53,25 +40,21 @@ def _team_line(index: int, p: dict | None, pokemon_id: int) -> str:
     item = f" {HOLDING_ITEM}" if p.get("held_item") else ""
     return (
         f"{index}. {ball} **{pokedisplay_naked(p)}{star}**{item}"
-        f"{f' {gender}' if gender else ''} \u200b\u00b7\u200b Lv.{p['level']} \u200b\u00b7\u200b {status}")
+        f"{f' {gender}' if gender else ''} \u200b·\u200b Lv.{p['level']} \u200b·\u200b {status}")
 
 
 async def render_team_embed(ctx: Interaction, slots: list[int]) -> Embed:
-    """Ported verbatim from `_render_team_embed`."""
     lines = []
     for i, pid in enumerate(slots, 1):
         p = await repository.get_pokemon(pid)
         lines.append(_team_line(i, p, pid))
     return Embed(
         title=f"{ctx.user.display_name}'s Team ({len(slots)}/6)",
-        description="\n".join(lines) or "*Empty.*", color=TEAM_COLOR)
+        description="\n".join(lines) or "*Empty.*", color=TEAM_COLOR
+    )
 
 
 class TeamReorderView(View):
-    """Two-step picker (which Pokémon, then which position to swap it
-    with) for `/pokemon team reorder`. Ported verbatim from
-    `_TeamReorderView`."""
-
     def __init__(self, user_id: int, display_name: str, slots: list[int], pmap: dict[int, dict]):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -133,7 +116,8 @@ class TeamReorderView(View):
         self.add_item(back)
         await ctx.response.edit_message(
             embed=self._embed(f"Moving **{self._short_label(self.moving_idx)}**. Pick who to swap with."),
-            view=self)
+            view=self
+        )
 
     async def _back(self, ctx: Interaction):
         self.moving_idx = None
@@ -146,8 +130,7 @@ class TeamReorderView(View):
         await repository.save_team_slots(self.user_id, self.slots)
         self.moving_idx = None
         self._step1()
-        await ctx.response.edit_message(
-            embed=self._embed("Swapped! Pick another Pokémon to keep reordering."), view=self)
+        await ctx.response.edit_message(embed=self._embed("Swapped! Pick another Pokémon to keep reordering."), view=self)
 
 
 async def _team_preset_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
@@ -156,7 +139,7 @@ async def _team_preset_autocomplete(ctx: Interaction, current: str) -> list[Choi
 
 
 async def _refuse_if_in_battle(ctx: Interaction) -> bool:
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return True
     return False
@@ -249,8 +232,7 @@ async def team_save_preset(ctx: Interaction, name: str):
         await ctx.response.send_message("Your team is empty; there is nothing to save.", ephemeral=True)
         return
     await repository.save_team_preset(ctx.user.id, name, slots)
-    await ctx.response.send_message(
-        f"Saved current team as preset **`{name}`** ({len(slots)} Pokémon).", ephemeral=True)
+    await ctx.response.send_message(f"Saved current team as preset **`{name}`** ({len(slots)} Pokémon).", ephemeral=True)
 
 
 @team_group.command(name="load", description="Swap your active team to a saved preset")
@@ -315,5 +297,4 @@ async def team_delete_preset(ctx: Interaction, name: str):
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

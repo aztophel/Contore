@@ -1,16 +1,5 @@
-"""Achievement system: a small condition-tree engine (AND/OR/XOR/XAND/NOT
-gates over leaf conditions like messages-sent, level, role, custom
-metrics...), the grant/announce pipeline, automated-achievement checking
-hooked off messages/reactions/role changes, and the full `/achievement`
-command group plus the top-level `/achievements` viewer.
-
-`grant_achievement`, `check_automated_achievements`, and
-`ACHIEVEMENT_PRESETS` are public -- other cogs (levelling, Pokémon) call
-into the first two when something they track should be able to unlock an
-achievement, and contribute their own `/achievement bulkimport` presets to
-the registry instead of this file needing to know about their internals.
-"""
 from __future__ import annotations
+
 import asyncio
 import json
 import re
@@ -18,16 +7,14 @@ from datetime import datetime
 from io import BytesIO
 from typing import Callable, Literal, Union
 
-from discord import (
-    Attachment, Embed, File, Guild, Interaction, Member, Message, Role,
-    User, AllowedMentions, app_commands,
-)
+from discord import AllowedMentions, Attachment, Embed, File, Guild, Interaction, Member, Message, Role, User, app_commands
 from discord.abc import GuildChannel, Messageable
 from discord.app_commands import Group, allowed_contexts, default_permissions, describe, guild_only
 from discord.ext import commands
 from discord.utils import MISSING
 
 import core.db as db
+from cogs.levelling import award_xp
 from config import OWNER_ID, PERMS
 from core.discord_utils import GUILD, GUILD_INSTALL, VALID_SLASH_COMMAND_NAME, get_highest_role
 from core.emoji import custom_hash
@@ -50,11 +37,6 @@ _MATCH_DESC = {
     "regex": "matches the regex",
 }
 
-# Built-in `/achievement bulkimport` presets. Other tracks (e.g. the
-# Pokémon cogs) add their own entries here at import time -- e.g.
-# `achievements.ACHIEVEMENT_PRESETS["Pokémon Pack"] = [...]` -- rather than
-# this module hardcoding Pokémon-specific icons/metrics. "Role-Based Pack"
-# has no achievement list; it's special-cased in the command itself.
 ACHIEVEMENT_PRESETS: dict[str, list[dict]] = {
     "Engagement Pack": [
         {"achievement_id": "casual_typer", "name": "Casual Typer", "icon": "📝", "points": 10, "rarity": "COMMON", "type": "automated", "trigger": {"type": "messages", "count": 100}},
@@ -84,12 +66,9 @@ ACHIEVEMENT_PRESETS: dict[str, list[dict]] = {
 
 
 def _display_metric_name(metric: str) -> str:
-    """Humanizes a progress-metric slug (`pokemon_caught` -> `Pokemon
-    Caught`) for use in auto-generated condition descriptions."""
     return metric.replace("_", " ").title()
 
 
-# region condition-tree engine
 def _has_runtime_trigger(cond: dict) -> bool:
     t = cond.get("type")
     if t in _RUNTIME_TYPES:
@@ -242,7 +221,6 @@ def get_condition_description(trigger: dict) -> str:
 
 
 def _leaf_progress(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict) -> tuple[float, float] | None:
-    """Return (current, required) for a single leaf condition, or None if it isn't a measurable quantity."""
     t = cond.get("type")
     if t == "messages":
         return progress.get("messages_sent", 0), cond.get("count", 0)
@@ -268,7 +246,6 @@ def _leaf_progress(cond: dict, achievement_id: str, progress: dict, level_data: 
 
 
 def _condition_progress_percent(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict) -> float | None:
-    """Recursively compute overall completion % for a condition tree, or None if it can't be shown as a bar."""
     if cond.get("type") == "gate":
         gate = cond.get("gate", "AND").upper()
         percents = [
@@ -291,10 +268,8 @@ def _condition_progress_percent(cond: dict, achievement_id: str, progress: dict,
     if required <= 0:
         return None
     return min(100.0, (current / required) * 100)
-# endregion
 
 
-# region grant / announce / automated-check pipeline
 async def _sync_achievement_roles(guild: Guild, user_id: int, guild_id: int, extra_reward_role_ids: set[int] | None = None):
     member = guild.get_member(user_id)
     if not member:
@@ -355,7 +330,6 @@ async def grant_achievement(bot: commands.Bot, guild_id: int, user_id: int, ach_
 async def _grant_achievement_xp(bot: commands.Bot, guild_id: int, user_id: int, channel: Union[Messageable, None],
                                  member: Union[Member, None], xp_reward: Union[float, int]):
     if not member or not member.bot:
-        from cogs.levelling import award_xp
         await award_xp(guild_id, user_id, float(xp_reward), channel, member, "achievement")
 
 
@@ -570,7 +544,6 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
 
     await asyncio.gather(*(_check_member(m) for m in members))
     return {"checked": checked, "granted": granted, "grants": grants, "dry_run": dry_run}
-# endregion
 
 
 class AchievementsCog(commands.Cog):
@@ -579,7 +552,6 @@ class AchievementsCog(commands.Cog):
 
     achievement_group = Group(name="achievement", description="Achievement commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
-    # region management: create / edit / delete / automation
     @achievement_group.command(name="create", description="Create a new achievement")
     @default_permissions(manage_guild=True)
     @guild_only()
@@ -1026,7 +998,6 @@ class AchievementsCog(commands.Cog):
             await ctx.response.send_message("Enable levelling before adding an XP reward to an achievement!", ephemeral=True)
             return
 
-        from cogs.levelling import award_xp
         old_xp = ach_def.get("xp_reward", 0)
         await db.db_update_achievement_def(ctx.guild_id, achievement_id, xp_reward=xp)
         ach_def["xp_reward"] = xp
@@ -1108,7 +1079,6 @@ class AchievementsCog(commands.Cog):
 
         revoked_count = 0
         if not keep_progress:
-            from cogs.levelling import award_xp
             for user_id in await db.db_get_all_achievement_users(ctx.guild_id):
                 if await db.db_has_achievement(ctx.guild_id, user_id, achievement_id):
                     await db.db_revoke_achievement(ctx.guild_id, user_id, achievement_id)
@@ -1221,9 +1191,7 @@ class AchievementsCog(commands.Cog):
             msg += f"\n\nSkipped (already exist): {', '.join(skipped)}"
 
         await ctx.response.send_message(msg)
-    # endregion
 
-    # region grant / revoke / metrics / channel
     @achievement_group.command(name="grant", description="Grant an achievement to a user")
     @default_permissions(manage_guild=True)
     @guild_only()
@@ -1325,7 +1293,6 @@ class AchievementsCog(commands.Cog):
         ach_def = await db.db_get_achievement_def(ctx.guild_id, achievement_id)
         await db.db_revoke_achievement(ctx.guild_id, user.id, achievement_id)
         if revoke_xp and ach_def and "xp_reward" in ach_def and ach_def["xp_reward"]:
-            from cogs.levelling import award_xp
             await award_xp(ctx.guild_id, user.id, -ach_def["xp_reward"], ctx.channel, ctx.guild.get_member(user.id), "revoked_achievement")
         if ach_def:
             await db.db_delete_progress_metric(ctx.guild_id, user.id, "a_" + ach_def["achievement_id"])
@@ -1398,7 +1365,6 @@ class AchievementsCog(commands.Cog):
             await db.db_set_progress(ctx.guild_id, user2.id, metric, u1_prog.get(metric, 0.0))
 
         if adjust_xp:
-            from cogs.levelling import award_xp
             m1 = ctx.guild.get_member(user1.id)
             m2 = ctx.guild.get_member(user2.id)
             if xp_delta_u1 != 0:
@@ -1436,9 +1402,7 @@ class AchievementsCog(commands.Cog):
             embed.set_footer(text="No XP adjustment needed; both users held equal achievement XP rewards.")
 
         await ctx.followup.send(embed=embed, ephemeral=True)
-    # endregion
 
-    # region viewing: list / progress / stats / leaderboard / scan
     @achievement_group.command(name="list", description="List all achievements in this server")
     @describe(show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity", filter_type="Filter by type",
               ephemeral="Required to view the descriptions of any secret achievements you have")
@@ -1832,9 +1796,7 @@ class AchievementsCog(commands.Cog):
             embed.set_footer(text="Dry run 0 nothing was granted. Re-run without `dry_run` to commit.")
 
         await progress_msg.edit(content="", embed=embed)
-    # endregion
 
-    # region listeners
     @commands.Cog.listener()
     async def on_message(self, message: Message):
         asyncio.create_task(check_message_achievements(self.bot, message))
@@ -1844,6 +1806,10 @@ class AchievementsCog(commands.Cog):
 
         await db.db_update_progress(message.guild.id, message.author.id, "messages_sent", 1)
         asyncio.create_task(check_automated_achievements(self.bot, message.guild.id, message.author.id, message.channel))
+
+    @commands.Cog.listener()
+    async def on_achievement_check(self, guild_id: int, user_id: int, channel: Messageable = None):
+        await check_automated_achievements(self.bot, guild_id, user_id, channel)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):
@@ -1862,7 +1828,6 @@ class AchievementsCog(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: Guild):
         db.db_clear_achievement_guild_cache(guild.id)
-    # endregion
 
 
 async def setup(bot: commands.Bot):

@@ -1,18 +1,7 @@
-"""Bide -- ported from Showdown's `bide` move/condition (data/moves.ts,
-onLockMove/onBeforeMove/onHit). Same two-turn-family shape as
-moves/charging.py's Fly/Dig/etc. (check-for-and-remove-my-own-volatile in
-`on_try_use`), but the release deals accumulated damage to a dynamically
-determined target (`Bide.last_damage_source_id`) rather than attacking
-whatever `get_targets` would normally resolve -- this move's own
-`target: "user"` data is a PokeAPI/PokeAPI-cache artifact describing
-where the CHARGE half points, not the release, so `on_hit`'s `target`
-argument is deliberately ignored on the release turn in favor of looking
-the real target up directly.
-"""
 from __future__ import annotations
 
-from ..move import Move
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
 from ..volatile import Bide
 
@@ -28,7 +17,7 @@ class BideMove(Move):
         existing.turns_remaining -= 1
         if existing.turns_remaining > 0:
             return f"**{user.name}** is storing energy!"
-        return None  # release turn
+        return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user

@@ -1,24 +1,5 @@
-"""`/export`: dumps every piece of data Contore has stored about the
-calling user as a downloadable JSON file.
-
-The monolith's version inlined Pokémon-table reads (owned/eggs/items/
-pokedex/etc.) directly alongside the Track-A-owned tables. Since this
-file doesn't own or import Pokémon internals, that section is instead a
-pluggable registry -- `EXPORT_PROVIDERS: dict[str, ExportProvider]` --
-that the Pokémon cogs populate themselves:
-
-    from cogs.export import EXPORT_PROVIDERS
-
-    async def _pokemon_export(user_id: int) -> dict:
-        return {"owned": ..., "eggs": ..., ...}
-
-    EXPORT_PROVIDERS["pokemon"] = _pokemon_export
-
-Each provider contributes one top-level key to the exported JSON, keyed
-by its registry name. Until something registers under "pokemon", `/export`
-simply omits that section rather than failing.
-"""
 from __future__ import annotations
+
 import json
 from datetime import datetime
 from io import BytesIO

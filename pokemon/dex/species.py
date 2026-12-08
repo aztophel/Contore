@@ -1,50 +1,31 @@
-"""Pokédex species data: the `Species` record shape and the repository that
-loads/filters it.
-
-This module owns the *data* representation of a species (base stats, types,
-abilities, breeding info, alternate forms, ...). It knows nothing about
-Discord, battles, or the database — it is a pure, synchronous, in-memory
-lookup layer over the committed `data/pokedex.json` produced by
-`pokedex_builder.py`.
-
-Cross-generation support: `SpeciesRepository.for_ruleset()` /
-`.allowed_ids_for_ruleset()` are the integration points the rest of the bot
-(spawning, team validation, `/pokedex`) should use instead of iterating
-`.all()` directly, so that a server's configured
-`pokemon.generations.ruleset.GenerationRuleset` (via
-`ServerPokemonRules.dex_ruleset` / `.battle_ruleset`) is always respected.
-"""
-
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
+from json import load
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from config import DATA_DIR
 from pokemon.generations.ruleset import GenerationRuleset
 
-DEFAULT_DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "pokedex.json"
+DEFAULT_DATA_PATH = DATA_DIR / "pokedex.json"
 
-# Canonical base-stat keys, matching the naming already used by the frozen
-# `pokemon.battle.move.StatChange` contract ("attack", "special-attack", ...)
-# so nothing downstream has to translate between two stat-key vocabularies.
-STAT_KEYS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
+
+SPRITE_KEYS = ("sprite", "shiny", "b", "b_shiny", "f", "shiny_f", "b_f", "b_shiny_f")
 
 RARITY_TIERS = ("common", "uncommon", "rare", "epic", "legendary", "mythical")
 
 
 @dataclass(frozen=True, slots=True)
 class SpeciesForm:
-    """An alternate or Mega form of a species (Deoxys-Defense, Charizard-Mega-X, ...)."""
-
     slug: str
     name: str
     types: tuple[str, ...]
     base_stats: dict[str, int]
     abilities: tuple[AbilitySlot, ...]
     is_mega: bool = False
-    is_battle_only: bool = False  # trigger-only forms (Aegislash-Blade, weather forms, ...)
+    is_battle_only: bool = False
+    sprites: dict[str, str] = field(default_factory=dict, compare=False)
 
     @property
     def bst(self) -> int:
@@ -59,10 +40,6 @@ class AbilitySlot:
 
 @dataclass(frozen=True, slots=True)
 class EvolutionLink:
-    """One outgoing evolution edge; the richer condition data lives in
-    `pokemon.dex.evolution.EvolutionRepository` — this is just enough to
-    walk the chain for display/breeding purposes without a second lookup."""
-
     to_id: int
     to_name: str
 
@@ -82,7 +59,7 @@ class Species:
     growth_rate: str = "medium"
     base_friendship: int = 70
     hatch_counter: int = 20
-    gender_rate: int = -1  # -1 genderless, 0-8 eighths female, per PokeAPI convention
+    gender_rate: int = -1
     egg_groups: tuple[str, ...] = ()
 
     height_m: float = 0.0
@@ -99,10 +76,7 @@ class Species:
     evolves_to: tuple[EvolutionLink, ...] = ()
 
     needs_pokeapi_enrichment: bool = False
-    """True for entries whose economy-only fields (catch rate, growth rate,
-    flavor text, ...) are still builder defaults because they were sourced
-    from the offline Showdown pass rather than a live PokeAPI run. See
-    `pokemon/dex/pokedex_builder.py`."""
+    sprites: dict[str, str] = field(default_factory=dict, compare=False)
 
     @property
     def bst(self) -> int:
@@ -132,6 +106,10 @@ def _abilities_from_dict(raw: list[dict]) -> tuple[AbilitySlot, ...]:
     return tuple(AbilitySlot(name=a["name"], is_hidden=bool(a.get("is_hidden"))) for a in raw)
 
 
+def _sprites_from_dict(raw: dict) -> dict[str, str]:
+    return {k: raw[k] for k in SPRITE_KEYS if raw.get(k)}
+
+
 def _form_from_dict(raw: dict) -> SpeciesForm:
     return SpeciesForm(
         slug=raw["slug"],
@@ -141,6 +119,7 @@ def _form_from_dict(raw: dict) -> SpeciesForm:
         abilities=_abilities_from_dict(raw.get("abilities", [])),
         is_mega=bool(raw.get("is_mega")),
         is_battle_only=bool(raw.get("is_battle_only")),
+        sprites=_sprites_from_dict(raw),
     )
 
 
@@ -170,17 +149,11 @@ def _species_from_dict(raw: dict) -> Species:
         prevo=raw.get("prevo"),
         evolves_to=tuple(EvolutionLink(**e) for e in raw.get("evolves_to", ())),
         needs_pokeapi_enrichment=bool(raw.get("needs_pokeapi_enrichment")),
+        sprites=_sprites_from_dict(raw),
     )
 
 
 class SpeciesRepository:
-    """In-memory Pokédex lookup, loaded once from `data/pokedex.json`.
-
-    Not a singleton by design — tests (and the builder's own self-check)
-    can construct one against an arbitrary path. The bot process should
-    still only ever build one instance; see `get_default_repository()`.
-    """
-
     def __init__(self, species: Iterable[Species]):
         self._by_id: dict[int, Species] = {}
         self._by_name: dict[str, Species] = {}
@@ -190,10 +163,10 @@ class SpeciesRepository:
             self._by_name[sp.name.lower()] = sp
 
     @classmethod
-    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> "SpeciesRepository":
+    def load(cls, path: Path | str = DEFAULT_DATA_PATH) -> SpeciesRepository:
         path = Path(path)
         with path.open(encoding="utf-8") as fh:
-            raw_list = json.load(fh)
+            raw_list = load(fh)
         return cls(_species_from_dict(r) for r in raw_list)
 
     def __len__(self) -> int:
@@ -218,8 +191,6 @@ class SpeciesRepository:
         return self._by_name.get(name.strip().lower())
 
     def search(self, query: str, limit: int = 25) -> list[Species]:
-        """Autocomplete-friendly fuzzy-ish search: id prefix, exact name,
-        then substring name matches, in that priority order."""
         query = query.strip().lower()
         if not query:
             return list(self.all())[:limit]
@@ -249,8 +220,6 @@ class SpeciesRepository:
 
         return results[:limit]
 
-    # -- generation-ruleset-aware views -------------------------------------
-
     def allowed_ids_for_ruleset(self, ruleset: GenerationRuleset) -> frozenset[int]:
         key = (ruleset.number, ruleset.max_dex_number)
         cached = self._ruleset_cache.get(key)
@@ -265,8 +234,6 @@ class SpeciesRepository:
         return allowed
 
     def for_ruleset(self, ruleset: GenerationRuleset) -> list[Species]:
-        """Every species legal for the given ruleset (used for spawning /
-        Pokédex listings). Order matches insertion (dex-number) order."""
         allowed = self.allowed_ids_for_ruleset(ruleset)
         return [sp for sp in self._by_id.values() if sp.id in allowed]
 
@@ -278,12 +245,6 @@ _default_repository: SpeciesRepository | None = None
 
 
 def get_default_repository() -> SpeciesRepository:
-    """Process-wide lazily-loaded repository over `data/pokedex.json`.
-
-    Cogs should call this once in `cog_load`/`setup` and hold the reference
-    rather than calling it per-command; it's cheap after the first call but
-    there's no reason to re-look-up a module global repeatedly.
-    """
     global _default_repository
     if _default_repository is None:
         _default_repository = SpeciesRepository.load()

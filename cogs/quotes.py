@@ -1,18 +1,12 @@
-"""Quotebook: the `Quote` context menu (snapshots a message + its reply
-target so it survives message deletion/edits), `/quotes view` (paginated,
-filterable, sortable), and the legacy on-the-fly display path used for
-quotes saved before snapshotting existed.
-"""
 from __future__ import annotations
+
 import json
 import re
 from datetime import datetime
+from io import BytesIO
 from typing import Literal, Union
 
-from discord import (
-    Attachment, ButtonStyle, Color, Embed, File, Interaction, Message,
-    NotFound, StickerFormatType, app_commands,
-)
+from discord import ButtonStyle, Color, Embed, File, Interaction, Message, NotFound, StickerFormatType
 from discord.app_commands import ContextMenu, Group, allowed_contexts, describe
 from discord.ext import commands
 from discord.ui import Button, View
@@ -22,16 +16,10 @@ import core.db as db
 from core.attachments import persist_attachment
 from core.discord_utils import ALL, ALL_INSTALLS
 
-# Only the legacy (pre-snapshot) quote-display fallback still needs raw
-# attachment bytes on demand; every other feature that persists media goes
-# through `core.attachments.persist_attachment` instead.
 _ATTACHMENT_RETRIEVER = AsyncClient()
 
 
 async def _persist_message_snapshot(bot: commands.Bot, message: Message) -> list[dict]:
-    """Freezes a message (and, if it's a reply, the message it replies to)
-    into a JSON-able snapshot so the quote survives the original message
-    being edited or deleted."""
     snapshot: list[dict] = []
 
     async def _snap_one(msg: Message, prefix: str = "", color: Color = Color(0x2B2D31)) -> dict:
@@ -129,9 +117,6 @@ def _safe_guild_and_channel(bot: commands.Bot, guild_id: int, channel_id: int):
 
 
 async def format_embed(message: Message, prefix="", color=Color(0x2B2D31)):
-    """Legacy (pre-snapshot) single-message embed formatter. Only reachable
-    via `_get_quote_display`'s fallback for quotes saved before snapshotting
-    existed -- new quotes never touch this path."""
     filenames = []
     embeds = []
     embed = Embed(description=message.system_content, color=color, timestamp=message.created_at)
@@ -162,8 +147,6 @@ async def format_embed(message: Message, prefix="", color=Color(0x2B2D31)):
 
 
 async def copy_attachments(message: Message):
-    """Legacy fallback companion to `format_embed` -- re-fetches non-image
-    attachment bytes on demand instead of relying on a persisted URL."""
     attachments = []
     if message.attachments:
         for attachment in message.attachments:
@@ -171,7 +154,6 @@ async def copy_attachments(message: Message):
                 async with _ATTACHMENT_RETRIEVER as h:
                     response = await h.get(attachment.url)
                     if response.status_code == 200:
-                        from io import BytesIO
                         attachment_bytes = response.read()
                         file = File(BytesIO(attachment_bytes), filename=attachment.filename,
                                     spoiler=attachment.is_spoiler(), description=attachment.description)
@@ -202,7 +184,6 @@ async def _get_quote_display(bot: commands.Bot, quot: dict) -> tuple[list[Embed]
             return _rebuild_quote_display(json.loads(quot["snapshot"]))
         except Exception:
             pass
-    # Legacy fallback for quotes saved before snapshots existed.
     _, channel = _safe_guild_and_channel(bot, quot["guild_id"], quot["channel_id"])
     try:
         msg = await channel.fetch_message(quot["message_id"]) if channel else None
@@ -279,18 +260,12 @@ class QuotePageMessage(View):
 class QuotesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # `app_commands.context_menu` can't decorate a bound Cog method
-        # directly (discord.py raises at class-body-eval time -- it needs
-        # `self` to already be bound), so the context menu is built and
-        # registered manually here instead, per discord.py's documented
-        # Cog + context-menu pattern.
         self.quote_ctx_menu = ContextMenu(name="Quote", callback=self.quote, allowed_contexts=ALL)
         self.bot.tree.add_command(self.quote_ctx_menu)
 
     async def cog_unload(self):
         self.bot.tree.remove_command(self.quote_ctx_menu.name, type=self.quote_ctx_menu.type)
 
-    # region /quotes
     quotes_group = Group(name="quotes", description="Quote commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     @quotes_group.command(name="view", description="View your quotes.")
@@ -374,9 +349,7 @@ class QuotesCog(commands.Cog):
             view=QuotePageMessage(self.bot, quotes, embeds, ctx.user.id, index - 1),
             ephemeral=not public,
         )
-    # endregion
 
-    # region context menu
     async def quote(self, ctx: Interaction, msg: Message):
         await ctx.response.defer(ephemeral=True)
         snapshot = await _persist_message_snapshot(self.bot, msg)
@@ -391,7 +364,6 @@ class QuotesCog(commands.Cog):
             datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
             snapshot=snapshot,
         )
-    # endregion
 
 
 async def setup(bot: commands.Bot):

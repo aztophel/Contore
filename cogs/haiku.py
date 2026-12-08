@@ -1,42 +1,27 @@
-"""Haiku detection: counts syllables (English via CMUdict + a vowel-group
-heuristic fallback, Japanese via mora-counting, Cyrillic/Greek via
-pyphen-or-vowel-counting, Hangul by counting syllable blocks directly)
-across the last three messages sent in a channel, and celebrates when
-they land on 5-7-5.
-"""
 from __future__ import annotations
+
 import re
 from collections import defaultdict, deque
 
+import nltk
+import pykakasi
 import pyphen
-from discord import AllowedMentions, Embed, Interaction, Message, app_commands
+from discord import AllowedMentions, Embed, Interaction, Message
 from discord.app_commands import Group, default_permissions, guild_only
 from discord.ext import commands
+from nltk.corpus import cmudict
 
 import core.db as db
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.text import _TAG_STRIP_RE, _URL_RE
 
 try:
-    import pykakasi
-except ImportError:
-    pykakasi = None
+    nltk.data.find("corpora/cmudict")
+except LookupError:
+    nltk.download("cmudict", quiet=True)
 
-try:
-    import nltk
-    try:
-        nltk.data.find("corpora/cmudict")
-    except LookupError:
-        try:
-            nltk.download("cmudict", quiet=True)
-        except Exception:
-            pass
-    from nltk.corpus import cmudict as _cmudict_corpus
-    _CMUDICT: dict[str, list[list[str]]] = _cmudict_corpus.dict()
-except Exception:
-    _CMUDICT = {}
-
-_KAKASI = pykakasi.kakasi() if pykakasi else None
+_CMUDICT: dict[str, list[list[str]]] = cmudict.dict()
+_KAKASI = pykakasi.kakasi()
 
 _SYLLABLE_EXCEPTIONS = {
     "the": 1, "are": 1, "were": 1, "one": 1, "their": 1, "fire": 1, "hour": 1,
@@ -48,13 +33,10 @@ _SYLLABLE_EXCEPTIONS = {
     "afaik": 4, "w/e": 2, "w/o": 2, "nvm": 3, "jk": 2, "jkjk": 4, "np": 2, "ppl's": 2
 }
 _VOWEL_GROUPS = re.compile(r"[aeiouy]+", re.IGNORECASE)
-_WORD_TOKEN_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")  # letters, allows internal ' (don't, y'all)
+_WORD_TOKEN_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*")
 
 _PYPHEN_DICS: dict[str, object] = {}
 
-# {channel_id: [(syllables, author_id), ...]} / {channel_id: [line_text, ...]},
-# each capped at the last 3 messages -- this is where "does the room's last
-# three lines scan as 5-7-5" actually gets tracked.
 HAIKU_BUFFERS: dict[int, deque] = {}
 HAIKU_LINES: dict[int, deque] = {}
 
@@ -81,8 +63,6 @@ def _pyphen_syllables(word: str, lang_code: str) -> int | None:
 
 
 def _heuristic_english_syllables(word: str) -> int:
-    # Original vowel-group heuristic - kept as a last resort. Works surprisingly well on
-    # phonetically-spelled internet slang that trips up both cmudict and pyphen.
     word = re.sub(r"[^a-z']", "", word.lower())
     if not word:
         return 0
@@ -100,16 +80,11 @@ def _count_english_syllables(word: str) -> int:
         return _SYLLABLE_EXCEPTIONS[lw]
     pron = _CMUDICT.get(lw)
     if pron:
-        # CMU dict marks each vowel phoneme with a trailing stress digit (0/1/2) -
-        # one vowel phoneme = one syllable. Far more reliable than counting letters.
         return sum(1 for ph in pron[0] if ph[-1].isdigit())
     heuristic = _heuristic_english_syllables(lw)
     pyphen_count = _pyphen_syllables(lw, "en")
     if pyphen_count is None:
         return heuristic
-    # Pyphen is usually better for real-but-rare words, but for phonetic slang
-    # ("skibidi", "uwu", "pikachu"...) it often finds no break point at all and
-    # silently under-counts. Never trust it below the heuristic floor.
     return max(pyphen_count, heuristic)
 
 
@@ -120,8 +95,6 @@ def _count_cyrillic_syllables(word: str) -> int:
     pyphen_count = _pyphen_syllables(word.lower(), "ru")
     if pyphen_count is not None:
         return pyphen_count
-    # Slavic languages don't merge adjacent vowels into diphthongs - one vowel
-    # letter = one syllable, reliably, even without a dictionary.
     count = sum(1 for ch in word if ch in _CYRILLIC_VOWELS)
     return max(count, 1) if word else 0
 
@@ -133,15 +106,10 @@ def _count_greek_syllables(word: str) -> int:
     pyphen_count = _pyphen_syllables(word.lower(), "el")
     if pyphen_count is not None:
         return pyphen_count
-    # Greek vowel runs *do* form single-syllable diphthongs (αι, ει, οι, ου...),
-    # so group consecutive vowels like the English heuristic does.
     count = len(_GREEK_VOWEL_GROUPS.findall(word))
     return max(count, 1) if word else 0
 
 
-# Small kana that only modify the preceding mora (youon ゃゅょ, and the small vowels used
-# in katakana loanwords like ファ "fa") never add a mora of their own. Everything else in
-# the kana ranges - including っ sokuon, ー chōonpu, and ん - counts as one mora each.
 _JP_SMALL_KANA = set("ゃゅょぁぃぅぇぉャュョァィゥェォ")
 
 
@@ -151,11 +119,8 @@ def _is_kana(ch: str) -> bool:
 
 def _count_japanese_morae(word: str) -> int:
     text = word
-    if _KAKASI is not None and any(0x3400 <= ord(c) <= 0x9FFF for c in word):
-        try:
-            text = "".join(item["hira"] for item in _KAKASI.convert(word))
-        except Exception:
-            pass
+    if any(0x3400 <= ord(c) <= 0x9FFF for c in word):
+        text = "".join(item["hira"] for item in _KAKASI.convert(word))
     morae = 0
     for ch in text:
         if ch in _JP_SMALL_KANA:
@@ -163,7 +128,7 @@ def _count_japanese_morae(word: str) -> int:
         if _is_kana(ch):
             morae += 1
         elif 0x3400 <= ord(ch) <= 0x9FFF:
-            morae += 1  # leftover kanji pykakasi couldn't resolve (or isn't installed)
+            morae += 1
     return max(morae, 1) if word else 0
 
 
@@ -209,10 +174,6 @@ def count_syllables(word: str) -> int:
         return _count_japanese_morae(word)
     if script == "hangul":
         return _count_hangul_syllables(word)
-    # Best-effort fallback for scripts without a dedicated counter (Arabic, Hebrew,
-    # Devanagari, Thai...). Many of these omit vowel marks in everyday writing, which
-    # makes rule-based syllabification unreliable without a much heavier model - this
-    # is a rough estimate, not a precise count.
     return max(len(word) // 2, 1)
 
 
@@ -258,7 +219,7 @@ class HaikuCog(commands.Cog):
         lines.append(content)
 
         if len(buf) == 3 and [s for s, _ in buf] == [5, 7, 5]:
-            authors = list(dict.fromkeys(a for _, a in buf))  # preserve order, dedupe
+            authors = list(dict.fromkeys(a for _, a in buf))
             poem = "\n".join(lines)
             embed = Embed(
                 title="🌸 A haiku has formed! 🌸",

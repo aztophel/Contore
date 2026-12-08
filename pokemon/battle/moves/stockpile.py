@@ -1,12 +1,8 @@
-"""Stockpile / Spit Up / Swallow -- ported from Pokemon Showdown (data/moves.ts).
-
-State lives in the `Stockpile` volatile (volatile.py). Spit Up and Swallow
-both consume it via `release_stockpile`, which hands back only the Def/SpD
-stages the layers really gave."""
 from __future__ import annotations
 
-from ..move import BasicMove, Move
+from ..basic_move import BasicMove
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
 from ..volatile import Stockpile, release_stockpile
 
@@ -30,9 +26,6 @@ class StockpileMove(Move):
 
 @register_move("spit-up")
 class SpitUpMove(BasicMove):
-    """Power = 100 x layers; fails with none. The stockpile is spent after
-    the move whether or not it hit (Showdown `onAfterMove`)."""
-
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         return None if ctx.user.has(Stockpile) else "But it failed!"
 
@@ -46,9 +39,6 @@ class SpitUpMove(BasicMove):
 
 @register_move("swallow")
 class SwallowMove(Move):
-    """Heals 25% / 50% / 100% of max HP for 1 / 2 / 3 layers and spends the
-    stockpile. At full HP it reports so but STILL consumes the stockpile and
-    doesn't count as failed (Showdown returns NOT_FAIL)."""
     _FRACTION = (0.25, 0.5, 1.0)
 
     async def on_try_use(self, ctx: MoveContext) -> str | None:

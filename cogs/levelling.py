@@ -1,19 +1,5 @@
-"""Levelling: message/voice/reaction XP, rank cards, leaderboard cards,
-level-up announcements with role rewards, and a small sandboxed-formula
-engine (`/xp config formula`) that lets each server define its own
-XP-per-level curve as an arbitrary expression in `level` -- evaluated
-exactly (via rational-arithmetic polynomial analysis + Faulhaber's
-formula) wherever a closed form exists, and via checkpointed numpy-
-vectorized summation otherwise, so `total_xp_for_level` stays fast even
-for made-up formulas at extreme levels.
-
-`award_xp` and `clear_voice_tracking` are public: `achievements.py` calls
-the former when an achievement carries an XP reward (and this cog calls
-back into `achievements.check_automated_achievements` on level-up, so the
-import is lazy on both sides to dodge the cycle), and `admin_tools.py`
-calls the latter before a bot restart so nobody's voice session is lost.
-"""
 from __future__ import annotations
+
 import ast
 import asyncio
 import random
@@ -22,51 +8,31 @@ import time
 from datetime import datetime
 from fractions import Fraction
 from io import BytesIO
-from math import ceil, floor, inf, isqrt, log, log2, log10, pi, sqrt
+from math import ceil, floor, inf, log, log2, log10, pi, sqrt
 from typing import Any, Literal, Union
 
-from discord import (
-    AllowedMentions, Embed, File, Guild, Interaction, Member, Message,
-    Object, RawReactionActionEvent, Role, Thread, User, app_commands,
-)
+import numpy as np
+from aiohttp import ClientSession, ClientTimeout
+from discord import AllowedMentions, Embed, File, Guild, Interaction, Member, Message, Object, RawReactionActionEvent, Role, Thread, User, app_commands
 from discord.abc import GuildChannel, Messageable
 from discord.app_commands import Group, allowed_contexts, default_permissions, describe, guild_only
 from discord.ext import commands, tasks
 from PIL import Image, ImageDraw
 
 import core.db as db
+from config import ARCANE_MIGRATION_TOKEN
+from core.db import _LVL_XP_CFG_DEFAULT
 from core.discord_utils import ALL, ALL_INSTALLS, GUILD, GUILD_INSTALL
-from core.imaging import (
-    draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_bar,
-    gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors,
-)
+from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
 
-try:
-    import numpy as np
-    _NUMPY_AVAILABLE = True
-except ImportError:
-    _NUMPY_AVAILABLE = False
-
-# Per-(guild, user) message/reaction XP cooldown timestamps (monotonic
-# clock). In-memory by design -- worst case on a restart is one user gets
-# one extra XP tick slightly early, not worth persisting for.
 _msg_cd: dict = {}
 _react_cd: dict = {}
 
-# {guild_id: {user_id: join_datetime}} -- who's currently sitting in a
-# voice channel and when they joined it, for the 5-minute XP tick and the
-# on-leave settlement in `grant_voice_stuff`.
 VOICE_TRACKING: dict[int, dict[int, datetime]] = {}
 
-# Module-level Bot reference, set by `LevellingCog.__init__`. Needed
-# because `award_xp` (and the level-up/first-place helpers it kicks off)
-# keeps the exact `(gid, uid, xp_amount, channel=None, member=None,
-# reason="message")` signature other cogs already call it with -- no
-# `bot` parameter -- matching how the monolith reached the global client.
 _bot: commands.Bot | None = None
 
 
-# region rank / level-up / leaderboard card rendering
 def _render_rank_card_sync(
     avatar_bytes: bytes | None, bg_bytes: bytes | None,
     display_name: str, level: int, rank: int | None,
@@ -329,17 +295,8 @@ def _render_leaderboard_card_sync(
     img.convert("RGB").save(buf, "PNG")
     buf.seek(0)
     return File(buf, filename="leaderboard.png")
-# endregion
 
-# region level-formula evaluation (public wrappers; engine is below)
 def total_xp_for_arcane_level(level: int) -> int:
-    """Arcane bot used this exact XP curve; `/level admin arcanesync`
-    needs it to convert an imported Arcane level into a total-XP figure
-    Contore's own (possibly custom) formula can then re-derive a level
-    from. (The monolith also carried `arcane_xp_for_level`,
-    `xp_for_level_old`, `total_xp_for_level_old`, `level_from_xp_old`, and
-    `_xp_at_level_boundary_old` alongside this -- all dead code with zero
-    remaining call sites, so they were dropped rather than ported.)"""
     if level <= 0:
         return 0
     return level * (50 * level + 25)
@@ -376,23 +333,11 @@ def _formula_computation_mode(formula: str) -> str:
     poly = _formula_polynomial(formula)
     if poly is not None:
         return "exact closed-form (instant at any level, including extreme ones)"
-    if _nonpoly_formula_has_branching(formula) or not _NUMPY_AVAILABLE:
+    if _nonpoly_formula_has_branching(formula):
         return "exact term-by-term (no closed form exists; fine up to a few million levels)"
     return "exact vectorized (no closed form exists; fine up to several million levels)"
-# endregion
 
 
-# region the sandboxed-formula engine itself
-# Pure math -- no bot/db/discord dependencies -- so this is a verbatim
-# port. Parses a formula into an AST, validates it against an allowlist of
-# safe operators/functions, and then, where the formula turns out to be a
-# genuine polynomial in `level` (degree <= 12), computes exact total-XP
-# sums via Faulhaber's formula in exact rational (Fraction) arithmetic --
-# so `total_xp_for_level`/`level_from_xp` are O(log level) instead of
-# O(level) even for formulas with no simple closed form of their own.
-# Formulas with branching (ternaries) or that aren't polynomials fall back
-# to checkpointed numpy-vectorized (or, without numpy, plain looped)
-# summation.
 class FormulaError(Exception):
     pass
 
@@ -497,7 +442,7 @@ def validate_level_formula(formula: str) -> tuple[bool, str]:
                 break
     return True, ""
 
-_MAX_POLY_DEGREE = 12  # generous headroom; real formulas use degree 1-3
+_MAX_POLY_DEGREE = 12
 
 def _poly_add(a: dict[int, Fraction], b: dict[int, Fraction]) -> dict[int, Fraction]:
     result = dict(a)
@@ -533,7 +478,7 @@ def _extract_polynomial(node) -> dict[int, Fraction] | None:
     if isinstance(node, ast.Name):
         if node.id == "level":
             return {1: Fraction(1)}
-        return None  # pi/e: irrational, can't hold exactly in a Fraction poly
+        return None
 
     if isinstance(node, ast.UnaryOp):
         operand = _extract_polynomial(node.operand)
@@ -543,7 +488,7 @@ def _extract_polynomial(node) -> dict[int, Fraction] | None:
 
     if isinstance(node, ast.BinOp):
         if isinstance(node.op, (ast.Mod, ast.FloorDiv)):
-            return None # inherently a step function of level; no closed form
+            return None
 
         left = _extract_polynomial(node.left)
         right = _extract_polynomial(node.right)
@@ -591,9 +536,6 @@ def _extract_polynomial(node) -> dict[int, Fraction] | None:
                 result = _poly_mul(result, base)
             return result
 
-        # abs/min/max/round/floor/ceil/sqrt/log*: only exactly representable
-        # if every argument is level-independent, in which case the whole
-        # call is just a constant.
         arg_polys = [_extract_polynomial(a) for a in node.args]
         if any(p is None or not _poly_is_constant(p) for p in arg_polys):
             return None
@@ -604,7 +546,7 @@ def _extract_polynomial(node) -> dict[int, Fraction] | None:
         except Exception:
             return None
 
-    return None  # Compare / IfExp: inherently branchy, no closed form
+    return None
 
 _formula_poly_cache: dict[str, dict[int, Fraction] | None] = {}
 
@@ -619,7 +561,7 @@ def _formula_polynomial(formula: str) -> dict[int, Fraction] | None:
     _formula_poly_cache[formula] = poly
     return poly
 
-_FAULHABER_CACHE: dict[int, list[Fraction]] = {} # k -> coeffs of S_k(n) = Σ_{L=0}^{n-1} L^k
+_FAULHABER_CACHE: dict[int, list[Fraction]] = {}
 
 def _lagrange_interpolate_exact(xs: list[int], ys: list[Fraction]) -> list[Fraction]:
     n = len(xs)
@@ -700,35 +642,31 @@ def _nonpoly_formula_has_branching(formula: str) -> bool:
     _nonpoly_branch_cache[formula] = result
     return result
 
-if _NUMPY_AVAILABLE:
-    def _np_min(*a):
-        r = a[0]
-        for x in a[1:]:
-            r = np.minimum(r, x)
-        return r
-    def _np_max(*a):
-        r = a[0]
-        for x in a[1:]:
-            r = np.maximum(r, x)
-        return r
-    _NUMPY_FORMULA_FUNCS = {
-        "abs": np.abs, "min": _np_min, "max": _np_max, "round": np.round,
-        "pow": np.power, "sqrt": np.sqrt, "log": np.log, "log2": np.log2,
-        "log10": np.log10, "floor": np.floor, "ceil": np.ceil,
-    }
-    _NUMPY_FORMULA_CONSTS = {"pi": pi, "e": 2.718281828459045}
+def _np_min(*a):
+    r = a[0]
+    for x in a[1:]:
+        r = np.minimum(r, x)
+    return r
+def _np_max(*a):
+    r = a[0]
+    for x in a[1:]:
+        r = np.maximum(r, x)
+    return r
+_NUMPY_FORMULA_FUNCS = {
+    "abs": np.abs, "min": _np_min, "max": _np_max, "round": np.round,
+    "pow": np.power, "sqrt": np.sqrt, "log": np.log, "log2": np.log2,
+    "log10": np.log10, "floor": np.floor, "ceil": np.ceil,
+}
+_NUMPY_FORMULA_CONSTS = {"pi": pi, "e": 2.718281828459045}
 
-    def _eval_formula_vectorized(formula: str, levels):
-        code = _get_compiled_formula(formula)
-        env = dict(_NUMPY_FORMULA_FUNCS)
-        env.update(_NUMPY_FORMULA_CONSTS)
-        env["level"] = levels
-        return eval(code, {"__builtins__": {}}, env)
+def _eval_formula_vectorized(formula: str, levels):
+    code = _get_compiled_formula(formula)
+    env = dict(_NUMPY_FORMULA_FUNCS)
+    env.update(_NUMPY_FORMULA_CONSTS)
+    env["level"] = levels
+    return eval(code, {"__builtins__": {}}, env)
 
 def _exact_nonpolynomial_total_xp(formula: str, level: int) -> float:
-    """True (non-approximated) discrete sum for formulas with no closed
-    form. Computes every term, but via numpy vectorization where safe, plus
-    checkpoint caching, instead of a plain interpreted loop."""
     checkpoints = _nonpoly_checkpoint_cache.setdefault(formula, {0: 0.0})
     start = max(l for l in checkpoints if l <= level)
     total = checkpoints[start]
@@ -739,7 +677,7 @@ def _exact_nonpolynomial_total_xp(formula: str, level: int) -> float:
     cur = start
     while cur < level:
         chunk_end = min(level, cur + _NONPOLY_CHECKPOINT_INTERVAL)
-        if branching or not _NUMPY_AVAILABLE:
+        if branching:
             for L in range(cur, chunk_end):
                 total += _eval_level_formula(formula, L)
         else:
@@ -759,7 +697,7 @@ def _nonpolynomial_level_from_xp(formula: str, total_xp: float) -> int:
     lo, hi = 0, 1
     while _exact_nonpolynomial_total_xp(formula, hi) <= total_xp:
         lo, hi = hi, hi * 2
-        if hi > 5_000_000: # practical ceiling
+        if hi > 5_000_000:
             break
     while lo < hi:
         mid = (lo + hi + 1) // 2
@@ -768,9 +706,7 @@ def _nonpolynomial_level_from_xp(formula: str, total_xp: float) -> int:
         else:
             hi = mid - 1
     return lo
-# endregion
 
-# region XP economy
 async def award_xp(gid: int, uid: int, xp_amount: float, channel: Messageable = None, member: Member = None, reason: str = "message") -> bool:
     await db.db_ensure_level_user(gid, uid)
     cfg = await db.db_get_levelling_config(gid)
@@ -790,8 +726,7 @@ async def award_xp(gid: int, uid: int, xp_amount: float, channel: Messageable = 
         asyncio.create_task(_handle_level_up(gid, uid, new_level, old_level, channel, member))
         if new_level > old_level:
             asyncio.create_task(_update_first_place_role(gid))
-            from cogs.achievements import check_automated_achievements
-            asyncio.create_task(check_automated_achievements(_bot, gid, uid, channel))
+            _bot.dispatch("achievement_check", gid, uid, channel)
     return levelled_up
 
 
@@ -1037,12 +972,11 @@ async def process_voice_xp(gid: int, uid: int, effective_minutes: float, member:
 
 
 async def grant_voice_stuff(bot: commands.Bot, channel, guild_id: int, user_id: int, member: User):
-    from cogs.achievements import check_automated_achievements
     join_time = VOICE_TRACKING[guild_id].pop(user_id)
     duration_minutes = (datetime.now() - join_time).total_seconds() / 60.0
 
     await db.db_update_progress(guild_id, user_id, "voice_minutes", duration_minutes)
-    asyncio.create_task(check_automated_achievements(bot, guild_id, user_id))
+    bot.dispatch("achievement_check", guild_id, user_id)
 
     await db.db_ensure_levelling(guild_id)
     vc = (await db.db_get_levelling_config(guild_id))["xp_config"]["voice"]
@@ -1067,10 +1001,6 @@ async def grant_voice_stuff(bot: commands.Bot, channel, guild_id: int, user_id: 
 
 
 async def clear_voice_tracking(bot: commands.Bot):
-    """Settles every currently-tracked voice session (awarding whatever
-    partial voice XP/progress is owed) as if each member had just left.
-    Called by `admin_tools.py` right before a bot restart so nobody's
-    in-progress voice session silently loses its minutes."""
     for guild_id, users in list(VOICE_TRACKING.items()):
         guild = bot.get_guild(guild_id) or await bot.fetch_guild(guild_id)
         for user_id in list(users.keys()):
@@ -1080,8 +1010,6 @@ async def clear_voice_tracking(bot: commands.Bot):
 
 
 async def sync_arcane_leaderboard(gid: int, pages: int = 1):
-    from aiohttp import ClientSession, ClientTimeout
-    from config import ARCANE_MIGRATION_TOKEN
 
     await db.db_ensure_levelling(gid)
     cfg = await db.db_get_levelling_config(gid)
@@ -1131,7 +1059,6 @@ async def sync_arcane_leaderboard(gid: int, pages: int = 1):
                 break
 
     return synced, synced_uids, errors
-# endregion
 
 async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
     target = user or ctx.user
@@ -1162,7 +1089,7 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
     ud = await db.db_get_level_user(ctx.guild_id, target.id)
     formula = cfg["xp_config"]["level_formula"]
     lv, xp_in, xp_need = level_from_xp(formula, ud.get("total_xp", 0))
-    rank = await db.db_rank_in_guild(ctx.guild_id, target.id)
+    rank = await db.db_rank_in_guild(ctx.guild, target.id)
 
     try:
         f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, ud.get("total_xp", 0))
@@ -1184,7 +1111,6 @@ class LevellingCog(commands.Cog):
     async def cog_unload(self):
         self.voice_xp_tick.cancel()
 
-    # region /level
     level_group = Group(name="level", description="Levelling commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
     level_config_group = Group(name="config", description="Configure the levelling system", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
     level_reward_group = Group(name="reward", description="Level reward role management", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
@@ -1230,9 +1156,7 @@ class LevellingCog(commands.Cog):
         except Exception as e:
             print(f"[Levelling] leaderboard card error: {e}")
             await ctx.followup.send("Failed to generate leaderboard.")
-    # endregion
 
-    # region /level config
     @level_config_group.command(name="enable", description="Enable or disable the levelling system")
     @default_permissions(manage_guild=True)
     @guild_only()
@@ -1349,9 +1273,7 @@ class LevellingCog(commands.Cog):
         embed.set_footer(text=f"{len(lb)} users tracked")
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
-    # endregion
 
-    # region /level reward
     @level_reward_group.command(name="add", description="Add a role reward for reaching a level")
     @default_permissions(manage_guild=True)
     @describe(level="Level at which to grant the role", role="Role to grant",
@@ -1424,9 +1346,7 @@ class LevellingCog(commands.Cog):
         desc = "\n".join(f"Level **{r['level']:,}**: <@&{r['role_id']}> ({'kept' if r.get('keep', True) else 'temporary'})" + (f" · group `{r['exclusive_group']}`" if r.get("exclusive_group") else "") for r in rewards)
 
         await ctx.response.send_message(embed=Embed(title="Level Rewards", description=desc, color=0xF52754), allowed_mentions=AllowedMentions.none(), ephemeral=True)
-    # endregion
 
-    # region /level admin
     @level_admin_group.command(name="transferxp", description="Swap two users' XP and level data")
     @default_permissions(manage_guild=True)
     async def level_admin_transferxp(self, ctx: Interaction, user1: User, user2: User):
@@ -1533,9 +1453,7 @@ class LevellingCog(commands.Cog):
             msg += "\n\n**Errors:**\n" + "\n".join(f"· {e}" for e in errors)
 
         await ctx.followup.send(msg, ephemeral=True)
-    # endregion
 
-    # region listeners
     @commands.Cog.listener()
     async def on_message(self, message: Message):
         if message.author.id == self.bot.user.id:
@@ -1565,7 +1483,6 @@ class LevellingCog(commands.Cog):
 
     @tasks.loop(minutes=5)
     async def voice_xp_tick(self):
-        from cogs.achievements import check_automated_achievements
         now = datetime.now()
 
         for gid in list(VOICE_TRACKING.keys()):
@@ -1586,13 +1503,11 @@ class LevellingCog(commands.Cog):
 
                 join_time = VOICE_TRACKING[gid][uid]
                 elapsed = (now - join_time).total_seconds() / 60.0
-                VOICE_TRACKING[gid][uid] = now  # reset for next tick
+                VOICE_TRACKING[gid][uid] = now
 
-                # Progress + achievements
                 await db.db_update_progress(gid, uid, "voice_minutes", elapsed)
-                asyncio.create_task(check_automated_achievements(self.bot, gid, uid))
+                self.bot.dispatch("achievement_check", gid, uid)
 
-                # Voice XP
                 if cfg["enabled"] and vc_cfg["enabled"]:
                     vc = member.voice
                     mult = 1.0
@@ -1614,13 +1529,9 @@ class LevellingCog(commands.Cog):
 
                     if mult > 0:
                         await process_voice_xp(gid, uid, elapsed * mult, member, vc.channel)
-    # endregion
 
 
 class XpConfigCog(commands.Cog):
-    """Houses the top-level `/xp` group, which is a sibling of `/level`
-    rather than nested under it (matches the monolith's own command tree)."""
-
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
@@ -1864,7 +1775,6 @@ class XpConfigCog(commands.Cog):
         current = cfg["xp_config"]["level_formula"]
 
         if reset:
-            from core.db import _LVL_XP_CFG_DEFAULT
             cfg["xp_config"]["level_formula"] = _LVL_XP_CFG_DEFAULT["level_formula"]
             await db.db_save_levelling_config(ctx.guild_id, cfg)
             await ctx.response.send_message(

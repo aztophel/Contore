@@ -1,49 +1,37 @@
-"""`/pokemon item give`/`take` (held items), `/pokemon bag`, `/pokemon
-shop`. Ported from the monolith's `item_commands` group plus the `bag`/
-`shop` top-level commands and `ShopView`.
-
-`/pokemon item use` (teaching TMs, evolution stones, EV vitamins/berries,
-IV Booster, Ability Capsule, form items, DNA Splicers, ...) is NOT in this
-file -- it's the single largest remaining command, and most of its
-branches need either `data/moves_data.json` (which doesn't exist in this
-sandbox -- the PokeAPI enrichment pass needs network access this sandbox
-never had) or a live `FighterState`/evolution-trigger check that belongs
-with the battle engine. See TRACK_B_HANDOFF_2.md for the exact remaining
-scope. The shop's TM sub-menu has the same `data/moves_data.json`
-dependency and degrades gracefully (see `_render_tms` below) rather than
-being left half-built.
-
-Free-function command style -- see `pokemon.commands.groups` for why.
-"""
-
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Literal
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
 from pokemon.commands import repository
-from pokemon.commands.battle_state import is_in_battle
-from pokemon.commands.display import item_display
+from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.form_rules import resolve_held_item_form
 from pokemon.dex.items_repo import (
-    ARCEUS_PLATES, EVOLUTION_ITEMS, FORM_ITEMS, GENESECT_DRIVES, HELD_ITEMS, MEGA_STONES,
-    SHOP_CATEGORIES, TRADE_EVOLUTION_ITEMS,
+    ARCEUS_PLATES,
+    BATTLE_ITEMS,
+    CUSTOM_TRAINING_ITEMS,
+    EV_BERRIES,
+    EV_VITAMINS,
+    EVOLUTION_ITEMS,
+    FORM_ITEMS,
+    GENESECT_DRIVES,
+    HELD_ITEMS,
+    MEGA_STONES,
+    POKEBALL_DATA,
+    SHOP_CATEGORIES,
+    TRADE_EVOLUTION_ITEMS,
 )
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 BAG_CATEGORIES: list[str] = [c for c, _ in SHOP_CATEGORIES if c != "TMs"]
 
 
 def _bag_category_items(category: str) -> dict[str, dict]:
-    """What `/pokemon bag <category>` shows -- the *display* view (no
-    price filtering). Ported verbatim from `_bag_category_items`."""
-    from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, POKEBALL_DATA
-
     if category == "Poké Balls":
         return POKEBALL_DATA
     if category == "Battle Items":
@@ -63,12 +51,6 @@ def _bag_category_items(category: str) -> dict[str, dict]:
 
 
 def _shop_category_items(category: str) -> dict[str, dict]:
-    """What `/pokemon shop` actually sells -- restricted to items with a
-    `price` set (some categories overlap with `_bag_category_items` but
-    exclude non-purchasable entries, e.g. quest-only items). Ported
-    verbatim from `_category_items`."""
-    from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, POKEBALL_DATA
-
     if category == "Poké Balls":
         return {n: d for n, d in POKEBALL_DATA.items() if d.get("price") is not None}
     if category == "Battle Items":
@@ -92,14 +74,6 @@ def _shop_category_items(category: str) -> dict[str, dict]:
 
 
 async def _usable_mega_stones(user_id: int) -> list[str]:
-    """Mega Stones not already sitting in the bag or held by a Pokémon.
-    Ported verbatim from `_usable_mega_stones` -- including the fact that
-    its species-eligibility filter is commented out in the original (every
-    stone the trainer doesn't already have is "usable," regardless of
-    whether they own the matching species). That's the monolith's actual
-    shipped behavior, not an oversight in this port, so it's preserved
-    rather than "fixed."
-    """
     owned = await repository.get_user_pokemon(user_id)
     held_counts: dict[str, int] = defaultdict(int)
     for p in owned:
@@ -115,19 +89,14 @@ async def _usable_mega_stones(user_id: int) -> list[str]:
     return usable
 
 
-# ---------------------------------------------------------------------------
-# item give / take (held items)
-# ---------------------------------------------------------------------------
-
 async def held_item_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
-    """Ported verbatim from `held_item_autocomplete`."""
     qties = await repository.get_item_qties(ctx.user.id)
     all_holdable = {**HELD_ITEMS, **MEGA_STONES, **TRADE_EVOLUTION_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES}
     options = []
     for name in all_holdable:
         qty = qties.get(name, 0)
         if qty > 0 and current.lower() in name.lower():
-            options.append(Choice(name=f"{name} (\u00d7{qty})", value=name))
+            options.append(Choice(name=f"{name} (×{qty})", value=name))
     return options[:25]
 
 
@@ -144,7 +113,7 @@ async def _apply_held_item_form(pokemon_id: int, held_item: str | None) -> None:
 @app_commands.describe(pokemon="The Pokémon to give the item to (ID, nickname, or species name)", item="The item to give")
 @app_commands.autocomplete(item=held_item_autocomplete)
 async def item_give(ctx: Interaction, pokemon: str, item: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("You can't give items to your Pokémon mid-battle.", ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -169,7 +138,6 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
     await repository.set_held_item(pokemon_id, matched)
     await _apply_held_item_form(pokemon_id, matched)
 
-    from pokemon.commands.display import pokedisplay
     await respond(
         ctx, f"{pokedisplay(p)} is now holding {item_display(matched)}."
         + (f" (returned the {item_display(current)} to your bag)" if current else ""),
@@ -179,7 +147,7 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
 @item_group.command(name="take", description="Take the held item back from one of your Pokémon")
 @app_commands.describe(pokemon="The Pokémon to take the item from (ID, nickname, or species name)")
 async def item_take(ctx: Interaction, pokemon: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("You can't take items from your Pokémon mid-battle.", ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -189,7 +157,7 @@ async def item_take(ctx: Interaction, pokemon: str):
     pokemon_id = p["id"]
 
     current = p.get("held_item")
-    from pokemon.commands.display import pokedisplay
+
     if not current:
         await respond(ctx, f"{pokedisplay(p)} isn't holding anything.", ephemeral=True)
         return
@@ -198,10 +166,6 @@ async def item_take(ctx: Interaction, pokemon: str):
     await _apply_held_item_form(pokemon_id, None)
     await respond(ctx, f"Took the {item_display(current)} back from {pokedisplay(p)}.", ephemeral=True)
 
-
-# ---------------------------------------------------------------------------
-# bag
-# ---------------------------------------------------------------------------
 
 @pokemon_group.command(name="bag", description="View the items in your bag")
 @app_commands.describe(category="Only show one category (leave blank to show everything you own)")
@@ -221,7 +185,7 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
     for cat in ([cat_value] if cat_value else BAG_CATEGORIES):
         cat_items = _bag_category_items(cat)
         lines = [
-            f"**{cat_items[name].get('emoji', '❔')} {name}** \u00d7{qty}"
+            f"**{cat_items[name].get('emoji', '❔')} {name}** ×{qty}"
             for name, qty in sorted(owned.items()) if name in cat_items and qty > 0
         ]
         if not lines:
@@ -241,12 +205,7 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         tm_owned = {n: q for n, q in owned.items() if n.startswith("TM: ")}
         if tm_owned:
             shown_any = True
-            try:
-                from pokemon.commands.moveset import get_move_registry
-                registry = get_move_registry()
-                tm_lines = [f"**\u00b7 {n[4:].replace('-', ' ').title()}** \u00d7{q}" for n, q in sorted(tm_owned.items())]
-            except Exception:
-                tm_lines = [f"**\u00b7 {n[4:].replace('-', ' ').title()}** \u00d7{q}" for n, q in sorted(tm_owned.items())]
+            tm_lines = [f"**· {n[4:].replace('-', ' ').title()}** ×{q}" for n, q in sorted(tm_owned.items())]
             embed.add_field(name="TMs", value="\n".join(tm_lines)[:1000], inline=False)
 
     if not shown_any:
@@ -255,20 +214,11 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         return
 
     balance = await repository.get_pokedollars(ctx.user.id)
-    embed.set_footer(text=f"Balance: \u20b1{balance:,}")
+    embed.set_footer(text=f"Balance: ₱{balance:,}")
     await ctx.response.send_message(embed=embed, ephemeral=True)
 
 
-# ---------------------------------------------------------------------------
-# shop
-# ---------------------------------------------------------------------------
-
 class ShopView(View):
-    """Ported from `ShopView`. The TM sub-menu (`_render_tms`/`_buy_tm`)
-    needs move display data (`data/moves_data.json`) this sandbox never
-    built; it shows a clear "not available yet" state instead of a
-    half-working move list -- see this module's docstring."""
-
     def __init__(self, user_id: int):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -296,15 +246,15 @@ class ShopView(View):
         lines = []
         for display, count, total_price in self.purchase_log[-10:]:
             if count > 1:
-                lines.append(f"Bought **{display}** \u00d7{count} for **\u20b1{total_price:,}**.")
+                lines.append(f"Bought **{display}** ×{count} for **₱{total_price:,}**.")
             else:
-                lines.append(f"Bought **{display}** for **\u20b1{total_price:,}**.")
+                lines.append(f"Bought **{display}** for **₱{total_price:,}**.")
         return "\n".join(lines)
 
     async def render_embed(self) -> Embed:
         balance = await repository.get_pokedollars(self.user_id)
         embed = Embed(title="Pokémon Shop", color=0xF7B71E, description="Pick a category below to browse and buy.")
-        embed.set_footer(text=f"Your balance: \u20b1{balance:,}")
+        embed.set_footer(text=f"Your balance: ₱{balance:,}")
         return embed
 
     def _show_categories(self):
@@ -361,7 +311,7 @@ class ShopView(View):
         self.clear_items()
         options = [
             SelectOption(label=n[:25], value=n,
-                         description=f"{items[n].get('desc', '')} \u200b\u00b7\u200b \u20b1{items[n]['price']:,}"[:100],
+                         description=f"{items[n].get('desc', '')} \u200b·\u200b ₱{items[n]['price']:,}"[:100],
                          emoji=items[n].get("emoji", "🛍️"))
             for n in page
         ] or [SelectOption(label="Nothing here yet", value="__none__")]
@@ -385,7 +335,7 @@ class ShopView(View):
         pages = [usable[i:i + 24] for i in range(0, len(usable), 24)]
         page = pages[min(self.page, len(pages) - 1)]
         options = [
-            SelectOption(label=name[:25], value=name, description=f"\u20b1{MEGA_STONES[name]['price']:,}"[:100],
+            SelectOption(label=name[:25], value=name, description=f"₱{MEGA_STONES[name]['price']:,}"[:100],
                          emoji=MEGA_STONES[name].get("emoji", "💎"))
             for name in page
         ]
@@ -417,7 +367,7 @@ class ShopView(View):
         price = d["price"]
         balance = await repository.get_pokedollars(self.user_id)
         if balance < price:
-            await ctx.response.send_message(f"You need **\u20b1{price:,}** but only have **\u20b1{balance:,}**.", ephemeral=True)
+            await ctx.response.send_message(f"You need **₱{price:,}** but only have **₱{balance:,}**.", ephemeral=True)
             return
         await repository.add_pokedollars(self.user_id, -price)
         await repository.add_item(self.user_id, item_name, 1)
@@ -429,7 +379,7 @@ class ShopView(View):
 @pokemon_group.command(name="shop", description="Browse and buy items for your Pokémon journey")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_shop(ctx: Interaction):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("You can't shop mid-battle. Use the items you've got.", ephemeral=True)
         return
     view = ShopView(ctx.user.id)
@@ -437,5 +387,4 @@ async def pokemon_shop(ctx: Interaction):
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

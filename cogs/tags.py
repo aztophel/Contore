@@ -1,19 +1,9 @@
-"""Tags: per-server saved snippets (`/tag add|embed|get|edit|delete|list`),
-optionally fired automatically when someone sends the exact configured
-trigger phrase (`/tag trigger`), with new/edited content checked against
-the server's own AutoMod keyword/regex block rules before it's allowed to
-save.
-
-`_handle_tag_trigger` is public -- called from this cog's own
-`on_message`, kept as a separate function (rather than inlined) since it
-returns whether it fired, mirroring how the monolith let the caller decide
-what "a tag fired" should short-circuit.
-"""
 from __future__ import annotations
+
 import json
 import re
 
-from discord import AllowedMentions, Attachment, Embed, Guild, Interaction, Member, Message, app_commands
+from discord import AllowedMentions, Attachment, Embed, Guild, Interaction, Member, Message
 from discord.app_commands import Choice, Group, autocomplete, default_permissions, describe, guild_only
 from discord.ext import commands
 
@@ -22,8 +12,6 @@ from core.attachments import persist_attachment
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.mentions import cmd_mention
 
-# Guild-scoped {trigger_phrase: tag_name} cache -- avoids a query on every
-# single message just to check "is this exact text a tag trigger?".
 _TAG_TRIGGER_CACHE: dict[int, dict[str, str]] = {}
 
 
@@ -312,11 +300,6 @@ class TagsCog(commands.Cog):
             f"Tag creation is now **{'restricted to server managers' if restrict_creation else 'open to everyone'}**.",
             ephemeral=True)
 
-    # Per the architectural note in HANDOFF_A2.md: this used to be awaited
-    # inline, before the react-command/proxy dispatch, in one big shared
-    # on_message. Now it's this cog's own independent listener -- safe
-    # since it only reads message content and never touches the message
-    # object again afterward.
     @commands.Cog.listener()
     async def on_message(self, message: Message):
         if message.author.id == self.bot.user.id or message.guild is None:

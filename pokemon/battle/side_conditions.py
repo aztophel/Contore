@@ -1,29 +1,14 @@
-"""Screens and entry hazards. Owned by Track C.
-
-Both are inherently per-Side, not per-Pokemon (a whole team shares one
-Stealth Rock) and not global (the *other* side's hazards don't affect you)
--- so they're Effect components attached to a `Side` entity rather than to
-individual Battlers or to the Field. Screens self-tick via the normal
-on_end_turn Effect dispatch (see ecs/events.py); hazards have no duration
-at all (they persist until Rapid Spin/Defog removes them), so they carry no
-timer and implement no hooks -- they're pure data, read directly by
-apply_entry_hazards() below when a new Battler takes the field.
-
-Old code: the four `field.stealth_rock/spikes/toxic_spikes/sticky_web`
-lists plus `field.reflect/light_screen/aurora_veil/tailwind/safeguard/
-mist/lucky_chant` lists on `class BattleField`, `BattleField.set_screen()`,
-`BattleField.screen_mult()`, and the free function `_apply_entry_hazards()`.
-"""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..ecs.component import Effect
+from .context import BattleContext
 from .types import type_effectiveness
 
 if TYPE_CHECKING:
     from .battler import Battler
-    from .context import BattleContext
     from .field import Side
 
 _SCREEN_EXPIRE_MSG = {
@@ -39,16 +24,13 @@ _SCREEN_EXPIRE_MSG = {
 
 @dataclass
 class _TimedScreen(Effect):
-    """Shared base for every duration-based side condition. Subclasses just
-    set `kind` (used for the wear-off message) and their constructor's
-    default `turns_remaining`."""
     kind: str = ""
     turns_remaining: int = 5
 
-    async def on_end_turn(self, ctx: "BattleContext", owner: "Side") -> None:
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
-            owner.remove(type(self), ctx.engine.events if hasattr(ctx, "engine") else None)
+            owner.remove(type(self), ctx.engine.events)
             ctx.log(_SCREEN_EXPIRE_MSG.get(self.kind, f"{self.kind.replace('_', ' ').title()} wore off!"))
 
 
@@ -88,7 +70,6 @@ class LuckyChant(_TimedScreen):
     kind: str = "lucky_chant"
 
 
-# -- entry hazards: no duration, no hooks -- pure data ----------------------
 @dataclass
 class StealthRock(Effect):
     pass
@@ -96,12 +77,12 @@ class StealthRock(Effect):
 
 @dataclass
 class Spikes(Effect):
-    layers: int = 1  # 1-3
+    layers: int = 1
 
 
 @dataclass
 class ToxicSpikes(Effect):
-    layers: int = 1  # 1-2
+    layers: int = 1
 
 
 @dataclass
@@ -125,9 +106,7 @@ _SCREEN_SET_MSG = {
 }
 
 
-def set_screen(side: "Side", screen_name: str, turns: int | None = None, bus=None) -> str:
-    """Old code: BattleField.set_screen(). Returns the log message; "But it
-    failed!" if that screen is already up."""
+def set_screen(side: Side, screen_name: str, turns: int | None = None, bus=None) -> str:
     cls = _SCREEN_TYPES[screen_name]
     if side.get(cls) is not None:
         return "But it failed!"
@@ -136,14 +115,7 @@ def set_screen(side: "Side", screen_name: str, turns: int | None = None, bus=Non
     return _SCREEN_SET_MSG.get(screen_name, f"{screen_name.replace('_', ' ').title()} activated!")
 
 
-def screen_mult(side: "Side", category: str, *, is_crit: bool = False, bypasses_screens: bool = False) -> float:
-    """Old code: BattleField.screen_mult(). `side` is the DEFENDER's side.
-    Crits and Infiltrator both bypass screens entirely, same as the
-    monolith's inline `if field and not is_crit and not infiltrator:` guard
-    at the damage-calc call site -- callers should still check those
-    themselves before calling this (kept as explicit kwargs here rather
-    than silently no-op'ing so the damage calculator's intent stays
-    visible at the call site)."""
+def screen_mult(side: Side, category: str, *, is_crit: bool = False, bypasses_screens: bool = False) -> float:
     if is_crit or bypasses_screens:
         return 1.0
     if side.get(AuroraVeil) is not None:
@@ -155,21 +127,13 @@ def screen_mult(side: "Side", category: str, *, is_crit: bool = False, bypasses_
     return 1.0
 
 
-# -- entry hazards ------------------------------------------------------
-async def apply_entry_hazards(ctx: "BattleContext", battler: "Battler", side: "Side") -> list[str]:
-    """Old code: `_apply_entry_hazards()`. Called by engine.py right after
-    a Battler takes an active slot (switch-in, initial send-out, Baton
-    Pass, ...). `side` is the Battler's OWN side (hazards are set on the
-    opponent's side by the move that placed them, same as the real games:
-    Stealth Rock on your side hurts the Pokemon YOU send out)."""
+async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) -> list[str]:
     msgs: list[str] = []
     ability = battler.effective_ability()
     immune_indirect = ability == "magic-guard"
-    # Heavy-Duty Boots skip the DAMAGE / status / speed drop of every hazard -- but a grounded Poison type still ABSORBS Toxic Spikes (Showdown `toxicspikes.onSwitchIn`). Showdown's Gen 3-4
-    # hazard definitions don't know the item at all; Gens 5+ share the one that checks it.
     has_boots = battler.effective_item() == "Heavy-Duty Boots"
-    boots = has_boots                                                  # Stealth Rock / Spikes / Sticky Web: every generation
-    boots_tox = ctx.ruleset.number >= 5 and has_boots                  # Toxic Spikes: Gen 5+ (the gen4 mod's version ignores the item)
+    boots = has_boots
+    boots_tox = ctx.ruleset.number >= 5 and has_boots
 
     types = battler.effective_types()
     name = f"**{battler.name}**"
@@ -179,7 +143,7 @@ async def apply_entry_hazards(ctx: "BattleContext", battler: "Battler", side: "S
         frac = eff / 8.0
         dmg = max(1, int(battler.vitals.max_hp * frac))
         battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-        msgs.append(f"Pointed stones dug into {name}! (\u2212**{dmg:,}** HP)")
+        msgs.append(f"Pointed stones dug into {name}! (−**{dmg:,}** HP)")
 
     grounded = battler.is_grounded(types, ctx.field if hasattr(ctx, "field") else None)
 
@@ -188,7 +152,7 @@ async def apply_entry_hazards(ctx: "BattleContext", battler: "Battler", side: "S
         frac = {1: 1/8, 2: 1/6, 3: 1/4}.get(spikes.layers, 1/8)
         dmg = max(1, int(battler.vitals.max_hp * frac))
         battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-        msgs.append(f"{name} was hurt by the spikes! (\u2212**{dmg:,}** HP)")
+        msgs.append(f"{name} was hurt by the spikes! (−**{dmg:,}** HP)")
 
     t_spikes = side.get(ToxicSpikes)
     if t_spikes is not None and t_spikes.layers > 0 and grounded:

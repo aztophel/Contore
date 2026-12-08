@@ -1,10 +1,5 @@
-"""Small standalone utility commands that don't belong to any bigger
-feature: the dice-notation roller (`/roll` and the plain-message "2d20"
-shorthand), and `/8ball`, which classifies the question with spaCy
-(yes/no, rating, would-you-rather, open-ended, or "that wasn't a
-question") before picking a themed answer.
-"""
 from __future__ import annotations
+
 import asyncio
 import hashlib
 import random
@@ -19,7 +14,6 @@ from core.emoji import custom_hash
 from core.nlp import get_nlp
 from core.text import format_reply
 
-# region dice
 MAX_DICE_PER_TERM = 1000
 MAX_DIE_SIDES = 100000
 MAX_TOTAL_DICE = 20000
@@ -63,7 +57,7 @@ def _roll_dice_term(count: int, sides: int, keep: str | None) -> tuple[list[int]
         ordered = sorted(range(count), key=lambda i: rolls[i], reverse=(kind in ("kh", "dh")))
         if kind in ("kh", "kl"):
             keep_idx = set(ordered[:n])
-        else:  # dh / dl -> drop highest/lowest, keep the rest
+        else:
             drop_idx = set(ordered[:n])
             keep_idx = {i for i in range(count) if i not in drop_idx}
         kept = [rolls[i] for i in keep_idx]
@@ -81,7 +75,7 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
     total_dice_used = 0
 
     for m in _DICE_TOKEN_RE.finditer(expr):
-        if m.group(3):  # dice term: sign, count, sides, keep
+        if m.group(3):
             sign = -1 if m.group(1) == "-" else 1
             count = int(m.group(2)) if m.group(2) else 1
             sides = int(m.group(3))
@@ -98,7 +92,7 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
             keep_note = f" ({keep})" if keep else ""
             sign_str = "−" if sign < 0 else ""
             detail_lines.append(f"{sign_str}{count}d{sides}{keep_note}: [{roll_str}] = {kept_sum}")
-        else:  # flat modifier
+        else:
             val = int(m.group(5))
             total += val
             detail_lines.append(f"{'+' if val >= 0 else ''}{val}")
@@ -110,10 +104,6 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
 
 
 def _roll_expression_with_adv(expr: str, adv_mode: str | None) -> tuple[int, list[str]]:
-    """Rolls a single dice expression once, or twice-and-picks for advantage/disadvantage.
-    Shared by both a top-level roll and each repetition inside an N(...) group, so
-    advantage/disadvantage behaves identically whether applied to the whole roll or to
-    just one repetition within a batch."""
     if adv_mode is None:
         return _roll_expression_once(expr)
 
@@ -171,7 +161,7 @@ def roll_dice_group(count_str: str, inner_expr: str, group_keep: str | None = No
         ordered = sorted(range(count), key=lambda i: results[i]["total"], reverse=(kind in ("kh", "dh")))
         if kind in ("kh", "kl"):
             kept_indices = set(ordered[:n])
-        else:  # dh/dl -> drop, keep the rest
+        else:
             drop_idx = set(ordered[:n])
             kept_indices = {i for i in range(count) if i not in drop_idx}
 
@@ -206,9 +196,6 @@ def roll_dice_expression(raw: str) -> dict:
 
 
 async def handle_dice(message: Message):
-    """The plain-message dice shorthand ("2d20", "d6-a", ...) -- separate
-    from, and much simpler than, `/roll`'s full expression grammar. Runs
-    even in DMs, and before any guild check, matching the monolith."""
     m = re.search(DICE_MATCH, message.content)
     if not m:
         return
@@ -219,10 +206,10 @@ async def handle_dice(message: Message):
     has_disadvantage = m.group(5).lower() == "-d"
 
     if dice_amount == "":
-        dice_amount = 1  # allow just saying d6, etc
+        dice_amount = 1
     dice_amount = int(dice_amount)
     die_sides = int(die_sides)
-    if dice_amount <= 0 or die_sides <= 0:  # make sure there's an actual dice being rolled
+    if dice_amount <= 0 or die_sides <= 0:
         return
 
     string = f"**{message.author.display_name}**, you rolled a"
@@ -258,10 +245,8 @@ async def handle_dice(message: Message):
         await message.channel.send(f"**{message.author.display_name}**, your roll totals to {total:,}")
     else:
         await message.channel.send(string)
-# endregion
 
 
-# region 8ball
 semantic_cache: dict[str, Any] = {}
 retry_cache: dict[tuple, int] = {}
 _8ball_type_cache: dict[str, str] = {}
@@ -448,7 +433,6 @@ def _parse_wyr(doc, canonical_text: str) -> str:
         chosen = _get_deterministic_choice(canonical_text, [opt_a, opt_b])
         return f"Definitely: **{chosen.capitalize()}**"
     return "Neither option looks viable."
-# endregion
 
 
 class MiscCog(commands.Cog):

@@ -1,55 +1,43 @@
-"""`/pokemon relearn` -- teach one of your Pokémon a level-up move it's
-old enough to know but has forgotten, swapping out an existing move if its
-moveset is already full. Ported from `pokemon_relearn` /
-`_MoveRelearnView` / `_MoveLearningView`.
-
-`_sync_keldeo_form` (Keldeo's Resolute form ties to knowing Secret Sword)
-is a narrow cosmetic edge case that's a documented no-op here rather than
-built out -- see the TODO on `_sync_keldeo_form_stub`.
-"""
-
 from __future__ import annotations
 
-import json
+from json import loads
 
 from discord import Interaction, SelectOption, app_commands
 from discord.ui import Select, View
 
 from pokemon.commands import repository
-from pokemon.commands.battle_state import is_in_battle
 from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokemon_display_name
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.moveset import move_display_name, move_summary
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import Species
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 RELEARN_COST = 0
 
 
-async def _sync_keldeo_form_stub(pokemon_id: int) -> None:
-    """TODO: Keldeo (species 647) should switch to/from its "Resolute"
-    form depending on whether it currently knows Secret Sword -- narrow
-    enough (one species) that it's a documented gap rather than built out
-    in this pass. Ported location noted from `_sync_keldeo_form`."""
+KELDEO_ID = 647
+
+
+async def sync_keldeo_form(pokemon_id: int) -> None:
+    p = await repository.get_pokemon(pokemon_id)
+    if not p or p["species_id"] != KELDEO_ID:
+        return
+    knows_secret_sword = any(m["name"] == "secret-sword" for m in loads(p.get("moves") or "[]"))
+    form = "keldeoresolute" if knows_secret_sword else None
+    if p.get("form") != form:
+        await repository.set_pokemon_form(pokemon_id, form)
 
 
 def relearnable_moves(p: dict, species: Species) -> list[str]:
-    """Level-up moves this Pokémon is old enough to know but doesn't
-    currently have. Ported verbatim from `_relearnable_moves`, reading
-    from `LearnsetRepository` (the form-specific override this used to
-    check no longer applies -- forms don't carry a separate movepool; see
-    `pokemon.dex.learnsets_repo`'s module docstring)."""
     learnable = get_learnsets().get(species.id).moves_at_or_below(p["level"])
-    known = {m["name"] for m in json.loads(p.get("moves") or "[]")}
+    known = {m["name"] for m in loads(p.get("moves") or "[]")}
     return sorted({mv for mv in learnable if mv not in known})
 
 
 class MoveLearningView(View):
-    """"Your moveset is full -- forget one to make room?" picker. Shared
-    by `relearn` today; TM teaching and the level-up learn prompt will
-    want this same view later. Ported verbatim from `_MoveLearningView`."""
-
     def __init__(
         self, pokemon_id: int, pokemon_name: str, current_moves: list[dict],
         new_move_name: str, new_move_summary: dict, *, require_max_pp: bool = False,
@@ -70,7 +58,7 @@ class MoveLearningView(View):
             options.append(SelectOption(
                 label=f"Forget {move_display_name(m['name'])}", value=str(i),
                 emoji=TYPE_EMOJI.get(summary["type_name"], "❔"),
-                description=f"\u200b\u00b7\u200b {power} BP \u200b\u00b7\u200b PP {m['pp']}/{m['max_pp']}"))
+                description=f"\u200b·\u200b {power} BP \u200b·\u200b PP {m['pp']}/{m['max_pp']}"))
         options.append(SelectOption(label=f"Don't learn {move_display_name(new_move_name)}", value="skip"))
         sel = Select(placeholder="Replace which move?", options=options)
         sel.callback = self._on_select
@@ -104,9 +92,12 @@ class MoveLearningView(View):
 
         old_move = mv["name"]
         self.current_moves[idx] = {
-            "name": self.new_move_name, "pp": self.new_summary["pp"], "max_pp": self.new_summary["pp"]}
+            "name": self.new_move_name,
+            "pp": self.new_summary["pp"],
+            "max_pp": self.new_summary["pp"]
+        }
         await repository.set_pokemon_moves(self.pokemon_id, self.current_moves)
-        await _sync_keldeo_form_stub(self.pokemon_id)
+        await sync_keldeo_form(self.pokemon_id)
         await ctx.response.edit_message(
             content=f"1, 2, and... Ta-da! **{self.pokemon_name}** forgot **{move_display_name(old_move)}** "
                     f"and learned **{self.new_summary['display_name']}**!",
@@ -116,8 +107,6 @@ class MoveLearningView(View):
 
 
 class MoveRelearnView(View):
-    """Ported verbatim from `_MoveRelearnView`."""
-
     def __init__(self, user_id: int, pokemon_id: int, moves: list[str]):
         super().__init__(timeout=None)
         self.user_id, self.pokemon_id = user_id, pokemon_id
@@ -128,7 +117,8 @@ class MoveRelearnView(View):
             options.append(SelectOption(
                 label=move_display_name(mv)[:25], value=mv,
                 emoji=TYPE_EMOJI.get(summary["type_name"], "❔"),
-                description=f"{power} BP \u200b\u00b7\u200b {summary['category'].title()}"[:100]))
+                description=f"{power} BP \u200b·\u200b {summary['category'].title()}"[:100]
+            ))
         sel = Select(placeholder="Choose a move to relearn...", options=options)
         sel.callback = self._on_select
         self.add_item(sel)
@@ -142,13 +132,13 @@ class MoveRelearnView(View):
     async def _on_select(self, ctx: Interaction):
         move_name = ctx.data["values"][0]
         if await repository.get_pokedollars(self.user_id) < RELEARN_COST:
-            await ctx.response.edit_message(content=f"You can no longer afford \u20b1{RELEARN_COST:,}.", view=None)
+            await ctx.response.edit_message(content=f"You can no longer afford ₱{RELEARN_COST:,}.", view=None)
             return
         p = await repository.get_pokemon(self.pokemon_id)
         if not p or p["owner_id"] != self.user_id:
             await ctx.response.edit_message(content="That Pokémon is no longer available.", view=None)
             return
-        moves = json.loads(p.get("moves") or "[]")
+        moves = loads(p.get("moves") or "[]")
         if any(m["name"] == move_name for m in moves):
             await ctx.response.edit_message(content="It already knows that move!", view=None)
             return
@@ -160,7 +150,7 @@ class MoveRelearnView(View):
         if len(moves) < 4:
             moves.append({"name": move_name, "pp": summary["pp"], "max_pp": summary["pp"]})
             await repository.set_pokemon_moves(self.pokemon_id, moves)
-            await _sync_keldeo_form_stub(self.pokemon_id)
+            await sync_keldeo_form(self.pokemon_id)
             await ctx.response.edit_message(
                 content=f"1, 2, and... Ta-da! {name} learned **{summary['display_name']}**!", view=None)
             return
@@ -175,7 +165,7 @@ class MoveRelearnView(View):
 @pokemon_group.command(name="relearn", description="Have one of your Pokémon relearn a previously learnable move")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_relearn(ctx: Interaction, pokemon: str):
-    if is_in_battle(ctx.user.id):
+    if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -198,17 +188,16 @@ async def pokemon_relearn(ctx: Interaction, pokemon: str):
     balance = await repository.get_pokedollars(ctx.user.id)
     if balance < RELEARN_COST:
         await respond(
-            ctx, f"The move relearner charges **\u20b1{RELEARN_COST:,}**, but you only have "
-            f"**\u20b1{balance:,}**.", ephemeral=True)
+            ctx, f"The move relearner charges **₱{RELEARN_COST:,}**, but you only have "
+            f"**₱{balance:,}**.", ephemeral=True)
         return
 
     view = MoveRelearnView(ctx.user.id, p["id"], moves)
     await respond(
         ctx, f"The move relearner can teach {pokedisplay(p)} any move it's forgotten"
-        f"{f', for **\u20b1{RELEARN_COST:,}**' if RELEARN_COST > 0 else ''}. Which move?",
+        f"{f', for **₱{RELEARN_COST:,}**' if RELEARN_COST > 0 else ''}. Which move?",
         view=view, ephemeral=True)
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

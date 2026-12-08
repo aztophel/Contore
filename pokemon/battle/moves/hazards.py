@@ -1,16 +1,9 @@
-"""Entry hazards that stack in layers (unlike Stealth Rock, which is
-single-layer and lives in examples.py as the original demonstration of
-this Field/Side-as-Entity pattern). Old code: contore.py's per-move
-branches around the `_apply_entry_hazards` call site (the hazards
-themselves resolve when a Pokemon SWITCHES IN, which is
-side_conditions.py's job -- this file only covers the move that PLACES
-them)."""
 from __future__ import annotations
 
-from ..move import Move
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
-from ..side_conditions import Spikes, ToxicSpikes, StickyWeb
+from ..side_conditions import Spikes, StickyWeb, ToxicSpikes
 
 
 @register_move("spikes")

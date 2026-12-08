@@ -1,12 +1,8 @@
-"""Attract, Nightmare, Perish Song -- MIGRATION_STATUS.md gap #7. Same
-split as move_restriction.py: the restriction/effect logic lives in each
-Volatile subclass (volatile.py); this file is just each move's `on_hit`
-(failure conditions, attaching the volatile).
-"""
 from __future__ import annotations
 
-from ..move import Move
+from ..ability_util import ally_blocks
 from ..context import MoveContext
+from ..move import Move
 from ..registry import register_move
 from ..volatile import Attract, Nightmare, PerishSong
 
@@ -14,7 +10,6 @@ from ..volatile import Attract, Nightmare, PerishSong
 @register_move("attract")
 class AttractMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
-        from ..abilities._util import ally_blocks
         if await ally_blocks(ctx, target, "volatile:attract"):
             return
         user_gender = ctx.user.identity.gender
@@ -25,7 +20,7 @@ class AttractMove(Move):
             return
         target.add(Attract(source_id=ctx.user.id), ctx.events)
         ctx.log(f"**{target.name}** fell in love!")
-        await target.consult("on_attract", ctx, ctx.user)                 # Destiny Knot
+        await target.consult("on_attract", ctx, ctx.user)
 
 
 @register_move("nightmare")

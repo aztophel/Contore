@@ -1,40 +1,38 @@
-"""Pure PNG battle-scene rendering. Old code: contore.py:13573-14360 (the
-rendering pipeline itself) plus its font helper at 4246.
-
-This entire module operates on plain dicts (`slot_data`) rather than any
-battle-engine object -- it always did, even in the old monolith, which is
-why it ports over almost unchanged: `render_battle_png` never reached into
-FighterState internals directly either, it consumed a dict built by
-`_battle_render_slot` (old code, contore.py:14311+). The equivalent
-adapter for the new Battler model is `_battler_to_slot_data` in
-battle_view.py -- keeping that conversion there and this module
-Battler-agnostic is what lets this file be a straight port with no
-redesign, matching the "talks to BattleEngine's public interface only"
-boundary from pokemon/ui/OWNER.md.
-
-`slot_data` dict shape (per active Pokemon slot, or None for an empty
-slot): {name, level, hp, max_hp, status, gender, species_id,
-render_species_id, shiny, mega_evolved, substitute_active, caught_ball,
-form, render_form}. `party` lists (for the row of Poké Balls under each
-side's panel): [{fainted, status, active}, ...].
-"""
 from __future__ import annotations
+
 import asyncio
 import os
 import random
-from datetime import datetime
 from io import BytesIO
 
 from aiohttp import ClientSession, ClientTimeout, TCPConnector
 from discord import File, PartialEmoji
 from PIL import Image, ImageDraw, ImageFont
 
+from pokemon.dex.items_repo import POKEBALL_EMOJI
+from pokemon.dex.sprites import sprite_url
+from pokemon.dex.time_slot import time_slot
+
 from .assets import (
-    BG_BASE_DIR, PLATFORM_BASE_DIR, SPRITE_CACHE_DIR, ICON_SPRITE_CACHE_DIR,
-    SUBSTITUTE_SPRITE_DIR, SUBSTITUTE_SPRITE_URL, STATUS_ABBR, OWNER_ID,
-    SHINY, MEGA_BADGE, POKEBALL_EMOJI, _STATUS_BALL_TINT, _CUSTOM_EMOJI_RE,
-    _CDN_POW2_SIZES, _BG_SLOT_AVAIL, _PLATFORM_SLOT_AVAIL, _SCENE_FALLBACK,
-    _TYPE_TO_SCENE, _WEATHER_TO_SCENES, _TERRAIN_TO_SCENES,
+    _BG_SLOT_AVAIL,
+    _CDN_POW2_SIZES,
+    _CUSTOM_EMOJI_RE,
+    _PLATFORM_SLOT_AVAIL,
+    _SCENE_FALLBACK,
+    _STATUS_BALL_TINT,
+    _TERRAIN_TO_SCENES,
+    _TYPE_TO_SCENE,
+    _WEATHER_TO_SCENES,
+    BG_BASE_DIR,
+    ICON_SPRITE_CACHE_DIR,
+    MEGA_BADGE,
+    OWNER_ID,
+    PLATFORM_BASE_DIR,
+    SHINY,
+    SPRITE_CACHE_DIR,
+    STATUS_ABBR,
+    SUBSTITUTE_SPRITE_DIR,
+    SUBSTITUTE_SPRITE_URL,
 )
 
 _bg_img_cache: dict[str, Image.Image] = {}
@@ -49,12 +47,12 @@ def _get_font(style: str, size: int) -> ImageFont.ImageFont:
         "bold": [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
         ],
         "reg": [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSans.ttf"
         ],
     }
     for path in paths.get(style, paths["reg"]):
@@ -73,45 +71,8 @@ async def _sprite_session() -> ClientSession:
     return _SPRITE_HTTP_SESSION
 
 
-def _sprite_url(species_id: int, shiny: bool, gender: str = "genderless",
-                 form: dict | None = None, back: bool = False) -> str:
-    """ASSUMES a Pokedex lookup importable as
-    `pokemon.dex.pokedex.POKEDEX_BY_ID` (Track B's data) -- see
-    NOTES_FOR_TRACK_C.md-adjacent note at the bottom of this file for the
-    UI-side equivalent of that assumptions list."""
-    base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
-    key = ("b_shiny" if shiny else "b") if back else ("shiny" if shiny else "sprite")
-    fem_key = "f" if key == "sprite" else f"{key}_f"
-    if form:
-        if gender == "female" and (url := form.get(fem_key)):
-            return f"{base}/{url}"
-        if url := form.get(key):
-            return f"{base}/{url}"
-    from .dex_lookup import pokedex_entry  # thin wrapper, see bottom of file
-    sp = pokedex_entry(species_id)
-    if gender == "female" and (url := sp.get(fem_key)):
-        return f"{base}/{url}"
-    if url := sp.get(key):
-        return f"{base}/{url}"
-    return f"{base}/{'back/' if back else ''}{'shiny/' if shiny else ''}{species_id}.png"
-
-
-# -- background scene selection --------------------------------------------
-
-def _battle_time_slot() -> str:
-    h = datetime.now().hour
-    if 6 <= h < 16:
-        return "day"
-    if 16 <= h < 20:
-        return "afternoon"
-    return "night"
-
-
 def _pick_bg_scene(weather: str | None, terrain: str | None, type_hint: str | None,
                     slot: str, rng: random.Random | None = None) -> str:
-    """Choose a background scene name that exists for the current time
-    slot. Picks randomly among several plausible candidates so back-to-back
-    wild encounters don't all look identical."""
     rng = rng or random
     if weather in _WEATHER_TO_SCENES:
         candidates = _WEATHER_TO_SCENES[weather]
@@ -182,7 +143,6 @@ def _load_platform_img(slot: str, scene: str, back: bool = False) -> Image.Image
 def _composite_platform(img: Image.Image, plat_raw: Image.Image | None,
                          cx: int, cy_center: int, target_w: int,
                          bottom_align: bool = False, bottom_y: int = 0) -> None:
-    """Composite a (possibly clipped) platform image onto the battle canvas."""
     if plat_raw is None:
         return
     pw = max(1, target_w)
@@ -205,8 +165,7 @@ def _build_battle_bg(
     type_hint: str | None = None, trainer_ids: list[int] | None = None,
     duel_bg_idx: int | None = None, bg_seed: int | None = None,
 ) -> tuple[Image.Image, str, str]:
-    """Return (image, slot, scene). slot == 'duel' for trainer battles."""
-    slot = _battle_time_slot()
+    slot = time_slot()
     scene_rng = random.Random(bg_seed) if bg_seed is not None else random
 
     if trainer_ids is not None:
@@ -247,8 +206,6 @@ def _build_battle_bg(
 
     return img, slot, scene
 
-
-# -- badges / icons ----------------------------------------------------------
 
 def _emoji_ref(emoji_ref) -> tuple[str, bool] | None:
     if isinstance(emoji_ref, PartialEmoji):
@@ -336,8 +293,6 @@ async def _gather_hp_panel_badges(shiny: bool, mega_evolved: bool, size: int = 1
     results = await asyncio.gather(*tasks)
     return [r for r in results if r is not None]
 
-
-# -- sprites -----------------------------------------------------------------
 
 def _process_substitute_sprite_sync(disk_path: str, target_w: int, raw_bytes: bytes | None) -> Image.Image | None:
     if os.path.isfile(disk_path):
@@ -436,9 +391,8 @@ def _process_battle_sprite_sync(disk_path: str, size: int, raw_bytes: bytes | No
 
 
 async def _get_battle_sprite(species_id: int, shiny: bool, size: int,
-                              gender: str = "genderless", form: dict | None = None,
+                              gender: str = "genderless", form_key: str | None = None,
                               back: bool = False) -> Image.Image:
-    form_key = form.get("slug") if form else None
     key = (species_id, shiny, size, gender, form_key, back)
     cached = _BATTLE_SPRITE_CACHE.get(key)
     if cached is not None:
@@ -456,16 +410,23 @@ async def _get_battle_sprite(species_id: int, shiny: bool, size: int,
         return img
 
     raw_bytes = None
-    for _ in range(2):
-        try:
-            sess = await _sprite_session()
-            async with sess.get(_sprite_url(species_id, shiny, gender, form, back=back),
-                                 timeout=ClientTimeout(total=8)) as r:
-                if r.status == 200:
-                    raw_bytes = await r.read()
-                    break
-        except Exception:
-            raw_bytes = None
+    urls = [sprite_url(species_id, shiny, back, form_slug=form_key, female=gender == "female")]
+    if gender == "female":
+        urls.append(sprite_url(species_id, shiny, back, form_slug=form_key))
+    sess = await _sprite_session()
+    for url in dict.fromkeys(urls):
+        for _ in range(2):
+            try:
+                async with sess.get(url, timeout=ClientTimeout(total=8)) as r:
+                    if r.status == 200:
+                        raw_bytes = await r.read()
+                        break
+                    if r.status == 404:
+                        break
+            except Exception:
+                raw_bytes = None
+        if raw_bytes is not None:
+            break
 
     if raw_bytes is None:
         return Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -477,8 +438,6 @@ async def _get_battle_sprite(species_id: int, shiny: bool, size: int,
     return img
 
 
-# -- HP panels / party balls / substitute doll -------------------------------
-
 def _hp_color(pct: float) -> tuple[int, int, int]:
     if pct > 0.5:
         return (96, 200, 96)
@@ -488,10 +447,6 @@ def _hp_color(pct: float) -> tuple[int, int, int]:
 
 
 def _draw_party_balls(img: Image.Image, x: int, y: int, party: list[dict] | None, align: str = "left") -> None:
-    """Draws a row of small Poké Ball icons representing a trainer's full
-    roster: filled (alive), tinted by status condition, greyed-out with an
-    X (fainted), or ringed in yellow (currently active). `party` is None to
-    skip entirely (wild encounters have no roster)."""
     if not party:
         return
     draw = ImageDraw.Draw(img, "RGBA")
@@ -546,7 +501,7 @@ def _draw_caught_ball_sync(img: Image.Image, cx: int, ground_y: int, ball_type: 
 def _draw_hp_panel_sync(
     img: Image.Image, x: int, y: int, panel_w: int, name: str, level: int, hp: int, max_hp: int,
     status: str | None, gender: str, is_player: bool, f_name, f_small, f_smaller,
-    badge_imgs: list[Image.Image] | None = None,
+    badge_imgs: list[Image.Image] | None = None
 ) -> None:
     badge_imgs = badge_imgs or []
     PAD = 8
@@ -582,11 +537,11 @@ def _draw_hp_panel_sync(
     nm_w = int(pd.textlength(nm, font=f_name))
     cursor_x = PAD + nm_w + 3
     if gender == "male":
-        pd.text((cursor_x, 6), "\u2642", fill=(65, 105, 210), font=f_name)
-        cursor_x += int(pd.textlength("\u2642", font=f_name)) + 3
+        pd.text((cursor_x, 6), "♂", fill=(65, 105, 210), font=f_name)
+        cursor_x += int(pd.textlength("♂", font=f_name)) + 3
     elif gender == "female":
-        pd.text((cursor_x, 6), "\u2640", fill=(210, 60, 110), font=f_name)
-        cursor_x += int(pd.textlength("\u2640", font=f_name)) + 3
+        pd.text((cursor_x, 6), "♀", fill=(210, 60, 110), font=f_name)
+        cursor_x += int(pd.textlength("♀", font=f_name)) + 3
 
     badge_y = 6 + max(0, (f_name.size - BADGE_SZ) // 2)
     for bi in badge_imgs:
@@ -662,15 +617,13 @@ def _draw_substitute_doll(img: Image.Image, cx: int, ground_y: int, scale: int, 
         draw.line([sx, stitch_y, sx + 5, stitch_y + 9], fill=outline_col, width=1)
 
 
-# -- top-level entry point ----------------------------------------------------
-
 async def render_battle_png(
     my_slots: list[dict | None], opp_slots: list[dict | None],
     weather: str | None = None, terrain: str | None = None,
     width: int = 720, height: int = 460, type_hint: str | None = None,
     my_party: list[dict] | None = None, opp_party: list[dict] | None = None,
     trainer_ids: list[int] | None = None, duel_bg_idx: int | None = None,
-    bg_seed: int | None = None,
+    bg_seed: int | None = None
 ) -> File:
     opp_sz, my_sz = 288, 384
 
@@ -680,9 +633,9 @@ async def render_battle_png(
         if slot_data.get("caught_ball"):
             return (await _get_icon_img(POKEBALL_EMOJI.get(slot_data["caught_ball"]), 96),)
         sprite = await _get_battle_sprite(
-            slot_data.get("render_species_id", slot_data["species_id"]),
+            slot_data["species_id"],
             slot_data["shiny"], size, slot_data.get("gender", "genderless"),
-            slot_data.get("render_form", slot_data.get("form")), back=back)
+            slot_data["form"], back=back)
         badges = await _gather_hp_panel_badges(slot_data.get("shiny", False), slot_data.get("mega_evolved", False))
         return (sprite, badges)
 
@@ -706,7 +659,7 @@ def _compose_battle_png_sync(
     my_party: list[dict], opp_party: list[dict], trainer_ids: list[int],
     weather: str | None = None, terrain: str | None = None, width: int = 720, height: int = 460,
     type_hint: str | None = None, duel_bg_idx: int | None = None, bg_seed: int | None = None,
-    my_sub_img: Image.Image | None = None, opp_sub_img: Image.Image | None = None,
+    my_sub_img: Image.Image | None = None, opp_sub_img: Image.Image | None = None
 ) -> File:
     img, bg_slot, scene = _build_battle_bg(width, height, weather, terrain, type_hint, trainer_ids, duel_bg_idx, bg_seed=bg_seed)
 
@@ -797,7 +750,7 @@ def _compose_battle_png_sync(
     if terrain:
         parts.append(terrain.title() + " Terrain")
     if parts:
-        lbl = " \u00b7 ".join(parts)
+        lbl = " · ".join(parts)
         draw = ImageDraw.Draw(img, "RGBA")
         f_tiny = _get_font("reg", 11)
         tw = int(draw.textlength(lbl, font=f_tiny))

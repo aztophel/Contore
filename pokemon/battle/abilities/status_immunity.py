@@ -1,17 +1,10 @@
-"""Status/confusion immunity, Magic Guard, Leaf Guard, Synchronize.
-
-Old code: ABILITY_STATUS_IMMUNITY dict (contore.py:2792-2799), consulted
-from wherever a status is about to be applied. Leaf Guard (19266) and
-Synchronize (19295-19296) are the two special-cased exceptions that don't
-fit the flat table. Magic Guard is its own class at the bottom -- see
-ability.py's on_indirect_damage docstring for why it's a separate hook
-from the others.
-"""
 from __future__ import annotations
 
-from ..registry import register_ability
 from ..ability import Ability
-from ._util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold, field_of
+from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold, field_of
+from ..registry import register_ability
+from ..status import inflict_status
+from .field_effects import get_weather
 
 
 def _fixed_status_immunity(slug: str, display: str):
@@ -42,9 +35,6 @@ PastelVeil = _fixed_status_immunity("pastel-veil", "Pastel Veil")
 
 @register_ability("own-tempo")
 class OwnTempo(Ability):
-    """Confusion isn't in `self.status` in the old model -- it's its own
-    boolean -- but is dispatched through the same on_status_immunity hook
-    with status='confusion' here for a single consistent check point."""
     async def on_status_immunity(self, ctx, owner, status) -> bool | None:
         if status != "confusion" or attacker_breaks_mold(ctx):
             return None
@@ -54,12 +44,6 @@ class OwnTempo(Ability):
 
 @register_ability("comatose")
 class Comatose(Ability):
-    """Comatose blocks every status AND makes the holder permanently
-    behave as if asleep for move-legality purposes (Dream Eater etc. can
-    still target it, old code: contore.py:18398 `dab != "comatose"`
-    exempting it from the sleep-only-move check). The permanently-asleep
-    part needs engine support to expose 'counts as asleep'; the pure
-    immunity half is complete here."""
     async def on_status_immunity(self, ctx, owner, status) -> bool | None:
         if status not in ABILITY_STATUS_IMMUNITY["comatose"]:
             return None
@@ -72,7 +56,7 @@ class LeafGuard(Ability):
         if attacker_breaks_mold(ctx):
             return None
         field = field_of(ctx)
-        from .field_effects import get_weather
+
         if get_weather(field) not in ("sun", "harsh-sun"):
             return None
         ctx.log(f"**{owner.name}**'s Leaf Guard protects it from status in the sun!")
@@ -89,7 +73,7 @@ class Synchronize(Ability):
         source = getattr(ctx, "user", None)
         if source is None or source is owner or source.fainted:
             return
-        from ..status import inflict_status  # Phase 3
+
         await inflict_status(ctx, source, status)
         ctx.log(f"**{owner.name}**'s Synchronize passed the status to **{source.name}**!")
 

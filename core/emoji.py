@@ -1,17 +1,7 @@
-"""Markdown escaping and deterministic colour hashing.
-
-`descape` and `custom_hash`/`custom_hash_string` were each duplicated by
-feel across the monolith's embed-heavy commands (family trees, quotes,
-achievements, tags, polls, truth-or-dare...); every one of those now
-imports from here instead.
-"""
 from __future__ import annotations
 
 
 def descape(name: str) -> str:
-    """Escapes markdown control characters and neuters @everyone/@here/@user
-    pings, for safely interpolating arbitrary user-provided text (usernames,
-    tag content, proxy names, ...) into a message Contore sends itself."""
     return (name.replace("\\", "\\\\")
                 .replace("*", "\\*")
                 .replace("`", "\\`")
@@ -27,10 +17,6 @@ def descape(name: str) -> str:
 
 
 def custom_hash(user_id: int) -> int:
-    """Deterministically maps a snowflake ID to a pastel RGB colour packed
-    as a 24-bit int, suitable for `discord.Embed(color=...)`. The same ID
-    always produces the same colour, so a user's embeds are visually
-    consistent across commands/sessions without storing anything."""
     x = (user_id + 0x8b9d2434e465e150) & 0xFFFFFFFFFFFFFFFF
     x ^= (x >> 33)
     x *= 0xff51afd7ed558ccd
@@ -67,8 +53,6 @@ def custom_hash(user_id: int) -> int:
 
 
 def custom_hash_string(text: str) -> int:
-    """`custom_hash`, but keyed off an arbitrary string instead of a
-    snowflake (e.g. a proxy name, which has no numeric ID of its own)."""
     x = 0
     for char in text:
         x = (x * 69 + ord(char) * 0x69696969) & 0xFFFFFFFF

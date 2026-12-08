@@ -1,24 +1,9 @@
-"""Shared logic for handing a Pokémon from one trainer to another --
-gifting (`/pokemon give`) and `trading.py`'s actual trade command both
-need exactly this. Split out per the "repeated code -> utility function"
-ask rather than duplicated between the two.
-
-Trade-evolution triggering itself lives in `pokemon.commands.evolution`
-(`maybe_trigger_trade_evolution`) -- call it after transferring ownership,
-the way `give`/`trade`/`gts fulfill` all do.
-"""
-
 from __future__ import annotations
 
 from pokemon.commands import repository
 
 
 async def apply_transfer_friendship(base_friendship: int, pokemon_id: int, old_owner: int, new_owner: int) -> None:
-    """Stores the Pokémon's current friendship under its old trainer (so
-    it's restored if it ever comes back to them), and either restores a
-    remembered friendship value for the new owner or resets to the
-    species' base friendship. Ported verbatim from
-    `_apply_transfer_friendship`."""
     p = await repository.get_pokemon(pokemon_id)
     if not p:
         return
@@ -33,8 +18,6 @@ async def apply_transfer_friendship(base_friendship: int, pokemon_id: int, old_o
 
 
 async def auto_add_to_team(user_id: int, pokemon_id: int) -> bool:
-    """Slots a newly-received Pokémon onto the recipient's team if they
-    have room. Ported verbatim from `_auto_add_to_team`."""
     slots = await repository.get_team_slots(user_id)
     if len(slots) < 6 and pokemon_id not in slots:
         slots.append(pokemon_id)

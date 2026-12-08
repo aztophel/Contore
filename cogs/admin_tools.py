@@ -1,25 +1,5 @@
-"""Owner-only operational commands, all restricted to the home server:
-database backup/raw-SQL access, installing a pip package on the fly,
-running an arbitrary uploaded script, and stopping/restarting the bot.
-
-`/update` is a deliberate redesign, not a port. The monolith's version
-uploaded a replacement .py file and relaunched it in a new terminal window
--- which assumed the whole bot was one file and that a desktop GUI was
-available to spawn a terminal into. Neither holds anymore: the bot is a
-git checkout of many files now, and "spawn a terminal window" doesn't
-make sense on a headless server. `/update` now does `git fetch` + a hard
-reset to the tracking branch's remote HEAD, then restarts the current
-process in place via `os.execv` (works headless, no new PID, no new
-window). **This is a proposed design, not settled** -- happy to adjust
-(specific branch/tag targeting, a dry-run/diff-only mode, requiring a
-clean working tree first, etc.) once it's been looked at.
-
-`SHUTDOWN_HOOKS` is a public registry other cogs can append an
-`async def () -> None` cleanup callable to (e.g. Pokémon's sprite-fetch
-HTTP session close) -- replaces the monolith reaching into one hardcoded
-global (`_SPRITE_HTTP_SESSION`) directly.
-"""
 from __future__ import annotations
+
 import asyncio
 import os
 import subprocess
@@ -30,10 +10,11 @@ from typing import Awaitable, Callable
 
 import psutil
 from discord import Attachment, File, Interaction, app_commands
-from discord.app_commands import default_permissions, describe, guilds
+from discord.app_commands import default_permissions, guilds
 from discord.ext import commands
 
 import core.db as db
+from cogs.levelling import clear_voice_tracking
 from config import DATABASE_URL, HOME_GUILD_ID, OWNER_ID, PERMS
 from core.permissions import is_owner
 
@@ -47,8 +28,6 @@ async def _run(*args: str) -> tuple[int, str, str]:
 
 
 async def _run_git_update() -> tuple[bool, str]:
-    """git fetch + hard reset to the current branch's remote HEAD. Reports
-    what changed; doesn't restart anything -- that's the caller's job."""
     rc, _, err = await _run("git", "fetch", "--quiet")
     if rc != 0:
         return False, f"`git fetch` failed:\n```\n{err[:1500]}\n```"
@@ -72,11 +51,6 @@ async def _run_git_update() -> tuple[bool, str]:
 
 
 async def _graceful_shutdown(bot: commands.Bot):
-    """Shared teardown for `/stop` and `/update`: settle voice-XP tracking,
-    close the gateway connection, run every registered shutdown hook, then
-    close the DB pool. Extracted since the monolith had this exact
-    four-step sequence duplicated between the two commands."""
-    from cogs.levelling import clear_voice_tracking
     await clear_voice_tracking(bot)
     await bot.close()
     for hook in SHUTDOWN_HOOKS:
@@ -236,7 +210,7 @@ class AdminToolsCog(commands.Cog):
                         process.wait(timeout=5)
                 except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.TimeoutExpired):
                     continue
-        except BaseException as e:
+        except Exception as e:
             await ctx.channel.send(str(e))
 
 

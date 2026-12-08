@@ -1,14 +1,3 @@
-"""Resolving a Pokémon a user refers to by a free-text `pokemon:` command
-argument (an id, a nickname, a species name, or a fuzzy match on either)
-into an actual owned-Pokémon row -- and, when more than one thing matches,
-a picker view so the user disambiguates instead of the command just
-guessing wrong.
-
-This is exactly the "repeated code -> shared utility" case: the monolith
-had `resolve_owned_pokemon` used from team/collection/trading/breeding/item
-commands alike. One copy here, same behavior.
-"""
-
 from __future__ import annotations
 
 from difflib import get_close_matches
@@ -25,11 +14,6 @@ from pokemon.dex.species import get_default_repository as get_species_repo
 async def find_pokemon_by_query(
     user_id: int, query: str, candidates: list[dict] | None = None
 ) -> list[dict]:
-    """All of a trainer's Pokémon matching `query`, most-confident match
-    first. `candidates`, when given, restricts the search to that list
-    (e.g. team.py's `remove` only searches the current team) instead of
-    the trainer's whole collection. Ported verbatim from
-    `_find_pokemon_by_query`."""
     query = query.strip()
     species_repo = get_species_repo()
 
@@ -81,10 +65,6 @@ async def find_pokemon_by_query(
 
 
 class PokemonPickView(View):
-    """A dropdown of up to 25 ambiguous matches; `resolve_owned_pokemon`
-    awaits `.wait()` on this and reads back `.chosen`. Ported verbatim
-    from `_PokemonPickView`."""
-
     def __init__(self, user_id: int, matches: list[dict]):
         super().__init__(timeout=60)
         self.user_id = user_id
@@ -99,8 +79,8 @@ class PokemonPickView(View):
             SelectOption(
                 label=pokemon_display_name(p)[:25], value=str(p["id"]), emoji=pokemoji(p),
                 description=(
-                    f"{_species_name(p['species_id'])} \u200b\u00b7\u200b "
-                    f"Lv.{p['level']} \u200b\u00b7\u200b #{p['id']}")[:100],
+                    f"{_species_name(p['species_id'])} \u200b·\u200b "
+                    f"Lv.{p['level']} \u200b·\u200b #{p['id']}")[:100]
             )
             for p in matches[:25]
         ]
@@ -121,10 +101,6 @@ class PokemonPickView(View):
 
 
 async def respond(ctx: Interaction, content: str | None = None, **kwargs):
-    """Use instead of `ctx.response.send_message` after
-    `resolve_owned_pokemon()`: the disambiguation picker (if it fired) may
-    have already consumed the interaction's initial response, so a second
-    `send_message` would fail. Ported verbatim from `_respond`."""
     if ctx.response.is_done():
         if kwargs.get("ephemeral") is not None:
             ephemeral = kwargs["ephemeral"]
@@ -140,7 +116,7 @@ async def respond(ctx: Interaction, content: str | None = None, **kwargs):
             if kwargs.get("files") is not None:
                 attachments.extend(kwargs.pop("files"))
             await ctx.edit_original_response(content=content, attachments=attachments, view=None, **kwargs)
-        except Exception as exc:  # noqa: BLE001 -- matches the monolith's own catch-all here
+        except Exception as exc:
             print(exc)
             await ctx.followup.send(content or MISSING, ephemeral=ephemeral, files=attachments, **kwargs)
     else:
@@ -150,9 +126,6 @@ async def respond(ctx: Interaction, content: str | None = None, **kwargs):
 async def resolve_owned_pokemon(
     ctx: Interaction, query: str, candidates: list[dict] | None = None
 ) -> dict | None:
-    """The main entry point: resolves to a single Pokémon row, prompting
-    with `PokemonPickView` if `query` is ambiguous, or `None` if nothing
-    matches at all. Ported verbatim from `resolve_owned_pokemon`."""
     matches = await find_pokemon_by_query(ctx.user.id, query, candidates)
     if not matches:
         return None

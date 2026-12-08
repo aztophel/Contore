@@ -1,8 +1,5 @@
-"""`/help`'s browsable documentation (lazily built on first use, since it
-needs `cmd_mention()` to resolve real slash-command IDs, which only exist
-once the tree has synced) and the periodic custom-status rotation task.
-"""
 from __future__ import annotations
+
 import asyncio
 import random
 
@@ -477,7 +474,6 @@ async def change_status_periodically(bot: commands.Bot, statuses: list[str], sta
 
 
 _STATUSES: list[str] = [
-    # alfred
     "children are either angels or the spawn of satan",
     "i thought i was biting his ass",
     "omg a snack 🐀",
@@ -517,7 +513,6 @@ _STATUSES: list[str] = [
     "the aliussy",
     "ich bin 𝓰𝓮𝓲𝓵",
 
-    # tarik
     "my dad just farted in the shower",
     "Thats a huge cock",
     "Im gonna perk my tits up and spray my milk all over yall",
@@ -550,7 +545,6 @@ _STATUSES: list[str] = [
     "My asshole burns. *insert trap music here*",
     "She be gettin sum robo BUSSY",
 
-    # pep
     "Chat my mum keeps hitting me and thinks its funny ✌️ 🥹",
     "I AINT FROM ALABAMA",
     "Me gusta muchaches grande",
@@ -576,7 +570,6 @@ _STATUSES: list[str] = [
     "My sinuses are blowing up",
     "Fuck you discord",
 
-    # alfred erms
     "you might have a new friend to play with in nine months",
     "i'm boutta commit bacon mumcher genocide",
     "im gonna goon",
@@ -591,7 +584,6 @@ _STATUSES: list[str] = [
     "sedx",
     "when one hole closes, another opens",
 
-    # tarik erms
     "MEEEEENSTRUAAAATEEE AAAAARGUHHHJ",
     "Ambattakaaaaaaaaaaam",
     "I give snacks to good girls",
@@ -617,7 +609,6 @@ _STATUSES: list[str] = [
     "Lilly has a feet addiction",
     "Finally, someone new to goon on",
 
-    # pep erms
     "Is this a reference to the limited edition all members dick size dildos",
     "I'm jerking off",
     "Some bdsm makes the day light",

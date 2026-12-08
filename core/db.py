@@ -1,17 +1,8 @@
-"""Database layer for every non-Pokémon table.
-
-Owns the shared `asyncpg` connection pool (`get_pool()` / `db_init()`).
-Pokémon-side packages reuse the *same* pool -- they call `get_pool()`
-after `db_init()` has run and create their own tables against it, they
-just don't get a say in this module's schema. This keeps exactly one
-pool for the whole process without core/ needing to know Pokémon's
-schema, or Pokémon needing to know core's.
-
-`bot.py` is the only caller of `db_init()`.
-"""
 from __future__ import annotations
+
 import json
-from datetime import datetime, timedelta
+from copy import deepcopy
+from datetime import datetime
 
 import asyncpg
 
@@ -27,8 +18,6 @@ def get_pool() -> asyncpg.Pool:
 
 
 def _affected(status: str) -> int:
-    """asyncpg's `execute()` returns a status string like "DELETE 3"; this
-    pulls the row count back out of it."""
     try:
         return int(status.rsplit(" ", 1)[-1])
     except (ValueError, IndexError):
@@ -249,9 +238,6 @@ async def db_init() -> None:
 
 
 async def db_close() -> None:
-    """Closes the connection pool. Called from `admin_tools.py` during a
-    graceful shutdown (`/stop`, `/terminate`) so connections aren't just
-    dropped out from under Postgres."""
     global _pool
     if _pool is not None:
         await _pool.close()
@@ -264,7 +250,6 @@ _ach_def_cache: dict[int, list] = {}
 _prog_cache: dict[tuple, dict] = {}
 
 
-# region Roles
 async def db_get_auto_role_targets(guild_id: int) -> dict[str, list[int]]:
     rows = await get_pool().fetch("SELECT target, role_id FROM auto_roles WHERE guild_id=$1", guild_id)
     result: dict[str, list[int]] = {}
@@ -362,10 +347,8 @@ async def db_remove_scheduled_role(schedule_id: int) -> bool:
 
 async def db_set_scheduled_role_assigned(schedule_id: int, dt):
     await get_pool().execute("UPDATE scheduled_roles SET assigned_at=$1 WHERE id=$2", dt.isoformat(), schedule_id)
-# endregion
 
 
-# region Birthdays
 async def db_get_birthday(user_id: int) -> str | None:
     row = await get_pool().fetchrow("SELECT birthday FROM birthdays WHERE user_id=$1", user_id)
     return row["birthday"] if row else None
@@ -397,10 +380,8 @@ async def db_set_birthday_data(guild_id: int, role_id: int, channel_id: int):
         "INSERT INTO birthday_data VALUES($1,$2,$3) ON CONFLICT (guild_id) "
         "DO UPDATE SET role_id=excluded.role_id, channel_id=excluded.channel_id",
         guild_id, role_id, channel_id)
-# endregion
 
 
-# region Quotes
 async def db_get_quotes(user_id: int) -> list[dict]:
     rows = await get_pool().fetch("SELECT * FROM quotes WHERE user_id=$1 ORDER BY id", user_id)
     return [dict(r) for r in rows]
@@ -418,10 +399,8 @@ async def db_add_quote(user_id: int, author_id: int, guild_id: int, channel_id: 
 async def db_remove_quote(user_id: int, quote_id: int) -> bool:
     status = await get_pool().execute("DELETE FROM quotes WHERE id=$1 AND user_id=$2", quote_id, user_id)
     return _affected(status) > 0
-# endregion
 
 
-# region Family
 def _load_restrictions(raw: str | None) -> dict:
     if not raw:
         return {"mode": "blacklist", "lists": {}}
@@ -520,10 +499,8 @@ async def db_set_family_hidden(user_id: int, hidden: set):
 async def db_get_all_family_user_ids() -> list[int]:
     rows = await get_pool().fetch("SELECT user_id FROM family_data")
     return [r["user_id"] for r in rows]
-# endregion
 
 
-# region Leave messages
 async def db_get_leave_msg(guild_id: int) -> dict:
     row = await get_pool().fetchrow("SELECT msg, chan, embed_data, msg_image_url FROM leave_msgs WHERE guild_id=$1", guild_id)
     if not row:
@@ -540,10 +517,8 @@ async def db_set_leave_msg(guild_id: int, msg: str | None, chan: int | None,
         "ON CONFLICT (guild_id) DO UPDATE SET msg=excluded.msg, chan=excluded.chan, "
         "embed_data=excluded.embed_data, msg_image_url=excluded.msg_image_url",
         guild_id, msg, chan, json.dumps(embed) if embed else None, msg_image)
-# endregion
 
 
-# region Achievements
 def _row_to_ach(row) -> dict:
     d = dict(row)
     d["secret"] = bool(d["secret"])
@@ -708,25 +683,16 @@ async def db_delete_progress_metric(guild_id: int, user_id: int, metric: str):
 
 
 def db_invalidate_progress_cache(guild_id: int, user_id: int):
-    """Drops a user's cached progress row so the next `db_get_all_progress`
-    call re-reads from Postgres. Needed by anything that mutates progress
-    rows through a path other than `db_update_progress`/`db_set_progress`
-    (e.g. achievement-data swaps, which bulk-write many metrics at once)."""
     _prog_cache.pop((guild_id, user_id), None)
 
 
 def db_clear_achievement_guild_cache(guild_id: int):
-    """Called from `achievements.py`'s `on_guild_remove` to drop this
-    guild's cached achievement defs and every user's cached progress row
-    for it, so a rejoin starts from a clean read."""
     _ach_def_cache.pop(guild_id, None)
     for key in [k for k in list(_prog_cache.keys()) if k[0] == guild_id]:
         _prog_cache.pop(key, None)
 
 
 def db_clear_levelling_guild_cache(guild_id: int):
-    """Called from `levelling.py`'s `on_guild_remove` to drop this guild's
-    cached levelling config and every user's cached level row for it."""
     _lvl_cfg_cache.pop(guild_id, None)
     for key in [k for k in list(_lvl_user_cache.keys()) if k[0] == guild_id]:
         _lvl_user_cache.pop(key, None)
@@ -740,10 +706,8 @@ async def db_get_all_achievements_for_user(user_id: int) -> list[dict]:
 async def db_get_all_progress_for_user(user_id: int) -> list[dict]:
     rows = await get_pool().fetch("SELECT * FROM achievement_progress WHERE user_id=$1", user_id)
     return [dict(r) for r in rows]
-# endregion
 
 
-# region Proxies
 async def db_get_proxies(user_id: int) -> dict[str, dict]:
     rows = await get_pool().fetch("SELECT * FROM proxies WHERE user_id=$1", user_id)
     result = {}
@@ -829,10 +793,8 @@ async def db_update_last_proxy_use(user_id: int, proxy_key: str):
         "INSERT INTO proxy_autoproxy(user_id, enabled, last_proxy_key, last_used_at) VALUES($1,0,$2,$3) "
         "ON CONFLICT (user_id) DO UPDATE SET last_proxy_key=excluded.last_proxy_key, last_used_at=excluded.last_used_at",
         user_id, proxy_key, datetime.now().isoformat())
-# endregion
 
 
-# region Text filters (uwu)
 async def db_get_guild_uwu(guild_id: int) -> dict[int, int]:
     rows = await get_pool().fetch("SELECT user_id, type FROM uwu WHERE guild_id=$1", guild_id)
     return {r["user_id"]: r["type"] for r in rows}
@@ -856,10 +818,8 @@ async def db_clear_uwu(guild_id: int, user_id: int):
 async def db_get_uwu_settings_by_user(user_id: int) -> list[dict]:
     rows = await get_pool().fetch("SELECT guild_id, type FROM uwu WHERE user_id=$1", user_id)
     return [dict(r) for r in rows]
-# endregion
 
 
-# region Submissions
 def _row_to_sub(row) -> dict:
     d = dict(row)
     try:
@@ -909,10 +869,8 @@ async def db_update_submission(sub_id: str, **kwargs):
 async def db_delete_submission(sub_id: str):
     status = await get_pool().execute("DELETE FROM submissions WHERE sub_id=$1", sub_id)
     return _affected(status) > 0
-# endregion
 
 
-# region Levelling
 _LVL_XP_CFG_DEFAULT = {
     "level_formula": "level * 100 + 75",
     "message": {"enabled": True, "min_xp": 15, "max_xp": 40, "cooldown": 60, "min_length": 0,
@@ -933,7 +891,6 @@ async def db_ensure_levelling(guild_id: int):
         return
     row = await get_pool().fetchrow("SELECT * FROM levelling_config WHERE guild_id=$1", guild_id)
     if not row:
-        from copy import deepcopy
         cfg = {"enabled": False, "xp_config": deepcopy(_LVL_XP_CFG_DEFAULT),
                "levelup": deepcopy(_LVL_LEVELUP_DEFAULT), "roles": deepcopy(_LVL_ROLES_DEFAULT)}
         await get_pool().execute(
@@ -1030,11 +987,6 @@ async def db_reset_all_level_users(guild_id: int):
 
 
 async def db_rank_in_guild(guild, user_id: int) -> int | None:
-    """Takes the resolved `Guild` object rather than fetching it itself --
-    the monolith reached into a global `Client` from inside this db
-    function, which meant this module (data access) transitively depended
-    on the bot's own gateway connection. The caller already has the guild
-    from the interaction context, so it's simplest to just pass it in."""
     rows = await get_pool().fetch("SELECT user_id FROM levelling_users WHERE guild_id=$1 ORDER BY total_xp DESC", guild.id)
     rank = 0
     for row in rows:
@@ -1066,10 +1018,8 @@ async def db_get_all_levelling_for_user(user_id: int) -> list[dict]:
 async def db_get_top_level_user(guild_id: int) -> tuple[int, dict] | None:
     row = await get_pool().fetchrow("SELECT * FROM levelling_users WHERE guild_id=$1 ORDER BY total_xp DESC LIMIT 1", guild_id)
     return (row["user_id"], dict(row)) if row else None
-# endregion
 
 
-# region Haiku / Fake Nitro
 async def db_get_haiku_enabled(guild_id: int) -> bool:
     row = await get_pool().fetchrow("SELECT enabled FROM haiku_config WHERE guild_id=$1", guild_id)
     return bool(row["enabled"]) if row else False
@@ -1090,10 +1040,8 @@ async def db_set_fake_nitro_enabled(guild_id: int, enabled: bool):
     await get_pool().execute(
         "INSERT INTO nitro_config VALUES($1,$2) ON CONFLICT (guild_id) DO UPDATE SET enabled=excluded.enabled",
         guild_id, int(enabled))
-# endregion
 
 
-# region Tags
 async def db_get_tag(guild_id: int, name: str) -> dict | None:
     row = await get_pool().fetchrow("SELECT * FROM tags WHERE guild_id=$1 AND name=$2", guild_id, name.lower())
     return dict(row) if row else None
@@ -1161,10 +1109,8 @@ async def db_update_tag_embed(guild_id: int, name: str, embed_data: dict | None,
         await get_pool().execute(
             "UPDATE tags SET embed_data=$1 WHERE guild_id=$2 AND name=$3",
             json.dumps(embed_data) if embed_data else None, guild_id, name.lower())
-# endregion
 
 
-# region Polls
 async def db_create_poll(message_id: int, channel_id: int, guild_id: int | None,
                           requester_id: int, question: str, options: list[str], anonymous: bool = False):
     await get_pool().execute(
@@ -1214,4 +1160,3 @@ async def db_end_poll(message_id: int) -> dict | None:
     await get_pool().execute("UPDATE polls SET ended=1 WHERE message_id=$1", message_id)
     poll["ended"] = True
     return poll
-# endregion

@@ -1,12 +1,4 @@
-"""`/pokemon cr` -- an exact catch-probability calculator for a species
-under arbitrary conditions (ball, HP%, status, level gap, ...), independent
-of any live battle. Thin wrapper over `pokemon.commands.catching`'s pure
-math -- ported from the monolith's `pokemon_cr`.
-"""
-
 from __future__ import annotations
-
-from typing import Literal
 
 from discord import Embed, Interaction, app_commands
 
@@ -23,15 +15,16 @@ _BALL_NAMES = tuple(POKEBALL_DATA.keys())
 @pokemon_group.command(name="cr", description="Calculate the exact catch probability for a Pokémon under specific conditions")
 @app_commands.describe(
     pokemon="Species name or dex number",
-    ball="Poké Ball to calculate odds for (default: Poké Ball)",
-    hp_percent="Wild Pokémon's remaining HP as a percentage (default 100)",
+    ball="Poké Ball to calculate odds for",
+    hp_percent="Wild Pokémon's remaining HP as a percentage",
     status="Status condition currently affecting the wild Pokémon",
-    level="The wild Pokémon's level (only needed for the level-gap penalty)",
-    turn="Battle turn number (affects Timer Ball / Quick Ball)",
-    is_night="Whether it's currently night out (affects Dusk Ball)",
-    already_caught="Whether you've caught this species before (affects Repeat Ball)",
-    my_active_pokemon="Your active Pokémon, for Level/Love/Fast Ball conditions",
-    use_my_team_level="Apply the level-gap penalty using your team's strongest level")
+    level="The wild Pokémon's level",
+    turn="Battle turn number",
+    is_night="Whether it's currently night out",
+    already_caught="Whether you've caught this species before",
+    my_active_pokemon="Your active Pokémon",
+    use_my_team_level="Apply the level-gap penalty using your team's strongest level"
+)
 @app_commands.autocomplete(pokemon=species_autocomplete)
 @app_commands.choices(
     ball=[app_commands.Choice(name=n, value=n) for n in _BALL_NAMES],
@@ -89,7 +82,7 @@ async def pokemon_cr(
         dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, my_ref_level=my_ref_level, wild_level=level)
 
     embed = Embed(
-        title=f"Catch Odds \u200b\u00b7\u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b\u00b7\u200b {species.name}",
+        title=f"Catch Odds \u200b·\u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b·\u200b {species.name}",
         color=0x2ECC71 if result["overall_prob"] >= 0.5 else 0xE67E22 if result["overall_prob"] >= 0.15 else 0xE74C3C)
     embed.add_field(name="Catch Rate", value=f"{species.catch_rate}/255", inline=True)
     embed.add_field(name="HP", value=f"{hp_percent:.0f}%", inline=True)
@@ -107,11 +100,10 @@ async def pokemon_cr(
         embed.add_field(name="Critical Capture Chance", value=f"{crit_pct:.2f}%", inline=True)
         embed.description = (
             f"**Overall catch probability: `{result['overall_prob'] * 100:.2f}%`**\n"
-            f"-# `{result['normal_prob'] * 100:.2f}%` if it's a normal 4-shake check \u200b\u00b7\u200b "
+            f"-# `{result['normal_prob'] * 100:.2f}%` if it's a normal 4-shake check \u200b·\u200b "
             f"`{result['crit_prob'] * 100:.2f}%` if it's a critical capture")
     await ctx.response.send_message(embed=embed, ephemeral=True)
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

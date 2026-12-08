@@ -1,15 +1,5 @@
-"""Truth or Dare, Would You Rather, and the community submission-review
-pipeline that feeds new questions into both pools. The three big question
-lists (`TRUTHS`, `DARES`, `WOULD_YOU_RATHER`) are plain data; everything
-else is game state (which question a channel saw recently, live WYR vote
-tallies) and the moderation workflow for user-submitted questions
-(`/submit truth|dare|wyr`, reviewed via buttons in a dedicated channel).
-
-Registers four persistent (`timeout=None`, fixed `custom_id`) views on
-load: `TruthOrDareView`, `WouldYouRatherView`, plus one
-`SubmissionReviewView` per still-pending submission found in the database.
-"""
 from __future__ import annotations
+
 import random
 import re
 import time
@@ -17,9 +7,7 @@ from collections import defaultdict
 from typing import Literal
 from uuid import uuid4
 
-from discord import (
-    ButtonStyle, Embed, Guild, Interaction, Message, TextStyle, User, app_commands,
-)
+from discord import ButtonStyle, Embed, Guild, Interaction, Message, TextStyle, User
 from discord.app_commands import Group, describe
 from discord.ext import commands
 from discord.ui import Button, Modal, TextInput, View, button
@@ -401,7 +389,6 @@ class RecentTracker:
 TRACKER = RecentTracker()
 
 
-# region submission review pipeline
 def _new_sub_id() -> str:
     return uuid4().hex[:12]
 
@@ -667,8 +654,6 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
         except Exception:
             pass
 
-        # Only run _format_wyr if the question is still a raw string; pre-parsed
-        # list submissions are already in the right shape.
         if sub["type"] == "Would You Rather" and isinstance(sub["question"], str):
             sub["question"] = _format_wyr(sub["question"])
 
@@ -814,8 +799,6 @@ class SubmissionReviewView(View):
         except Exception:
             pass
 
-        # Only run _format_wyr for raw-string WYR questions; pre-parsed lists
-        # (submitted through the preview flow) are already in the right shape.
         if approved:
             if sub["type"] == "Would You Rather" and isinstance(sub["question"], str):
                 sub["question"] = _format_wyr(sub["question"])
@@ -858,8 +841,6 @@ async def _handle_submission(ctx: Interaction, kind: str, question: str, server_
 
 
 def _build_wyr_preview_embed(option_a: str, option_b: str, preamble: str) -> Embed:
-    """Build a preview embed that mirrors the live WYR embed layout so the
-    submitter can see exactly how their question will be displayed."""
     embed = Embed(
         title=f"Would you rather{' ' + preamble if preamble else ''}...",
         description="*Preview - does this look right?*",
@@ -871,11 +852,6 @@ def _build_wyr_preview_embed(option_a: str, option_b: str, preamble: str) -> Emb
 
 
 class WyrEditModal(Modal, title="Edit Would You Rather"):
-    """Three-field modal for separately adjusting the shared preamble,
-    Option A, and Option B of a WYR question. On submit the parent
-    view (WyrPreviewView / ReviewWyrPreviewView / EditApprovedWyrView) is
-    updated in-place and the ephemeral preview message is refreshed."""
-
     def __init__(self, option_a: str, option_b: str, preamble: str, view):
         super().__init__()
         self._view = view
@@ -923,11 +899,6 @@ class WyrEditModal(Modal, title="Edit Would You Rather"):
 
 
 class WyrPreviewView(View):
-    """Ephemeral view shown to a submitter so they can confirm (or tweak)
-    how their WYR question will be split before it enters the review
-    queue. The parsed question is stored as a JSON-safe list on the
-    submission so the approval flow never needs to re-run _format_wyr."""
-
     def __init__(self, option_a: str, option_b: str, preamble: str, submitter_id: int, guild_id: int | None = None):
         super().__init__(timeout=300)
         self.option_a = option_a
@@ -976,7 +947,6 @@ class WyrPreviewView(View):
         sub = {
             "sub_id": sub_id,
             "type": "Would You Rather",
-            # Store as a list so it round-trips through JSON without becoming a string.
             "question": list(parsed),
             "submitter_id": ctx.user.id,
             "submitter_name": str(ctx.user),
@@ -1035,7 +1005,7 @@ class ReviewWyrPreviewView(View):
         self.preamble = preamble
         self.reviewer_id = reviewer_id
         self.review_message = review_message
-        self.message: Message | None = None  # ephemeral preview
+        self.message: Message | None = None
 
         confirm_btn = Button(label="Looks good!", style=ButtonStyle.green, emoji="✅")
         edit_btn = Button(label="Edit", style=ButtonStyle.blurple, emoji="✏️")
@@ -1224,7 +1194,6 @@ class EditApprovedWyrView(View):
                 )
             except Exception:
                 pass
-# endregion
 
 
 class TruthOrDareView(View):
@@ -1355,8 +1324,8 @@ class WouldYouRatherLockedView(View):
         self.add_item(Button(label="Next Question", style=ButtonStyle.grey, disabled=True, custom_id="wyr:locked_next", emoji="🎲"))
 
 
-_wyr_votes: dict[int, dict[int, str]] = defaultdict(dict)                   # msg_id -> {user_id -> "A"|"B"}
-_wyr_options: dict[int, tuple[str, str, str, str | None, str | None]] = {}  # msg_id -> (option_a, option_b, preamble, submitted_by, submitted_pfp)
+_wyr_votes: dict[int, dict[int, str]] = defaultdict(dict)
+_wyr_options: dict[int, tuple[str, str, str, str | None, str | None]] = {}
 
 
 def unpack_wyr(question: tuple[str, str] | tuple[str, str, str]) -> tuple[str, str, str]:
@@ -1405,7 +1374,6 @@ class TruthOrDareCog(commands.Cog):
         self.bot.add_view(TruthOrDareView())
         self.bot.add_view(WouldYouRatherView())
 
-    # region /truth, /would, /submit
     truth_group = Group(name="truth", description="Truth commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
     truth_or_group = Group(name="or", description="Or commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=truth_group)
     would_group = Group(name="would", description="Would commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
@@ -1542,7 +1510,6 @@ class TruthOrDareCog(commands.Cog):
             f"✅ Submission `{submission_id}` ({sub['type']}) has been removed from the pool.",
             ephemeral=True
         )
-    # endregion
 
 
 async def setup(bot: commands.Bot):

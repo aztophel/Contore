@@ -1,35 +1,21 @@
-"""Pillow-based rendering primitives shared by every card-generating
-feature (achievement leaderboards, level-up cards, rank cards, ...).
-
-None of this knows what a "level" or an "achievement" is -- it's pure
-colour math, font loading, and gradient drawing. Feature-specific card
-layouts stay in their own cog and call into here for the boring parts.
-"""
 from __future__ import annotations
+
 import asyncio
+import re
 from io import BytesIO
+from math import atan2, pi
 from typing import Callable
 
 from aiohttp import ClientSession, ClientTimeout
 from discord import File, Guild
 from PIL import Image, ImageDraw, ImageFont
-
-try:
-    from pilmoji import Pilmoji as _Pilmoji
-    _PILMOJI_AVAILABLE = True
-except ImportError:
-    _PILMOJI_AVAILABLE = False
-
-import re
+from pilmoji import Pilmoji
 
 _PIX_FONT_CACHE: dict[tuple[str, int], ImageFont.ImageFont] = {}
 _sprite_http_session: ClientSession | None = None
 
 
 async def get_http_session() -> ClientSession:
-    """A single shared `ClientSession` for image downloads, created lazily
-    on first use (there's no bot-lifecycle hook that's convenient to tie
-    session creation to from a plain utility module)."""
     global _sprite_http_session
     if _sprite_http_session is None or _sprite_http_session.closed:
         _sprite_http_session = ClientSession()
@@ -53,9 +39,6 @@ async def fetch_image_bytes(url: str, timeout: int = 5) -> bytes | None:
 
 
 def _make_silhouette_sync(raw_bytes: bytes) -> BytesIO | None:
-    """Ported verbatim from the monolith's `_make_silhouette_sync`: keeps
-    the source image's alpha channel (so the silhouette is still the right
-    shape) and flattens RGB to near-black."""
     try:
         img = Image.open(BytesIO(raw_bytes)).convert("RGBA")
     except Exception:
@@ -70,13 +53,6 @@ def _make_silhouette_sync(raw_bytes: bytes) -> BytesIO | None:
 
 
 async def make_silhouette(url: str) -> File | None:
-    """A same-shaped, near-black `discord.File` for `url`'s image -- the
-    "who's that Pokemon" teaser a spawn embed shows before it's been
-    caught/identified. Ported from the monolith's `_make_silhouette`,
-    split into the fetch (this function, using `fetch_image_bytes` above
-    rather than its own one-off session/request) and the CPU-bound Pillow
-    work (`_make_silhouette_sync`, still run in a thread so a slow/large
-    image doesn't block the event loop)."""
     raw = await fetch_image_bytes(url)
     if raw is None:
         return None
@@ -85,9 +61,6 @@ async def make_silhouette(url: str) -> File | None:
 
 
 def get_font(style: str, size: int) -> ImageFont.ImageFont:
-    """Loads a system font by rough style name ("bold"/"reg"), trying a
-    few common Linux font package locations and falling back to Pillow's
-    bundled default if none are installed."""
     key = (style, size)
     if key in _PIX_FONT_CACHE:
         return _PIX_FONT_CACHE[key]
@@ -118,15 +91,12 @@ def get_font(style: str, size: int) -> ImageFont.ImageFont:
 
 def draw_text(img: Image.Image, xy: tuple[int, int], text: str, font,
               fill: tuple[int, int, int], draw: ImageDraw.ImageDraw = None) -> None:
-    """Draws `text`, rendering emoji glyphs via Pilmoji when available and
-    silently stripping them (rather than showing tofu boxes) otherwise."""
-    if _PILMOJI_AVAILABLE:
-        try:
-            with _Pilmoji(img) as p:
-                p.text(xy, text, fill, font)
-                return
-        except Exception:
-            pass
+    try:
+        with Pilmoji(img) as p:
+            p.text(xy, text, fill, font)
+            return
+    except Exception:
+        pass
 
     if draw is None:
         draw = ImageDraw.Draw(img)
@@ -141,7 +111,6 @@ def draw_text(img: Image.Image, xy: tuple[int, int], text: str, font,
     draw.text(xy, clean, fill=fill, font=font)
 
 
-# --- Colour math -----------------------------------------------------------
 def lerp(a: float, b: float, t: float) -> float:
     return a + (b - a) * t
 
@@ -157,8 +126,6 @@ def parse_hex_color(hex_str: str, default: tuple[int, int, int] = (0, 180, 216))
 
 
 def parse_accent_colors(color_str: str) -> list[tuple[int, int, int]]:
-    """A user-supplied "#RRGGBB,#RRGGBB,..." string -> a list of RGB
-    tuples, falling back to a single default teal if unset/unparseable."""
     if not color_str:
         return [(0, 180, 216)]
     colors = [parse_hex_color(c.strip(), (0, 180, 216))
@@ -210,8 +177,6 @@ def hsv_to_rgb(h: float, s: float, v: float) -> tuple[int, int, int]:
 
 
 def merge_colors(colors: list[tuple[int, int, int]]) -> tuple[int, int, int]:
-    """Averages a list of colours in HSV space (so e.g. red+green doesn't
-    collapse to muddy brown the way naive RGB averaging would)."""
     if not colors:
         return (0, 0, 0)
     if len(colors) == 1:
@@ -228,8 +193,6 @@ def merge_colors(colors: list[tuple[int, int, int]]) -> tuple[int, int, int]:
 
 
 def lerp_color(colors: list[tuple[int, int, int]], t: float) -> tuple[int, int, int]:
-    """Interpolates along a colour gradient defined by `colors` at
-    position `t` in [0, 1], clamped at the ends (no wraparound)."""
     n = len(colors) - 1
     if n <= 0:
         return colors[0]
@@ -241,8 +204,6 @@ def lerp_color(colors: list[tuple[int, int, int]], t: float) -> tuple[int, int, 
 
 
 def lerp_color_wrap(colors: list[tuple[int, int, int]], t: float) -> tuple[int, int, int]:
-    """Like `lerp_color`, but the gradient wraps around (colours[-1]
-    blends back into colours[0]) -- used for conic/ring gradients."""
     n = len(colors)
     if n <= 1:
         return colors[0]
@@ -254,7 +215,6 @@ def lerp_color_wrap(colors: list[tuple[int, int, int]], t: float) -> tuple[int, 
     return tuple(int(a + (b - a) * frac) for a, b in zip(c0, c1))
 
 
-# --- Gradient drawing --------------------------------------------------
 def make_radial_gradient(size: tuple[int, int], colors: list[tuple[int, int, int]],
                           t_func: Callable[[int, int], float], alpha: int = 255) -> Image.Image:
     w, h = size
@@ -268,7 +228,6 @@ def make_radial_gradient(size: tuple[int, int], colors: list[tuple[int, int, int
 
 
 def conic_t(cx: int, cy: int):
-    from math import atan2, pi
 
     def fn(x: int, y: int) -> float:
         return (atan2(y - cy, x - cx) + pi) / (2 * pi)
@@ -336,14 +295,10 @@ def gradient_rounded_border(img: Image.Image, x1: int, y1: int, x2: int, y2: int
     img.alpha_composite(grad, (x1, y1))
 
 
-# --- Generic leaderboard card -----------------------------------------
 def render_generic_leaderboard_card_sync(
     title: str, subtitle: str, entries: list[tuple[int, str, str]],
     names: list[str], avatar_bytes_list: list[bytes | None],
 ) -> File:
-    """Runs on a worker thread (Pillow is blocking). `entries` is
-    `(user_id, primary_stat_text, secondary_stat_text)` triples, already
-    sorted best-first."""
     row_h, header_h = 72, 107
     w = 820
     h = header_h + len(entries) * row_h + 20
@@ -402,9 +357,6 @@ def render_generic_leaderboard_card_sync(
 async def generate_generic_leaderboard_card(
     guild: Guild, entries: list[tuple[int, str, str]], title: str, subtitle: str,
 ) -> File:
-    """`entries` is `(user_id, primary_stat, secondary_stat)`. Fetches
-    avatars concurrently, then renders on a worker thread."""
-    import asyncio
 
     avatar_urls = []
     for uid, _, _ in entries:

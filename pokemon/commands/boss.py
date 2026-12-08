@@ -1,26 +1,6 @@
-"""Generalized boss battles: any user (real or a placeholder bot-style
-account) can be configured, by the bot owner, to have a custom team and
-themed challenge UI that `/pokemon duel` uses automatically when they're
-challenged -- a direct generalization of the monolith's hardcoded
-"Contore" NPC fight (`BOSS_TEAM`/`_build_boss_team`/the `opponent.id ==
-CONTORE.user.id` branch in `pokemon_duel`).
-
-What's built here: the full data model (`pokemon_boss_configs` +
-`pokemon_boss_team_slots`), owner-only commands to define/edit/remove a
-boss's team and themed labels, and `get_boss_team`/`is_boss` for
-`duel.py` to call. `start_boss_battle` hands off to
-`pokemon.ui.battle_view.start_boss_encounter`, which drives the boss's
-side with `pokemon.battle.ai`'s interim heuristic -- NOT the monolith's
-real `choose_boss_action`/`_boss_matchup_score`/etc., which is tightly
-coupled to the old `FighterState`/`BattleField` model and is a genuinely
-separate, scoped porting task (see `pokemon.battle.ai`'s own docstring for
-the full reasoning). Boss battles are playable end-to-end today; the boss
-just isn't the same sharp opponent the monolith's was yet.
-"""
-
 from __future__ import annotations
 
-import json
+from json import dumps, loads
 
 from discord import Embed, Interaction, User, app_commands
 from discord.app_commands import Choice
@@ -29,20 +9,18 @@ from core.permissions import is_owner
 from pokemon.commands import repository
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
-from pokemon.commands.groups import pokemon_group
+from pokemon.commands.groups import boss_admin_group, pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
+from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.spawning import NATURES
 from pokemon.commands.stats import pokemon_max_hp
-from pokemon.dex.species import STAT_KEYS, get_default_repository as get_species_repo
+from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
+from pokemon.ui.battle_view import start_boss_encounter
 
-boss_group = app_commands.Group(
-    name="boss", description="Configure boss battles", parent=pokemon_group)
+boss_group = app_commands.Group(name="boss", description="Boss battles", parent=pokemon_group)
 
-# Synthetic Pokemon-row IDs for boss teams stay well clear of any real
-# `pokemon_owned.id` (a BIGSERIAL starting at 1) -- ported from the
-# monolith's `_BOSS_PID_START` convention, just negative instead of a
-# large positive offset so there's no plausible future collision at all.
 _BOSS_PID_START = -1
 
 
@@ -62,26 +40,18 @@ def _invalidate_cache() -> None:
 
 
 async def is_boss(user_id: int) -> bool:
-    """Whether `/pokemon duel`-ing this user should trigger the boss-battle
-    flow instead of a normal PvP offer."""
     return user_id in await _boss_user_ids()
 
 
 def _boss_pokedata(slot_index: int, row: dict) -> dict:
-    """The boss-team equivalent of `repository.get_pokemon` -- an
-    owned-Pokemon-shaped dict good enough for every display helper
-    (`pokedisplay`, `pokemon_max_hp`, `build_pokemon_full_embed`, ...) to
-    treat like a real row, without it actually being one. Ported from
-    `_make_boss_pokedata`, generalized off DB rows instead of a hardcoded
-    tuple."""
     species_repo = get_species_repo()
     species = species_repo.get(row["species_id"])
     growth_rate = species.growth_rate if species else "medium"
-    moves = json.loads(row["moves"]) if isinstance(row["moves"], str) else row["moves"]
+    moves = loads(row["moves"]) if isinstance(row["moves"], str) else row["moves"]
     ivs = {k: 31 for k in STAT_KEYS}
-    stored_ivs = json.loads(row["ivs"]) if isinstance(row["ivs"], str) else row["ivs"]
+    stored_ivs = loads(row["ivs"]) if isinstance(row["ivs"], str) else row["ivs"]
     ivs.update(stored_ivs or {})
-    evs = json.loads(row["evs"]) if isinstance(row["evs"], str) else (row["evs"] or {})
+    evs = loads(row["evs"]) if isinstance(row["evs"], str) else (row["evs"] or {})
 
     p = {
         "id": _BOSS_PID_START - slot_index,
@@ -96,8 +66,8 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "fainted_at": None,
         "hurt_at": None,
         "pp_reset_at": None,
-        "ivs": json.dumps(ivs),
-        "evs": json.dumps(evs),
+        "ivs": dumps(ivs),
+        "evs": dumps(evs),
         "nature": row.get("nature", "Hardy"),
         "ability": row.get("ability"),
         "shiny": 1,
@@ -107,7 +77,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "caught_guild_id": None,
         "ball_type": "Cherish Ball",
         "held_item": row.get("held_item"),
-        "moves": json.dumps(moves),
+        "moves": dumps(moves),
         "friendship": 255,
         "status_cond": None,
         "favorite": 0,
@@ -118,9 +88,6 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
 
 
 async def get_boss_team(user_id: int) -> list[dict]:
-    """The boss's full roster as owned-Pokemon-shaped dicts, at full HP.
-    Ported from `_build_boss_team`, generalized off DB-configured slots
-    instead of the hardcoded `BOSS_TEAM` list."""
     rows = await repository.get_boss_team_slots(user_id)
     return [_boss_pokedata(i, row) for i, row in enumerate(rows)]
 
@@ -129,46 +96,16 @@ async def start_boss_battle(
     bot, challengers: list[User], boss_user_id: int, boss_team: list[dict], *,
     format: str, allow_items: bool, channel_id: int, guild_id: int | None,
 ):
-    """Soft dependency onto the battle engine's AI-driven session start --
-    see this module's docstring for why. Degrades to a roster-preview
-    embed, matching `hunt.start_wild_battle`/`duel.start_pvp_battle`'s
-    fallback shape exactly."""
-    try:
-        from pokemon.ui.battle_view import start_boss_encounter
-    except ImportError:
-        cfg = await repository.get_boss_config(boss_user_id)
-        boss_name = cfg["display_name"] if cfg else f"<@{boss_user_id}>"
-        challenger_line = ", ".join(u.mention for u in challengers)
-        team_line = ", ".join(str(species_emoji(p["species_id"], True)) + f" {pokedisplay_naked(p)}"
-                               for p in boss_team) or "*(no team configured)*"
-        embed = Embed(
-            title=f"Boss Battle: {boss_name}",
-            description=(
-                f"{challenger_line} vs **{boss_name}**\n{team_line}\n\n"
-                "-# The battle engine's AI opponent isn't wired up yet, so this is a preview of the "
-                "matchup only."),
-            color=0x3B0000)
-        return embed, None, None
     return await start_boss_encounter(
         bot, challengers, boss_user_id, boss_team, format=format, allow_items=allow_items,
         channel_id=channel_id, guild_id=guild_id)
 
 
-# ---------------------------------------------------------------------------
-# Owner-only configuration commands
-# ---------------------------------------------------------------------------
-
-@boss_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
-@app_commands.describe(
-    user="The user to configure as a boss",
-    display_name="How the boss is named in embeds/messages (e.g. 'Contore')",
-    accept_label="Button label for accepting the challenge (e.g. 'DEFY')",
-    decline_label="Button label for declining (e.g. 'BACK DOWN')",
-    challenge_line="Flavor text shown when someone challenges this boss solo")
+@boss_admin_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
 @is_owner()
 async def boss_set(
     ctx: Interaction, user: User, display_name: str,
-    accept_label: str = "DEFY", decline_label: str = "BACK DOWN", challenge_line: str = "You will fail.",
+    accept_label: str = "FIGHT", decline_label: str = "BACK DOWN", challenge_line: str = "You will fail.",
 ):
     if user.bot and user.id != ctx.client.user.id:
         await ctx.response.send_message("Other bots can't be configured as bosses.", ephemeral=True)
@@ -178,11 +115,11 @@ async def boss_set(
         challenge_line=challenge_line, configured_by=ctx.user.id)
     _invalidate_cache()
     await ctx.response.send_message(
-        f"{user.mention} is now a boss battle (**{display_name}**). Use `/pokemon boss addmon` to build "
+        f"{user.mention} is now a boss battle (**{display_name}**). Use `/boss addmon` to build "
         "their team.", ephemeral=True)
 
 
-@boss_group.command(name="unset", description="[Owner] Remove a user's boss-battle configuration")
+@boss_admin_group.command(name="unset", description="[Owner] Remove a user's boss-battle configuration")
 @app_commands.describe(user="The user to remove boss status from")
 @is_owner()
 async def boss_unset(ctx: Interaction, user: User):
@@ -193,7 +130,7 @@ async def boss_unset(ctx: Interaction, user: User):
         await ctx.response.send_message(f"{user.mention} wasn't configured as a boss.", ephemeral=True)
 
 
-@boss_group.command(name="list", description="[Owner] List every configured boss battle")
+@boss_admin_group.command(name="list", description="[Owner] List every configured boss battle")
 @is_owner()
 async def boss_list(ctx: Interaction):
     ids = await repository.get_all_boss_user_ids()
@@ -210,18 +147,19 @@ async def boss_list(ctx: Interaction):
         ephemeral=True)
 
 
-@boss_group.command(name="addmon", description="[Owner] Add a Pokemon to a boss's team")
+@boss_admin_group.command(name="addmon", description="[Owner] Add a Pokemon to a boss's team")
 @app_commands.describe(
-    user="The boss to add this Pokemon to", species="Species name or dex number", level="Level (1-255)",
-    moves="Up to 4 moves, comma-separated (e.g. 'calm mind, scald, ice beam, recover')",
-    nickname="Optional nickname", held_item="Optional held item name", nature="Nature",
+    species="Species name/dex number",
+    moves="Up to 4 moves, comma-separated", nature="Nature",
     ability="Ability (defaults to the species' first standard ability)",
-    gender="Gender", evs="EVs as 'stat:value' pairs, e.g. 'hp:252 spa:252 spd:4'",
-    ivs="IVs as 'stat:value' pairs (defaults to all 31); use to intentionally lower a stat, e.g. 'attack:0'")
+    gender="Gender", evs="EVs as 'stat:value'",
+    ivs="IVs as 'stat:value' pairs"
+)
 @app_commands.autocomplete(species=species_autocomplete)
 @app_commands.choices(
     nature=[Choice(name=n, value=n) for n in NATURES],
-    gender=[Choice(name=n, value=n) for n in ("Male", "Female", "Genderless")])
+    gender=[Choice(name=n, value=n) for n in ("Male", "Female", "Genderless")]
+)
 @is_owner()
 async def boss_addmon(
     ctx: Interaction, user: User, species: str, level: app_commands.Range[int, 1, 255], moves: str,
@@ -231,7 +169,7 @@ async def boss_addmon(
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
         await ctx.response.send_message(
-            f"{user.mention} isn't set up as a boss yet. Use `/pokemon boss set` first.", ephemeral=True)
+            f"{user.mention} isn't set up as a boss yet. Use `/boss set` first.", ephemeral=True)
         return
 
     sp = resolve_species(species)
@@ -249,7 +187,7 @@ async def boss_addmon(
     if not move_names:
         await ctx.response.send_message("Give at least one move.", ephemeral=True)
         return
-    from pokemon.commands.move_lookup import _resolve_move_slug
+
     resolved_moves = []
     for m in move_names:
         slug = _resolve_move_slug(m)
@@ -266,8 +204,7 @@ async def boss_addmon(
             if ":" not in pair:
                 continue
             k, v = pair.split(":", 1)
-            k = {"atk": "attack", "def": "defense", "spa": "special-attack",
-                 "spd": "special-defense", "spe": "speed"}.get(k.lower(), k.lower())
+            k = CANONICAL_STAT.get(k.lower(), k.lower())
             if k in STAT_KEYS:
                 out[k] = int(v)
         return out
@@ -302,7 +239,7 @@ async def boss_addmon(
         f"slot {slot + 1}/6.\nMoves: {move_list}", ephemeral=True)
 
 
-@boss_group.command(name="removemon", description="[Owner] Remove a Pokemon from a boss's team")
+@boss_admin_group.command(name="removemon", description="[Owner] Remove a Pokemon from a boss's team")
 @app_commands.describe(user="The boss to remove from", slot="Team slot to remove (1-6, see /pokemon boss team)")
 @is_owner()
 async def boss_removemon(ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6]):
@@ -325,9 +262,9 @@ async def boss_team(ctx: Interaction, user: User):
                                         ephemeral=True)
         return
     lines = [
-        f"{i + 1}. {species_emoji(p['species_id'], True)} **{pokedisplay_naked(p)}** \u00b7 "
-        f"Lv.{p['level']} \u00b7 {p['nature']}"
-        + (f" \u00b7 {p['held_item']}" if p.get("held_item") else "")
+        f"{i + 1}. {species_emoji(p['species_id'], True)} **{pokedisplay_naked(p)}** · "
+        f"Lv.{p['level']} · {p['nature']}"
+        + (f" · {p['held_item']}" if p.get("held_item") else "")
         for i, p in enumerate(team)
     ]
     await ctx.response.send_message(
@@ -337,5 +274,4 @@ async def boss_team(ctx: Interaction, user: User):
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass

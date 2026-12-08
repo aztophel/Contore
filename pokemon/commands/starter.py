@@ -1,49 +1,37 @@
-"""`/pokemon starter` -- the one-time starter-Pokémon pick every new
-trainer needs before most other commands (`hunt`, `give`, ...) will work.
-Ported from `_StarterGenView`/`_StarterPickView`.
-
-The monolith's fallback message for "this starter's data isn't loaded"
-pointed at a `/pokedex rebuild` command; per the user's stated plan for
-this whole rewrite (PokeAPI/Showdown data now ships committed in the repo
-instead of being fetched live by the bot), that command no longer exists,
-so the message here doesn't reference it.
-"""
-
 from __future__ import annotations
 
-import random
 from datetime import datetime
+from random import choice, randint
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption
 from discord.ui import Button, Select, View
 
 from pokemon.commands import repository, transfer
-from pokemon.commands.display import SHINY, POTION_EMOJI, REVIVE_EMOJI, gender_str, poketypes, species_emoji
+from pokemon.commands.display import POTION_EMOJI, REVIVE_EMOJI, SHINY, gender_str, poketypes, species_emoji
 from pokemon.commands.groups import pokemon_group
+from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name, roll_initial_moveset
 from pokemon.commands.spawning import NATURES, roll_gender, roll_ivs
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import POKEBALL_EMOJI
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import Species
+from pokemon.dex.species import get_default_repository as get_species_repo
 
 STARTER_SHINY_CHANCE = 4096
 
-# Ported verbatim from `STARTER_INFO`.
 STARTER_INFO: dict[int, dict] = {
-    1: {"ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"), "gen_name": "Kanto"},
-    2: {"ids": (152, 155, 158), "names": ("Chikorita", "Cyndaquil", "Totodile"), "gen_name": "Johto"},
-    3: {"ids": (252, 255, 258), "names": ("Treecko", "Torchic", "Mudkip"), "gen_name": "Hoenn"},
-    4: {"ids": (387, 390, 393), "names": ("Turtwig", "Chimchar", "Piplup"), "gen_name": "Sinnoh"},
-    5: {"ids": (495, 498, 501), "names": ("Snivy", "Tepig", "Oshawott"), "gen_name": "Unova"},
-    6: {"ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"), "gen_name": "Kalos"},
+    1: { "ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"), "gen_name": "Kanto" },
+    2: { "ids": (152, 155, 158), "names": ("Chikorita", "Cyndaquil", "Totodile"), "gen_name": "Johto" },
+    3: { "ids": (252, 255, 258), "names": ("Treecko", "Torchic", "Mudkip"), "gen_name": "Hoenn" },
+    4: { "ids": (387, 390, 393), "names": ("Turtwig", "Chimchar", "Piplup"), "gen_name": "Sinnoh" },
+    5: { "ids": (495, 498, 501), "names": ("Snivy", "Tepig", "Oshawott"), "gen_name": "Unova" },
+    6: { "ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"), "gen_name": "Kalos" },
 }
 
 _ROMAN = ["O", "I", "II", "III", "IV", "V", "VI"]
 
 
 class StarterGenView(View):
-    """Step 1: pick a generation. Ported verbatim from `_StarterGenView`."""
-
     def __init__(self, user_id: int):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -70,9 +58,6 @@ class StarterGenView(View):
 
 
 class StarterPickView(View):
-    """Step 2: pick one of the three starters for that generation. Ported
-    verbatim from `_StarterPickView`."""
-
     def __init__(self, user_id: int, gen: int, info: dict):
         super().__init__(timeout=None)
         self.user_id = user_id
@@ -86,7 +71,8 @@ class StarterPickView(View):
             bst = sp.bst if sp else "?"
             options.append(SelectOption(
                 label=name, value=str(i), emoji=species_emoji(sid),
-                description=f"{types} type \u200b\u00b7\u200b Base Stat Total: {bst}"))
+                description=f"{types} type \u200b·\u200b Base Stat Total: {bst}"
+            ))
         sel = Select(placeholder="Choose your starter...", options=options)
         sel.callback = self._on_pick
         back = Button(label="Back", style=ButtonStyle.gray, emoji="↩️")
@@ -122,7 +108,8 @@ class StarterPickView(View):
         view = StarterGenView(self.user_id)
         embed = Embed(
             title="Choose a Region", description="Pick which generation's starters you want to see.",
-            color=0xF52754)
+            color=0xF52754
+        )
         await ctx.response.edit_message(embed=embed, view=view)
 
     async def _on_pick(self, ctx: Interaction):
@@ -140,10 +127,10 @@ class StarterPickView(View):
                 ephemeral=True)
             return
 
-        shiny = random.randint(1, STARTER_SHINY_CHANCE) == 1
+        shiny = randint(1, STARTER_SHINY_CHANCE) == 1
         gender = roll_gender(species)
-        ivs = roll_ivs(floor=20)  # starters get good IVs
-        nature = random.choice(NATURES)
+        ivs = roll_ivs(floor=20)
+        nature = choice(NATURES)
         initial_moves = roll_initial_moveset(species_id, 5)
 
         await repository.set_starter(ctx.user.id, species_id, datetime.now().isoformat())
@@ -162,7 +149,6 @@ class StarterPickView(View):
         dex_seen = await repository.get_pokedex_seen(ctx.user.id)
         dex_seen.add(species_id)
         await repository.set_pokedex_seen(ctx.user.id, dex_seen)
-        from pokemon.commands.milestones import check_and_notify_milestones
         await check_and_notify_milestones(ctx.client, ctx.user.id, dex_seen)
 
         if ctx.guild_id is not None:
@@ -173,11 +159,12 @@ class StarterPickView(View):
         embed = Embed(
             title=f"You chose {SHINY + ' ' if shiny else ''}{name} ({gender_txt or 'Genderless'})!",
             description=(
-                f"**Level 5** \u00b7 {poketypes(species.types)}\n"
-                f"**IV:** {iv_avg_percent(ivs):.1f}% avg \u00b7 **Nature:** {nature}\n"
+                f"**Level 5** · {poketypes(species.types)}\n"
+                f"**IV:** {iv_avg_percent(ivs):.1f}% avg · **Nature:** {nature}\n"
                 f"**Moves:** {', '.join(move_display_name(m.name) for m in initial_moves)}{shiny_line}\n\n"
                 f"You also received **8 {POKEBALL_EMOJI['Poké Ball']} Poké Balls**, "
-                f"**{POTION_EMOJI} 5 Potions**, **{REVIVE_EMOJI} 3 Revives**, and **\u20b11,500**!"),
+                f"**{POTION_EMOJI} 5 Potions**, **{REVIVE_EMOJI} 3 Revives**, and **₱1,500**!"
+            ),
             color=0xF7B71E if shiny else 0x2ECC71)
         await ctx.response.edit_message(embed=embed, view=None)
 
@@ -194,5 +181,4 @@ async def pokemon_starter(ctx: Interaction):
 
 
 async def setup(bot) -> None:
-    """No-op for `bot.load_extension()` compatibility -- see `config.py`'s
-    `setup` for why."""
+    pass
