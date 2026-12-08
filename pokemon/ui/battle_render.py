@@ -71,6 +71,11 @@ async def _sprite_session() -> ClientSession:
     return _SPRITE_HTTP_SESSION
 
 
+async def close_sprite_session() -> None:
+    if _SPRITE_HTTP_SESSION is not None and not _SPRITE_HTTP_SESSION.closed:
+        await _SPRITE_HTTP_SESSION.close()
+
+
 def _pick_bg_scene(weather: str | None, terrain: str | None, type_hint: str | None,
                     slot: str, rng: random.Random | None = None) -> str:
     rng = rng or random

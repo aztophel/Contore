@@ -24,6 +24,7 @@ from config import ARCANE_MIGRATION_TOKEN
 from core.db import _LVL_XP_CFG_DEFAULT
 from core.discord_utils import ALL, ALL_INSTALLS, GUILD, GUILD_INSTALL
 from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
+from core.scheduling import spawn_task
 
 _msg_cd: dict = {}
 _react_cd: dict = {}
@@ -723,9 +724,9 @@ async def award_xp(gid: int, uid: int, xp_amount: float, channel: Messageable = 
 
     levelled_up = new_level != old_level
     if levelled_up:
-        asyncio.create_task(_handle_level_up(gid, uid, new_level, old_level, channel, member))
+        spawn_task(_handle_level_up(gid, uid, new_level, old_level, channel, member))
         if new_level > old_level:
-            asyncio.create_task(_update_first_place_role(gid))
+            spawn_task(_update_first_place_role(gid))
             _bot.dispatch("achievement_check", gid, uid, channel)
     return levelled_up
 

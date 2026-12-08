@@ -7,6 +7,7 @@ from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, ap
 from discord.app_commands import Choice
 from discord.ui import Button, Modal, Select, TextInput, View, button
 
+from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
@@ -607,7 +608,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
 
         await respond(
             ctx, f"Used **{move_display_name(move_name)}** on {pokedisplay(p)}.", ephemeral=True)
-        asyncio.create_task(handle_move_learn())
+        spawn_task(handle_move_learn())
         return
 
     await respond(ctx, f"{item_display(item_clean)} can't be used this way.", ephemeral=True)

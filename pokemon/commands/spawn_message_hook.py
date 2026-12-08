@@ -11,6 +11,7 @@ from discord.utils import MISSING
 
 from core.imaging import make_silhouette
 from core.mentions import cmd_mention
+from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.spawn_state import active_spawns
 from pokemon.commands.spawning import WildEncounter, roll_wild_encounter
@@ -130,7 +131,7 @@ async def spawn_pokemon(channel, ruleset) -> None:
     }
     active_spawns[(channel.id, msg.id)] = spawn_state
     view.message = msg
-    asyncio.create_task(_expire_spawn(channel.id, msg.id, spawn_state))
+    spawn_task(_expire_spawn(channel.id, msg.id, spawn_state))
 
 
 def _server_ruleset(cfg: dict):

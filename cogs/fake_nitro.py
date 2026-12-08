@@ -9,6 +9,7 @@ from discord.ext import commands
 
 import core.db as db
 from core.discord_utils import GUILD, GUILD_INSTALL
+from core.scheduling import spawn_task
 
 _CUSTOM_EMOJI_RE = re.compile(r"^<a?:(\w{2,32}):(\d{15,21})>$")
 FULL_EMOJI_RE = re.compile(r"<a?:\w{2,32}:\d{15,21}>")
@@ -137,7 +138,7 @@ class FakeNitroCog(commands.Cog):
             bookkey = (payload.message_id, key)
             if bookkey in _NITRO_REACTIONS:
                 _NITRO_REACTIONS.discard(bookkey)
-                asyncio.create_task(_expire_nqn_reaction(self.bot, payload.channel_id, payload.message_id, payload.emoji))
+                spawn_task(_expire_nqn_reaction(self.bot, payload.channel_id, payload.message_id, payload.emoji))
 
     @commands.Cog.listener()
     async def on_guild_emojis_update(self, guild, before, after):

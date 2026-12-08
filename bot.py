@@ -10,6 +10,7 @@ from discord.ext import commands
 import config
 from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
+from core.imaging import close_http_session
 from core.mentions import register_synced_commands
 from pokemon.battle import bootstrap as battle_bootstrap
 from pokemon.commands import groups
@@ -19,6 +20,7 @@ from pokemon.commands.breeding import start_egg_hatch_loop
 from pokemon.commands.display import load_pokemon_emojis
 from pokemon.generations import overlays
 from pokemon.integrations import register_integrations
+from pokemon.ui.battle_render import close_sprite_session
 
 INTENTS = discord.Intents.all()
 
@@ -33,10 +35,27 @@ class ContoreBot(commands.Bot):
         await db_init()
 
         for extension in config.EXTENSIONS:
-            await self.load_extension(extension)
+            await self._load_cog_module(extension)
             print(f"[bot] loaded {extension}")
 
         await self._load_pokemon_subsystem()
+
+    async def _load_cog_module(self, name: str) -> None:
+        # Deliberately not bot.load_extension(): it builds a *fresh* module object from the spec even
+        # when `name` is already in sys.modules. Several cogs are imported by other modules
+        # (`from cogs.levelling import award_xp`, pokemon.integrations -> cogs.achievements, ...), so
+        # load_extension left two copies with separate globals - the importers kept using the copy
+        # whose `_bot` was never set, and registries filled by register_integrations() landed in the
+        # copy that no cog reads. Importing normally keeps exactly one module per cog.
+        module = importlib.import_module(name)
+        await module.setup(self)
+
+    async def close(self) -> None:
+        try:
+            await super().close()
+        finally:
+            await close_http_session()
+            await close_sprite_session()
 
     def _print_command_sizes(self):
         def size(d) -> int:
@@ -76,7 +95,7 @@ class ContoreBot(commands.Bot):
         groups.register(self)
 
         for extension in config.POKEMON_EVENT_EXTENSIONS:
-            await self.load_extension(extension)
+            await self._load_cog_module(extension)
 
         register_integrations()
         await load_pokemon_emojis(self)

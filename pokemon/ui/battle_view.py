@@ -432,7 +432,7 @@ class BattleView(View):
             await self.render_and_show(interaction)
             if self.sibling is not None:
                 self.sibling._build_menu()
-                await self.sibling._refresh()
+                await self.sibling._redraw()
         elif self.sibling is not None and self._choices_done():
             self.clear_items()
             embed, file = await render_battle_message(self.engine, self.my_side, self.opp_side, is_wild=False)
@@ -442,7 +442,9 @@ class BattleView(View):
             self._build_menu()
             await self.render_and_show(interaction)
 
-    async def _refresh(self) -> None:
+    async def _redraw(self) -> None:
+        # not `_refresh`: discord.ui.View._refresh(components) is internal API that the
+        # gateway calls on every MESSAGE_UPDATE for a tracked view
         if self.message is None:
             return
         embed, file = await render_battle_message(self.engine, self.my_side, self.opp_side, is_wild=self.is_wild)

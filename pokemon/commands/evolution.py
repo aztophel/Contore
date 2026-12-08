@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from json import loads
 
+from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.display import pokedisplay, pokedisplay_naked, species_emoji
 from pokemon.commands.milestones import check_and_notify_milestones
@@ -99,7 +100,7 @@ async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, 
                 pass
 
     if new_moves or cond:
-        asyncio.create_task(_after_level_up())
+        spawn_task(_after_level_up())
 
 
 async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id: int | None = None) -> None:
@@ -123,7 +124,7 @@ async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id
         except Exception:
             pass
 
-    asyncio.create_task(_do_evolve())
+    spawn_task(_do_evolve())
 
 
 async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str) -> bool:
@@ -253,7 +254,7 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
             for mv_name in names:
                 await _offer_move_learn(bot, pokemon_id, p["owner_id"], mv_name)
 
-        asyncio.create_task(_teach_evolution_moves(new_move_names))
+        spawn_task(_teach_evolution_moves(new_move_names))
 
     owner_id = p["owner_id"]
     dex = await repository.get_pokedex_seen(owner_id)
@@ -263,4 +264,4 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
         await check_and_notify_milestones(bot, owner_id, dex)
 
     if p["species_id"] == 290 and to_species_id == 291:
-        asyncio.create_task(try_spawn_shedinja(bot, p))
+        spawn_task(try_spawn_shedinja(bot, p))

@@ -23,6 +23,7 @@ from core.mentions import cmd_mention
 from core.permissions import is_owner
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
+from core.scheduling import spawn_task
 
 _VALID_GATES = {"AND", "OR", "XOR", "XAND", "NOT"}
 _RUNTIME_TYPES = {"message", "command"}
@@ -311,19 +312,19 @@ async def grant_achievement(bot: commands.Bot, guild_id: int, user_id: int, ach_
 
     secret = ach_def.get("secret")
     if announce_channel or secret:
-        asyncio.create_task(announce_achievement(bot, announce_channel, guild_id, user_id, ach_def, default_channel, send_function))
+        spawn_task(announce_achievement(bot, announce_channel, guild_id, user_id, ach_def, default_channel, send_function))
 
     if "xp_reward" in ach_def:
         guild = bot.get_guild(guild_id)
-        asyncio.create_task(_grant_achievement_xp(bot, guild_id, user_id, None if secret else (announce_channel or default_channel),
+        spawn_task(_grant_achievement_xp(bot, guild_id, user_id, None if secret else (announce_channel or default_channel),
                                                    guild.get_member(user_id) if guild else None, ach_def["xp_reward"]))
 
     if ach_def.get("role_rewards"):
         guild = bot.get_guild(guild_id)
         if guild:
-            asyncio.create_task(_sync_achievement_roles(guild, user_id, guild_id))
+            spawn_task(_sync_achievement_roles(guild, user_id, guild_id))
 
-    asyncio.create_task(check_automated_achievements(bot, guild_id, user_id, announce_channel or default_channel))
+    spawn_task(check_automated_achievements(bot, guild_id, user_id, announce_channel or default_channel))
     return True
 
 
@@ -1799,13 +1800,13 @@ class AchievementsCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
-        asyncio.create_task(check_message_achievements(self.bot, message))
+        spawn_task(check_message_achievements(self.bot, message))
 
         if message.author.id == self.bot.user.id or message.guild is None:
             return
 
         await db.db_update_progress(message.guild.id, message.author.id, "messages_sent", 1)
-        asyncio.create_task(check_automated_achievements(self.bot, message.guild.id, message.author.id, message.channel))
+        spawn_task(check_automated_achievements(self.bot, message.guild.id, message.author.id, message.channel))
 
     @commands.Cog.listener()
     async def on_achievement_check(self, guild_id: int, user_id: int, channel: Messageable = None):
@@ -1816,14 +1817,14 @@ class AchievementsCog(commands.Cog):
         if payload.guild_id:
             await db.db_update_progress(payload.guild_id, payload.user_id, "reactions_added", 1)
             channel = self.bot.get_channel(payload.channel_id) or await self.bot.fetch_channel(payload.channel_id)
-            asyncio.create_task(check_automated_achievements(self.bot, payload.guild_id, payload.user_id, channel))
+            spawn_task(check_automated_achievements(self.bot, payload.guild_id, payload.user_id, channel))
 
     @commands.Cog.listener()
     async def on_member_update(self, before: Member, after: Member):
         if before.roles != after.roles:
             new_roles = set(after.roles) - set(before.roles)
             if new_roles:
-                asyncio.create_task(check_automated_achievements(self.bot, after.guild.id, after.id, roles=new_roles))
+                spawn_task(check_automated_achievements(self.bot, after.guild.id, after.id, roles=new_roles))
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: Guild):
