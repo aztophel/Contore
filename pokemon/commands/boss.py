@@ -141,13 +141,13 @@ async def boss_list(ctx: Interaction):
     for uid in ids:
         cfg = await repository.get_boss_config(uid)
         team = await repository.get_boss_team_slots(uid)
-        lines.append(f"<@{uid}> - **{cfg['display_name']}** ({len(team)}/6 Pokemon)")
+        lines.append(f"<@{uid}> - **{cfg['display_name']}** ({len(team)}/6 Pokémon)")
     await ctx.response.send_message(
         embed=Embed(title="Configured Boss Battles", description="\n".join(lines), color=0x3B0000),
         ephemeral=True)
 
 
-@boss_admin_group.command(name="addmon", description="[Owner] Add a Pokemon to a boss's team")
+@boss_admin_group.command(name="addmon", description="[Owner] Add a Pokémon to a boss's team")
 @app_commands.describe(
     species="Species name/dex number",
     moves="Up to 4 moves, comma-separated", nature="Nature",
@@ -239,14 +239,14 @@ async def boss_addmon(
         f"slot {slot + 1}/6.\nMoves: {move_list}", ephemeral=True)
 
 
-@boss_admin_group.command(name="removemon", description="[Owner] Remove a Pokemon from a boss's team")
+@boss_admin_group.command(name="removemon", description="[Owner] Remove a Pokémon from a boss's team")
 @app_commands.describe(user="The boss to remove from", slot="Team slot to remove (1-6, see /pokemon boss team)")
 @is_owner()
 async def boss_removemon(ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6]):
     if await repository.remove_boss_team_slot(user.id, slot - 1):
         await ctx.response.send_message(f"Removed slot {slot} from {user.mention}'s boss team.", ephemeral=True)
     else:
-        await ctx.response.send_message(f"{user.mention} doesn't have a Pokemon in slot {slot}.", ephemeral=True)
+        await ctx.response.send_message(f"{user.mention} doesn't have a Pokémon in slot {slot}.", ephemeral=True)
 
 
 @boss_group.command(name="team", description="View a configured boss's current team")

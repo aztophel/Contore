@@ -79,8 +79,8 @@ class PokemonPickView(View):
             SelectOption(
                 label=pokemon_display_name(p)[:25], value=str(p["id"]), emoji=pokemoji(p),
                 description=(
-                    f"{_species_name(p['species_id'])} \u200b·\u200b "
-                    f"Lv.{p['level']} \u200b·\u200b #{p['id']}")[:100]
+                    f"{_species_name(p['species_id'])} \u200b · \u200b "
+                    f"Lv.{p['level']} \u200b · \u200b #{p['id']}")[:100]
             )
             for p in matches[:25]
         ]

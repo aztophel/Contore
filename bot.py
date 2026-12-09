@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
+from traceback import print_exception
 
 import discord
 from discord.ext import commands
@@ -39,14 +40,24 @@ class ContoreBot(commands.Bot):
             print(f"[bot] loaded {extension}")
 
         await self._load_pokemon_subsystem()
+        self.tree.on_error = self._on_app_command_error
+
+    async def _on_app_command_error(self, interaction: discord.Interaction, error: discord.app_commands.AppCommandError):
+        original = getattr(error, "original", error)
+        if isinstance(error, discord.app_commands.CheckFailure):
+            text = "You can't use that command here."
+        else:
+            print_exception(type(original), original, original.__traceback__)
+            text = "Something went wrong running that command. Please try again."
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
+        except discord.HTTPException:
+            pass
 
     async def _load_cog_module(self, name: str) -> None:
-        # Deliberately not bot.load_extension(): it builds a *fresh* module object from the spec even
-        # when `name` is already in sys.modules. Several cogs are imported by other modules
-        # (`from cogs.levelling import award_xp`, pokemon.integrations -> cogs.achievements, ...), so
-        # load_extension left two copies with separate globals - the importers kept using the copy
-        # whose `_bot` was never set, and registries filled by register_integrations() landed in the
-        # copy that no cog reads. Importing normally keeps exactly one module per cog.
         module = importlib.import_module(name)
         await module.setup(self)
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 from random import random
+from traceback import print_exc
 
 from discord import ButtonStyle, Embed, Interaction, Message
 from discord.ext import commands
@@ -58,23 +59,32 @@ class WildSpawnView(View):
             await ctx.response.send_message("Someone is already fighting this Pokémon!", ephemeral=True)
             return
         spawn["in_battle"] = True
+        
+        try:
+            full_team = await get_battle_team(ctx.user.id)
+            usable = [p for p in full_team if not p["fainted_at"]]
+            if not usable:
+                spawn["in_battle"] = False
+                await ctx.response.send_message("All of your team's Pokémon have fainted.", ephemeral=True)
+                return
 
-        full_team = await get_battle_team(ctx.user.id)
-        usable = [p for p in full_team if not p["fainted_at"]]
-        if not usable:
+            await ctx.response.defer()
+            embed, file, view = await start_wild_encounter(
+                ctx.client, ctx.user, full_team, spawn["encounter"],
+                channel_id=self.channel_id, guild_id=ctx.guild_id if ctx.guild else None, spawn=spawn
+            )
+            kwargs = {"embed": embed, "view": view, "wait": True}
+            if file is not None:
+                kwargs["file"] = file
+            view.message = await ctx.followup.send(**kwargs)
+        except Exception:
             spawn["in_battle"] = False
-            await ctx.response.send_message("All of your team's Pokémon have fainted.", ephemeral=True)
-            return
-
-        await ctx.response.defer()
-        embed, file, view = await start_wild_encounter(
-            ctx.client, ctx.user, full_team, spawn["encounter"],
-            channel_id=self.channel_id, guild_id=ctx.guild_id if ctx.guild else None, spawn=spawn
-        )
-        kwargs = {"embed": embed, "view": view, "wait": True}
-        if file is not None:
-            kwargs["file"] = file
-        view.message = await ctx.followup.send(**kwargs)
+            print_exc()
+            msg = "Something went wrong starting that battle. Try again!"
+            if ctx.response.is_done():
+                await ctx.followup.send(msg, ephemeral=True)
+            else:
+                await ctx.response.send_message(msg, ephemeral=True)
 
     async def on_timeout(self) -> None:
         spawn = active_spawns.get((self.channel_id, self.message.id))

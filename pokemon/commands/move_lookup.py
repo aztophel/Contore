@@ -64,7 +64,7 @@ def _resolve_move_slug(text: str) -> str | None:
     return display_to_slug[close[0]] if close else None
 
 
-@pokemon_group.command(name="move", description="View detailed info about a Pokemon move")
+@pokemon_group.command(name="move", description="View detailed info about a Pokémon move")
 @app_commands.describe(move="The move to look up", ephemeral="Whether to make this move visible only to you or not")
 @app_commands.autocomplete(move=move_name_autocomplete)
 async def pokemon_move(ctx: Interaction, move: str, ephemeral: bool = True):

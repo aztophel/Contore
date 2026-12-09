@@ -40,7 +40,7 @@ def _team_line(index: int, p: dict | None, pokemon_id: int) -> str:
     item = f" {HOLDING_ITEM}" if p.get("held_item") else ""
     return (
         f"{index}. {ball} **{pokedisplay_naked(p)}{star}**{item}"
-        f"{f' {gender}' if gender else ''} \u200b·\u200b Lv.{p['level']} \u200b·\u200b {status}")
+        f"{f' {gender}' if gender else ''} \u200b · \u200b Lv.{p['level']} \u200b · \u200b {status}")
 
 
 async def render_team_embed(ctx: Interaction, slots: list[int]) -> Embed:

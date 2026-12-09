@@ -26,8 +26,9 @@ from pokemon.commands.stats import STAT_LABEL, calc_stat_with_nature, iv_avg_per
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
 from pokemon.dex.evolution import EvolutionCondition
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
-from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
+from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI, find_item
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
+from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
@@ -37,6 +38,7 @@ from pokemon.ui.assets import MEGA_BADGE
 
 _GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI" }
 _EGG_GROUP_LABELS: dict[str, str] = { "water-1": "Water 1", "water-2": "Water 2", "water-3": "Water 3" }
+_STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 
 def _species_mega_stones() -> dict[int, list[str]]:
@@ -151,10 +153,10 @@ def evo_chain_text(species_id: int, shiny: bool = False) -> str:
         sp2 = species_repo.get(sid)
         name = sp2.name if sp2 else f"#{sid}"
         em = species_emoji(sid, shiny)
-        pad = "  " * depth
+        pad = " \u200b \u200b " * depth
         hi = "**" if sid == species_id else ""
-        suffix = f" *({cond})*" if cond else ""
-        lines.append(f"{pad}  L {em} {hi}{name}{hi}{suffix}")
+        suffix = f" \u200b *({cond})*" if cond else ""
+        lines.append(f"{pad} \u200b \u200b └ {em} {hi}{name}{hi}{suffix}")
         for evo in evo_repo.evolutions_from(sid):
             _walk(evo.to_id, depth + 1, evo_condition_desc(evo))
 
@@ -167,6 +169,18 @@ def _stat_col(v: int, max_val: int) -> int:
             32 if v >= 90 else 33 if v >= 60 else 31)
 
 
+def _stat_dis(stat: str, nature: str) -> str:
+    dis = _STAT_SHORT[stat]
+    if nature == "Perfect":
+        return f"\u001b[32m{dis:<3}\u001b[0m"
+    if nature == "Wretch":
+        return f"\u001b[31m{dis:<3}\u001b[0m"
+    mods = NATURE_MODS.get(nature)
+    if mods and stat in mods:
+        return f"\u001b[{32 if mods[0] == stat else 31}m{dis:<3}\u001b[0m"
+    return f"{dis:<3}"
+
+
 def _stat_bar_lines(base_stats: dict, bst: int) -> str:
     max_val = 255
     lines = []
@@ -174,8 +188,8 @@ def _stat_bar_lines(base_stats: dict, bst: int) -> str:
         v = base_stats.get(key, 0)
         filled = max(0, v * 16 // max_val)
         color = _stat_col(v, max_val)
-        bar = f"\u001b[{color}m" + "#" * filled + "." * (16 - filled) + "\u001b[0m"
-        lines.append(f"{STAT_LABEL[key][:3]:<3} {v:>3}  {bar}")
+        bar = f"\u001b[{color}m" + "█" * filled + "░" * (16 - filled) + "\u001b[0m"
+        lines.append(f"{_STAT_SHORT[key]} {v:>3}  {bar}")
     return "```ansi\n" + "\n".join(lines) + "\n```"
 
 
@@ -342,7 +356,8 @@ def build_species_embed(species: Species, shiny: bool = False) -> Embed:
     gen_label = _GEN_ROMAN.get(species.generation_introduced, "?")
 
     desc_parts = [
-        f"{RARITY_EMOJI.get(rarity, "⚪")} {rarity} · Generation {gen_label}",
+        f"*{species.genus}* \u200b · \u200b {RARITY_EMOJI.get(rarity, "⚪")} {rarity}"
+        f" \u200b · \u200b Generation {gen_label}",
         poketypes(species.types)
     ]
     if flavor:
@@ -360,7 +375,7 @@ def build_species_embed(species: Species, shiny: bool = False) -> Embed:
     catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
     embed.add_field(
         name="Catch Rate",
-        value=f"{species.catch_rate}/255\n> -# `{catch_pct:.1f}%` · Poke Ball, full HP", inline=True
+        value=f"{species.catch_rate}/255\n> -# `{catch_pct:.1f}%` \u200b · \u200b Poké Ball, full HP", inline=True
     )
     embed.add_field(name="Base Friendship", value=str(species.base_friendship), inline=True)
     embed.add_field(name="Growth Rate", value=species.growth_rate.replace("-", " ").title(), inline=True)
@@ -429,7 +444,7 @@ class SpeciesView(View):
             power = summary["base_power"] if summary["base_power"] else "—"
             typ = TYPE_EMOJI.get(summary["type_name"], "❔")
             cat_e = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
-            return (f"`{tag:<6}` {cat_e} {typ} **{move_display_name(mv_name)}** · {power} BP · {summary['pp']} PP")
+            return (f"`{tag:<6}` {cat_e} {typ} **{move_display_name(mv_name)}** \u200b · \u200b {power} BP \u200b · \u200b {summary['pp']} PP")
 
         evo_lines = [_line(mv, "Evo") for lvl, mv in learnset.level_moves if lvl == 0]
         lv_lines = [_line(mv, f"Lv.{lvl:>3}") for lvl, mv in learnset.level_moves if lvl > 0]
@@ -452,9 +467,9 @@ class SpeciesView(View):
                 title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} · Learnable Moves",
                 description="\n".join(chunks[idx]), color=0xF52754,
             ).set_footer(
-                text=f"Page {idx + 1}/{len(chunks)} · {len(evo_lines):,} evolution "
-                     f"· {len(lv_lines):,} level-up · {len(egg_lines):,} egg "
-                     f"· {len(oth_lines):,} TM/tutor")
+                text=f"Page {idx + 1}/{len(chunks)}  ·  {len(evo_lines):,} evolution "
+                    f" ·  {len(lv_lines):,} level-up  ·  {len(egg_lines):,} egg "
+                    f" ·  {len(oth_lines):,} TM/tutor")
 
         embeds = [_embed_for(i) for i in range(len(chunks))]
         await ctx.response.send_message(
@@ -471,7 +486,7 @@ class SpeciesView(View):
             return
         flavor_repo = get_ability_flavor()
         embed = Embed(
-            title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} · Abilities",
+            title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} \u200b · \u200b Abilities",
             color=0x5865F2)
         for ab in self.species.abilities:
             label = move_display_name(ab.name)
@@ -516,7 +531,7 @@ class SpeciesView(View):
         )
 
 
-@pokemon_group.command(name="species", description="View detailed information about any Pokemon species")
+@pokemon_group.command(name="species", description="View detailed information about any Pokémon species")
 @app_commands.describe(
     query="National Dex number (e.g. 25) or name (e.g. Pikachu)",
     ephemeral="Whether to make this species visible only to you or not")
@@ -525,7 +540,7 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
     species = resolve_species(query)
     if species is None:
         await ctx.response.send_message(
-            f"No Pokemon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like "
+            f"No Pokémon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like "
             "**`25`**.", ephemeral=True)
         return
 
@@ -558,11 +573,11 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
     max_hp = pokemon_max_hp(p, species)
     cur_hp = p.get("current_hp") or max_hp
 
-    ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poke Ball"), "🔴")
+    ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
     embed = Embed(
         title=f"{ball} {SHINY + ' ' if shiny else ''}{p.get('nickname') or base_name}",
         description=(
-            f"{pokemoji(p)} {'**' + (p.get('nickname') or 'Unnamed') + '** · '}{base_name}\n"
+            f"{pokemoji(p)} {'**' + (p.get('nickname') or 'Unnamed') + '** \u200b · \u200b '}{base_name}\n"
             f"{poketypes(display_types)}\n{RARITY_EMOJI.get(rarity, "⚪")} {rarity}"
             + (f"\n\u200b\n**Ability**: {move_display_name(p['ability'])}" if p.get("ability") else "")),
         color=RARITY_COLORS.get(rarity, 0x5865F2))
@@ -572,7 +587,7 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
     current = int(p["xp"] - xp)
     filled = max(0, min(6, current * 6 // needed))
     embed.add_field(name="Level", value=str(p["level"]), inline=True)
-    embed.add_field(name="Exp.", value=f"`{'#' * filled}{'.' * (6 - filled)}`", inline=True)
+    embed.add_field(name="Exp.", value=f"`{'█' * filled}{'░' * (6 - filled)}`", inline=True)
     embed.add_field(name="HP", value=f"{0 if p.get('fainted_at') else cur_hp}/{max_hp}", inline=True)
     g = gender_str(p.get("gender"))
     if g:
@@ -598,20 +613,23 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
             typ = TYPE_EMOJI.get(summary["type_name"], "❔")
             cat_emoji = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
             move_lines.append(
-                f"{typ} **{move_display_name(mv['name'])}** ({cat_emoji}) · {power} BP\n"
-                f"        · PP {mv['pp']}/{mv['max_pp']}"
+                f"{typ} **{move_display_name(mv['name'])}** ({cat_emoji}) \u200b · \u200b {power} BP\n"
+                f"{' \u200b' * 8} · \u200b PP {mv['pp']}/{mv['max_pp']}"
             )
         embed.add_field(name="Moves", value="\n".join(move_lines) + "\n\u200b", inline=False)
     else:
         embed.add_field(name="Moves", value="*None assigned yet*\n\u200b", inline=False)
 
     if display_stats:
-        embed.add_field(name=f"Base Stats (BST: {display_bst:,})", value=_stat_bar_lines(display_stats, display_bst), inline=False)
+        stat_str = "\n".join(
+            f"{_stat_dis(key, p['nature'])} · {v:>3} \u001b[{_stat_col(v, 255)}m{'█' * (v * 12 // 255)}{'░' * (12 - v * 12 // 255)}\u001b[0m"
+            for key in STAT_KEYS if (v := display_stats.get(key, 0)))
+        embed.add_field(name=f"Base Stats (BST: {display_bst:,})", value=f"```ansi\n{stat_str}\n```", inline=False)
 
     evos = get_evolution_repo().evolutions_from(p["species_id"])
     if evos:
         evo_lines = [
-            f"    L {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e)})"
+            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e)})"
             for e in evos]
         embed.add_field(name="Evolutions", value="\n".join(evo_lines), inline=False)
 
@@ -625,24 +643,25 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
     evs = loads(p.get("evs") or "{}")
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"])
 
-    thumb_id = p.get("cosmetic_species_id") or p["species_id"]
-    if thumb_id != p["species_id"] and thumb_id:
-        pass
-    embed.set_thumbnail(url=official_artwork_url(thumb_id, shiny))
+    cosmetic_id = p.get("cosmetic_species_id")
+    if cosmetic_id and cosmetic_id != p["species_id"]:
+        embed.set_thumbnail(url=official_artwork_url(cosmetic_id, shiny, p.get("cosmetic_form")))
+    else:
+        embed.set_thumbnail(url=official_artwork_url(p["species_id"], shiny, p.get("form")))
     embed.set_image(url="attachment://stats_hex.png")
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
-    embed.set_footer(text=f"Caught {caught_str}  ·  ID #{p['id']}")
+    embed.set_footer(text=f"Caught {caught_str}   ·   ID #{p['id']}")
 
     return embed, hex_file, SpeciesLinkView(species, shiny)
 
 
-@pokemon_group.command(name="info", description="View detailed info about one of your Pokemon")
-@app_commands.describe(pokemon="Pokemon ID, nickname, or species name")
+@pokemon_group.command(name="info", description="View detailed info about one of your Pokémon")
+@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_info(ctx: Interaction, pokemon: str):
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(f"You don't own any Pokemon matching `{pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
         return
     embed, hex_file, view = await build_pokemon_full_embed(p)
     await respond(ctx, embed=embed, file=hex_file, view=view, ephemeral=True)

@@ -44,6 +44,7 @@ class BattleEngine:
         self.events = EventBus()
         self._apply_generation_base_stats()
         self.log: list[str] = []
+        self.log_start = 0
         self.turn_number = 0
         self.conclusion: str | None = None
         self.on_throw = None
@@ -218,6 +219,7 @@ class BattleEngine:
         return next((s for s in self.sides if last in s.roster), None)
 
     async def resolve_turn(self) -> None:
+        self.log_start = len(self.log)
         battle_ctx = self._battle_ctx()
 
         if not self._battle_started:
@@ -273,7 +275,7 @@ class BattleEngine:
             if isinstance(a, ForfeitAction):
                 forfeiter = self.field.side_of(a.user)
                 foe = next((s for s in self.sides if s is not forfeiter), None)
-                self.log.append("Got away safely!" if foe is not None and foe.wild_encounter is not None
+                self.log.append("You ran away safely!" if foe is not None and foe.wild_encounter is not None
                                 else f"{forfeiter.trainer_id or 'The trainer'} forfeited the battle!")
                 self.conclude(foe, "forfeit")
                 return

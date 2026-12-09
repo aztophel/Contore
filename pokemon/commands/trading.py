@@ -58,11 +58,11 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
     embed = Embed(title="Trade Proposal", color=0xF52754)
     embed.add_field(
         name=f"{ctx.user.display_name} offers",
-        value=f"{pokedisplay(mine)} ({mine_name}) \u200b·\u200b Lv.{mine['level']}"
+        value=f"{pokedisplay(mine)} ({mine_name}) \u200b · \u200b Lv.{mine['level']}"
     )
     embed.add_field(
         name=f"{user.display_name} gives",
-        value=f"{pokedisplay(theirs)} ({theirs_name}) \u200b·\u200b Lv.{theirs['level']}"
+        value=f"{pokedisplay(theirs)} ({theirs_name}) \u200b · \u200b Lv.{theirs['level']}"
     )
 
     yes = Yes(

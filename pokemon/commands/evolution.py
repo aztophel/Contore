@@ -3,21 +3,31 @@ from __future__ import annotations
 import asyncio
 from json import loads
 
+from discord import ButtonStyle, Embed, Interaction, SelectOption
+from discord.ui import Button, Select, View
+
 from core.scheduling import spawn_task
 from pokemon.commands import repository
-from pokemon.commands.display import pokedisplay, pokedisplay_naked, species_emoji
+from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokedisplay_naked, pokemon_display_name, species_emoji
 from pokemon.commands.milestones import check_and_notify_milestones
-from pokemon.commands.moveset import MoveSlot, move_summary, roll_initial_moveset
+from pokemon.commands.moveset import MoveSlot, move_display_name, move_summary, roll_initial_moveset
 from pokemon.commands.relearn import MoveLearningView, sync_keldeo_form
 from pokemon.commands.spawning import pick_ability
 from pokemon.commands.stats import pokemon_max_hp, pokemon_stats
+from pokemon.commands.team import get_battle_team
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.sprites import sprite_url
 from pokemon.dex.time_slot import time_slot
+
+
+_MOVE_SEP = " \u17b5 · \u17b5 "
+_UNSUPPORTED_LEVEL_CONDITIONS = ("location", "needs_rain", "party_species", "party_type", "near_special_rock",
+                                 "min_beauty", "min_steps", "min_damage_taken", "min_move_count")
 
 
 async def check_item_evolution(pokemon: dict, item_name: str):
@@ -44,13 +54,10 @@ async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = 
     return None
 
 
-_UNSUPPORTED_LEVEL_CONDITIONS = ("location", "needs_rain", "party_species", "party_type", "near_special_rock",
-                                 "min_beauty", "min_steps", "min_damage_taken", "min_move_count")
-
-
-async def check_level_evolution(pokemon: dict):
+async def check_level_evolutions(pokemon: dict) -> list:
     if pokemon.get("held_item") == "Everstone":
-        return None
+        return []
+    found: dict[int, object] = {}
     species = get_species_repo().get(pokemon["species_id"])
     known = {m["name"] for m in loads(pokemon.get("moves") or "[]")}
     held_slug = (pokemon.get("held_item") or "").lower().replace(" ", "-")
@@ -67,40 +74,182 @@ async def check_level_evolution(pokemon: dict):
             continue
         if cond.known_move and cond.known_move not in known:
             continue
+        if cond.known_move_type and not any(
+                (move_summary(mv)["type_name"] or "").lower() == cond.known_move_type.lower() for mv in known):
+            continue
+        if cond.party_species or cond.party_type:
+            party = [m for m in await get_battle_team(pokemon["owner_id"]) if m["id"] != pokemon.get("id")]
+            if cond.party_species and not any(m["species_id"] == cond.party_species for m in party):
+                continue
+            if cond.party_type and not any(
+                    cond.party_type.lower() in (t.lower() for t in (
+                        get_species_repo().get(m["species_id"]).display_types(m.get("form"))
+                        if get_species_repo().get(m["species_id"]) else ()))
+                    for m in party):
+                continue
         if cond.gender is not None and pokemon.get("gender") != {1: "female", 2: "male"}.get(cond.gender):
             continue
         if cond.relative_physical_stats is not None:
             stats = pokemon_stats(pokemon, species)
             if (stats["attack"] > stats["defense"]) - (stats["attack"] < stats["defense"]) != cond.relative_physical_stats:
                 continue
-        return cond
-    return None
+        found.setdefault(cond.to_id, cond)
+    return list(found.values())
+
+
+# TODO: remove
+async def check_level_evolution(pokemon: dict):
+    conds = await check_level_evolutions(pokemon)
+    return conds[0] if conds else None
 
 
 async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, log: list[str]) -> None:
     p = await repository.get_pokemon(pokemon_id)
     if not p:
         return
-    learnset = get_learnsets().get(p["species_id"])
-    new_moves = [mv for lvl in range(old_level + 1, new_level + 1) for mv in learnset.moves_at_exactly(lvl)]
-    cond = await check_level_evolution(p)
-    if cond:
-        log.append(f"What? **{pokedisplay_naked(p)}** is evolving!")
+    asyncio.create_task(process_level_up(bot, pokemon_id, p["owner_id"], p["species_id"], old_level, new_level))
 
-    async def _after_level_up():
-        for mv in new_moves:
-            await _offer_move_learn(bot, pokemon_id, p["owner_id"], mv)
-        if cond:
-            await evolve_pokemon(bot, pokemon_id, cond.to_id)
-            new_sp = get_species_repo().get(cond.to_id)
-            try:
-                user = bot.get_user(p["owner_id"]) or await bot.fetch_user(p["owner_id"])
-                await user.send(f"✨ {pokedisplay(p)} evolved into **{new_sp.name if new_sp else cond.to_name}**!")
-            except Exception:
-                pass
 
-    if new_moves or cond:
-        spawn_task(_after_level_up())
+async def _teach_moves_for_level(bot, pokemon_id: int, owner_id: int, species_id: int, level: int) -> None:
+    for mv in get_learnsets().get(species_id).moves_at_exactly(level):
+        await _offer_move_learn(bot, pokemon_id, owner_id, mv)
+
+
+async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int, from_level: int, to_level: int) -> None:
+    lvl = from_level + 1
+    while lvl <= to_level:
+        p_now = await repository.get_pokemon(pokemon_id)
+        if not p_now or p_now["species_id"] != species_id:
+            return
+        temp = {**p_now, "level": lvl}
+        conds = await check_level_evolutions(temp)
+        if conds:
+            asyncio.create_task(offer_evolution(bot, temp, conds, resume_level=lvl, resume_to=to_level))
+            return
+        await _teach_moves_for_level(bot, pokemon_id, owner_id, species_id, lvl)
+        lvl += 1
+
+
+class EvolutionView(View):
+    def __init__(self, bot, pokemon_id: int, conds: list, *, has_guise_charm: bool = False,
+                 resume_level: int | None = None, resume_to: int | None = None):
+        super().__init__(timeout=None)
+        self.bot = bot
+        self.pokemon_id = pokemon_id
+        self.conds = conds
+        self.resume_level = resume_level
+        self.resume_to = resume_to
+        repo = get_species_repo()
+
+        if len(conds) == 1:
+            yes_btn = Button(label="Yes, evolve!", style=ButtonStyle.green, emoji="✅")
+            yes_btn.callback = self._single_yes
+            self.add_item(yes_btn)
+            if has_guise_charm:
+                keep_btn = Button(label="Evolve (keep look)", style=ButtonStyle.blurple, emoji="🪬")
+                keep_btn.callback = self._single_keep
+                self.add_item(keep_btn)
+        else:
+            options = [
+                SelectOption(label=(repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name)[:25],
+                             value=str(c.to_id), emoji=species_emoji(c.to_id, False, None))
+                for c in conds
+            ]
+            sel = Select(placeholder="Choose which evolution to allow...", options=options, custom_id="evo:choose")
+            sel.callback = self._multi_select
+            self.add_item(sel)
+            if has_guise_charm:
+                sel2 = Select(placeholder="...or evolve into one, keeping current look", options=options,
+                              custom_id="evo:choose_keep")
+                sel2.callback = self._multi_select_keep
+                self.add_item(sel2)
+
+        no_btn = Button(label="Not now", style=ButtonStyle.gray, emoji="❌")
+        no_btn.callback = self._no
+        self.add_item(no_btn)
+
+    async def _resume(self, species_id: int) -> None:
+        if self.resume_level is not None and self.resume_to is not None and self.resume_level < self.resume_to:
+            p_after = await repository.get_pokemon(self.pokemon_id)
+            if p_after:
+                asyncio.create_task(process_level_up(
+                    self.bot, self.pokemon_id, p_after["owner_id"], species_id, self.resume_level, self.resume_to))
+
+    @staticmethod
+    def _new_name(species_id: int) -> str:
+        sp = get_species_repo().get(species_id)
+        return sp.name if sp else "?"
+
+    async def _finish(self, ctx: Interaction, p: dict, to_species_id: int, *, keep_look: bool = False) -> None:
+        display = pokemon_display_name(p)
+        crumbled = False
+        if keep_look and p.get("held_item") == "Guise Charm":
+            await repository.set_pokemon_held_and_cosmetic(self.pokemon_id, p["species_id"], p.get("form"))
+            crumbled = True
+        text = (f"Congratulations! **{display}** evolved into "
+                f"**{species_emoji(to_species_id, bool(p['shiny']), None)} {self._new_name(to_species_id)}**!")
+        if keep_look and not crumbled:
+            text = "The **Guise Charm** is no longer held. Evolving normally.\n" + text
+        if crumbled:
+            text += " The **Guise Charm** crumbled away."
+        await evolve_pokemon(self.bot, self.pokemon_id, to_species_id)
+        await ctx.response.edit_message(content=text, embed=None, view=None)
+        await self._resume(to_species_id)
+        self.stop()
+
+    async def _single_yes(self, ctx: Interaction):
+        await self._finish(ctx, await repository.get_pokemon(self.pokemon_id), self.conds[0].to_id)
+
+    async def _single_keep(self, ctx: Interaction):
+        await self._finish(ctx, await repository.get_pokemon(self.pokemon_id), self.conds[0].to_id, keep_look=True)
+
+    async def _multi_select(self, ctx: Interaction):
+        await self._finish(ctx, await repository.get_pokemon(self.pokemon_id), int(ctx.data["values"][0]))
+
+    async def _multi_select_keep(self, ctx: Interaction):
+        await self._finish(ctx, await repository.get_pokemon(self.pokemon_id), int(ctx.data["values"][0]), keep_look=True)
+
+    async def _no(self, ctx: Interaction):
+        await ctx.response.edit_message(content="Evolution cancelled.", embed=None, view=None)
+        if self.resume_level is not None and self.resume_to is not None:
+            p = await repository.get_pokemon(self.pokemon_id)
+            if p:
+                await _teach_moves_for_level(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level)
+                asyncio.create_task(process_level_up(
+                    self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level, self.resume_to))
+        self.stop()
+
+
+async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | None = None,
+                          resume_to: int | None = None) -> None:
+    owner_id = pokemon["owner_id"]
+    try:
+        user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
+        name = pokedisplay(pokemon)
+        repo = get_species_repo()
+        view = EvolutionView(bot, pokemon["id"], conds, has_guise_charm=pokemon.get("held_item") == "Guise Charm",
+                             resume_level=resume_level, resume_to=resume_to)
+        if len(conds) == 1:
+            to_sp = repo.get(conds[0].to_id)
+            embed = Embed(
+                title=f"🎉 {name} is trying to evolve!",
+                description=f"{name} wants to evolve into **{to_sp.name if to_sp else conds[0].to_name}**\nAllow the evolution?",
+                color=0xF7B71E
+            )
+            embed.set_thumbnail(url=sprite_url(conds[0].to_id, bool(pokemon["shiny"])))
+        else:
+            options_desc = "\n".join(
+                f"• **{species_emoji(c.to_id, pokemon['shiny'], None)} {repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name}**"
+                for c in conds)
+            embed = Embed(
+                title=f"🎉 {name} is trying to evolve!",
+                description=(f"{name} qualifies for **multiple** evolutions right now:\n{options_desc}\n\n"
+                             "Choose which one to allow below, or decline."),
+                color=0xF7B71E
+            )
+        await user.send(embed=embed, view=view)
+    except Exception:
+        pass
 
 
 async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id: int | None = None) -> None:
@@ -143,7 +292,11 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
         await sync_keldeo_form(pokemon_id)
         try:
             user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
-            await user.send(f"{pokedisplay(p)} learned **{summary['display_name']}**!")
+            await user.send(
+                f"{pokedisplay(p)} learned **{summary['display_name']}** "
+                f"({TYPE_EMOJI.get(summary['type_name'], '❔')} {summary['type_name']}{_MOVE_SEP}{summary['category'].title()}"
+                f"{_MOVE_SEP}{summary['base_power'] or '—'} BP)!"
+            )
         except Exception:
             pass
         return True
@@ -152,10 +305,19 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         name = pokedisplay_naked(p)
         view = MoveLearningView(pokemon_id, name, moves, move_name, summary, require_max_pp=False)
-        await user.send(
-            content=f"**{name}** wants to learn **{summary['display_name']}**, but already knows 4 moves. "
-            "Which one should be forgotten?",
-            view=view)
+        embed = Embed(
+            title=f"{name} wants to learn {summary['display_name']}!",
+            description=(
+                f"**{summary['display_name']}** — {TYPE_EMOJI.get(summary['type_name'], '❔')} {summary['type_name']}"
+                f"{_MOVE_SEP}{summary['category'].title()}{_MOVE_SEP}{summary['base_power'] or '—'} BP"
+                f"{_MOVE_SEP}{summary['pp']} PP\n"
+                f"\nBut **{name}** already knows 4 moves. Which one should be forgotten?\n"
+                + "\n".join(f"`{i + 1}.` {move_display_name(m['name'])} ({m['pp']}/{m['max_pp']} PP)"
+                            for i, m in enumerate(moves))),
+            color=0xF52754
+        )
+        # TODO: use `data/move_descs.json` to add back the move description line(s) from the monolith
+        await user.send(embed=embed, view=view)
         await view.wait()
         return view.learned
     except Exception:
@@ -183,7 +345,8 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
     pid = await repository.add_pokemon(
         owner_id, 292, nincada_before["level"], ivs, nincada_before.get("nature") or "Hardy",
         shiny=shiny, caught_guild_id=nincada_before.get("caught_guild_id"), ball_type="Poké Ball",
-        initial_moves=initial_moves, ability="wonder-guard", gender="genderless")
+        initial_moves=initial_moves, ability="wonder-guard", gender="genderless"
+    )
     await repository.set_pokemon_original_trainer(pid, nincada_before.get("original_trainer_id", owner_id))
 
     await auto_add_to_team(owner_id, pid)
@@ -198,7 +361,8 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         await user.send(
             f"A Poké Ball trembled just as your **{species_emoji(290, shiny)} Nincada** evolved...\n"
-            f"**{species_emoji(292, shiny)} Shedinja** appeared, leaving behind an empty shell!")
+            f"**{species_emoji(292, shiny)} Shedinja** appeared!"
+        )
     except Exception:
         pass
 

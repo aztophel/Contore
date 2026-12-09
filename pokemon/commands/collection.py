@@ -255,7 +255,7 @@ async def pokemon_boxes(
             faint = f"\n{FAINTED} fainted" if p["fainted_at"] else "\n\u200b"
             item_str = f" {HOLDING_ITEM}" if p.get("held_item") else ""
             name_line = f"{ball} {pokedisplay_naked(p)}{star}{item_str}\t"
-            value_line = f"{g}Lv.{p['level']} \u200b·\u200b `#{p['id']}`{faint}"
+            value_line = f"{g}Lv.{p['level']} \u200b · \u200b `#{p['id']}`{faint}"
             embed.add_field(name=name_line[:256], value=value_line[:1024], inline=True)
         if len(box) % 3 != 0:
             for _ in range(3 - (len(box) % 3)):

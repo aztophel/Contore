@@ -82,7 +82,7 @@ async def pokemon_cr(
         dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, my_ref_level=my_ref_level, wild_level=level)
 
     embed = Embed(
-        title=f"Catch Odds \u200b·\u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b·\u200b {species.name}",
+        title=f"Catch Odds \u200b · \u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b · \u200b {species.name}",
         color=0x2ECC71 if result["overall_prob"] >= 0.5 else 0xE67E22 if result["overall_prob"] >= 0.15 else 0xE74C3C)
     embed.add_field(name="Catch Rate", value=f"{species.catch_rate}/255", inline=True)
     embed.add_field(name="HP", value=f"{hp_percent:.0f}%", inline=True)
@@ -100,7 +100,7 @@ async def pokemon_cr(
         embed.add_field(name="Critical Capture Chance", value=f"{crit_pct:.2f}%", inline=True)
         embed.description = (
             f"**Overall catch probability: `{result['overall_prob'] * 100:.2f}%`**\n"
-            f"-# `{result['normal_prob'] * 100:.2f}%` if it's a normal 4-shake check \u200b·\u200b "
+            f"-# `{result['normal_prob'] * 100:.2f}%` if it's a normal 4-shake check \u200b · \u200b "
             f"`{result['crit_prob'] * 100:.2f}%` if it's a critical capture")
     await ctx.response.send_message(embed=embed, ephemeral=True)
 

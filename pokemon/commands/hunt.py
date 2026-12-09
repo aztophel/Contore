@@ -31,7 +31,7 @@ HUNT_AREAS: dict[str, list[str]] = {
     "arctic": ["Ice", "Water", "Normal", "Rock"],
     "swamp": ["Water", "Grass", "Poison", "Bug", "Ground"],
     "sky": ["Flying", "Dragon", "Psychic"],
-    "ruins": ["Psychic", "Ghost", "Rock", "Steel", "Fairy"],
+    "ruins": ["Psychic", "Ghost", "Rock", "Steel", "Fairy"]
 }
 
 _hunt_notify_tasks: dict[int, asyncio.Task] = {}
@@ -51,12 +51,12 @@ def hunt_rarity_bias(team_ref_level: int) -> dict[str, float]:
         strength = (30 - team_ref_level) / 30
         return {
             "common": 1.0 + 1.5 * strength, "uncommon": 1.0 + 0.5 * strength,
-            "rare": 1.0 - 0.35 * strength, "epic": 1.0 - 0.5 * strength,
+            "rare": 1.0 - 0.35 * strength, "epic": 1.0 - 0.5 * strength
         }
     progress = min(1.0, (team_ref_level - 30) / 70)
     return {
         "rare": 1.0 + 0.3 * progress, "epic": 1.0 + 1.5 * progress,
-        "legendary": 1.0 + 7.7 * progress, "mythical": 1.0 + 7.7 * progress,
+        "legendary": 1.0 + 7.7 * progress, "mythical": 1.0 + 7.7 * progress
     }
 
 
@@ -86,7 +86,8 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset)
     held_item = roll_wild_held_item(species)
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
-        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as)
+        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as
+    )
 
 
 @pokemon_group.command(
@@ -100,15 +101,13 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     if not await repository.has_starter(ctx.user.id):
-        await ctx.response.send_message(
-            f"You need a starter Pokémon first! Use {cmd_mention('pokemon starter')} to get one.", ephemeral=True)
+        await ctx.response.send_message(f"You need a starter Pokémon first! Use {cmd_mention('pokemon starter')} to get one.", ephemeral=True)
         return
 
     full_team = await get_battle_team(ctx.user.id)
     usable = [p for p in full_team if not p["fainted_at"]]
     if not usable:
-        await ctx.response.send_message(
-            "All your Pokémon have fainted! Heal them before heading out.", ephemeral=True)
+        await ctx.response.send_message("All your Pokémon have fainted! Heal them before heading out.", ephemeral=True)
         return
 
     now = time.time()
@@ -116,7 +115,8 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     if existing_ready and existing_ready > now:
         await ctx.response.send_message(
             f"You need to rest before hunting again. You can hunt again <t:{int(existing_ready)}:R>.",
-            ephemeral=True)
+            ephemeral=True
+        )
         return
 
     await ctx.response.defer()
@@ -124,7 +124,6 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     hunt_ready_at = now + HUNT_COOLDOWN_SECONDS
     await repository.set_hunt_cooldown(ctx.user.id, hunt_ready_at)
     if ctx.client:
-
         old = _hunt_notify_tasks.get(ctx.user.id)
         if old and not old.done():
             old.cancel()
@@ -141,7 +140,8 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
         ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id)
     if view is None:
         embed.title = f"⚔️ Wild Encounter{area_label}"
-        await ctx.followup.send(embed=embed)
+        message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
+        view.message = message
     else:
         message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
         view.message = message

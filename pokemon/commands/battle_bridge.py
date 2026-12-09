@@ -11,6 +11,7 @@ from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
+from pokemon.commands.display import pokedisplay, pokemoji, species_emoji
 from pokemon.commands.evolution import handle_level_up
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.repository import (
@@ -31,7 +32,7 @@ from pokemon.commands.repository import (
     set_pokemon_hp_status,
     set_pokemon_moves,
     set_pp_reset,
-    set_trainer_flag,
+    set_trainer_flag
 )
 from pokemon.commands.spawn_state import update_wild_spawn_embed
 from pokemon.commands.spawning import WildEncounter
@@ -47,7 +48,7 @@ DUEL_WIN_REWARD_RANGE: tuple[float, float, float, float] = (0.03, 0.08, 50, 400)
 _POKEDOLLARS_GAIN = {
     "common": 175, "uncommon": 275, "rare": 400,
     "epic": 1500, "legendary": 3693, "mythical": 6969,
-    "shiny_bonus": (1, 4096),
+    "shiny_bonus": (1, 4096)
 }
 
 
@@ -68,8 +69,7 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     evs = loads(evs) if isinstance(evs, str) else (evs or {})
     nature = p.get("nature", "Hardy")
     level = p["level"]
-    base_stats = (species.form(p.get("form")).base_stats if p.get("form") and species.form(p.get("form"))
-                  else species.base_stats)
+    base_stats = (species.form(p.get("form")).base_stats if p.get("form") and species.form(p.get("form")) else species.base_stats)
     max_hp = pokemon_max_hp(p, species)
     current_hp = p.get("current_hp")
     current_hp = max_hp if current_hp is None else current_hp
@@ -79,7 +79,9 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
         base_stats=dict(base_stats), ability_slug=p.get("ability") or "", held_item=p.get("held_item") or "",
         gender=p.get("gender") or "genderless", nickname=p.get("nickname"), level=level, nature=nature,
         ivs=ivs, evs=evs, weight_kg=species.weight_kg, friendship=p.get("friendship", 70),
-        can_evolve=bool(species.evolves_to), shiny=bool(p.get("shiny")), form_slug=p.get("form"))
+        can_evolve=bool(species.evolves_to), shiny=bool(p.get("shiny")), form_slug=p.get("form"),
+        emoji=str(species_emoji(species.id, p.shiny, p.form_slug))
+    )
     vitals = Vitals(hp=current_hp, max_hp=max_hp, status=p.get("status_cond"))
     return Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
 
@@ -99,7 +101,9 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Ba
         ability_slug=ability, held_item=encounter.held_item or "", gender=encounter.gender,
         nickname=None, level=encounter.level, nature=encounter.nature, ivs=dict(encounter.ivs),
         evs={}, weight_kg=species.weight_kg, friendship=70, can_evolve=bool(species.evolves_to),
-        shiny=encounter.shiny, form_slug=encounter.form_slug)
+        shiny=encounter.shiny, form_slug=encounter.form_slug,
+        emoji=str(species_emoji(species.id, encounter.shiny, encounter.form_slug))
+    )
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
     rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level)
     return Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
@@ -257,9 +261,9 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str]) -> None:
     p = await get_pokemon(pid)
     if p is None:
         return
-    engine_log.append(f"{p.get('nickname') or 'Your Pokemon'} gained **{amount:,}** Exp. Point{'s' if amount != 1 else ''}!")
+    engine_log.append(f"{pokedisplay(p)} gained **{amount:,}** Exp. Point{'s' if abs(amount) != 1 else ''}!")
     if new_level > old_level:
-        engine_log.append(f"{p.get('nickname') or 'Your Pokemon'} grew to Lv. {new_level}!")
+        engine_log.append(f"{pokedisplay(p)} grew to Lv. {new_level}!")
         await handle_level_up(bot, pid, old_level, new_level, engine_log)
         species = get_species_repo().get(p["species_id"])
         if species and p.get("current_hp") is not None and not p.get("fainted_at"):
@@ -274,7 +278,7 @@ async def award_wild_defeat_rewards(bot, winner_uid: int, winner_pid: int | None
     log: list[str] = []
     gain = calc_wild_reward(species, wild_level, my_level, defeated=True, shiny=shiny)
     await add_pokedollars(winner_uid, gain)
-    log.append(f"Received **₱{gain:,}**!")
+    log.append(f"Received **₽{gain:,}**!")
 
     if winner_pid is not None:
         base_exp = species.base_experience or max(5, wild_level * 4)
@@ -283,8 +287,7 @@ async def award_wild_defeat_rewards(bot, winner_uid: int, winner_pid: int | None
     return log
 
 
-async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: dict | None = None,
-                         channel_id: int | None = None) -> list[str]:
+async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: dict | None = None, channel_id: int | None = None) -> list[str]:
     outcome = engine.catch
     opp_side = next(s for s in engine.sides if s is not my_side)
     enc, wild, uid, ball = opp_side.wild_encounter, outcome.battler, my_side.trainer_id, outcome.ball
@@ -311,7 +314,6 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     else:
         await set_pokemon_hp_status(pid, max(1, wild.vitals.hp), wild.vitals.status)
     await auto_add_to_team(uid, pid)
-    log.append(f"**{species.name}** was added to your collection!")
 
     seen = await get_pokedex_seen(uid)
     seen.add(species.id)
@@ -323,7 +325,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     my_level = my_active.identity.level if my_active else enc.level
     gain = calc_wild_reward(species, enc.level, my_level, defeated=True, shiny=enc.shiny)
     await add_pokedollars(uid, gain)
-    log.append(f"Received **₱{gain:,}**!")
+    log.append(f"Received **₽{gain:,}**!")
     owned_id = _owned_pokemon_id(my_active) if my_active else None
     if owned_id is not None:
         total_xp = max(1, int((species.base_experience or max(5, enc.level * 4)) * enc.level / 7))
@@ -351,9 +353,12 @@ async def duel_win_reward(loser_uid: int) -> int:
 async def award_duel_win_rewards(bot, winner_side, loser_uid: int) -> list[str]:
     log: list[str] = []
     gain = await duel_win_reward(loser_uid)
+    gain = await duel_win_reward(loser_uid)
     if winner_side.trainer_id is not None:
         await add_pokedollars(winner_side.trainer_id, gain)
-        log.append(f"**<@{winner_side.trainer_id}>** received **₱{gain:,}**!")
+        await add_pokedollars(loser_uid, -gain)
+        each = " each" if sum(1 for b in winner_side.active if b is not None) > 1 else ""
+        log.append(f"They win **₽{gain:,}**{each}.")
 
     total_xp = 50
     for b in winner_side.active:

@@ -71,7 +71,7 @@ class StarterPickView(View):
             bst = sp.bst if sp else "?"
             options.append(SelectOption(
                 label=name, value=str(i), emoji=species_emoji(sid),
-                description=f"{types} type \u200b·\u200b Base Stat Total: {bst}"
+                description=f"{types} type \u200b · \u200b Base Stat Total: {bst}"
             ))
         sel = Select(placeholder="Choose your starter...", options=options)
         sel.callback = self._on_pick
@@ -163,7 +163,7 @@ class StarterPickView(View):
                 f"**IV:** {iv_avg_percent(ivs):.1f}% avg · **Nature:** {nature}\n"
                 f"**Moves:** {', '.join(move_display_name(m.name) for m in initial_moves)}{shiny_line}\n\n"
                 f"You also received **8 {POKEBALL_EMOJI['Poké Ball']} Poké Balls**, "
-                f"**{POTION_EMOJI} 5 Potions**, **{REVIVE_EMOJI} 3 Revives**, and **₱1,500**!"
+                f"**{POTION_EMOJI} 5 Potions**, **{REVIVE_EMOJI} 3 Revives**, and **₽1,500**!"
             ),
             color=0xF7B71E if shiny else 0x2ECC71)
         await ctx.response.edit_message(embed=embed, view=None)

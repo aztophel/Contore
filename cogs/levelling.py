@@ -5,6 +5,7 @@ import asyncio
 import random
 import re
 import time
+from traceback import print_exc
 from datetime import datetime
 from fractions import Fraction
 from io import BytesIO
@@ -1085,18 +1086,19 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
         if updated:
             await db.db_save_user_profile(ctx.user.id, profile.get("custom_bg"), profile.get("custom_color"))
 
-    await ctx.response.defer()
-
-    ud = await db.db_get_level_user(ctx.guild_id, target.id)
-    formula = cfg["xp_config"]["level_formula"]
-    lv, xp_in, xp_need = level_from_xp(formula, ud.get("total_xp", 0))
-    rank = await db.db_rank_in_guild(ctx.guild, target.id)
+        await ctx.response.defer()
 
     try:
-        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, ud.get("total_xp", 0))
+        ud = await db.db_get_level_user(ctx.guild_id, target.id)
+        formula = cfg["xp_config"]["level_formula"]
+        total_xp = ud.get("total_xp", 0)
+        lv, xp_in, xp_need = await asyncio.to_thread(level_from_xp, formula, total_xp)
+        rank = await db.db_rank_in_guild(ctx.guild, target.id)
+
+        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, total_xp)
         await ctx.followup.send(file=f)
-    except Exception as e:
-        print(f"[Levelling] rank card error: {e}")
+    except Exception:
+        print_exc()
         await ctx.followup.send("Failed to generate rank card.")
 
 
@@ -1133,8 +1135,6 @@ class LevellingCog(commands.Cog):
     @describe(top="Number of users to show (min 3)")
     @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def level_leaderboard(self, ctx: Interaction, top: int = 10):
-        if not ctx.permissions.manage_guild:
-            return
         await db.db_ensure_levelling(ctx.guild_id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         if not cfg["enabled"]:

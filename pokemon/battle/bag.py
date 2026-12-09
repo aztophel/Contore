@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from pokemon.commands import catching
-from pokemon.dex.items_repo import BATTLE_ITEMS, POKEBALL_DATA
+from pokemon.dex.items_repo import BATTLE_ITEMS, POKEBALL_DATA, POKEBALL_EMOJI
 
 from ..ui.actions import ItemAction
 from .battler import Battler
@@ -18,6 +18,15 @@ from .stats import apply_stat_change
 
 if TYPE_CHECKING:
     from .engine import BattleEngine
+
+
+_NUM_WORDS = {0: "zero", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+_CURES = {"poison": {"poison", "bad_poison"}}
+
+_BY_TYPE = {
+    "heal": HealItem, "full": HealItem, "revive": ReviveItem, "max_revive": ReviveItem,
+    "cure": CureItem, "pp": PPItem, "pp_all": PPItem, "stat": StatItem,
+}
 
 
 @dataclass
@@ -101,9 +110,6 @@ class ReviveItem(BagItem):
         _rejoin_bench(side, target)
         engine.log.append(f"Used a **{self.name}** on **{target.name}**! (+**{v.hp:,}** HP)")
         return True
-
-
-_CURES = {"poison": {"poison", "bad_poison"}}
 
 
 class CureItem(BagItem):
@@ -191,9 +197,9 @@ class PokeBall(BagItem):
         foe_side = next(s for s in engine.sides if s is not side)
         foes = [b for b in foe_side.active if b is not None and not b.fainted]
         if len(foes) != 1:
-            return self._refuse(engine, f"It's impossible to aim when there are {len(foes)} Pokémon!")
+            return self._refuse(engine, f"It's impossible to aim when there are {_NUM_WORDS.get(len(foes), len(foes))} Pokémon!")
 
-        engine.log.append(f"Used **{self.name}**...")
+        engine.log.append(f"Used {POKEBALL_EMOJI.get(self.name, '')} {self.name}...")
         enc = foe_side.wild_encounter
         if enc is None:
             engine.log.append(f"**{foes[0].name}**'s trainer knocked the ball away! "
@@ -209,7 +215,8 @@ class PokeBall(BagItem):
             turn=engine.turn_number, is_night=not (6 <= datetime.now().hour < 20),
             dex_seen=side.dex_seen, my_species_id=mine.identity.species_id,
             my_level=mine.identity.level, my_gender=mine.identity.gender,
-            my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level))
+            my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level)
+        )
 
         critical = False
         if res["guaranteed"]:
@@ -232,12 +239,6 @@ class PokeBall(BagItem):
             engine.log.append(("Oh no! The Pokémon broke free!", "Aww! It appeared to be caught!",
                                "Aargh! Almost had it!", "Gah! It was so close, too!")[min(shakes, 3)])
         return True
-
-
-_BY_TYPE = {
-    "heal": HealItem, "full": HealItem, "revive": ReviveItem, "max_revive": ReviveItem,
-    "cure": CureItem, "pp": PPItem, "pp_all": PPItem, "stat": StatItem,
-}
 
 
 @lru_cache(maxsize=None)

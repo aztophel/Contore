@@ -1,16 +1,25 @@
 from __future__ import annotations
 
-from discord import Embed, Interaction, User
+import asyncio
+from io import BytesIO
+from PIL import Image, ImageDraw
+
+from discord import Embed, File, Interaction, User
 from discord.utils import MISSING
+
+
+from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_border
 
 from cogs.achievements import calculate_total_points
 from core.views import SimplePageView
+
 from pokemon.commands import repository
 from pokemon.commands.display import species_emoji
 from pokemon.commands.groups import profile_group
 from pokemon.commands.milestones import milestone_display_lines
 from pokemon.dex.pokedex_builder import NATIONAL_DEX_MAX
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.sprites import sprite_url
 
 
 def _build_pokedex_embeds(target_name: str, seen: set[int]) -> list[Embed]:
@@ -47,7 +56,78 @@ async def pokemon_dex_progress(ctx: Interaction, user: User = None):
         embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING)
 
 
-@profile_group.command(name="trainer", description="View your (or someone else's) trainer summary")
+async def _generate_trainer_card(user: User, stats: dict) -> File:
+    avatar_bytes = await fetch_image_bytes(str(user.display_avatar.with_size(256).url), timeout=5)
+    team_sprite_bytes = await asyncio.gather(*(
+        fetch_image_bytes(sprite_url(p["species_id"], bool(p["shiny"]), female=p.get("gender") == "female"), timeout=4)
+        for p in stats["team"][:6]
+    ))
+    return await asyncio.to_thread(_render_trainer_card_sync, user.display_name, stats, avatar_bytes, team_sprite_bytes)
+
+
+def _render_trainer_card_sync(display_name: str, stats: dict, avatar_bytes: bytes | None,
+                              team_sprite_bytes: list[bytes | None]) -> File:
+    W, H = 900, 500
+    img = Image.new("RGBA", (W, H), (22, 23, 26, 255))
+    accent = [(52, 152, 219), (231, 76, 60)]
+    draw = ImageDraw.Draw(img, "RGBA")
+    draw.rounded_rectangle([20, 20, W - 20, H - 20], radius=18, fill=(30, 31, 34, 230))
+    gradient_rounded_border(img, 20, 20, W - 20, H - 20, accent, radius=18, width=2, alpha=220)
+
+    f_title, f_head, f_body = get_font("bold", 30), get_font("bold", 18), get_font("reg", 15)
+
+    AV = 110
+    ax, ay = 45, 45
+    if avatar_bytes:
+        try:
+            av = Image.open(BytesIO(avatar_bytes)).convert("RGBA").resize((AV, AV))
+            mask = Image.new("L", (AV, AV), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, AV, AV], fill=255)
+            av.putalpha(mask)
+            img.paste(av, (ax, ay), av)
+        except Exception:
+            draw.ellipse([ax, ay, ax + AV, ay + AV], fill=(43, 45, 49, 255))
+    else:
+        draw.ellipse([ax, ay, ax + AV, ay + AV], fill=(43, 45, 49, 255))
+    gradient_ring(img, ax + AV // 2, ay + AV // 2, AV // 2 + 5, 4, accent)
+
+    tx = ax + AV + 30
+    draw_text(img, (tx, 50), display_name, f_title, (255, 255, 255), draw)
+    draw_text(img, (tx, 90), f"Trainer since {stats['joined']}", f_body, (170, 170, 178), draw)
+
+    stat_lines = [
+        ("Pokédex", f"{stats['dex_count']:,}/{stats['dex_total']:,} ({stats['dex_pct']:.1f}%)"),
+        ("Pokémon Owned", f"{stats['owned']:,}"),
+        ("Shinies", f"{stats['shinies']:,}"),
+        ("Pokédollars", f"₽{stats['money']:,}"),
+        ("Duel Record", f"{stats['wins']:,}W — {stats['losses']:,}L ({stats['winrate']:.0f}%)"),
+        ("Achievements", f"{stats['ach_points']:,} pts"),
+    ]
+    col_x = [45, 470]
+    for i, (label, value) in enumerate(stat_lines):
+        cx, cy = col_x[i % 2], 190 + (i // 2) * 70
+        draw.text((cx, cy), label.upper(), fill=(140, 148, 158), font=f_body)
+        draw.text((cx, cy + 20), value, fill=(230, 233, 239), font=f_head)
+
+    if stats["team"]:
+        draw.text((45, 400), "ACTIVE TEAM", fill=(140, 148, 158), font=f_body)
+        tsize = 60
+        for i, sp_bytes in enumerate(team_sprite_bytes):
+            if not sp_bytes:
+                continue
+            try:
+                sprite = Image.open(BytesIO(sp_bytes)).convert("RGBA").resize((tsize, tsize))
+                img.alpha_composite(sprite, (45 + i * (tsize + 10), 420))
+            except Exception:
+                pass
+
+    buf = BytesIO()
+    img.convert("RGB").save(buf, "PNG")
+    buf.seek(0)
+    return File(buf, filename="trainercard.png")
+
+
+@profile_group.command(name="trainer", description="View your (or someone else's) trainer card")
 async def pokemon_trainer_card(ctx: Interaction, user: User = None):
     target = user or ctx.user
     await ctx.response.defer()
@@ -57,28 +137,24 @@ async def pokemon_trainer_card(ctx: Interaction, user: User = None):
     money = await repository.get_pokedollars(target.id)
     wins, losses = await repository.get_duel_record(target.id)
     team_ids = await repository.get_team_slots(target.id)
+    team = [p for pid in team_ids if (p := await repository.get_pokemon(pid))]
     ach_points = await _achievement_points(ctx.guild_id, target.id) if ctx.guild_id else 0
     member = ctx.guild.get_member(target.id) if ctx.guild else None
     total_species = len(get_species_repo().all()) or NATIONAL_DEX_MAX
 
-    winrate = (wins / max(1, wins + losses)) * 100
-    dex_pct = (len(dex) / max(1, total_species)) * 100
-    shinies = sum(1 for p in owned if p["shiny"])
-
-    embed = Embed(
-        title=f"{target.display_name}'s Trainer Card",
-        color=0xF7B71E,
-        description=(
-            f"**Pokédex:** {len(dex):,}/{total_species:,} ({dex_pct:.1f}%)\n"
-            f"**Pokémon Owned:** {len(owned):,} ({shinies:,} shiny)\n"
-            f"**Team Size:** {len(team_ids)}/6\n"
-            f"**Pokédollars:** ₱{money:,}\n"
-            f"**Duel Record:** {wins:,}W – {losses:,}L ({winrate:.1f}%)\n"
-            f"**Achievement Points:** {ach_points:,}"))
-    if member and member.joined_at:
-        embed.set_footer(text=f"Joined {member.joined_at.strftime('%b %Y')}")
-    embed.set_thumbnail(url=target.display_avatar.url)
-    await ctx.followup.send(embed=embed)
+    stats = {
+        "dex_count": len(dex), "dex_total": total_species,
+        "dex_pct": (len(dex) / max(1, total_species)) * 100,
+        "owned": len(owned), "shinies": sum(1 for p in owned if p["shiny"]), "money": money,
+        "wins": wins, "losses": losses, "winrate": (wins / max(1, wins + losses)) * 100,
+        "ach_points": ach_points, "team": team,
+        "joined": member.joined_at.strftime("%b %Y") if member and member.joined_at else "—",
+    }
+    try:
+        await ctx.followup.send(file=await _generate_trainer_card(target, stats))
+    except Exception as e:
+        print(f"[TrainerCard] {e}")
+        await ctx.followup.send("Failed to generate trainer card.")
 
 
 async def _achievement_points(guild_id: int, user_id: int) -> int:

@@ -38,6 +38,9 @@ _STAT_DISPLAY = { "atk": "Attack", "def": "Defense", "spa": "Sp. Atk",
                   "spd": "Sp. Def", "spe": "Speed", "acc": "Accuracy", "eva": "Evasiveness" }
 
 
+_FAINT_CLOCK = itertools.count(1)
+
+
 
 def nature_multiplier(nature: str, stat_key: str) -> float:
     if nature == "Perfect":
@@ -71,13 +74,14 @@ class Identity(Component):
     can_evolve: bool = False
     shiny: bool = False
     form_slug: str | None = None
+    emoji: str = ""
 
     @property
     def name(self) -> str:
-        return self.nickname or self.species_name
-
-
-_FAINT_CLOCK = itertools.count(1)
+        ident = self.identity
+        if not ident.emoji:
+            return ident.name
+        return f"{ident.emoji} {ident.name}"
 
 
 @dataclass

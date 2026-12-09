@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 from json import loads
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
@@ -9,7 +8,7 @@ from discord.ui import Button, Modal, Select, TextInput, View, button
 
 from core.scheduling import spawn_task
 from pokemon.commands import repository
-from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked
+from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
 from pokemon.commands.groups import item_group
 from pokemon.commands.moveset import move_display_name, move_pp
@@ -116,7 +115,7 @@ class PPUpMoveSelectView(View):
             options.append(SelectOption(
                 label=move_display_name(mv["name"])[:25], value=str(i),
                 description=f"Max PP {mv['max_pp']} → {_boosted_max_pp(base_pp, target_ups)} "
-                            f"\u200b·\u200b {ups}/3 used"[:100]))
+                            f"\u200b · \u200b {ups}/3 used"[:100]))
         if not options:
             options = [SelectOption(label="No eligible moves", value="__none__")]
         sel = Select(placeholder="Choose a move...", options=options)
@@ -304,7 +303,7 @@ class EVReorganizeView(View):
         remaining = 510 - self.total_used
         embed = Embed(
             title=f"Reorganizing EVs for {self.pname}",
-            description="\n".join(lines) + f"\n\n**Total:** {self.total_used}/510 \u200b·\u200b "
+            description="\n".join(lines) + f"\n\n**Total:** {self.total_used}/510 \u200b · \u200b "
                                             f"**Free:** {remaining}", color=0xF52754)
         embed.set_footer(text="Pick a stat below to change its value, then press Save.")
         return embed
@@ -442,11 +441,10 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
                 ephemeral=True)
             return
         await repository.add_item(ctx.user.id, item_clean, -1)
-        old_display = pokedisplay(p)
+        old_emoji, old_name = pokemoji(p), pokemon_display_name(p)
         await evolve_pokemon(ctx.client, pokemon_id, evo.to_id)
         new_sp = get_species_repo().get(evo.to_id)
-        embed = Embed(
-            title=f"🎉 {old_display} evolved into {new_sp.name if new_sp else evo.to_name}!", color=0xF7B71E)
+        embed = Embed(title=f"🎉 {old_emoji} {old_name} evolved into {new_sp.name if new_sp else evo.to_name}!", color=0xF7B71E)
         await respond(ctx, embed=embed)
         return
 

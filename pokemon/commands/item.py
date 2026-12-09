@@ -214,7 +214,7 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         return
 
     balance = await repository.get_pokedollars(ctx.user.id)
-    embed.set_footer(text=f"Balance: ₱{balance:,}")
+    embed.set_footer(text=f"Balance: ₽{balance:,}")
     await ctx.response.send_message(embed=embed, ephemeral=True)
 
 
@@ -246,15 +246,15 @@ class ShopView(View):
         lines = []
         for display, count, total_price in self.purchase_log[-10:]:
             if count > 1:
-                lines.append(f"Bought **{display}** ×{count} for **₱{total_price:,}**.")
+                lines.append(f"Bought **{display}** ×{count} for **₽{total_price:,}**.")
             else:
-                lines.append(f"Bought **{display}** for **₱{total_price:,}**.")
+                lines.append(f"Bought **{display}** for **₽{total_price:,}**.")
         return "\n".join(lines)
 
     async def render_embed(self) -> Embed:
         balance = await repository.get_pokedollars(self.user_id)
         embed = Embed(title="Pokémon Shop", color=0xF7B71E, description="Pick a category below to browse and buy.")
-        embed.set_footer(text=f"Your balance: ₱{balance:,}")
+        embed.set_footer(text=f"Your balance: ₽{balance:,}")
         return embed
 
     def _show_categories(self):
@@ -311,7 +311,7 @@ class ShopView(View):
         self.clear_items()
         options = [
             SelectOption(label=n[:25], value=n,
-                         description=f"{items[n].get('desc', '')} \u200b·\u200b ₱{items[n]['price']:,}"[:100],
+                         description=f"{items[n].get('desc', '')} \u200b · \u200b ₽{items[n]['price']:,}"[:100],
                          emoji=items[n].get("emoji", "🛍️"))
             for n in page
         ] or [SelectOption(label="Nothing here yet", value="__none__")]
@@ -335,7 +335,7 @@ class ShopView(View):
         pages = [usable[i:i + 24] for i in range(0, len(usable), 24)]
         page = pages[min(self.page, len(pages) - 1)]
         options = [
-            SelectOption(label=name[:25], value=name, description=f"₱{MEGA_STONES[name]['price']:,}"[:100],
+            SelectOption(label=name[:25], value=name, description=f"₽{MEGA_STONES[name]['price']:,}"[:100],
                          emoji=MEGA_STONES[name].get("emoji", "💎"))
             for name in page
         ]
@@ -367,7 +367,7 @@ class ShopView(View):
         price = d["price"]
         balance = await repository.get_pokedollars(self.user_id)
         if balance < price:
-            await ctx.response.send_message(f"You need **₱{price:,}** but only have **₱{balance:,}**.", ephemeral=True)
+            await ctx.response.send_message(f"You need **₽{price:,}** but only have **₽{balance:,}**.", ephemeral=True)
             return
         await repository.add_pokedollars(self.user_id, -price)
         await repository.add_item(self.user_id, item_name, 1)

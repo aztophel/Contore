@@ -26,13 +26,13 @@ from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 BREED_COOLDOWN_SECONDS = 21600
 BREED_COST_BY_RARITY: dict[str, int] = {
-    "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000,
+    "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000
 }
 _UNINHERITABLE_BALLS: frozenset[str] = frozenset({"Master Ball", "Cherish Ball"})
 
 POWER_ITEM_IV_STAT: dict[str, str] = {
     "Power Weight": "hp", "Power Bracer": "attack", "Power Belt": "defense",
-    "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed",
+    "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed"
 }
 
 _INHERITABLE_FORM_LINES: dict[int, set[int]] = {
@@ -42,17 +42,17 @@ _INHERITABLE_FORM_LINES: dict[int, set[int]] = {
     550: {550},
     669: {669, 670, 671}, 670: {669, 670, 671}, 671: {669, 670, 671},
     710: {710, 711}, 711: {710, 711},
-    585: {585, 586}, 586: {585, 586},
+    585: {585, 586}, 586: {585, 586}
 }
 _GENDER_COUNTERPART_PAIRS: dict[int, tuple[int, int]] = {
     29: (29, 32), 30: (29, 32), 31: (29, 32),
     32: (29, 32), 33: (29, 32), 34: (29, 32),
-    313: (313, 314), 314: (313, 314),
+    313: (313, 314), 314: (313, 314)
 }
 _INCENSE_BABY_OVERRIDE: dict[int, tuple[str, int]] = {
     298: ("Sea Incense", 183), 360: ("Lax Incense", 202), 406: ("Rose Incense", 315),
     433: ("Pure Incense", 358), 438: ("Rock Incense", 185), 439: ("Odd Incense", 122),
-    440: ("Luck Incense", 113), 458: ("Wave Incense", 226), 446: ("Full Incense", 143),
+    440: ("Luck Incense", 113), 458: ("Wave Incense", 226), 446: ("Full Incense", 143)
 }
 _MANAPHY_PHIONE_IDS: frozenset[int] = frozenset({489, 490})
 
@@ -389,7 +389,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     if balance < predicted_cost:
         await respond(
             ctx, f"Breeding these two would produce a **{predicted_sp.name if predicted_sp else '?'}** egg, "
-            f"costing **₱{predicted_cost:,}**. You only have **₱{balance:,}**.", ephemeral=True
+            f"costing **₽{predicted_cost:,}**. You only have **₽{balance:,}**.", ephemeral=True
         )
         return
 
@@ -434,7 +434,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             deny={"embed": Embed(description="Breeding cancelled.", colour=0xFF0000)}
         )
         await respond(
-            ctx, f"Breed {pokedisplay(mine)} with {pokedisplay(partner)} for **~₱{predicted_cost:,}**? "
+            ctx, f"Breed {pokedisplay(mine)} with {pokedisplay(partner)} for **~₽{predicted_cost:,}**? "
             f"You'll receive the **{species_emoji(predicted_child)} "
             f"{predicted_sp.name if predicted_sp else '?'}** egg.", view=yes, ephemeral=True
         )
@@ -443,10 +443,10 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             return
         result = await make_egg(ctx.user.id, mine["id"], partner["id"])
         if result is None:
-            await respond(ctx, f"You can no longer afford the **₱{predicted_cost:,}** breeding fee.", ephemeral=True)
+            await respond(ctx, f"You can no longer afford the **₽{predicted_cost:,}** breeding fee.", ephemeral=True)
             return
         hatch_hours, cost = result
-        await respond(ctx, f"💖 Paid **₱{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.", ephemeral=True)
+        await respond(ctx, f"💖 Paid **₽{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.", ephemeral=True)
         return
 
     yes = Yes(
@@ -456,7 +456,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     )
     await respond(
         ctx, f"<@{partner['owner_id']}>, {ctx.user.mention} wants to breed their {pokedisplay(mine)} with your "
-        f"{pokedisplay(partner)}! This will cost {ctx.user.mention} ~**₱{predicted_cost:,}**. Do you accept?",
+        f"{pokedisplay(partner)}! This will cost {ctx.user.mention} ~**₽{predicted_cost:,}**. Do you accept?",
         view=yes, allowed_mentions=AllowedMentions(users=True)
     )
     await yes.wait()
@@ -472,7 +472,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         return
     hatch_hours, cost = result
     await respond(
-        ctx, f"💖 Paid **₱{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.",
+        ctx, f"💖 Paid **₽{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.",
         allowed_mentions=AllowedMentions.none()
     )
 

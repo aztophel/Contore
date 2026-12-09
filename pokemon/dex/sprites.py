@@ -39,8 +39,9 @@ def sprite_url(species_id: int, shiny: bool = False, back: bool = False, *,
     return f"{SPRITE_BASE}/{sprite_path(species, form_slug, shiny=shiny, back=back, female=female)}"
 
 
-def official_artwork_url(species_id: int, shiny: bool = False) -> str:
-    return f"{SPRITE_BASE}/other/official-artwork/{'shiny/' if shiny else ''}{species_id}.png"
+def official_artwork_url(species_id: int, shiny: bool = False, form_slug: str | None = None) -> str:
+    art_id = _sprite_ids().get(form_slug, species_id) if form_slug else species_id
+    return f"{SPRITE_BASE}/other/official-artwork/{'shiny/' if shiny else ''}{art_id}.png"
 
 
 def animated_sprite_url(species_id: int, shiny: bool = False) -> str:

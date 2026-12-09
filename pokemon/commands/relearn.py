@@ -58,7 +58,7 @@ class MoveLearningView(View):
             options.append(SelectOption(
                 label=f"Forget {move_display_name(m['name'])}", value=str(i),
                 emoji=TYPE_EMOJI.get(summary["type_name"], "❔"),
-                description=f"\u200b·\u200b {power} BP \u200b·\u200b PP {m['pp']}/{m['max_pp']}"))
+                description=f"\u200b · \u200b {power} BP \u200b · \u200b PP {m['pp']}/{m['max_pp']}"))
         options.append(SelectOption(label=f"Don't learn {move_display_name(new_move_name)}", value="skip"))
         sel = Select(placeholder="Replace which move?", options=options)
         sel.callback = self._on_select
@@ -117,7 +117,7 @@ class MoveRelearnView(View):
             options.append(SelectOption(
                 label=move_display_name(mv)[:25], value=mv,
                 emoji=TYPE_EMOJI.get(summary["type_name"], "❔"),
-                description=f"{power} BP \u200b·\u200b {summary['category'].title()}"[:100]
+                description=f"{power} BP \u200b · \u200b {summary['category'].title()}"[:100]
             ))
         sel = Select(placeholder="Choose a move to relearn...", options=options)
         sel.callback = self._on_select
@@ -132,7 +132,7 @@ class MoveRelearnView(View):
     async def _on_select(self, ctx: Interaction):
         move_name = ctx.data["values"][0]
         if await repository.get_pokedollars(self.user_id) < RELEARN_COST:
-            await ctx.response.edit_message(content=f"You can no longer afford ₱{RELEARN_COST:,}.", view=None)
+            await ctx.response.edit_message(content=f"You can no longer afford ₽{RELEARN_COST:,}.", view=None)
             return
         p = await repository.get_pokemon(self.pokemon_id)
         if not p or p["owner_id"] != self.user_id:
@@ -188,14 +188,14 @@ async def pokemon_relearn(ctx: Interaction, pokemon: str):
     balance = await repository.get_pokedollars(ctx.user.id)
     if balance < RELEARN_COST:
         await respond(
-            ctx, f"The move relearner charges **₱{RELEARN_COST:,}**, but you only have "
-            f"**₱{balance:,}**.", ephemeral=True)
+            ctx, f"The move relearner charges **₽{RELEARN_COST:,}**, but you only have "
+            f"**₽{balance:,}**.", ephemeral=True)
         return
 
     view = MoveRelearnView(ctx.user.id, p["id"], moves)
     await respond(
         ctx, f"The move relearner can teach {pokedisplay(p)} any move it's forgotten"
-        f"{f', for **₱{RELEARN_COST:,}**' if RELEARN_COST > 0 else ''}. Which move?",
+        f"{f', for **₽{RELEARN_COST:,}**' if RELEARN_COST > 0 else ''}. Which move?",
         view=view, ephemeral=True)
 
 

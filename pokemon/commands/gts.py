@@ -120,7 +120,7 @@ def _condition_desc(cond: dict) -> list[str]:
     if cond.get("shiny"):
         parts.append("shiny")
     if cond.get("money"):
-        parts.append(f"₱{cond['money']:,}")
+        parts.append(f"₽{cond['money']:,}")
     return parts
 
 
@@ -133,7 +133,7 @@ def _condition_needs_pokemon(cond: dict) -> bool:
 def _pokemon_line(p: dict) -> str:
     ball_emoji = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
     g = gender_str(p.get("gender"))
-    return f"{ball_emoji} {pokedisplay(p)}{f' {g}' if g else ''} \u200b·\u200b Lv.{p['level']}"
+    return f"{ball_emoji} {pokedisplay(p)}{f' {g}' if g else ''} \u200b · \u200b Lv.{p['level']}"
 
 
 def _build_detail_embed(listing: dict, p: dict) -> Embed:
@@ -145,7 +145,7 @@ def _build_detail_embed(listing: dict, p: dict) -> Embed:
 
     ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
 
-    embed = Embed(title=f"{pokedisplay_naked(p)} \u200b·\u200b Listing `#{listing['id']}`", color=0x2ECC71)
+    embed = Embed(title=f"{pokedisplay_naked(p)} \u200b · \u200b Listing `#{listing['id']}`", color=0x2ECC71)
     embed.add_field(name="Level", value=str(p["level"]), inline=True)
     embed.add_field(name="Nature", value=p.get("nature", "?"), inline=True)
     embed.add_field(name="Gender", value=g, inline=True)
@@ -429,7 +429,7 @@ async def gts_mine(ctx: Interaction):
         cond_lines = "\n".join(
             f"  \u200b\u200b `{i + 1}.` {', '.join(_condition_desc(c)) or 'anything'}"
             for i, c in enumerate(conditions)
-        ) or "  \u200b\u200b *(anything)*"
+        ) or "  \u200b \u200b *(anything)*"
         lines.append(f"`#{listing['id']}` {_pokemon_line(p)}\n{cond_lines}")
     await ctx.response.send_message(
         embed=Embed(title="Your GTS Listings", description="\n\n".join(lines), color=0x5865F2), ephemeral=True)
@@ -475,7 +475,7 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
             return
         matched_cond = matched if isinstance(matched, dict) else {}
         if matched_cond.get("money") and await repository.get_pokedollars(ctx.user.id) < matched_cond["money"]:
-            await respond(ctx, f"You need **₱{matched_cond['money']:,}** to fulfill this listing.", ephemeral=True)
+            await respond(ctx, f"You need **₽{matched_cond['money']:,}** to fulfill this listing.", ephemeral=True)
             return
         want_money = matched_cond.get("money")
     elif conditions:
@@ -484,7 +484,7 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
             return
         cheapest = min(money_only_conditions, key=lambda cond: cond.get("money") or 0)
         if cheapest.get("money") and await repository.get_pokedollars(ctx.user.id) < cheapest["money"]:
-            await respond(ctx, f"You need **₱{cheapest['money']:,}** to fulfill this listing.", ephemeral=True)
+            await respond(ctx, f"You need **₽{cheapest['money']:,}** to fulfill this listing.", ephemeral=True)
             return
         want_money = cheapest.get("money")
 
