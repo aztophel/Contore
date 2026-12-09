@@ -189,7 +189,7 @@ def _stat_bar_lines(base_stats: dict, bst: int) -> str:
         filled = max(0, v * 16 // max_val)
         color = _stat_col(v, max_val)
         bar = f"\u001b[{color}m" + "█" * filled + "░" * (16 - filled) + "\u001b[0m"
-        lines.append(f"{_STAT_SHORT[key]} {v:>3}  {bar}")
+        lines.append(f"{_STAT_SHORT[key]:>3} {v:>3}  {bar}")
     return "```ansi\n" + "\n".join(lines) + "\n```"
 
 

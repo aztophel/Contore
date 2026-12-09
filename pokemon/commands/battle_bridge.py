@@ -80,7 +80,7 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
         gender=p.get("gender") or "genderless", nickname=p.get("nickname"), level=level, nature=nature,
         ivs=ivs, evs=evs, weight_kg=species.weight_kg, friendship=p.get("friendship", 70),
         can_evolve=bool(species.evolves_to), shiny=bool(p.get("shiny")), form_slug=p.get("form"),
-        emoji=str(species_emoji(species.id, bool(p.get("shiny")), p.form_slug))
+        emoji=str(species_emoji(species.id, bool(p.get("shiny")), p.get("form")))
     )
     vitals = Vitals(hp=current_hp, max_hp=max_hp, status=p.get("status_cond"))
     return Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
