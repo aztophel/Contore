@@ -17,12 +17,13 @@ from pokemon.commands.battle_bridge import (
     finalize_catch,
     flush_bag_usage,
     persist_battle_result,
-    populate_bags
+    populate_bags,
+    populate_mega_rings
 )
 from pokemon.commands.display import TYPE_EMOJI, species_emoji
 from pokemon.commands.spawn_state import update_wild_spawn_embed
 from pokemon.commands.team import get_battle_team
-from pokemon.dex.items_repo import BATTLE_ITEMS, POKEBALL_DATA, POKEBALL_EMOJI
+from pokemon.dex.items_repo import BATTLE_ITEMS, MEGA_STONES, POKEBALL_DATA, POKEBALL_EMOJI
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
 from pokemon.ui.battle_registry import ACTIVE_BATTLES, CHANNEL_BATTLES
@@ -47,17 +48,19 @@ def _battler_to_slot_data(battler: Battler | None) -> dict | None:
     if battler is None:
         return None
     identity = battler.identity
+    shown = battler.illusion or battler            # Zoroark's Illusion: look like someone else, keep your own level and HP
+    shown_id = shown.identity
     return {
-        "name": identity.name,
+        "name": shown_id.name,
         "level": identity.level,
         "hp": battler.vitals.hp,
         "max_hp": battler.vitals.max_hp,
         "status": battler.vitals.status,
-        "gender": identity.gender,
-        "species_id": battler.render_species_id or identity.species_id,
-        "form": battler.render_form or identity.form_slug,
-        "shiny": identity.shiny,
-        "mega_evolved": battler.mega_evolved,
+        "gender": shown_id.gender,
+        "species_id": shown.render_species_id or shown_id.species_id,
+        "form": shown.render_form or shown_id.form_slug,
+        "shiny": shown_id.shiny,
+        "mega_evolved": shown.mega_evolved,
         "substitute_active": battler.has(Substitute),
         "caught_ball": battler.caught_ball,
     }
@@ -133,6 +136,8 @@ async def start_wild_encounter(
 
     engine, my_side, opp_side = build_wild_battle_engine(bot, user, team, encounter, ruleset)
     await populate_bags(my_side)
+    await populate_mega_rings(my_side)
+    await engine.start()
     view = BattleView(engine, my_side, opp_side, is_wild=True, ai_side=opp_side, bot=bot, guild_id=guild_id, spawn=spawn, channel_id=channel_id)
     embed, file = await view.render()
     return embed, file, view
@@ -150,6 +155,8 @@ async def start_pvp_encounter(
 
     if allow_items:
         await populate_bags(side_a, side_b)
+    await populate_mega_rings(side_a, side_b)
+    await engine.start()
     view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items)
     view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items)
     view_a.sibling = view_b
@@ -175,6 +182,8 @@ async def start_boss_encounter(
         bot, rosters, [u.id for u in challengers], boss_user_id, boss_team, ruleset, format=format)
     if allow_items:
         await populate_bags(challenger_side)
+    await populate_mega_rings(challenger_side)
+    await engine.start()
     view = BattleView(
         engine, challenger_side, boss_side, is_wild=False, ai_side=boss_side, bot=bot,
         guild_id=guild_id, allow_items=allow_items,
@@ -659,7 +668,32 @@ class MoveSelectView(_ChildBattleView):
         super().__init__(parent, timeout=timeout)
         self.user = user
         self.moves = moves
+        self.mega_status = parent.engine.mega_status(user)    # None (no button) | ("ready" | "spent", form)
+        self.mega_pending = False
         self._build()
+
+    def _action(self, slug: str, targets: tuple = ()) -> MoveAction:
+        return MoveAction(user=self.user, move_slug=slug, targets=targets, mega=self.mega_pending)
+
+    def _add_mega_button(self) -> None:
+        if self.mega_status is None:
+            return
+        state, _form = self.mega_status
+        stone = MEGA_STONES.get(self.user.identity.held_item or "")
+        emoji = stone["emoji"] if stone else "💎"
+        if self.mega_pending:
+            btn = Button(label="Mega Evolving!", emoji=emoji, style=ButtonStyle.green, disabled=True, custom_id="bv:mega")
+        elif state == "ready":
+            btn = Button(label="Mega Evolve", emoji=emoji, style=ButtonStyle.blurple, custom_id="bv:mega")
+        else:       # this Pokémon could Mega Evolve, but the trainer already did it with another one
+            btn = Button(label="Mega Evolve (already used)", emoji=emoji, style=ButtonStyle.grey, disabled=True, custom_id="bv:mega")
+        btn.callback = self._on_mega
+        self.add_item(btn)
+
+    async def _on_mega(self, interaction: Interaction) -> None:
+        self.mega_pending = True
+        self._build()
+        await interaction.response.edit_message(view=self)      # the battle image doesn't change; only the buttons do
 
     def _option(self, m, *, prefix: str = "", description: str | None = None, emoji=...) -> SelectOption:
         power = self.parent.engine.moves.spec(m.slug).base_power or "—"
@@ -699,13 +733,14 @@ class MoveSelectView(_ChildBattleView):
         select = Select(placeholder=placeholder, options=options[:25], custom_id="bv:fight:sel")
         select.callback = self._on_pick
         self.add_item(select)
+        self._add_mega_button()
         self._add_back()
 
     async def _on_pick(self, interaction: Interaction) -> None:
         slug = interaction.data["values"][0]
         parent = self.parent
         if slug == "struggle":
-            await parent.submit_and_advance(interaction, MoveAction(user=self.user, move_slug="struggle"))
+            await parent.submit_and_advance(interaction, self._action("struggle"))
             return
         chosen = next((m for m in self.moves if m.slug == slug), None)
         if chosen is None or chosen.disabled:
@@ -716,17 +751,19 @@ class MoveSelectView(_ChildBattleView):
             if len(targets) > 1:
                 embed, file = await parent.render()
                 await interaction.response.edit_message(
-                    embed=embed, attachments=[file], view=TargetSelectView(parent, self.user, chosen.slug, targets))
+                    embed=embed, attachments=[file],
+                    view=TargetSelectView(parent, self.user, chosen.slug, targets, mega=self.mega_pending))
                 return
-            await parent.submit_and_advance(interaction, MoveAction(user=self.user, move_slug=chosen.slug, targets=tuple(targets)))
+            await parent.submit_and_advance(interaction, self._action(chosen.slug, tuple(targets)))
             return
-        await parent.submit_and_advance(interaction, MoveAction(user=self.user, move_slug=chosen.slug))
+        await parent.submit_and_advance(interaction, self._action(chosen.slug))
 
 
 class TargetSelectView(_ChildBattleView):
-    def __init__(self, parent: BattleView, user: Battler, move_slug: str, targets: list[Battler], timeout: float = 180):
+    def __init__(self, parent: BattleView, user: Battler, move_slug: str, targets: list[Battler], timeout: float = 180,
+                 mega: bool = False):
         super().__init__(parent, timeout=timeout)
-        self.user, self.move_slug, self.targets = user, move_slug, targets
+        self.user, self.move_slug, self.targets, self.mega = user, move_slug, targets, mega
         select = Select(
             placeholder="Choose a target...", custom_id="bv:target:sel",
             options=[SelectOption(label=t.identity.name[:25], emoji=_emoji_for(t), value=str(i)) for i, t in enumerate(targets[:25])])
@@ -737,7 +774,7 @@ class TargetSelectView(_ChildBattleView):
     async def _on_pick(self, interaction: Interaction) -> None:
         target = self.targets[int(interaction.data["values"][0])]
         await self.parent.submit_and_advance(
-            interaction, MoveAction(user=self.user, move_slug=self.move_slug, targets=(target,)))
+            interaction, MoveAction(user=self.user, move_slug=self.move_slug, targets=(target,), mega=self.mega))
 
 
 class SwitchSelectView(_ChildBattleView):

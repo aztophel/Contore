@@ -230,6 +230,7 @@ async def db_init() -> None:
         created_at   TEXT   NOT NULL,
         anonymous    INTEGER NOT NULL DEFAULT 0
     );
+    ALTER TABLE polls ADD COLUMN IF NOT EXISTS hide_results INTEGER NOT NULL DEFAULT 0;
 
     CREATE INDEX IF NOT EXISTS idx_roles_on_messages_guild ON roles_on_messages(guild_id);
     CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC);
@@ -606,7 +607,7 @@ async def db_add_achievement_def(guild_id: int, ach: dict):
         "rarity, type, secret, trigger_data, created_at, xp_reward, role_rewards, sort_order) "
         "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
         guild_id, ach["achievement_id"], ach["name"], ach.get("description"), ach.get("icon", "🏆"),
-        ach.get("points", 10), ach.get("rarity", "COMMON"), ach.get("type", "manual"),
+        ach.get("points", 10), ach.get("rarity", "COMMON"), "automated" if trigger else "manual",   # vestigial column: derived from the trigger
         int(ach.get("secret", False)), json.dumps(trigger) if trigger else None,
         ach.get("created_at"), ach.get("xp_reward", 0),
         json.dumps(role_rewards) if role_rewards else None, sort_order)
@@ -1112,12 +1113,13 @@ async def db_update_tag_embed(guild_id: int, name: str, embed_data: dict | None,
 
 
 async def db_create_poll(message_id: int, channel_id: int, guild_id: int | None,
-                          requester_id: int, question: str, options: list[str], anonymous: bool = False):
+                          requester_id: int, question: str, options: list[str], anonymous: bool = False,
+                          hide_results: bool = False):
     await get_pool().execute(
-        "INSERT INTO polls(message_id, channel_id, guild_id, requester_id, question, options, votes, ended, created_at, anonymous)"
-        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        "INSERT INTO polls(message_id, channel_id, guild_id, requester_id, question, options, votes, ended, created_at, anonymous, hide_results)"
+        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         message_id, channel_id, guild_id, requester_id, question, json.dumps(options),
-        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous))
+        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous), int(anonymous and hide_results))
 
 
 async def db_get_poll(message_id: int) -> dict | None:
@@ -1128,6 +1130,7 @@ async def db_get_poll(message_id: int) -> dict | None:
     d["options"] = json.loads(d["options"])
     d["votes"] = {int(k): v for k, v in json.loads(d["votes"]).items()}
     d["ended"] = bool(d["ended"])
+    d["hide_results"] = bool(d.get("hide_results", 0))
     return d
 
 

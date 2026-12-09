@@ -22,7 +22,12 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
         return
     if user.id == ctx.user.id:
-        await ctx.response.send_message("You can't trade Pokémon with yourself.", ephemeral=True)
+        owner_hint = ""
+        other = await repository.get_pokemon(their_pokemon_id)
+        if other and other["owner_id"] != ctx.user.id:       # they picked someone else's Pokémon but filled in themselves as the partner
+            owner_hint = f" `#{their_pokemon_id}` belongs to <@{other['owner_id']}>. Did you mean to choose them as the `user`?"
+        await ctx.response.send_message(f"You can't trade Pokémon with yourself.{owner_hint}", ephemeral=True,
+                                        allowed_mentions=AllowedMentions.none())
         return
 
     if not await repository.has_starter(ctx.user.id):
@@ -100,7 +105,6 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
 
     await check_and_notify_milestones(ctx.client, ctx.user.id, dex1)
     await check_and_notify_milestones(ctx.client, user.id, dex2)
-    await check_and_notify_milestones(ctx.client, user.id, dex2)
 
     for pid, new_owner_id in ((your_pokemon_id, user.id), (their_pokemon_id, ctx.user.id)):
         p_check = await repository.get_pokemon(pid)
@@ -111,8 +115,8 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
                 sp = species_repo.get(p_check["species_id"])
                 await ctx.followup.send(f"⚠️ The {item_display(stone_name)} held by the **{sp.name if sp else '?'}** was destroyed!")
 
-    await transfer.auto_add_to_team(user.id, your_pokemon_id)
-    await transfer.auto_add_to_team(ctx.user.id, their_pokemon_id)
+    await transfer.auto_add_received_to_team(user.id, your_pokemon_id)
+    await transfer.auto_add_received_to_team(ctx.user.id, their_pokemon_id)
 
     await maybe_trigger_trade_evolution(ctx.client, your_pokemon_id, partner_species_id=theirs["species_id"])
     await maybe_trigger_trade_evolution(ctx.client, their_pokemon_id, partner_species_id=mine["species_id"])

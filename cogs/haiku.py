@@ -13,6 +13,7 @@ from nltk.corpus import cmudict
 
 import core.db as db
 from core.discord_utils import GUILD, GUILD_INSTALL
+from core.numwords import spell_numerals
 from core.text import _TAG_STRIP_RE, _URL_RE
 
 try:
@@ -180,6 +181,8 @@ def count_syllables(word: str) -> int:
 def count_line_syllables(text: str) -> int:
     clean = _TAG_STRIP_RE.sub(" ", text)
     clean = _URL_RE.sub(" ", clean)
+    if _classify_word_script(clean) == "latin":     # numerals are spoken in English; other scripts keep their own counting
+        clean = spell_numerals(clean)
     return sum(count_syllables(w) for w in _WORD_TOKEN_RE.findall(clean))
 
 

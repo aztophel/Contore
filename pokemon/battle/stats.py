@@ -12,8 +12,8 @@ async def apply_stat_change(
     *, silent_subject: bool = False,
 ) -> str:
     key = STAGE_ALIASES.get(stat, stat)
-    user = getattr(ctx, "user", None)
-    from_foe = delta < 0 and user is not None and recipient is not user
+    user = ctx.user
+    from_foe = delta < 0 and recipient is not user
 
     if from_foe:
         side = ctx.target_side(recipient)

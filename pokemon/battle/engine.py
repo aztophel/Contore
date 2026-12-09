@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import random
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
@@ -23,6 +25,7 @@ from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Impr
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
 from .targeting import needs_target_prompt
+from .mega import mega_status, perform_mega_evolution
 from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, Torment
 from .volatile_base import EndureActive, GastroAcid
 
@@ -147,6 +150,10 @@ class BattleEngine:
         return side.alive_bench()
 
     async def submit_action(self, side: Side, action: BattleAction) -> None:
+        if isinstance(action, MoveAction) and action.mega:
+            status = self.mega_status(action.user)
+            if status is None or status[0] != "ready":
+                action = replace(action, mega=False)
         self._pending[self._pending_key(side, action)] = action
 
     def _apply_generation_base_stats(self) -> None:
@@ -166,7 +173,7 @@ class BattleEngine:
 
     @staticmethod
     def _pending_key(side: Side, action: BattleAction) -> tuple[int, int]:
-        return (id(side), id(getattr(action, "user", None)))
+        return (id(side), id(action.user))
 
     def has_pending(self, side: Side) -> bool:
         return any(key[0] == id(side) for key in self._pending)
@@ -218,16 +225,28 @@ class BattleEngine:
             return None
         return next((s for s in self.sides if last in s.roster), None)
 
+    async def start(self) -> None:
+        """Send out the starting Pokémon: entry abilities (Intimidate, Drizzle...) fire now, before anyone picks a move,
+        so their messages are on the very first battle screen. resolve_turn calls this too, as a fallback."""
+        if self._battle_started:
+            return
+        self._battle_started = True
+        battle_ctx = self._battle_ctx()
+        for side in self.sides:         # disguises (Illusion) go up before anyone's entry message
+            for b in side.active:
+                if b is not None:
+                    await b.consult("on_before_switch_in", battle_ctx)
+        for side in self.sides:
+            for b in side.active:
+                if b is not None:
+                    await b.consult("on_switch_in", battle_ctx)
+
     async def resolve_turn(self) -> None:
         self.log_start = len(self.log)
         battle_ctx = self._battle_ctx()
 
         if not self._battle_started:
-            self._battle_started = True
-            for side in self.sides:
-                for b in side.active:
-                    if b is not None:
-                        await b.consult("on_switch_in", battle_ctx)
+            await self.start()
 
         actions = dict(self._pending)
         self._pending.clear()
@@ -242,7 +261,7 @@ class BattleEngine:
                 for action in [a for k, a in actions.items() if k[0] == id(side) and isinstance(a, SwitchAction)]:
                     if not slots:
                         break
-                    user = getattr(action, "user", None)
+                    user = action.user
                     idx = side.active.index(user) if user in side.active else None
                     slot = idx if idx in slots else slots[0]
                     slots.remove(slot)
@@ -299,8 +318,28 @@ class BattleEngine:
             await mv.on_before_turn(hctx)
             self.log.extend(hctx.result.messages)
         await self._run_update(battle_ctx)
-        ordered = await self._order_actions(battle_ctx, move_actions)
+        if self.ruleset.number >= 7:        # Gen 7+: the Mega's new Speed decides when it moves
+            await self._run_mega_evolutions(battle_ctx, move_actions)
+            ordered = await self._order_actions(battle_ctx, move_actions)
+        else:                               # Gen 6: move order was fixed before the Mega Evolution
+            ordered = await self._order_actions(battle_ctx, move_actions)
+            await self._run_mega_evolutions(battle_ctx, move_actions)
         await self._run_actions(battle_ctx, ordered, was_fainted)
+
+    def mega_status(self, battler: Battler):
+        return mega_status(self, battler)
+
+    async def _run_mega_evolutions(self, battle_ctx: BattleContext, move_actions: list) -> None:
+        megas = [a for a in move_actions if getattr(a, "mega", False)]
+        if not megas:
+            return
+        keyed = [(await a.user.stat_async("spe", battle_ctx), random.random(), a) for a in megas]
+        keyed.sort(key=lambda e: (e[0] if self.field.trick_room else -e[0], e[1]))
+        for _, _, action in keyed:
+            status = self.mega_status(action.user)
+            if status is not None and status[0] == "ready":
+                await perform_mega_evolution(self, battle_ctx, action.user)
+        await self._run_update(battle_ctx)
 
     async def _run_actions(self, battle_ctx: BattleContext, ordered: list, was_fainted: dict) -> None:
         if self._begin_pivot(ordered, was_fainted):
@@ -538,10 +577,12 @@ class BattleEngine:
             user.protect_consecutive_uses = 0
 
         if not await self._can_act(ctx, user):
+            self._abort_move(user)
             self.log.extend(ctx.result.messages)
             return
 
         if await move.before_move_callback(ctx):
+            self._abort_move(user)
             self.log.extend(ctx.result.messages)
             return
 
@@ -556,6 +597,13 @@ class BattleEngine:
             slot.used = True
 
         await self._resolve_move(ctx, move, user, action.move_slug, list(action.targets))
+
+    def _abort_move(self, user: Battler) -> None:
+        """A move that's stopped before it happens (full paralysis, flinch, sleep...) loses its in-progress state, so a
+        two-turn move has to be started over rather than finishing next turn (Showdown's `MoveAborted` event)."""
+        for volatile in (Charging, Bide):
+            if user.has(volatile):
+                user.remove(volatile, self.events)
 
     async def _redirect(self, ctx: MoveContext, move, user: Battler, target: Battler) -> Battler:
         field = self.field
@@ -808,6 +856,7 @@ class BattleEngine:
         replacement.move_actions = 0
         for s in replacement.moves.slots:
             s.used = False
+        await replacement.consult("on_before_switch_in", battle_ctx)
         self.log.append(f"{side.trainer_id} sent out **{replacement.name}**!")
         if battle_ctx.ruleset.number >= 5:
             self._deliver_slot_condition(side, slot, replacement)

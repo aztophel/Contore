@@ -18,7 +18,7 @@ _POLL_VOTE_LOCKS: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 def build_poll_embed(
     question: str, options: list[str], votes: dict[int, int], requester_id: int, requester_name: str,
-    requester_icon: str | None = None, *, final: bool = False, anonymous: bool = True
+    requester_icon: str | None = None, *, final: bool = False, anonymous: bool = True, hide_results: bool = False
 ) -> Embed:
     counts = [0] * len(options)
     for opt_idx in votes.values():
@@ -27,14 +27,17 @@ def build_poll_embed(
     total = sum(counts)
 
     embed = Embed(title=question, color=custom_hash(requester_id))
+    concealed = hide_results and not final
     for i, (opt, count) in enumerate(zip(options, counts)):
-        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value=_vote_bar(count, total), inline=False)
+        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value="*Hidden until the poll ends*" if concealed else _vote_bar(count, total), inline=False)
     embed.set_author(name=f"Requested by {requester_name}", icon_url=requester_icon)
 
     if final:
         status = "Final results"
     elif not anonymous:
         status = "React below to vote!"
+    elif concealed:
+        status = "Results are hidden until this poll ends"
     else:
         status = "Cast your vote below!"
     embed.set_footer(text=f"{status}  ·  {total} vote{'s' if total != 1 else ''} cast")
@@ -94,8 +97,11 @@ class PollView(View):
 
         poll = await db.db_set_poll_vote(ctx.message.id, ctx.user.id, idx)
         name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"])
-        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon)
+        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
+                                 hide_results=poll["hide_results"])
         await ctx.response.edit_message(embed=embed)
+        if poll["hide_results"]:
+            await ctx.followup.send(f"Your vote for **{poll['options'][idx]}** has been recorded. Results are revealed when the poll ends.", ephemeral=True)
 
     async def _handle_end(self, ctx: Interaction):
         poll = await db.db_get_poll(ctx.message.id)
@@ -111,7 +117,8 @@ class PollView(View):
 
         poll = await db.db_end_poll(ctx.message.id)
         name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"])
-        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, final=True)
+        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, final=True,
+                                 hide_results=poll["hide_results"])
 
         locked = View(timeout=None)
         for i, opt in enumerate(poll["options"]):
@@ -199,6 +206,7 @@ class PollsCog(commands.Cog):
         option7="Seventh option (optional)", option8="Eighth option (optional)",
         option9="Ninth option (optional)", option10="Tenth option (optional)",
         anonymous="Hide who voted for what (default: no)",
+        hide_results="Anonymous polls only: keep the results hidden until the poll ends (default: no)",
     )
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def poll_command(
@@ -206,7 +214,7 @@ class PollsCog(commands.Cog):
         option3: str = None, option4: str = None, option5: str = None,
         option6: str = None, option7: str = None, option8: str = None,
         option9: str = None, option10: str = None,
-        anonymous: bool = False
+        anonymous: bool = False, hide_results: bool = False
     ):
         options = [o for o in (option1, option2, option3, option4, option5, option6, option7, option8, option9, option10) if o]
         if len(options) < 2:
@@ -216,9 +224,10 @@ class PollsCog(commands.Cog):
             await ctx.response.send_message("Keep each option under 80 characters.", ephemeral=True)
             return
 
+        hide_results = hide_results and anonymous
         embed = build_poll_embed(
             question, options, {}, ctx.user.id, ctx.user.display_name, ctx.user.display_avatar.url,
-            anonymous=anonymous
+            anonymous=anonymous, hide_results=hide_results
         )
 
         if anonymous:
@@ -233,7 +242,7 @@ class PollsCog(commands.Cog):
                 except Exception:
                     break
 
-        await db.db_create_poll(msg.id, msg.channel.id, ctx.guild_id, ctx.user.id, question, options, anonymous)
+        await db.db_create_poll(msg.id, msg.channel.id, ctx.guild_id, ctx.user.id, question, options, anonymous, hide_results)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: RawReactionActionEvent):

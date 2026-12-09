@@ -4,8 +4,8 @@ import re
 from json import loads
 from typing import Literal
 
-from discord import AllowedMentions, ButtonStyle, Embed, Interaction, app_commands
-from discord.ui import Button, View, button
+from discord import AllowedMentions, ButtonStyle, Embed, Interaction, SelectOption, app_commands
+from discord.ui import Button, Select, View, button
 
 from core.mentions import cmd_mention
 from pokemon.commands import repository, transfer
@@ -256,6 +256,181 @@ class GTSBrowseView(View):
         p = self.pokemons[listing["pokemon_id"]]
         await ctx.response.send_message(embed=_build_detail_embed(listing, p), ephemeral=True)
 
+    @button(label="Buy", style=ButtonStyle.green, emoji="🛒")
+    async def buy_btn(self, ctx: Interaction, _: Button):
+        if ctx.user.id in ACTIVE_BATTLES:
+            await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+            return
+        listing = await repository.get_gts_listing(self.listings[self.page]["id"])
+        if not listing or listing["status"] != "active":
+            self._drop_current()
+            await self._refresh_after_drop(ctx, "That listing is no longer active.")
+            return
+        buy_view = await GTSBuyView.create(self, listing)
+        await ctx.response.edit_message(embed=buy_view.embed(), view=buy_view)
+
+    def _drop_current(self) -> None:
+        listing = self.listings.pop(self.page)
+        self.pokemons.pop(listing["pokemon_id"], None)
+        self.page = max(0, min(self.page, len(self.listings) - 1))
+        self._update_buttons()
+
+    async def _refresh_after_drop(self, ctx: Interaction, note: str) -> None:
+        """Show the browser again after the current listing went away (bought, cancelled, ...)."""
+        if not self.listings and not self.exhausted:
+            await self._fetch_more()
+        self._update_buttons()
+        if not self.listings:
+            await ctx.response.edit_message(content=note, embed=None, view=None)
+            return
+        await ctx.response.edit_message(content=note, embed=self.current_embed(), view=self)
+
+
+
+_MONEY_CHOICE = "__money__"
+
+
+class GTSBuyView(View):
+    """Quick-buy flow for a listing in /gts browse: pick what to pay with (if there's a choice), then confirm."""
+
+    def __init__(self, browser: GTSBrowseView, listing: dict, offers: list[dict], money_cost: int | None, money_ok: bool):
+        super().__init__(timeout=180)
+        self.browser, self.listing, self.offers = browser, listing, offers
+        self.money_cost, self.money_ok = money_cost, money_ok
+        # nothing to choose when the lister asks for "anything" or only a ₽0 payment
+        self.free = not repository.listing_conditions(listing) or money_cost == 0
+        self.choice: dict | str | None = None       # an owned Pokémon, _MONEY_CHOICE, or None while undecided
+        self.target = browser.pokemons[listing["pokemon_id"]]
+        self._build_choice_menu()
+
+    @classmethod
+    async def create(cls, browser: GTSBrowseView, listing: dict) -> "GTSBuyView":
+        user_id = browser.user_id
+        conditions = repository.listing_conditions(listing)
+        money = await repository.get_pokedollars(user_id)
+        money_only = [c for c in conditions if not _condition_needs_pokemon(c)]
+        money_cost = min((c.get("money") or 0 for c in money_only), default=None)
+        money_ok = money_cost is not None and money >= money_cost
+        offers: list[dict] = []
+        if any(_condition_needs_pokemon(c) for c in conditions):
+            owned = await repository.get_user_pokemon(user_id)
+            offers = [p for p in owned if any(_condition_needs_pokemon(c) and _condition_matches(c, p, money) for c in conditions)]
+        return cls(browser, listing, offers, money_cost, money_ok)
+
+    # ---- display ----
+    def embed(self) -> Embed:
+        embed = Embed(title=f"Buy GTS Listing `#{self.listing['id']}`", color=0x2ECC71,
+                      description=f"{_pokemon_line(self.target)}\n<@{self.listing['lister_id']}>'s listing")
+        if self.free:
+            embed.add_field(name="You give", value="Nothing in particular — the lister isn't asking for anything.", inline=False)
+            embed.add_field(name="You receive", value=_pokemon_line(self.target), inline=False)
+        elif self.choice is None:
+            if not self.offers and not self.money_ok:
+                embed.add_field(name="Can't buy this yet", value=self._unaffordable_text(), inline=False)
+            else:
+                embed.add_field(name="Choose how to pay", value="Pick what you'd like to give for it.", inline=False)
+        else:
+            embed.add_field(name="You give", value=self._choice_text(), inline=False)
+            embed.add_field(name="You receive", value=_pokemon_line(self.target), inline=False)
+        return embed
+
+    def _choice_text(self) -> str:
+        if self.choice == _MONEY_CHOICE:
+            return f"**₽{self.money_cost:,}**"
+        return _pokemon_line(self.choice) if isinstance(self.choice, dict) else "Nothing"
+
+    def _unaffordable_text(self) -> str:
+        if self.money_cost is not None and not self.money_ok:
+            return f"This listing costs **₽{self.money_cost:,}**, and you don't have enough."
+        return "None of your Pokémon meet this listing's requirements."
+
+    # ---- menus ----
+    def _build_choice_menu(self) -> None:
+        self.clear_items()
+        if self.free:                           # nothing to pick, go straight to confirming
+            self._build_confirm_menu(free=True)
+            return
+        options: list[SelectOption] = []
+        if self.money_ok and self.money_cost:
+            options.append(SelectOption(label=f"Pay ₽{self.money_cost:,}", value=_MONEY_CHOICE, emoji="💰"))
+        for p in self.offers[:24 if options else 25]:
+            ivs = repository.parse_ivs(p.get("ivs"))
+            options.append(SelectOption(
+                label=f"{pokedisplay_naked(p)}"[:25] or "Pokémon", value=str(p["id"]),
+                description=f"Lv.{p['level']} \u200b · \u200b IV {iv_avg_percent(ivs):.0f}% \u200b · \u200b #{p['id']}"[:100]))
+        if options:
+            select = Select(placeholder="Pay with...", options=options)
+            select.callback = self._on_pick
+            self.add_item(select)
+        self._add_back()
+
+    def _build_confirm_menu(self, free: bool = False) -> None:
+        self.clear_items()
+        confirm = Button(label="Confirm purchase", style=ButtonStyle.green, emoji="✅")
+        confirm.callback = self._on_confirm
+        self.add_item(confirm)
+        self._add_back(label="Change" if not free else "Back")
+
+    def _add_back(self, label: str = "Back") -> None:
+        back = Button(label=label, style=ButtonStyle.gray, emoji="↩️")
+        back.callback = self._on_back
+        self.add_item(back)
+
+    # ---- callbacks ----
+    async def interaction_check(self, ctx: Interaction) -> bool:
+        return await self.browser.interaction_check(ctx)
+
+    async def _on_pick(self, ctx: Interaction) -> None:
+        value = ctx.data["values"][0]
+        self.choice = _MONEY_CHOICE if value == _MONEY_CHOICE else next((p for p in self.offers if str(p["id"]) == value), None)
+        if self.choice is None:
+            await ctx.response.defer()
+            return
+        self._build_confirm_menu()
+        await ctx.response.edit_message(embed=self.embed(), view=self)
+
+    async def _on_back(self, ctx: Interaction) -> None:
+        if self.choice is not None and not self.free:
+            self.choice = None
+            self._build_choice_menu()
+            await ctx.response.edit_message(embed=self.embed(), view=self)
+            return
+        await ctx.response.edit_message(embed=self.browser.current_embed(), view=self.browser)
+
+    async def _on_confirm(self, ctx: Interaction) -> None:
+        if ctx.user.id in ACTIVE_BATTLES:
+            await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+            return
+        listing = await repository.get_gts_listing(self.listing["id"])
+        if not listing or listing["status"] != "active":
+            self.browser._drop_current()
+            await self.browser._refresh_after_drop(ctx, "That listing was snapped up before you could buy it.")
+            return
+        offered = self.choice if isinstance(self.choice, dict) else None
+        if offered is not None:
+            fresh = await repository.get_pokemon(offered["id"])
+            if not fresh or fresh["owner_id"] != ctx.user.id or await repository.pokemon_is_gts_listed(fresh["id"]):
+                await ctx.response.send_message("That Pokémon isn't available to offer any more.", ephemeral=True)
+                return
+            offered = fresh
+        try:
+            want_money = await _fulfillment_cost(ctx.user.id, listing, offered)
+        except FulfillError as e:
+            await ctx.response.send_message(str(e), ephemeral=True)
+            return
+        await ctx.response.defer()
+        error = await _execute_fulfillment(ctx.client, ctx.channel, ctx.user, listing["id"], offered, want_money)
+        self.browser._drop_current()
+        self.browser._update_buttons()
+        note = error or f"🛒 Bought {pokedisplay(self.target)}!"
+        if not self.browser.listings and not self.browser.exhausted:
+            await self.browser._fetch_more()
+            self.browser._update_buttons()
+        if self.browser.listings:
+            await ctx.edit_original_response(content=note, embed=self.browser.current_embed(), view=self.browser)
+        else:
+            await ctx.edit_original_response(content=note, embed=None, view=None)
+
 
 @gts_group.command(name="list", description="Put one of your Pokémon up on the GTS")
 @app_commands.describe(
@@ -445,6 +620,96 @@ async def gts_cancel(ctx: Interaction, listing_id: int):
     await ctx.response.send_message(f"Cancelled listing `#{listing_id}`.", ephemeral=True)
 
 
+class FulfillError(Exception):
+    """A reason a listing can't be fulfilled with the given offer (the message is shown to the user)."""
+
+
+async def _fulfillment_cost(user_id: int, listing: dict, offered: dict | None) -> int | None:
+    """Validate an offer against a listing's conditions and return the Pokédollars it costs (or None). Raises FulfillError."""
+    conditions = repository.listing_conditions(listing)
+    if offered is not None:
+        matched = _matches_want(offered, conditions)
+        if not matched:
+            raise FulfillError("That Pokémon doesn't meet any of this listing's requirements.")
+        matched_cond = matched if isinstance(matched, dict) else {}
+        if matched_cond.get("money") and await repository.get_pokedollars(user_id) < matched_cond["money"]:
+            raise FulfillError(f"You need **₽{matched_cond['money']:,}** to fulfill this listing.")
+        return matched_cond.get("money")
+    if not conditions:
+        return None
+    money_only = [c for c in conditions if not _condition_needs_pokemon(c)]
+    if not money_only:
+        raise FulfillError("This listing wants a specific Pokémon. Specify `offer_pokemon`.")
+    cheapest = min(money_only, key=lambda cond: cond.get("money") or 0)
+    if cheapest.get("money") and await repository.get_pokedollars(user_id) < cheapest["money"]:
+        raise FulfillError(f"You need **₽{cheapest['money']:,}** to fulfill this listing.")
+    return cheapest.get("money")
+
+
+async def _execute_fulfillment(client, channel, user, listing_id: int, offered: dict | None, want_money: int | None) -> str | None:
+    """Carry out a validated GTS trade. Returns an error message, or None on success."""
+    listing = await repository.get_gts_listing(listing_id)
+    if not listing or listing["status"] != "active":
+        return "This listing was already closed."
+    target_p = await repository.get_pokemon(listing["pokemon_id"])
+    if not target_p or target_p["owner_id"] != listing["lister_id"]:
+        await repository.close_gts_listing(listing_id, "invalid")
+        return "This Pokémon is no longer available."
+
+    species_repo = get_species_repo()
+    target_sp = species_repo.get(target_p["species_id"])
+    await transfer.apply_transfer_friendship(
+        target_sp.base_friendship if target_sp else 70, target_p["id"], listing["lister_id"], user.id)
+    await repository.transfer_pokemon(target_p["id"], listing["lister_id"], user.id)
+    dex = await repository.get_pokedex_seen(user.id)
+    dex.add(target_p["species_id"])
+    await repository.set_pokedex_seen(user.id, dex)
+    await transfer.auto_add_received_to_team(user.id, target_p["id"])
+
+    await check_and_notify_milestones(client, user.id, dex)
+
+    async def _dm_lister(text: str) -> None:
+        try:
+            lister = client.get_user(listing["lister_id"]) or await client.fetch_user(listing["lister_id"])
+            await lister.send(text)
+        except Exception:
+            pass    # closed DMs shouldn't undo (or abort) a trade that already went through
+
+    if offered:
+        offered_sp = species_repo.get(offered["species_id"])
+        await transfer.apply_transfer_friendship(
+            offered_sp.base_friendship if offered_sp else 70, offered["id"], user.id, listing["lister_id"])
+        await repository.transfer_pokemon(offered["id"], user.id, listing["lister_id"])
+        dex2 = await repository.get_pokedex_seen(listing["lister_id"])
+        dex2.add(offered["species_id"])
+        await repository.set_pokedex_seen(listing["lister_id"], dex2)
+        await transfer.auto_add_received_to_team(listing["lister_id"], offered["id"])
+        await check_and_notify_milestones(client, listing["lister_id"], dex2)
+
+        offered_name = offered_sp.name if offered_sp else "?"
+        article = "n" if offered_name[:1].lower() in "aeiou" else ""
+        await _dm_lister(
+            f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) for a{article} "
+            f"**{offered_name}** was fulfilled!")
+
+        await maybe_trigger_trade_evolution(client, target_p["id"], partner_species_id=offered["species_id"])
+        await maybe_trigger_trade_evolution(client, offered["id"], partner_species_id=target_p["species_id"])
+    else:
+        await _dm_lister(f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) was fulfilled!")
+        await maybe_trigger_trade_evolution(client, target_p["id"])
+
+    if want_money is not None:
+        await repository.add_pokedollars(user.id, -want_money)
+        await repository.add_pokedollars(listing["lister_id"], want_money)
+
+    await repository.close_gts_listing(listing_id, "fulfilled", user.id)
+    if channel is not None:
+        await channel.send(
+            f"GTS trade `#{listing_id}` complete! <@{listing['lister_id']}> ↔ {user.mention}",
+            allowed_mentions=AllowedMentions.none())
+    return None
+
+
 @gts_group.command(name="fulfill", description="Complete a GTS trade")
 @app_commands.describe(listing_id="The GTS listing ID", offer_pokemon="The Pokémon you're offering (if the listing wants one)")
 async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | None = None):
@@ -459,90 +724,21 @@ async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | No
         await ctx.response.send_message("You can't fulfill your own listing.", ephemeral=True)
         return
 
-    conditions = repository.listing_conditions(listing)
-    money_only_conditions = [c for c in conditions if not _condition_needs_pokemon(c)]
-    want_money = None
     offered = None
-
     if offer_pokemon:
         offered = await resolve_owned_pokemon(ctx, offer_pokemon)
         if not offered or offered["owner_id"] != ctx.user.id:
             await respond(ctx, f"You don't own any Pokémon matching `{offer_pokemon}`.", ephemeral=True)
             return
-        matched = _matches_want(offered, conditions)
-        if not matched:
-            await respond(ctx, "That Pokémon doesn't meet any of this listing's requirements.", ephemeral=True)
-            return
-        matched_cond = matched if isinstance(matched, dict) else {}
-        if matched_cond.get("money") and await repository.get_pokedollars(ctx.user.id) < matched_cond["money"]:
-            await respond(ctx, f"You need **₽{matched_cond['money']:,}** to fulfill this listing.", ephemeral=True)
-            return
-        want_money = matched_cond.get("money")
-    elif conditions:
-        if not money_only_conditions:
-            await ctx.response.send_message("This listing wants a specific Pokémon. Specify `offer_pokemon`.", ephemeral=True)
-            return
-        cheapest = min(money_only_conditions, key=lambda cond: cond.get("money") or 0)
-        if cheapest.get("money") and await repository.get_pokedollars(ctx.user.id) < cheapest["money"]:
-            await respond(ctx, f"You need **₽{cheapest['money']:,}** to fulfill this listing.", ephemeral=True)
-            return
-        want_money = cheapest.get("money")
-
-    target_p = await repository.get_pokemon(listing["pokemon_id"])
-    if not target_p or target_p["owner_id"] != listing["lister_id"]:
-        await repository.close_gts_listing(listing_id, "invalid")
-        await respond(ctx, "This Pokémon is no longer available.", ephemeral=True)
+    try:
+        want_money = await _fulfillment_cost(ctx.user.id, listing, offered)
+    except FulfillError as e:
+        await respond(ctx, str(e), ephemeral=True)
         return
 
-    listing = await repository.get_gts_listing(listing_id)
-    if not listing or listing["status"] != "active":
-        await respond(ctx, "This listing was already closed.", ephemeral=True)
-        return
-
-    species_repo = get_species_repo()
-    target_sp = species_repo.get(target_p["species_id"])
-    await transfer.apply_transfer_friendship(
-        target_sp.base_friendship if target_sp else 70, target_p["id"], listing["lister_id"], ctx.user.id)
-    await repository.transfer_pokemon(target_p["id"], listing["lister_id"], ctx.user.id)
-    dex = await repository.get_pokedex_seen(ctx.user.id)
-    dex.add(target_p["species_id"])
-    await repository.set_pokedex_seen(ctx.user.id, dex)
-    await transfer.auto_add_to_team(ctx.user.id, target_p["id"])
-
-    await check_and_notify_milestones(ctx.client, ctx.user.id, dex)
-
-    lister = ctx.client.get_user(listing["lister_id"]) or await ctx.client.fetch_user(listing["lister_id"])
-    if offered:
-        offered_sp = species_repo.get(offered["species_id"])
-        await transfer.apply_transfer_friendship(
-            offered_sp.base_friendship if offered_sp else 70, offered["id"], ctx.user.id, listing["lister_id"])
-        await repository.transfer_pokemon(offered["id"], ctx.user.id, listing["lister_id"])
-        dex2 = await repository.get_pokedex_seen(listing["lister_id"])
-        dex2.add(offered["species_id"])
-        await repository.set_pokedex_seen(listing["lister_id"], dex2)
-        await transfer.auto_add_to_team(listing["lister_id"], offered["id"])
-        await check_and_notify_milestones(ctx.client, listing["lister_id"], dex2)
-
-        offered_name = offered_sp.name if offered_sp else "?"
-        article = "n" if offered_name[:1].lower() in "aeiou" else ""
-        await lister.send(
-            f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) for a{article} "
-            f"**{offered_name}** was fulfilled!")
-
-        await maybe_trigger_trade_evolution(ctx.client, target_p["id"], partner_species_id=offered["species_id"])
-        await maybe_trigger_trade_evolution(ctx.client, offered["id"], partner_species_id=target_p["species_id"])
-    else:
-        await lister.send(f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) was fulfilled!")
-        await maybe_trigger_trade_evolution(ctx.client, target_p["id"])
-
-    if want_money is not None:
-        await repository.add_pokedollars(ctx.user.id, -want_money)
-        await repository.add_pokedollars(listing["lister_id"], want_money)
-
-    await repository.close_gts_listing(listing_id, "fulfilled", ctx.user.id)
-    await ctx.channel.send(
-        f"GTS trade `#{listing_id}` complete! <@{listing['lister_id']}> ↔ {ctx.user.mention}",
-        allowed_mentions=AllowedMentions.none())
+    error = await _execute_fulfillment(ctx.client, ctx.channel, ctx.user, listing_id, offered, want_money)
+    if error:
+        await respond(ctx, error, ephemeral=True)
 
 
 async def setup(bot) -> None:

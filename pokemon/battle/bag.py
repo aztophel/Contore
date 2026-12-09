@@ -187,7 +187,7 @@ class PokeBall(BagItem):
             if hook:
                 await hook(0.5, True)
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
 
         foe_side = next(s for s in engine.sides if s is not side)
         foes = [b for b in foe_side.active if b is not None and not b.fainted]
@@ -207,7 +207,7 @@ class PokeBall(BagItem):
             enc.species, self.name, self.data,
             hp_pct=wild.vitals.hp / wild.vitals.max_hp, status=wild.vitals.status,
             wild_gender=wild.identity.gender, wild_level=wild.identity.level,
-            turn=engine.turn_number, is_night=not (6 <= datetime.now().hour < 20),
+            turn=engine.turn_number, is_night=not (6 <= datetime.now().hour < 20), habitat=enc.habitat,
             dex_seen=side.dex_seen, my_species_id=mine.identity.species_id,
             my_level=mine.identity.level, my_gender=mine.identity.gender,
             my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level)

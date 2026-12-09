@@ -133,7 +133,7 @@ class Battler(Entity):
         self.add(moves or Moveset())
         self.ability_override: str | None = None
         self.type_override: list[str] | None = None
-        # TODO: Mega Evolution isn't implemented (no action, stone check or forme change), so nothing ever sets this
+        # set by battle/mega.py when this Pokémon Mega Evolves (Transform deliberately doesn't copy it)
         self.mega_evolved: bool = False
         self.current_species: dict | None = None
         self.transformed_into: str | None = None
@@ -166,6 +166,7 @@ class Battler(Entity):
         self.truant_loafing: bool = False
         self.faint_seq_done: int = 0
         self.choice_locked_move: str | None = None
+        self.illusion: Battler | None = None     # who this Pokémon is currently pretending to be (Zoroark's Illusion)
 
     @property
     def identity(self) -> Identity:
@@ -185,7 +186,7 @@ class Battler(Entity):
 
     @property
     def name(self) -> str:
-        ident = self.identity
+        ident = (self.illusion or self).identity     # a disguised Pokémon goes by the name (and icon) of its disguise
         if not ident.emoji:
             return ident.name
         return f"{ident.emoji} {ident.name}"
@@ -352,7 +353,7 @@ class Battler(Entity):
         crit_ignore_pos: bool = False,
     ) -> int:
         key = stat_key
-        if key in ("def", "spd") and getattr(getattr(ctx, "field", None), "wonder_room", False):
+        if key in ("def", "spd") and ctx.field.wonder_room:
             key = "spd" if key == "def" else "def"
         raw = self._raw_stat(key)
         if key == "hp":
@@ -385,9 +386,9 @@ class Battler(Entity):
 
     def is_grounded(
         self, base_types: list[str] | None = None, field: Field | None = None,
-        *, ignore_ability: bool = False, negate_immunity: bool = False,
+        *, ignore_ability: bool = False, negate_immunity: bool = False
     ) -> bool:
-        if field is not None and getattr(field, "gravity", False):
+        if field is not None and field.gravity:
             return True
         if self.get(_Ingrain) is not None or self.get(SmackedDown) is not None:
             return True
@@ -407,7 +408,7 @@ class Battler(Entity):
 
     async def clamp_stage(
         self, ctx: MoveContext, key: str, delta: int,
-        *, from_foe: bool = False, silent_subject: bool = False,
+        *, from_foe: bool = False, silent_subject: bool = False
     ) -> str:
         key = _STAGE_ALIASES.get(key, key)
 
@@ -440,6 +441,9 @@ class Battler(Entity):
         return f"{subject}{_STAT_DISPLAY.get(key, key.upper())} {_STAT_CHANGE_LABELS.get(mag, 'changed')}!"
 
     def clear_temp(self, bus: EventBus | None = None) -> None:
+        # a Mega Evolution lasts until the battle ends: it survives switching out (its ability change included)
+        megaed = self.mega_evolved
+        mega_state = (self.current_species, self.render_form)
         for comp_type in list(self._components.keys()):
             if comp_type in (Identity, Vitals, Moveset):
                 continue
@@ -455,6 +459,7 @@ class Battler(Entity):
         self.used_item_this_turn = False
         self.eject_pack_pending = False
         self.mega_evolved = False
+        self.illusion = None
         self.current_species = None
         self.transformed_into = None
         self.stat_override = None
@@ -462,8 +467,12 @@ class Battler(Entity):
             self.moves.slots = self._pre_transform_slots
             self._pre_transform_slots = None
         if self._orig_ability_slug is not None:
-            self.identity.ability_slug = self._orig_ability_slug
+            if not megaed:
+                self.identity.ability_slug = self._orig_ability_slug
             self._orig_ability_slug = None
+        if megaed:
+            self.mega_evolved = True
+            self.current_species, self.render_form = mega_state
         self.add(Boosts())
 
 

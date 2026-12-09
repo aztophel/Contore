@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pokemon.commands.spawning import WildEncounter
 from ..ecs.component import Entity
 from .abilities.field_effects import Terrain, Weather, get_terrain, get_weather
 from .battler import Battler
@@ -18,7 +19,9 @@ class Side(Entity):
         self.bags: dict[int, dict[str, int]] = {}
         self.bag_used: dict[tuple[int, str], int] = {}
         self.dex_seen: set[int] = set()
-        self.wild_encounter = None
+        self.mega_rings: set[int] = set()       # trainers carrying a Mega Ring
+        self.mega_used: set = set()             # trainers who've already spent their Mega Evolution this battle
+        self.wild_encounter: WildEncounter | None = None
         self.field: Field | None = None
 
     def place(self, slot_index: int, battler: Battler) -> None:
@@ -48,7 +51,7 @@ class Side(Entity):
 
 GRAVITY_BANNED_MOVES = frozenset({
     "bounce", "fly", "flying-press", "high-jump-kick", "jump-kick",
-    "magnet-rise", "sky-drop", "splash", "telekinesis",
+    "magnet-rise", "sky-drop", "splash", "telekinesis"
 })
 
 

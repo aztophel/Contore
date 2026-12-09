@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from ..ecs.component import Effect
 from .battler import Battler
-from .context import BattleContext, MoveContext
+from .context import Context, BattleContext, MoveContext
 
 
 class HeldItem(Effect):
@@ -25,7 +25,16 @@ class HeldItem(Effect):
     async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         pass
 
+    async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
+        pass
+
     async def on_modify_spe(self, ctx: BattleContext, owner: Battler, value: int) -> int | None:
+        pass
+
+    async def on_modify_def(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
+        pass
+
+    async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         pass
 
     async def on_modify_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
@@ -37,26 +46,46 @@ class HeldItem(Effect):
     async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         pass
 
+    async def on_modify_damage_phase2(self, ctx: MoveContext, owner: Battler, damage: float) -> int | None:
+        pass
+
     async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
         pass
 
     async def on_modify_secondary_chance(self, ctx: MoveContext, owner: Battler, chance: int) -> int | None:
         pass
 
-    async def on_indirect_damage(self, ctx: BattleContext | MoveContext, owner: Battler, damage: int,
-                                  source: str = "") -> int | None:
+    async def on_indirect_damage(self, ctx: Context, owner: Battler, damage: int, source: str = "") -> int | None:
         pass
 
-    async def on_modify_def(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
+    async def on_stat_drop_immunity(self, ctx: Context, owner: Battler, stat: str) -> bool | None:
         pass
 
-    async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
-        pass
-
-    async def on_stat_drop_immunity(self, ctx: BattleContext | MoveContext, owner: Battler, stat: str) -> bool | None:
+    async def on_stat_drop_landed(self, ctx: MoveContext, owner, stat: str, diff: int) -> None:
         pass
 
     async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        pass
+
+    async def on_after_move_self(self, ctx: MoveContext, owner: Battler) -> None:
+        pass
+
+    async def on_after_move_secondary(self, ctx: MoveContext, owner: Battler) -> None:
+        pass
+
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
+        pass
+
+    async def on_set_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
+        pass
+
+    async def on_attract(self, ctx: MoveContext, owner: Battler, source: Battler) -> None:
+        pass
+
+    async def on_stat_drop_landed(self, ctx: MoveContext, owner: Battler, stat: str, diff: int) -> None:
+        pass
+
+    async def on_eject_pack_check(self, ctx: MoveContext, owner: Battler) -> None:
         pass
 
 

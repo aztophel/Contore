@@ -116,7 +116,7 @@ _ACTIONS = {
 }
 
 _LATIN_MATCHES = [
-    (r"^((th|d)at'?s\s+)?tuff(\s+as[lf])?$", ["onii-chan, dat's coow...", "sugoi...", "kakkoii!", "yabai...", "majide??", "uwaah... dat's sewiouswy so cool!", "sugoi... ur auwa is ovewwhewming...", "nyo way, dat's kinda bad ass..."]),
+    (r"^((th|d)at'?s\s+)?tuff(\s+as[lf])?$", ["onii-chan, dat's coow...", "sugoi...", "kakkoii!", "yabai...", "majide??", "uwaah... dat's sewiouswy so cool!", "sugoi... ur auwa is ovewwhewming...", "nuu way, dat's kinda bad ass..."]),
     (r"\btuff?(\s+as[lf])?\b", ["kawaii", "kakkoii"]),
 ]
 _LATIN_WORDS = [
@@ -125,10 +125,12 @@ _LATIN_WORDS = [
     ("husband", "husbando"), ("wife", "waifu"), ("wifey", "waifu"), ("one", "wan"), ("everyone", "everynyan"),
     ("anyone", "anynyan"), ("someone", "somenyan"), ("no-one", "no-nyan"), ("noone", "no nyan"),
     ("@everyone", "@everynyan"), ("to", "tu"), ("youre", "ur"), ("two", "twu"), ("new", "nyu"),
-    ("hola", "howah"), ("ciao", "ciaow"),
+    ("hola", "howah"), ("ciao", "ciaow"), ("oops", "oopsie"),
 ]
 _LATIN_EMOTES = ["x3", ":3", "owo", "uwu", ">w<", "^w^", "~", "rawr", "nya~", "(^・ω・^)", "(*^ω^*)", "hehe~", "teehee~", "<3", "murr~", "(uwu)"]
-_PROTECTED_UWU = {"rawr", "rawr~", "murr", "murr~", "purr", "purr~", "everynyan", "@everynyan", "ur", "onii-chan", "onee-chan", "onii", "onee", "over", "wrong"}
+_PROTECTED_UWU = {"rawr", "rawr~", "murr", "murr~", "purr", "purr~", "everynyan", "@everynyan", "ur", "onii-chan", "onee-chan", "onii", "onee", "over", "wrong", "nuu"}
+# a bare "no" (not part of "no-one", "no-nyan", "no's"...) becomes "nuu"; "nuu" is protected so the n+vowel rule can't turn it into "nyuu"
+_LATIN_NO = re.compile(r"(?<![\w'-])no(?![\w'-])", re.IGNORECASE)
 _CYR_WORDS = [("нет", "няет"), ("привет", "пвивет"), ("люблю", "вюбвю"), ("пожалуйста", "пожавуйста"), ("красиво", "квасиво")]
 _CYR_VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ"
 _CYR_EMOTES = ["уву", "ово", "ниа~", "мяу~", "хехе", "~", "ня~"]
@@ -223,6 +225,7 @@ async def uwuify(text: str) -> str:
             s = re.sub(reg, random.choice(replacements), s, flags=re.IGNORECASE)
         for src, dst in _LATIN_WORDS:
             s = _repl(s, src, dst)
+        s = _LATIN_NO.sub(lambda m: "NUU" if m.group().isupper() else "Nuu" if m.group()[0].isupper() else "nuu", s)
         s = re.sub(r"\b[Tt][Hh](?=[AEIOUaeiou])(?![Oo]\b)", lambda m: "D" if m.group()[0].isupper() else "d", s)
         s = re.sub(r"\B[Tt][Hh]|[Tt][Hh](?![Oo]\b)", lambda m: "F" if m.group()[0].isupper() else "f", s)
         protected = {}

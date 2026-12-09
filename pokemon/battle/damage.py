@@ -9,7 +9,7 @@ from .battler import Battler, _Ingrain, _Telekinesis
 from .context import MoveContext
 from .fixed import chain_mod, modify_raw
 from .fixed import modify as _modify
-from .move import Move
+from .move import Move, MoveSpec
 from .move_spec import MoveCategory, bypasses_substitute_move
 from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
@@ -26,9 +26,18 @@ _THAWS_FROZEN_TARGET = frozenset({"scald", "steam-eruption", "scorching-sands", 
 async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
     spec = move.spec
     if spec.is_ohko:
+        # Like Showdown: stages, Compound Eyes, Wide Lens, Gravity etc. are all bypassed; the chance is the move's base accuracy
+        # plus the level gap. Only "always hits" effects (currently No Guard) still apply.
         if target.identity.level > ctx.user.identity.level:
             return False
-        accuracy = float(spec.accuracy or 30) + ctx.user.identity.level - target.identity.level
+        if await ctx.events.first("on_check_accuracy", ctx):
+            return True
+        if await ctx.events.reduce("on_set_accuracy", ctx, 30.0) == float("inf"):
+            return True
+        base = 30.0
+        if move.slug == "sheer-cold" and ctx.ruleset.number >= 7 and "Ice" not in ctx.user.effective_types():
+            base = 20.0
+        accuracy = base + ctx.user.identity.level - target.identity.level
         return random.random() * 100 <= accuracy
 
     if target.get(_Telekinesis) is not None:
@@ -133,7 +142,7 @@ def _damage_roll() -> int:
     return random.randint(85, 100)
 
 
-async def _legacy_damage(ctx, spec, user, target, *, base: int, power_mult: float, is_crit: bool, stab: float,
+async def _legacy_damage(ctx: MoveContext, spec: MoveSpec, user: Battler, target: Battler, *, base: int, power_mult: float, is_crit: bool, stab: float,
                          eff: float, weather_mult: float, scr_mult: float, gen: int) -> int:
     d = base
     if (user.vitals.status == "burn" and d and spec.category is MoveCategory.PHYSICAL

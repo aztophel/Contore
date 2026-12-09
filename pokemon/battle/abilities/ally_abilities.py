@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from random import randint
 
@@ -10,16 +11,20 @@ from ..registry import register_ability
 from .move_blocking import AromaVeil
 from .status_immunity import SweetVeil
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context, BattleContext, MoveContext
 
-def _allies(ctx, mon) -> list:
+
+def _allies(ctx: MoveContext, mon: Battler) -> list:
     side = ctx.field.side_of(mon)
     return [b for b in side.active if b is not None and not b.fainted and b is not mon]
 
 
 @register_ability("friend-guard")
 class FriendGuard(Ability):
-    async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
-        target = getattr(ctx, "current_target", None)
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
+        target = ctx.current_target
         if target is None or target is owner or ctx.fixed_damage or attacker_breaks_mold(ctx):
             return None
         if ctx.field.side_of(target) is not ctx.field.side_of(owner):
@@ -29,10 +34,10 @@ class FriendGuard(Ability):
 
 @register_ability("telepathy")
 class Telepathy(Ability):
-    async def on_try_hit(self, ctx, owner) -> bool | None:
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if (ctx.user is not owner and ctx.field.side_of(ctx.user) is ctx.field.side_of(owner) and ctx.move.category is not MoveCategory.STATUS
                 and not attacker_breaks_mold(ctx)):
-            ctx.log(f"**{owner.name}** avoids attacks by its ally using Telepathy!")
+            ctx.log(f"**{owner.name}** avoids the attack using its Telepathy!")
             return True
         return None
 
@@ -40,7 +45,7 @@ class Telepathy(Ability):
 def _plus_minus(slug: str):
     @register_ability(slug)
     class _PlusMinus(Ability):
-        async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
+        async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
             for ally in _allies(ctx, owner):
                 if ally.effective_ability() in ("plus", "minus"):
                     return modify_raw(value, 6144)
@@ -58,7 +63,7 @@ class Healer(Ability):
     residual_order = (5, 3)
     residual_order_gen4 = (10, 3)
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted:
             return
         for ally in _allies(ctx, owner):
@@ -69,7 +74,7 @@ class Healer(Ability):
 
 
 def _ally_veil(kinds: frozenset, label: str):
-    async def on_ally_block(self, ctx, owner, target, kind: str) -> bool | None:
+    async def on_ally_block(self, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
         if kind in kinds and not attacker_breaks_mold(ctx):
             ctx.log(f"**{target.name}** is protected by {label}!")
             return True

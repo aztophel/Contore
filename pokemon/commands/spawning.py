@@ -157,6 +157,7 @@ class WildEncounter:
     form_slug: str | None
     held_item: str | None
     leveled_as_rarity: str
+    habitat: str | None = None      # the /pokemon hunt area it was found in (None for ordinary chat spawns)
 
     def form(self) -> SpeciesForm | None:
         return self.species.form(self.form_slug)

@@ -68,7 +68,7 @@ async def _check_tag_automod_violation(guild: Guild, member: Member, content: st
     except Exception:
         return None
     lowered = content.lower()
-    member_role_ids = {r.id for r in getattr(member, "roles", [])}
+    member_role_ids = {r.id for r in member.roles}
     for rule in rules:
         try:
             if not rule.enabled:
@@ -77,8 +77,8 @@ async def _check_tag_automod_violation(guild: Guild, member: Member, content: st
                 continue
             if member_role_ids & {r.id for r in rule.exempt_roles}:
                 continue
-            meta = rule.trigger_metadata
-            for kw in (getattr(meta, "keyword_filter", None) or []):
+            meta = rule.trigger
+            for kw in meta.keyword_filter:
                 body = re.escape(kw.strip("*"))
                 if kw.startswith("*") and kw.endswith("*"):
                     rx = re.compile(body, re.IGNORECASE)
@@ -90,7 +90,7 @@ async def _check_tag_automod_violation(guild: Guild, member: Member, content: st
                     rx = re.compile(r"\b" + body + r"\b", re.IGNORECASE)
                 if rx.search(lowered):
                     return rule.name
-            for pat in (getattr(meta, "regex_patterns", None) or []):
+            for pat in meta.regex_patterns:
                 try:
                     if re.search(pat, content, re.IGNORECASE):
                         return rule.name

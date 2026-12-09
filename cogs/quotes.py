@@ -128,7 +128,7 @@ async def format_embed(message: Message, prefix="", color=Color(0x2B2D31)):
     if message.attachments:
         for attachment in message.attachments:
             if attachment.content_type.startswith("image/"):
-                if getattr(embed, "_image", None) is None:
+                if embed._image is None:
                     embed.set_image(url=attachment.url)
                 else:
                     embeds.append(Embed().set_image(url=attachment.url))
@@ -137,7 +137,7 @@ async def format_embed(message: Message, prefix="", color=Color(0x2B2D31)):
             if sticker.format is StickerFormatType.apng:
                 embed.description += f"\n*Sent a sticker: {sticker.name}*"
             else:
-                if getattr(embed, "_image", None) is None:
+                if embed._image is None:
                     embed.set_image(url=sticker.url)
                 else:
                     embeds.append(Embed().set_image(url=sticker.url))

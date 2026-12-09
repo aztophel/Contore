@@ -4,10 +4,11 @@ from json import loads
 from pathlib import Path
 
 from ..items import is_unstealable
+from ..volatile_base import GastroAcid
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import MoveContext
+    from ..context import Context, MoveContext
     from ..field import Field
 
 MOLD_BREAKER_SLUGS: frozenset[str] = frozenset({
@@ -42,13 +43,9 @@ ABILITY_CANT_BE_OVERWRITTEN: frozenset[str] = frozenset({
 
 
 def attacker_breaks_mold(ctx: MoveContext) -> bool:
-    user = getattr(ctx, "user", None)
-    if user is None:
+    if ctx.user.has(GastroAcid):
         return False
-    from ..volatile import GastroAcid
-    if user.has(GastroAcid):          # its ability is suppressed
-        return False
-    return user.identity.ability_slug in MOLD_BREAKER_SLUGS
+    return ctx.user.identity.ability_slug in MOLD_BREAKER_SLUGS
 
 
 def defender_ability_active(ctx: MoveContext, is_attacker_ability: bool) -> bool:
@@ -74,15 +71,8 @@ FULL_STAT_DROP_IMMUNITY_SLUGS: frozenset[str] = frozenset({
 PER_STAT_DROP_IMMUNITY: dict[str, str] = {
     "atk": "hyper-cutter",
     "def": "big-pecks",
-    "acc": "keen-eye",
+    "acc": "keen-eye"
 }
-
-def field_of(ctx):
-    return ctx.field if hasattr(ctx, "field") else ctx.battle.field
-
-
-def engine_of(ctx):
-    return ctx.engine if hasattr(ctx, "engine") else ctx.battle.engine
 
 
 _ABILITY_FLAGS: dict[str, frozenset[str]] | None = None
@@ -96,8 +86,8 @@ def ability_flag(slug: str | None, flag: str) -> bool:
     return bool(slug) and flag in _ABILITY_FLAGS.get(slug, ())
 
 
-def set_ability(ctx, owner: Battler, new_slug: str) -> None:
-    engine = engine_of(ctx)
+def set_ability(ctx: Context, owner: Battler, new_slug: str) -> None:
+    engine = ctx.engine
     registry = engine.abilities
     events = engine.events
     old_slug = owner.identity.ability_slug
@@ -111,7 +101,7 @@ def set_ability(ctx, owner: Battler, new_slug: str) -> None:
     owner.add(new_instance, events)
 
 
-def lose_held_item(owner: Battler, ctx=None, taken: bool = False) -> None:
+def lose_held_item(owner: Battler, ctx: Context = None, taken: bool = False) -> None:
     if owner.identity.ability_slug == "unburden":
         owner.unburden_active = True
     item = owner.identity.held_item
@@ -125,11 +115,11 @@ def lose_held_item(owner: Battler, ctx=None, taken: bool = False) -> None:
             _symbiosis(owner, ctx)
 
 
-def _symbiosis(user: Battler, ctx) -> None:
+def _symbiosis(user: Battler, ctx: Context) -> None:
     if ctx.ruleset.number < 6:
         return
     eng = ctx.engine
-    pivot = getattr(eng, "_pending_pivot", None)
+    pivot = eng._pending_pivot
     if ctx.ruleset.number >= 7 and pivot is not None and pivot.get("user") is user:
         return
     for ally in ctx.field.allies_of(user):
@@ -161,7 +151,7 @@ ABILITY_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
 }
 
 
-async def ally_blocks(ctx, target, kind: str) -> bool:
+async def ally_blocks(ctx: Context, target: Battler, kind: str) -> bool:
     field = ctx.field
     for b in field.side_of(target).active:
         if b is not None and not b.fainted and await b.consult_first("on_ally_block", ctx, target, kind):

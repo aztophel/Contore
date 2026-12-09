@@ -40,28 +40,28 @@ _MATCH_DESC = {
 
 ACHIEVEMENT_PRESETS: dict[str, list[dict]] = {
     "Engagement Pack": [
-        {"achievement_id": "casual_typer", "name": "Casual Typer", "icon": "📝", "points": 10, "rarity": "COMMON", "type": "automated", "trigger": {"type": "messages", "count": 100}},
-        {"achievement_id": "yapper_aspirant", "name": "Yapper Aspirant", "icon": "⌨️", "points": 25, "rarity": "RARE", "type": "automated", "trigger": {"type": "messages", "count": 1000}},
-        {"achievement_id": "seasoned_chatter", "name": "Seasoned Chatter", "icon": "💎", "points": 50, "rarity": "EPIC", "type": "automated", "trigger": {"type": "messages", "count": 5000}},
-        {"achievement_id": "spam_sovereign", "name": "Spam Sovereign", "icon": "👑", "points": 100, "rarity": "LEGENDARY", "type": "automated", "trigger": {"type": "messages", "count": 10000}},
-        {"achievement_id": "professional_yapper", "name": "Professional Yapper", "icon": "🗣️", "points": 200, "rarity": "MYTHIC", "type": "automated", "trigger": {"type": "messages", "count": 100000}},
-        {"achievement_id": "give_or_take", "name": "Give or Take", "icon": "👍", "points": 10, "rarity": "COMMON", "type": "automated", "trigger": {"type": "reactions", "count": 10}},
-        {"achievement_id": "true_star", "name": "True Star", "icon": "⭐", "points": 25, "rarity": "UNCOMMON", "type": "automated", "trigger": {"type": "reactions", "count": 100}},
-        {"achievement_id": "mmm_im_lovin_it", "name": "Mmm I'm Lovin' It", "icon": "🍔", "points": 50, "rarity": "EPIC", "type": "automated", "trigger": {"type": "reactions", "count": 500}},
-        {"achievement_id": "this_girl_is_on_fire", "name": "This Girl Is On Fire", "icon": "🔥", "points": 100, "rarity": "LEGENDARY", "type": "automated", "trigger": {"type": "reactions", "count": 1000}},
+        {"achievement_id": "casual_typer", "name": "Casual Typer", "icon": "📝", "points": 10, "rarity": "COMMON", "trigger": {"type": "messages", "count": 100}},
+        {"achievement_id": "yapper_aspirant", "name": "Yapper Aspirant", "icon": "⌨️", "points": 25, "rarity": "RARE", "trigger": {"type": "messages", "count": 1000}},
+        {"achievement_id": "seasoned_chatter", "name": "Seasoned Chatter", "icon": "💎", "points": 50, "rarity": "EPIC", "trigger": {"type": "messages", "count": 5000}},
+        {"achievement_id": "spam_sovereign", "name": "Spam Sovereign", "icon": "👑", "points": 100, "rarity": "LEGENDARY", "trigger": {"type": "messages", "count": 10000}},
+        {"achievement_id": "professional_yapper", "name": "Professional Yapper", "icon": "🗣️", "points": 200, "rarity": "MYTHIC", "trigger": {"type": "messages", "count": 100000}},
+        {"achievement_id": "give_or_take", "name": "Give or Take", "icon": "👍", "points": 10, "rarity": "COMMON", "trigger": {"type": "reactions", "count": 10}},
+        {"achievement_id": "true_star", "name": "True Star", "icon": "⭐", "points": 25, "rarity": "UNCOMMON", "trigger": {"type": "reactions", "count": 100}},
+        {"achievement_id": "mmm_im_lovin_it", "name": "Mmm I'm Lovin' It", "icon": "🍔", "points": 50, "rarity": "EPIC", "trigger": {"type": "reactions", "count": 500}},
+        {"achievement_id": "this_girl_is_on_fire", "name": "This Girl Is On Fire", "icon": "🔥", "points": 100, "rarity": "LEGENDARY", "trigger": {"type": "reactions", "count": 1000}},
     ],
     "Voice Activity Pack": [
-        {"achievement_id": "still_shy", "name": "Still Shy", "icon": "🤫", "points": 5, "rarity": "COMMON", "type": "automated", "trigger": {"type": "voice_minutes", "minutes": 10}},
-        {"achievement_id": "chatty", "name": "Chatty", "icon": "🎶", "points": 15, "rarity": "UNCOMMON", "type": "automated", "trigger": {"type": "voice_minutes", "minutes": 60}},
-        {"achievement_id": "talk_the_talk_walk_the_walk", "name": "Talk the Talk, Walk the Walk", "icon": "🎧", "points": 25, "rarity": "RARE", "type": "automated", "trigger": {"type": "voice_minutes", "minutes": 180}},
-        {"achievement_id": "all_nighter", "name": "All Nighter", "icon": "🌙", "points": 50, "rarity": "EPIC", "type": "automated", "trigger": {"type": "voice_minutes", "minutes": 720}},
-        {"achievement_id": "who_needs_sleep", "name": "Who Needs Sleep?", "icon": "☕", "points": 100, "rarity": "LEGENDARY", "type": "automated", "trigger": {"type": "voice_minutes", "minutes": 1440}},
+        {"achievement_id": "still_shy", "name": "Still Shy", "icon": "🤫", "points": 5, "rarity": "COMMON", "trigger": {"type": "voice_minutes", "minutes": 10}},
+        {"achievement_id": "chatty", "name": "Chatty", "icon": "🎶", "points": 15, "rarity": "UNCOMMON", "trigger": {"type": "voice_minutes", "minutes": 60}},
+        {"achievement_id": "talk_the_talk_walk_the_walk", "name": "Talk the Talk, Walk the Walk", "icon": "🎧", "points": 25, "rarity": "RARE", "trigger": {"type": "voice_minutes", "minutes": 180}},
+        {"achievement_id": "all_nighter", "name": "All Nighter", "icon": "🌙", "points": 50, "rarity": "EPIC", "trigger": {"type": "voice_minutes", "minutes": 720}},
+        {"achievement_id": "who_needs_sleep", "name": "Who Needs Sleep?", "icon": "☕", "points": 100, "rarity": "LEGENDARY", "trigger": {"type": "voice_minutes", "minutes": 1440}},
     ],
     "Levelling Pack": [
-        {"achievement_id": "getting_started", "name": "Getting Started", "icon": "🔰", "points": 10, "rarity": "COMMON", "type": "automated", "trigger": {"type": "level", "level": 5}},
-        {"achievement_id": "quarter_century", "name": "Quarter Century", "icon": "🔥", "points": 30, "rarity": "UNCOMMON", "type": "automated", "trigger": {"type": "level", "level": 25}},
-        {"achievement_id": "halfway_to_legend", "name": "Halfway to Legend", "icon": "⭐", "points": 60, "rarity": "EPIC", "type": "automated", "trigger": {"type": "level", "level": 50}},
-        {"achievement_id": "centurion", "name": "Centurion", "icon": "💯", "points": 150, "rarity": "LEGENDARY", "type": "automated", "trigger": {"type": "level", "level": 100}},
+        {"achievement_id": "getting_started", "name": "Getting Started", "icon": "🔰", "points": 10, "rarity": "COMMON", "trigger": {"type": "level", "level": 5}},
+        {"achievement_id": "quarter_century", "name": "Quarter Century", "icon": "🔥", "points": 30, "rarity": "UNCOMMON", "trigger": {"type": "level", "level": 25}},
+        {"achievement_id": "halfway_to_legend", "name": "Halfway to Legend", "icon": "⭐", "points": 60, "rarity": "EPIC", "trigger": {"type": "level", "level": 50}},
+        {"achievement_id": "centurion", "name": "Centurion", "icon": "💯", "points": 150, "rarity": "LEGENDARY", "trigger": {"type": "level", "level": 100}},
     ],
 }
 
@@ -334,6 +334,20 @@ async def _grant_achievement_xp(bot: commands.Bot, guild_id: int, user_id: int, 
         await award_xp(guild_id, user_id, float(xp_reward), channel, member, "achievement")
 
 
+_ROLE_MENTION_RE = re.compile(r"<@&(\d+)>")
+
+
+def spell_out_role_mentions(text: str | None, guild) -> str | None:
+    """Replace <@&id> with **`@role-name`** (Discord only renders role mentions inside the role's own server)."""
+    if not text:
+        return text
+
+    def _name(m: re.Match) -> str:
+        role = guild.get_role(int(m.group(1))) if guild else None
+        return f"**`@{role.name if role else 'deleted-role'}`**"
+    return _ROLE_MENTION_RE.sub(_name, text)
+
+
 async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id: int, user_id: int, ach_def: dict,
                                 default_channel: Messageable, send_function: Callable = None):
     guild = bot.get_guild(guild_id)
@@ -347,11 +361,13 @@ async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id
         return
 
     desc = ach_def.get("description")
-    if desc is None and ach_def.get("type") == "automated":
+    if desc is None and ach_def.get("trigger"):
         desc = get_condition_description(ach_def.get("trigger"))
 
     rarity = ach_def.get("rarity", "COMMON")
     secret = ach_def.get("secret")
+    if secret:      # secret unlocks are DMed, where role mentions would show up as "@unknown-role"
+        desc = spell_out_role_mentions(desc, guild)
     embed = Embed(title="Secret Achievement Unlocked!" if secret else "Achievement Unlocked!",
                   description=f"{member.mention} earned **{ach_def['icon']} {ach_def['name']}**",
                   color=RARITY_COLORS.get(rarity, 0x5865F2))
@@ -366,7 +382,8 @@ async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id
     if role_rewards:
         embed.add_field(
             name="Role Reward" + ("s" if len(role_rewards) > 1 else ""),
-            value=" ".join(f"<@&{r}>" for r in role_rewards), inline=False)
+            value=" ".join(spell_out_role_mentions(f"<@&{r}>", guild) if secret else f"<@&{r}>" for r in role_rewards),
+            inline=False)
     embed.set_footer(text=f"Total Points: {await calculate_total_points(guild_id, user_id):,}")
 
     if secret:
@@ -404,7 +421,7 @@ async def check_automated_achievements(bot: commands.Bot, guild_id: int, user_id
     if channel is not None:
         context["channel"] = channel
     for ach_def in ach_defs:
-        if ach_def.get("type") != "automated":
+        if not ach_def.get("trigger"):
             continue
         if await db.db_has_achievement(guild_id, user_id, ach_def["achievement_id"]):
             continue
@@ -434,7 +451,7 @@ async def check_message_achievements(bot: commands.Bot, message: Message):
         return
 
     for ach_def in ach_defs:
-        if ach_def.get("type") != "automated":
+        if not ach_def.get("trigger"):
             continue
 
         trigger = ach_def.get("trigger", {})
@@ -506,7 +523,7 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
         await guild.chunk(cache=True)
 
     ach_defs = await db.db_get_achievement_defs(guild_id)
-    checkable = [d for d in ach_defs if d.get("type") == "automated" and d.get("trigger")
+    checkable = [d for d in ach_defs if d.get("trigger")
                  and not _has_runtime_trigger(d["trigger"])]
     if not checkable:
         return {"checked": 0, "granted": 0, "grants": {}, "dry_run": dry_run}
@@ -558,12 +575,12 @@ class AchievementsCog(commands.Cog):
     @guild_only()
     @describe(
         achievement_id="Unique ID for the achievement (no spaces)", name="Display name of the achievement",
-        description="Description of the achievement", type="Type of achievement (manual or automated)",
+        description="Description of the achievement",
         icon="Emoji icon for the achievement", points="Points awarded for this achievement",
         rarity="Rarity level of the achievement", secret="Hide this achievement until earned",
     )
     async def achievement_create(self, ctx: Interaction, achievement_id: str, name: str, description: str = None,
-                                  type: Literal["Manual", "Automated"] = "Manual", icon: str = "🏆", points: int = None,
+                                  icon: str = "🏆", points: int = None,
                                   rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = "COMMON",
                                   secret: bool = False):
         if not ctx.permissions.manage_guild:
@@ -583,20 +600,17 @@ class AchievementsCog(commands.Cog):
 
         achievement = {
             "achievement_id": achievement_id, "name": name, "description": description, "icon": icon,
-            "points": points, "rarity": rarity, "type": type.lower(), "secret": secret,
+            "points": points, "rarity": rarity, "secret": secret,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
         }
 
         await db.db_add_achievement_def(ctx.guild_id, achievement)
 
         desc = description
-        if desc is None and type == "automated":
-            desc = "Currently unachievable"
 
         embed = Embed(title="Achievement Created!", color=RARITY_COLORS[rarity])
         embed.add_field(name="ID", value=f"`{achievement_id}`", inline=False) \
             .add_field(name="Name", value=f"{icon} {name}", inline=True) \
-            .add_field(name="Type", value=type, inline=True) \
             .add_field(name="Rarity", value=f"{RARITY_EMOJI[rarity]} {rarity}", inline=True) \
             .add_field(name="Points", value=str(points), inline=True) \
             .add_field(name="Secret", value="Yes!" if secret else "No", inline=True)
@@ -648,10 +662,6 @@ class AchievementsCog(commands.Cog):
         ach_def = await db.db_get_achievement_def(ctx.guild_id, achievement_id)
         if not ach_def:
             await ctx.response.send_message(f"Achievement `{achievement_id}` not found.", ephemeral=True)
-            return
-
-        if ach_def.get("type") != "automated":
-            await ctx.response.send_message("This achievement is not automated. Set type to '`automated`' first.", ephemeral=True)
             return
 
         trigger = {"type": trigger_type}
@@ -767,7 +777,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(
-        achievement_id="The achievement ID (must be type = automated)",
+        achievement_id="The achievement ID",
         condition_json="JSON condition tree (leave blank if uploading condition_file instead)",
         condition_file="Upload a .json file with the condition tree instead of typing it",
     )
@@ -779,9 +789,6 @@ class AchievementsCog(commands.Cog):
         ach_def = await db.db_get_achievement_def(ctx.guild_id, achievement_id)
         if not ach_def:
             await ctx.response.send_message(f"Achievement `{achievement_id}` not found.", ephemeral=True)
-            return
-        if ach_def.get("type") != "automated":
-            await ctx.response.send_message("This achievement must be `automated`. Change its type first.", ephemeral=True)
             return
         if not condition_json and not condition_file:
             await ctx.response.send_message("Provide either `condition_json` or `condition_file`.", ephemeral=True)
@@ -861,9 +868,6 @@ class AchievementsCog(commands.Cog):
             await ctx.response.send_message(f"Achievement `{achievement_id}` not found.", ephemeral=True)
             return
 
-        if ach_def.get("type") != "automated":
-            await ctx.response.send_message("This achievement must be `automated`. Change its type first.", ephemeral=True)
-            return
 
         new_leaf: dict = {"type": trigger_type}
         if trigger_type == "messages":
@@ -955,7 +959,6 @@ class AchievementsCog(commands.Cog):
         embed = Embed(title=f"{ach_def['icon']} {ach_def['name']}", color=RARITY_COLORS.get(rarity, 0x5865F2))
         embed.add_field(name="Rarity", value=f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}", inline=True)
         embed.add_field(name="Points", value=f"{ach_def['points']:,} pts", inline=True)
-        embed.add_field(name="Type", value=ach_def.get("type", "manual").title(), inline=True)
 
         role_rewards = ach_def.get("role_rewards") or []
         if role_rewards:
@@ -971,9 +974,7 @@ class AchievementsCog(commands.Cog):
                 embed.description = desc
 
             if not trigger:
-                embed.add_field(name="Condition", value="*No condition set. Currently unachievable.*", inline=False)
-            elif ach_def.get("type") != "automated":
-                embed.add_field(name="Condition", value="*This achievement is granted manually by an admin.*", inline=False)
+                embed.add_field(name="Condition", value="*No automatic condition. An admin grants this one manually.*", inline=False)
             else:
                 readable = _fmt_condition_tree(trigger)
                 value = readable if len(readable) <= 1024 else readable[:1021] + "..."
@@ -1099,13 +1100,13 @@ class AchievementsCog(commands.Cog):
     @guild_only()
     @describe(
         achievement_id="The ID of the achievement to edit", name="New name (leave blank to keep current)",
-        description="New description (leave blank to keep current)", type="New type (leave blank to keep current)",
+        description="New description (leave blank to keep current)",
         icon="New icon (leave blank to keep current)", points="New point value (leave blank to keep current)",
         rarity="New rarity (leave blank to keep current)", secret="Change secret status (leave blank to keep current)",
     )
     async def achievement_edit(
         self, ctx: Interaction, achievement_id: str, name: str = None, description: str = None,
-        type: Literal["Manual", "Automated"] = None, icon: str = None, points: int = None,
+        icon: str = None, points: int = None,
         rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = None, secret: bool = None,
     ):
         if not ctx.permissions.manage_guild:
@@ -1122,8 +1123,6 @@ class AchievementsCog(commands.Cog):
             updates["name"] = name
         if description:
             updates["description"] = description
-        if type:
-            updates["type"] = type.lower()
         if icon:
             updates["icon"] = icon
         if points is not None:
@@ -1138,14 +1137,13 @@ class AchievementsCog(commands.Cog):
             ach_def = await db.db_get_achievement_def(ctx.guild_id, achievement_id)
 
         desc = ach_def.get("description")
-        if desc is None and type == "automated":
+        if desc is None and ach_def.get("trigger"):
             desc = get_condition_description(ach_def.get("trigger"))
 
         current_rarity = ach_def.get("rarity", "COMMON")
         embed = Embed(title="Achievement Updated", color=RARITY_COLORS[current_rarity]) \
             .add_field(name="ID", value=f"`{achievement_id}`", inline=False) \
             .add_field(name="Name", value=f"{ach_def['icon']} {ach_def['name']}", inline=True) \
-            .add_field(name="Type", value=ach_def["type"], inline=True) \
             .add_field(name="Rarity", value=f"{RARITY_EMOJI[current_rarity]} {current_rarity}", inline=True) \
             .add_field(name="Points", value=str(ach_def["points"]), inline=True) \
             .add_field(name="Secret", value="Yes!" if ach_def["secret"] else "No", inline=True)
@@ -1405,11 +1403,11 @@ class AchievementsCog(commands.Cog):
         await ctx.followup.send(embed=embed, ephemeral=True)
 
     @achievement_group.command(name="list", description="List all achievements in this server")
-    @describe(show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity", filter_type="Filter by type",
+    @describe(show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity",
               ephemeral="Required to view the descriptions of any secret achievements you have")
     async def achievement_list(self, ctx: Interaction, show_secret: bool = False,
                                 filter_rarity: Literal["All", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = "All",
-                                filter_type: Literal["All", "Manual", "Automated"] = "All", ephemeral: bool = False):
+                                ephemeral: bool = False):
         user_achievements = await db.db_get_user_achievements(ctx.guild_id, ctx.user.id)
         achievements_all = await db.db_get_achievement_defs(ctx.guild_id)
         if not achievements_all:
@@ -1421,9 +1419,6 @@ class AchievementsCog(commands.Cog):
 
         if filter_rarity != "All":
             achievements = [a for a in achievements if a.get("rarity") == filter_rarity]
-
-        if filter_type != "All":
-            achievements = [a for a in achievements if a.get("type") == filter_type.lower()]
 
         if not achievements:
             await ctx.response.send_message("No achievements match your filters.", ephemeral=True)
@@ -1452,7 +1447,7 @@ class AchievementsCog(commands.Cog):
                 field_name = f"{ach['icon']} **{ach['name']}** ({ach['points']:,} pts)"
 
                 field_value = ach.get("description")
-                if field_value is None and ach.get("type") == "automated":
+                if field_value is None and ach.get("trigger"):
                     field_value = get_condition_description(ach.get("trigger"))
 
                 if ach["secret"] and not ephemeral:
@@ -1540,7 +1535,7 @@ class AchievementsCog(commands.Cog):
                 icon = "🔥" if in_progress else "❌"
 
             desc = ach.get("description")
-            if desc is None and ach.get("type") == "automated":
+            if desc is None and ach.get("trigger"):
                 desc = get_condition_description(ach.get("trigger"))
 
             if ach.get("secret") and (not ephemeral or ach["achievement_id"] not in self_achievements):
@@ -1589,7 +1584,7 @@ class AchievementsCog(commands.Cog):
         if all_defs:
             next_achievements = []
             for ach_def in all_defs:
-                if ach_def.get("type") != "automated" or ach_def.get("secret"):
+                if not ach_def.get("trigger") or ach_def.get("secret"):
                     continue
 
                 if ach_def["achievement_id"] in user_achievements:
@@ -1636,7 +1631,7 @@ class AchievementsCog(commands.Cog):
             percentage = (completed / total * 100) if total > 0 else 0
 
             desc = ach_def.get("description")
-            if desc is None and ach_def.get("type") == "automated":
+            if desc is None and ach_def.get("trigger"):
                 desc = get_condition_description(ach_def.get("trigger"))
 
             embed = Embed(title=f"{ach_def['icon']} {ach_def['name']}", description=desc, color=RARITY_COLORS.get(ach_def.get("rarity", "COMMON")))
@@ -1645,8 +1640,7 @@ class AchievementsCog(commands.Cog):
 
             embed.add_field(name="Rarity", value=f"{RARITY_EMOJI.get(ach_def.get('rarity', 'COMMON'))} {ach_def.get('rarity', 'COMMON')}", inline=True) \
                 .add_field(name="Points", value=str(ach_def["points"]), inline=True) \
-                .add_field(name="XP Reward", value=f"+{xp_reward:,} XP" if xp_reward > 0 else "None", inline=True) \
-                .add_field(name="Type", value=ach_def.get("type", "manual").title(), inline=True)
+                .add_field(name="XP Reward", value=f"+{xp_reward:,} XP" if xp_reward > 0 else "None", inline=True)
 
             bar_length = 20
             filled = int(bar_length * percentage / 100)

@@ -23,6 +23,28 @@ POKEDEX_MILESTONES: list[dict] = [
 ]
 
 
+# Balls that can't be bought until a Pokédex milestone is complete. "milestones" lists the POKEDEX_MILESTONES ids that
+# unlock it (any one of them is enough); the price is per ball, and replaces the ball's `None` shop price.
+DEX_BALL_UNLOCKS: dict[str, dict] = {
+    "Cherish Ball": {"price": 3_000, "milestones": (1, 2, 3, 4, 5, 6), "requirement": "completing any regional Pokédex"},
+    "Dream Ball":   {"price": 70_000, "milestones": (5,), "requirement": "completing the Unovan Pokédex"},
+    "Master Ball":  {"price": 100_000, "milestones": (0,), "requirement": "completing the National Pokédex"},
+}
+_MILESTONES_BY_ID = {m["id"]: m for m in POKEDEX_MILESTONES}
+
+
+def dex_ball_prices(seen: set[int]) -> dict[str, int]:
+    """Shop prices for the dex-gated balls this trainer has unlocked, judged from the species they've registered."""
+    unlocked: dict[str, int] = {}
+    for ball, rule in DEX_BALL_UNLOCKS.items():
+        for mid in rule["milestones"]:
+            caught, total = milestone_progress(_MILESTONES_BY_ID[mid], seen)
+            if caught >= total:
+                unlocked[ball] = rule["price"]
+                break
+    return unlocked
+
+
 def milestone_progress(milestone: dict, seen: set[int]) -> tuple[int, int]:
     lo, hi = milestone["range"]
     total = hi - lo + 1

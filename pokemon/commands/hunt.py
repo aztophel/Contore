@@ -72,7 +72,7 @@ def roll_hunt_level(species: Species, leveled_as_rarity: str, team_ref_level: in
     return max(lo, min(hi, lo + round(t * (hi - lo)))), False
 
 
-def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset) -> WildEncounter:
+def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset, habitat: str | None = None) -> WildEncounter:
     team_ref_level = _team_reference_level(team)
     species, leveled_as = roll_wild_species(
         ruleset, type_hints=type_hints, rarity_bias=hunt_rarity_bias(team_ref_level),
@@ -86,7 +86,7 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset)
     held_item = roll_wild_held_item(species)
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
-        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as
+        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as, habitat=habitat
     )
 
 
@@ -133,7 +133,7 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     type_hints = HUNT_AREAS.get(area.value if area else "", [])
     cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
     ruleset = _server_ruleset(cfg)
-    encounter = roll_hunt_encounter(usable, type_hints, ruleset)
+    encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area.value if area else None)
 
     area_label = f" in the **{area.name}**" if area else ""
     embed, file, view = await start_wild_encounter(

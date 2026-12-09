@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..ability_util import ability_flag, set_ability
 from ..move import Move
@@ -6,26 +7,30 @@ from ..registry import register_move
 from ..volatile import DestinyBond, FocusEnergy
 from ..volatile_base import GastroAcid
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context, MoveContext
+
 
 def _pretty(slug: str) -> str:
     return slug.replace("-", " ").title()
 
 
-async def _end_ability(ctx, owner) -> None:
+async def _end_ability(ctx: Context, owner: Battler) -> None:
     inst = ctx.engine.abilities.get(owner.identity.ability_slug)
     leave = getattr(inst, "_leave", None)
     if leave is not None:
         await leave(ctx, owner)
 
 
-async def _start_ability(ctx, owner) -> None:
+async def _start_ability(ctx: Context, owner: Battler) -> None:
     inst = ctx.engine.abilities.get(owner.identity.ability_slug)
     start = getattr(inst, "on_switch_in", None)
     if start is not None:
         await start(ctx, owner)
 
 
-async def _give_ability(ctx, target, new_slug: str, *, announce: bool = True) -> bool:
+async def _give_ability(ctx: Context, target: Battler, new_slug: str, *, announce: bool = True) -> bool:
     old_slug = target.identity.ability_slug
     if _shielded(target) or ability_flag(old_slug, "cantsuppress") or ability_flag(new_slug, "cantsuppress"):
         return False
@@ -37,17 +42,17 @@ async def _give_ability(ctx, target, new_slug: str, *, announce: bool = True) ->
     return True
 
 
-def _shielded(mon) -> bool:
+def _shielded(mon: Battler) -> bool:
     return mon.effective_item() == "Ability Shield"
 
 
-def _failed(ctx) -> None:
+def _failed(ctx: MoveContext) -> None:
     ctx.log("But it failed!")
 
 
 @register_move("entrainment")
 class Entrainment(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         mine, theirs = user.identity.ability_slug, target.identity.ability_slug
         if (target is user or mine == theirs or ability_flag(theirs, "cantsuppress") or theirs == "truant" or ability_flag(mine, "noentrain")
@@ -57,7 +62,7 @@ class Entrainment(Move):
 
 @register_move("role-play")
 class RolePlay(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         mine, theirs = user.identity.ability_slug, target.identity.ability_slug
         if (mine == theirs or ability_flag(theirs, "failroleplay") or ability_flag(mine, "cantsuppress")
@@ -67,7 +72,7 @@ class RolePlay(Move):
 
 @register_move("simple-beam")
 class SimpleBeam(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         theirs = target.identity.ability_slug
         if ability_flag(theirs, "cantsuppress") or theirs in ("simple", "truant") or not await _give_ability(ctx, target, "simple"):
             _failed(ctx)
@@ -75,7 +80,7 @@ class SimpleBeam(Move):
 
 @register_move("worry-seed")
 class WorrySeed(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         theirs = target.identity.ability_slug
         if theirs in ("truant", "insomnia") or ability_flag(theirs, "cantsuppress") or not await _give_ability(ctx, target, "insomnia"):
             _failed(ctx)
@@ -88,7 +93,7 @@ class WorrySeed(Move):
 
 @register_move("skill-swap")
 class SkillSwap(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         mine, theirs = user.identity.ability_slug, target.identity.ability_slug
         if (target is user or _shielded(user) or _shielded(target)
@@ -107,7 +112,7 @@ class SkillSwap(Move):
 
 @register_move("gastro-acid")
 class GastroAcidMove(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         slug = target.identity.ability_slug
         if _shielded(target) or ability_flag(slug, "cantsuppress") or target.has(GastroAcid):
             _failed(ctx)
@@ -121,7 +126,7 @@ class GastroAcidMove(Move):
 
 @register_move("soak")
 class Soak(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if target.effective_types() == ["Water"]:
             _failed(ctx)
             return
@@ -131,7 +136,7 @@ class Soak(Move):
 
 @register_move("destiny-bond")
 class DestinyBondMove(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(DestinyBond):
             user.remove(DestinyBond, ctx.events)
@@ -143,7 +148,7 @@ class DestinyBondMove(Move):
 
 @register_move("focus-energy")
 class FocusEnergyMove(Move):
-    async def on_hit(self, ctx, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(FocusEnergy):
             _failed(ctx)

@@ -21,6 +21,7 @@ _BALL_NAMES = tuple(POKEBALL_DATA.keys())
     level="The wild Pokémon's level",
     turn="Battle turn number",
     is_night="Whether it's currently night out",
+    area="Hunt area (for Dive/Dusk Balls)",
     already_caught="Whether you've caught this species before",
     my_active_pokemon="Your active Pokémon",
     use_my_team_level="Apply the level-gap penalty using your team's strongest level"
@@ -38,6 +39,7 @@ async def pokemon_cr(
     status: app_commands.Choice[str] | None = None,
     turn: int = 1,
     is_night: bool = False,
+    area: str | None = None,
     level: int | None = None,
     already_caught: bool | None = None,
     my_active_pokemon: str | None = None,
@@ -79,7 +81,7 @@ async def pokemon_cr(
         my_species_id=my_pokemon["species_id"] if my_pokemon else None,
         my_level=my_pokemon["level"] if my_pokemon else None,
         my_gender=my_pokemon.get("gender") if my_pokemon else None,
-        dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, my_ref_level=my_ref_level, wild_level=level)
+        dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, habitat=(area or "").strip().lower() or None, my_ref_level=my_ref_level, wild_level=level)
 
     embed = Embed(
         title=f"Catch Odds \u200b · \u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b · \u200b {species.name}",

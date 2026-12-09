@@ -235,15 +235,34 @@ async def team_save_preset(ctx: Interaction, name: str):
     await ctx.response.send_message(f"Saved current team as preset **`{name}`** ({len(slots)} Pokémon).", ephemeral=True)
 
 
+async def _resolve_preset_name(user_id: int, typed: str) -> tuple[str | None, list[str]]:
+    """Exact match wins; otherwise a case-insensitive match is accepted when it's unambiguous.
+    Returns (canonical_name, []) on success, (None, []) when nothing matches, (None, [names]) when several differ only by case."""
+    presets = await repository.get_team_presets(user_id)
+    if typed in presets:
+        return typed, []
+    folded = [n for n in presets if n.casefold() == typed.casefold()]
+    if len(folded) == 1:
+        return folded[0], []
+    return None, folded
+
+
 @team_group.command(name="load", description="Swap your active team to a saved preset")
 @app_commands.describe(name="The preset to load")
 @app_commands.autocomplete(name=_team_preset_autocomplete)
 async def team_load_preset(ctx: Interaction, name: str):
     if await _refuse_if_in_battle(ctx):
         return
-    slots = await repository.get_team_preset(ctx.user.id, name)
+    typed_name = name
+    name, clashes = await _resolve_preset_name(ctx.user.id, name)
+    if clashes:
+        await ctx.response.send_message(
+            f"More than one of your presets matches that name ({', '.join(f'**`{n}`**' for n in clashes)}). "
+            "Type the exact name, capitalisation included.", ephemeral=True)
+        return
+    slots = await repository.get_team_preset(ctx.user.id, name) if name is not None else None
     if slots is None:
-        await ctx.response.send_message(f"You don't have a preset named **`{name}`**.", ephemeral=True)
+        await ctx.response.send_message(f"You don't have a preset named **`{name or typed_name}`**.", ephemeral=True)
         return
 
     owned_ids = {p["id"] for p in await repository.get_user_pokemon(ctx.user.id)}
@@ -290,10 +309,17 @@ async def team_list_presets(ctx: Interaction):
 @app_commands.describe(name="The preset to delete")
 @app_commands.autocomplete(name=_team_preset_autocomplete)
 async def team_delete_preset(ctx: Interaction, name: str):
-    if await repository.delete_team_preset(ctx.user.id, name):
+    typed_name = name
+    name, clashes = await _resolve_preset_name(ctx.user.id, name)
+    if clashes:
+        await ctx.response.send_message(
+            f"More than one of your presets matches that name ({', '.join(f'**`{n}`**' for n in clashes)}). "
+            "Type the exact name, capitalisation included.", ephemeral=True)
+        return
+    if name is not None and await repository.delete_team_preset(ctx.user.id, name):
         await ctx.response.send_message(f"Deleted preset **`{name}`**.", ephemeral=True)
     else:
-        await ctx.response.send_message(f"You don't have a preset named **`{name}`**.", ephemeral=True)
+        await ctx.response.send_message(f"You don't have a preset named **`{typed_name}`**.", ephemeral=True)
 
 
 async def setup(bot) -> None:

@@ -4,7 +4,7 @@ import random
 
 from .ability_util import ally_blocks
 from .battler import Battler
-from .context import BattleContext, MoveContext
+from .context import Context
 from .side_conditions import Safeguard
 from .volatile_base import UproarActive
 
@@ -25,10 +25,10 @@ _TYPE_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
 _ELECTRIC_PARALYSIS_IMMUNITY_GEN = 6
 
 
-async def inflict_status(
-    ctx: MoveContext | BattleContext, target: Battler, status: str,
-    *, from_foe: bool = True,
-) -> bool:
+_STATUS_CURE_BERRIES = frozenset({"Cheri Berry", "Chesto Berry", "Pecha Berry", "Rawst Berry", "Aspear Berry", "Lum Berry"})
+
+
+async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe: bool = True) -> bool:
     if target.vitals.status is not None:
         return False
     if status == "sleep" and from_foe:
@@ -79,10 +79,7 @@ async def inflict_status(
     return True
 
 
-_STATUS_CURE_BERRIES = frozenset({"Cheri Berry", "Chesto Berry", "Pecha Berry", "Rawst Berry", "Aspear Berry", "Lum Berry"})
-
-
-async def _try_immediate_cure_berry(ctx: MoveContext | BattleContext, battler: Battler) -> None:
+async def _try_immediate_cure_berry(ctx: Context, battler: Battler) -> None:
     item_name = battler.identity.held_item
     if item_name not in _STATUS_CURE_BERRIES or battler.fainted:
         return

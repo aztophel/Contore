@@ -3,9 +3,9 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from .ability_util import engine_of, makes_contact, set_ability
+from .ability_util import makes_contact, set_ability
 from .battler import Battler, MoveSlot
-from .context import BattleContext, MoveContext
+from .context import Context, BattleContext, MoveContext
 from .move_spec import MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
 from .stats import apply_stat_change
 from .status import inflict_status
@@ -99,7 +99,7 @@ class ProtectionActive(Volatile):
     slug: str = "protection-active"
     kind: str = "protect"
 
-    async def on_try_hit(self, ctx: MoveContext, owner) -> bool | None:
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         move = ctx.move
         if move.has_flag(MoveFlag.PROTECT_BYPASS):
             return None
@@ -207,7 +207,7 @@ _INVULNERABILITY_BYPASS: dict[str, frozenset[str]] = {
     "dig": frozenset({"earthquake", "magnitude"}),
     "dive": frozenset({"surf", "whirlpool"}),
     "phantom-force": frozenset(),
-    "shadow-force": frozenset(),
+    "shadow-force": frozenset()
 }
 
 
@@ -215,7 +215,7 @@ _SEMI_INVULNERABLE_DOUBLED: dict[str, frozenset[str]] = {
     "fly": frozenset({"gust", "twister"}),
     "bounce": frozenset({"gust", "twister"}),
     "dig": frozenset({"earthquake", "magnitude"}),
-    "dive": frozenset({"surf", "whirlpool"}),
+    "dive": frozenset({"surf", "whirlpool"})
 }
 
 
@@ -408,7 +408,7 @@ class Curse(Volatile):
 
 _MINIMIZE_BASE = frozenset({
     "stomp", "body-slam", "steamroller", "dragon-rush", "flying-press",
-    "heat-crash", "heavy-slam", "malicious-moonsault", "supercell-slam",
+    "heat-crash", "heavy-slam", "malicious-moonsault", "supercell-slam"
 })
 _MINIMIZE_GEN6_AND_OLDER = frozenset({"phantom-force", "shadow-force"})
 _MINIMIZE_GEN3_ONLY = frozenset({"astonish", "extrasensory", "needle-arm"})
@@ -494,7 +494,7 @@ class FuryCutter(Volatile):
             owner.remove(FuryCutter, ctx.engine.events)
 
 
-async def transform_into(ctx, user: Battler, target: Battler) -> bool:
+async def transform_into(ctx: Context, user: Battler, target: Battler) -> bool:
     if target.fainted or user.fainted or target.transformed_into is not None or target.get(Substitute) is not None:
         return False
     user._pre_transform_slots = user.moves.slots
@@ -508,16 +508,20 @@ async def transform_into(ctx, user: Battler, target: Battler) -> bool:
     user.render_species_id = target.render_species_id or target.identity.species_id
     user.render_form = target.render_form or target.identity.form_slug
     set_ability(ctx, user, target.effective_ability())
-    engine_of(ctx).log.append(f"**{user.name}** transformed into **{target.name}**!")
+    ctx.engine.log.append(f"**{user.name}** transformed into **{target.name}**!")
     return True
 
 
-
-
-for _cls, _order in ((LeechSeed, (8, 0)), (Nightmare, (11, 0)), (Curse, (12, 0)), (Binding, (13, 0)), (Taunt, (15, 0)), (Encore, (16, 0)), (Disable, (17, 0)),
-                     (Yawn, (23, 0)), (PerishSong, (24, 0))):
+for _cls, _order in (
+    (LeechSeed, (8, 0)), (Nightmare, (11, 0)), (Curse, (12, 0)),
+    (Binding, (13, 0)), (Taunt, (15, 0)), (Encore, (16, 0)),
+    (Disable, (17, 0)), (Yawn, (23, 0)), (PerishSong, (24, 0))
+):
     _cls.residual_order = _order
 
-for _cls, _order in ((LeechSeed, (10, 5)), (Nightmare, (10, 7)), (Curse, (10, 8)), (Binding, (10, 9)), (Taunt, (10, 15)), (Encore, (10, 14)), (Disable, (10, 13)),
-                     (Yawn, (10, 19)), (PerishSong, (12, 0))):
+for _cls, _order in (
+    (LeechSeed, (10, 5)), (Nightmare, (10, 7)), (Curse, (10, 8)),
+    (Binding, (10, 9)), (Taunt, (10, 15)), (Encore, (10, 14)),
+    (Disable, (10, 13)), (Yawn, (10, 19)), (PerishSong, (12, 0))
+):
     _cls.residual_order_gen4 = _order

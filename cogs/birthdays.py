@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Union
 
@@ -14,24 +15,108 @@ from core.permissions import is_owner
 from core.scheduling import sleep_until_next_hour
 
 
+_MONTHS = {name: i for i, names in enumerate((
+    ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
+    ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"),
+    ("november", "nov"), ("december", "dec")), start=1) for name in names}
+_ORDINAL_SUFFIX = re.compile(r"(?<=\d)(st|nd|rd|th)\b", re.IGNORECASE)
+_NOISE_WORDS = re.compile(r"\b(of|the|on|born|my|birthday|is)\b", re.IGNORECASE)
+_BIRTHDAY_FORMATS_HELP = "e.g. `2001-03-14`, `03/14`, `14/03/2001`, `March 14`, `14th of March 2001`, `Mar 14, 01`"
+
+
+def _expand_year(raw: str) -> int:
+    year = int(raw)
+    if len(raw) <= 2:     # two-digit years: 00-(current YY) -> 20xx, everything else -> 19xx
+        return 2000 + year if year <= datetime.now().year % 100 else 1900 + year
+    return year
+
+
+def _build_birthday(year: int | None, month: int, day: int) -> tuple[str, str]:
+    if not 1 <= month <= 12:
+        raise ValueError("date")
+    try:
+        datetime(year if year is not None else 2000, month, day)   # 2000 is a leap year, so Feb 29 is fine without a year
+    except ValueError:
+        raise ValueError("date") from None
+    if year is None:
+        return f"0000-{month:02d}-{day:02d}", "%m-%d"
+    if not 1 <= year <= 9999:
+        raise ValueError("date")
+    return f"{year:04d}-{month:02d}-{day:02d}", "%Y-%m-%d"
+
+
 def _parse_birthday_input(date: str) -> tuple[str, str]:
-    sep = "-" if "-" in date else "/" if "/" in date else None
-    if not sep:
+    """Accepts ISO dates, M/D(/Y) or D/M(/Y) (day-first only when the first number can't be a month),
+    month names in either order ("March 14th", "14 Mar 2001"), and 8-digit YYYYMMDD."""
+    text = _NOISE_WORDS.sub(" ", _ORDINAL_SUFFIX.sub("", date.strip().lower())).replace(",", " ")
+    text = text.strip()
+    if not text:
         raise ValueError("format")
-    parts = date.split(sep)
+
+    named = re.fullmatch(r"(?:(\d{1,4})[\s./-]+)?([a-z]+)\.?(?:[\s./-]+(\d{1,4}))?(?:[\s./-]+(\d{1,4}))?", text)
+    if named and named.group(2) in _MONTHS:
+        month, before, after, extra = _MONTHS[named.group(2)], named.group(1), named.group(3), named.group(4)
+        nums = [n for n in (before, after, extra) if n is not None]
+        if before is not None and (after is not None or extra is not None):
+            # "2001 March 14" / "14 March 2001": whichever of the outer numbers is 4 digits is the year
+            outer = [n for n in (before, after, extra) if n is not None]
+            year_raw = next((n for n in outer if len(n) == 4), None)
+            rest = [n for n in outer if n is not year_raw]
+            if year_raw is None:
+                year_raw = rest.pop() if len(rest) > 1 else None
+            if len(rest) != 1:
+                raise ValueError("format")
+            return _build_birthday(_expand_year(year_raw) if year_raw else None, month, int(rest[0]))
+        if len(nums) == 1:
+            return _build_birthday(None, month, int(nums[0])) if len(nums[0]) <= 2 else _bad_format()
+        if len(nums) == 2:
+            day_raw, year_raw = (nums[0], nums[1]) if len(nums[0]) <= 2 else (nums[1], nums[0])
+            return _build_birthday(_expand_year(year_raw), month, int(day_raw))
+        raise ValueError("format")
+
+    compact = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", text)
+    parts = list(compact.groups()) if compact else re.split(r"[\s./-]+", text)
+    if not all(p.isdigit() for p in parts):
+        raise ValueError("format")
     if len(parts) == 3:
-        y, m, d = parts
-        if not ((len(y) in (2, 4)) and len(m) == 2 and 1 <= int(m) <= 12 and len(d) == 2 and 1 <= int(d) <= 31):
-            raise ValueError("date")
-        bday = datetime(int(str(datetime.now().year)[:2] + y) if len(y) == 2 else int(y), int(m), int(d))
-        return bday.strftime("%Y-%m-%d"), "%Y-%m-%d"
-    elif len(parts) == 2:
-        m, d = parts
-        if not (len(m) == 2 and 1 <= int(m) <= 12 and len(d) == 2 and 1 <= int(d) <= 31):
-            raise ValueError("date")
-        bday = datetime(1, int(m), int(d))
-        return "0000-" + bday.strftime("%m-%d"), "%m-%d"
+        a, b, c = parts
+        if len(a) == 4:                                    # Y-M-D
+            return _build_birthday(int(a), int(b), int(c))
+        if len(c) not in (2, 4):
+            raise ValueError("format")
+        first, second = int(a), int(b)
+        if first > 12 and second <= 12:                    # D/M/Y — only possible reading
+            return _build_birthday(_expand_year(c), second, first)
+        return _build_birthday(_expand_year(c), first, second)   # M/D/Y (also the default when both fit)
+    if len(parts) == 2:
+        first, second = int(parts[0]), int(parts[1])
+        if first > 12 and second <= 12:
+            return _build_birthday(None, second, first)
+        return _build_birthday(None, first, second)
     raise ValueError("format")
+
+
+def _bad_format():
+    raise ValueError("format")
+
+
+def _stored_to_date(stored: str) -> datetime:
+    """Stored birthdays are YYYY-MM-DD, or 0000-MM-DD when the year is unknown (2000 stands in so Feb 29 parses)."""
+    if stored.startswith("0000-"):
+        return datetime.strptime("2000-" + stored[5:], "%Y-%m-%d")
+    return datetime.strptime(stored, "%Y-%m-%d")
+
+
+def _display_birthday(stored: str) -> str:
+    bd = _stored_to_date(stored)
+    return bd.strftime("%B %d") if stored.startswith("0000-") else bd.strftime("%B %d, %Y")
+
+
+def _this_year(bd: datetime, year: int) -> datetime:
+    try:
+        return bd.replace(year=year)
+    except ValueError:      # Feb 29 in a non-leap year
+        return bd.replace(year=year, month=3, day=1)
 
 
 class BirthdaysCog(commands.Cog):
@@ -46,18 +131,16 @@ class BirthdaysCog(commands.Cog):
     birthday_group = app_commands.Group(name="birthday", description="Birthday commands", allowed_contexts=ALL, allowed_installs=app_commands.AppInstallationType(guild=True, user=True))
 
     @birthday_group.command(name="set", description="Set your birthday!")
-    @describe(date="YYYY-MM-DD or MM-DD")
+    @describe(date="e.g. 2001-03-14, 3/14, 14 March, Mar 14th 2001")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def birthday_set(self, ctx: Interaction, date: str):
         try:
-            stored, fmt = _parse_birthday_input(date)
+            stored, _ = _parse_birthday_input(date)
         except ValueError:
-            await ctx.response.send_message("Invalid date." if "date" else "Invalid format. Use YYYY-MM-DD or MM-DD.")
+            await ctx.response.send_message(f"I couldn't read that as a date. Try something like {_BIRTHDAY_FORMATS_HELP}.", ephemeral=True)
             return
         await db.db_set_birthday(ctx.user.id, stored)
-        display = datetime.strptime(stored if not stored.startswith("0000-") else stored[5:],
-                                     "%Y-%m-%d" if not stored.startswith("0000-") else "%m-%d")
-        await ctx.response.send_message(f"Your birthday has been set to {display.strftime(fmt)}.")
+        await ctx.response.send_message(f"Your birthday has been set to **{_display_birthday(stored)}**.")
 
     @birthday_group.command(name="forget", description="Remove your birthday from Contore")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -74,8 +157,7 @@ class BirthdaysCog(commands.Cog):
         user = user or ctx.user
         birthday = await db.db_get_birthday(user.id)
         if birthday is not None:
-            bd = datetime.strptime(birthday if not birthday.startswith("0000-") else birthday[5:],
-                                    "%Y-%m-%d" if not birthday.startswith("0000-") else "%m-%d")
+            bd = _stored_to_date(birthday)
             await ctx.response.send_message(f"**{user.display_name}**'s birthday is {bd.strftime('%B %d')} 🎉")
         else:
             await ctx.response.send_message(f"**{user.display_name}** hasn't set a birthday :c")
@@ -91,19 +173,17 @@ class BirthdaysCog(commands.Cog):
             await ctx.response.send_message(f"{user.mention} has no birthday set.", allowed_mentions=AllowedMentions.none())
 
     @birthday_group.command(name="forceset", description="Set a user's birthday (owner only)")
-    @describe(user="The user whose birthday you want to set", date="YYYY-MM-DD or MM-DD")
+    @describe(user="The user whose birthday you want to set", date="e.g. 2001-03-14, 3/14, 14 March")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @is_owner()
     async def birthday_forceset(self, ctx: Interaction, user: User, date: str):
         try:
-            stored, fmt = _parse_birthday_input(date)
+            stored, _ = _parse_birthday_input(date)
         except ValueError:
             await ctx.response.send_message("Invalid date.")
             return
         await db.db_set_birthday(user.id, stored)
-        display = datetime.strptime(stored if not stored.startswith("0000-") else stored[5:],
-                                     "%Y-%m-%d" if not stored.startswith("0000-") else "%m-%d")
-        await ctx.response.send_message(f"{user.mention}'s birthday has been set to {display.strftime(fmt)}.")
+        await ctx.response.send_message(f"{user.mention}'s birthday has been set to **{_display_birthday(stored)}**.")
 
     @birthday_group.command(name="role", description="Sets the birthday role to give to birthday people on their birthdays")
     @app_commands.checks.has_permissions(manage_roles=True, manage_guild=True)
@@ -153,11 +233,10 @@ class BirthdaysCog(commands.Cog):
             member = ctx.guild.get_member(uid) if ctx.guild else None
             if not member:
                 continue
-            bd = datetime.strptime(info if not info.startswith("0000-") else info[5:],
-                                    "%Y-%m-%d" if not info.startswith("0000-") else "%m-%d")
-            this_year = bd.replace(year=now.year)
+            bd = _stored_to_date(info)
+            this_year = _this_year(bd, now.year)
             if this_year < now:
-                this_year = bd.replace(year=now.year + 1)
+                this_year = _this_year(bd, now.year + 1)
             upcoming.append((member.display_name, this_year, (this_year - now).days))
         upcoming.sort(key=lambda x: x[2])
         embed = Embed(title="🎉 Upcoming Birthdays 🎉", color=0xEB459F)
@@ -191,8 +270,7 @@ class BirthdaysCog(commands.Cog):
                 if not member:
                     continue
 
-                bd = datetime.strptime(birthday_info if not birthday_info.startswith("0000-") else birthday_info[5:],
-                                        "%Y-%m-%d" if not birthday_info.startswith("0000-") else "%m-%d")
+                bd = _stored_to_date(birthday_info)
                 is_today = bd.day == now.day and bd.month == now.month
                 if birthday_role:
                     try:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ..battler import Battler
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
@@ -8,7 +9,7 @@ from ..volatile import transform_into
 
 @register_move("transform")
 class TransformMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if not await transform_into(ctx, ctx.user, target):
             ctx.result.failed = True
             ctx.log("But it failed!")

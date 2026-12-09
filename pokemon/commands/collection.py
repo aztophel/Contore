@@ -369,7 +369,7 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
             await repository.set_held_item(pokemon_id, None)
             await ctx.followup.send(f"⚠️ The {stone} the Pokémon was holding was destroyed!")
 
-    await transfer.auto_add_to_team(user.id, pokemon_id)
+    await transfer.auto_add_received_to_team(user.id, pokemon_id)
     await maybe_trigger_trade_evolution(ctx.client, pokemon_id)
 
 

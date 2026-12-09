@@ -3,34 +3,37 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
+from importlib import import_module
 from traceback import print_exception
 
-import discord
-from discord.ext import commands
+from discord import Intents, Interaction, HTTPException, Object
+from discord.app_commands import AppCommandError, CheckFailure, CommandSyncFailure, Group
+from discord.ext.commands import Bot, when_mentioned
 
 import config
 from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
 from core.imaging import close_http_session
 from core.mentions import register_synced_commands
-from pokemon.battle import bootstrap as battle_bootstrap
-from pokemon.commands import groups
+
+from pokemon.battle.bootstrap import BattleRegistries, load_registries
 from pokemon.commands._db import ensure_schema
 from pokemon.commands.auto_heal import start_auto_heal_loops
 from pokemon.commands.breeding import start_egg_hatch_loop
 from pokemon.commands.display import load_pokemon_emojis
-from pokemon.generations import overlays
+from pokemon.commands.groups import register as register_group
+from pokemon.generations.overlays import ensure_loaded as ensure_overlays_loaded
 from pokemon.integrations import register_integrations
 from pokemon.ui.battle_render import close_sprite_session
 
-INTENTS = discord.Intents.all()
+INTENTS = Intents.all()
 
 
-class ContoreBot(commands.Bot):
+class ContoreBot(Bot):
     def __init__(self):
-        super().__init__(command_prefix=commands.when_mentioned, intents=INTENTS)
+        super().__init__(command_prefix=when_mentioned, intents=INTENTS)
         self._synced = False
-        self.pokemon_registries: battle_bootstrap.BattleRegistries | None = None
+        self.pokemon_registries: BattleRegistries | None = None
 
     async def setup_hook(self):
         await db_init()
@@ -42,9 +45,9 @@ class ContoreBot(commands.Bot):
         await self._load_pokemon_subsystem()
         self.tree.on_error = self._on_app_command_error
 
-    async def _on_app_command_error(self, interaction: discord.Interaction, error: discord.app_commands.AppCommandError):
+    async def _on_app_command_error(self, interaction: Interaction, error: AppCommandError):
         original = getattr(error, "original", error)
-        if isinstance(error, discord.app_commands.CheckFailure):
+        if isinstance(error, CheckFailure):
             text = "You can't use that command here."
         else:
             print_exception(type(original), original, original.__traceback__)
@@ -54,11 +57,11 @@ class ContoreBot(commands.Bot):
                 await interaction.followup.send(text, ephemeral=True)
             else:
                 await interaction.response.send_message(text, ephemeral=True)
-        except discord.HTTPException:
+        except HTTPException:
             pass
 
     async def _load_cog_module(self, name: str) -> None:
-        module = importlib.import_module(name)
+        module = import_module(name)
         await module.setup(self)
 
     async def close(self) -> None:
@@ -94,7 +97,7 @@ class ContoreBot(commands.Bot):
         for total, cmd in sorted(rows, key=lambda r: -r[0]):
             flag = "  <-- OVER 8000" if total > 8000 else ""
             print(f"[size] /{cmd.name}: {total}{flag}")
-            if isinstance(cmd, discord.app_commands.Group) and total > 5000:
+            if isinstance(cmd, Group) and total > 5000:
                 for sub in cmd.commands:
                     print(f"         {sub.name}: {size(sub.to_dict(self.tree))}")
 
@@ -102,16 +105,16 @@ class ContoreBot(commands.Bot):
         await ensure_schema()
 
         for module_name in config.POKEMON_COMMAND_MODULES:
-            importlib.import_module(module_name)
-        groups.register(self)
+            import_module(module_name)
+        register_group(self)
 
         for extension in config.POKEMON_EVENT_EXTENSIONS:
             await self._load_cog_module(extension)
 
         register_integrations()
         await load_pokemon_emojis(self)
-        overlays.ensure_loaded()
-        self.pokemon_registries = battle_bootstrap.load_registries(config.DATA_DIR)
+        ensure_overlays_loaded()
+        self.pokemon_registries = load_registries(config.DATA_DIR)
         print(f"[bot] pokemon: {len(config.POKEMON_COMMAND_MODULES)} command modules, "
               f"{len(self.pokemon_registries.moves)} moves, "
               f"{len(self.pokemon_registries.abilities)} abilities, "
@@ -127,8 +130,8 @@ class ContoreBot(commands.Bot):
 
         try:
             global_cmds = await self.tree.sync()
-            guild_cmds = await self.tree.sync(guild=discord.Object(config.HOME_GUILD_ID))
-        except discord.app_commands.CommandSyncFailure:
+            guild_cmds = await self.tree.sync(guild=Object(config.HOME_GUILD_ID))
+        except CommandSyncFailure:
             self._print_command_sizes()
             raise
         register_synced_commands(global_cmds + guild_cmds)

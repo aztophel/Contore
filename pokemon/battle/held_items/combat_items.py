@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from random import random
 
@@ -9,11 +10,15 @@ from ..move_spec import MoveCategory, MoveFlag
 from ..volatile import Attract
 from .end_of_turn import _consume
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context, BattleContext, MoveContext
+
 
 def _choice_item(item_name: str, stat: str, hook_name: str):
     @register_item(item_name)
     class _ChoiceItem(HeldItem):
-        async def _boost(self, ctx, owner, value: int) -> int | None:
+        async def _boost(self, ctx: Context, owner: Battler, value: int) -> int | None:
             return int(value * 1.5)
     setattr(_ChoiceItem, hook_name, _ChoiceItem._boost)
     _ChoiceItem.__name__ = item_name.replace(" ", "") + "Item"
@@ -27,17 +32,17 @@ ChoiceScarf = _choice_item("Choice Scarf", "spe", "on_modify_spe")
 
 @register_item("Life Orb")
 class LifeOrb(HeldItem):
-    async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner is not ctx.user or ctx.ruleset.number <= 4:
             return None
         return modify_raw(damage, 5324)
 
-    async def on_modify_damage_phase2(self, ctx, owner, damage) -> float | None:
+    async def on_modify_damage_phase2(self, ctx: MoveContext, owner: Battler, damage: float) -> float | None:
         if owner is not ctx.user or ctx.ruleset.number > 4 or ctx.future_hit:
             return None
         return damage * 1.3
 
-    async def on_after_move_self(self, ctx, owner) -> None:
+    async def on_after_move_self(self, ctx: MoveContext, owner: Battler) -> None:
         if (owner is not ctx.user or owner.fainted or owner.identity.ability_slug == "magic-guard"
                 or ctx.move.category is MoveCategory.STATUS or (ctx.future_hit and ctx.ruleset.number < 5)
                 or (ctx.fixed_damage and ctx.ruleset.number < 5)
@@ -64,7 +69,7 @@ class ShellBell(HeldItem):
 
 @register_item("Rocky Helmet")
 class RockyHelmet(HeldItem):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -79,7 +84,7 @@ class RockyHelmet(HeldItem):
 class FocusSash(HeldItem):
     consumable = True
 
-    async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner not in ctx.targets or owner.vitals.hp != owner.vitals.max_hp or damage < owner.vitals.hp:
             return None
         lose_held_item(owner, ctx)
@@ -89,7 +94,7 @@ class FocusSash(HeldItem):
 
 @register_item("Focus Band")
 class FocusBand(HeldItem):
-    async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner not in ctx.targets or damage < owner.vitals.hp or random() >= 0.10:
             return None
         ctx.log(f"**{owner.name}** hung on using its Focus Band!")
@@ -100,7 +105,7 @@ class FocusBand(HeldItem):
 class WeaknessPolicy(HeldItem):
     consumable = True
 
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or ctx.result.effectiveness <= 1.0:
             return
         lose_held_item(owner, ctx)
@@ -115,17 +120,17 @@ class WeaknessPolicy(HeldItem):
 
 @register_item("Expert Belt")
 class ExpertBelt(HeldItem):
-    async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner is not ctx.user or ctx.result.effectiveness <= 1.0:
             return None
-        return modify_raw(damage, 4915) # Expert Belt
+        return modify_raw(damage, 4915)
 
 
 @register_item("Air Balloon")
 class AirBalloon(HeldItem):
     consumable = True
 
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets:
             return
         lose_held_item(owner, ctx, taken=True)
@@ -134,12 +139,12 @@ class AirBalloon(HeldItem):
 
 @register_item("Eviolite")
 class Eviolite(HeldItem):
-    async def on_modify_def(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_def(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if not owner.identity.can_evolve:
             return None
         return int(value * 1.5)
 
-    async def on_modify_spd(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if not owner.identity.can_evolve:
             return None
         return int(value * 1.5)
@@ -147,14 +152,14 @@ class Eviolite(HeldItem):
 
 @register_item("Assault Vest")
 class AssaultVest(HeldItem):
-    async def on_modify_spd(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         return int(value * 1.5)
 
 
 def _crit_stage_item(item_name: str):
     @register_item(item_name)
     class _CritStageItem(HeldItem):
-        async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
+        async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
             if owner is not ctx.user:
                 return None
             return stage + 1
@@ -176,12 +181,12 @@ def _accuracy_item(item_name: str, *, holder_is_target: bool, chain: int, legacy
                 return False
             return not (needs_target_moved and any(ctx.engine.will_move(t) is not None for t in ctx.targets))
 
-        async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
+        async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
             if ctx.ruleset.number <= 4 or not self._applies(ctx, owner):
                 return None
             return chain_mod(mod, chain)
 
-        async def on_set_accuracy(self, ctx, owner, value: float) -> float | None:
+        async def on_set_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
             if ctx.ruleset.number > 4 or not self._applies(ctx, owner):
                 return None
             return value * (legacy_gen3 if legacy_gen3 is not None and ctx.ruleset.number == 3 else legacy)
@@ -205,25 +210,25 @@ TYPE_BOOST_ITEMS = {
 }
 
 
-_GEN3_PHYSICAL_TYPES = frozenset({"Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel"})
+_GEN3_PHYSICAL_TYPES = frozenset({ "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel" })
 
 
 def _type_boost_item(item_name: str, move_type: str, gen3_stat: bool = True, gen3_mult: int = 4505):
     @register_item(item_name)
     class _TypeBoostItem(HeldItem):
-        async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
             if owner is not ctx.user or ctx.move.spec.type_name != move_type or (gen3_stat and ctx.ruleset.number == 3):
                 return None
             return modify_raw(power, 4915)
 
-        def _gen3(self, ctx, owner, physical: bool) -> bool:
+        def _gen3(self, ctx: MoveContext, owner: Battler, physical: bool) -> bool:
             return (gen3_stat and ctx.ruleset.number == 3 and owner is ctx.user and ctx.move.spec.type_name == move_type
                     and (move_type in _GEN3_PHYSICAL_TYPES) == physical)
 
-        async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
+        async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
             return modify_raw(value, gen3_mult) if self._gen3(ctx, owner, True) else None
 
-        async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
+        async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
             return modify_raw(value, gen3_mult) if self._gen3(ctx, owner, False) else None
     _TypeBoostItem.__name__ = item_name.replace(" ", "").replace("-", "") + "Item"
     return _TypeBoostItem
@@ -268,7 +273,7 @@ for _item_name in DRIVE_NAMES:
 def _power_item(item_name: str, applies, mult: int):
     @register_item(item_name)
     class _PowerItem(HeldItem):
-        async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
             if owner is not ctx.user or not applies(ctx, owner):
                 return None
             return modify_raw(power, mult)
@@ -288,33 +293,33 @@ def _species_type_item(item_name: str, species_ids: frozenset[int], move_types: 
     return _power_item(item_name, lambda ctx, owner: owner.identity.species_id in species_ids and ctx.move.spec.type_name in move_types, 4915)
 
 
-_species_type_item("Adamant Orb", frozenset({483}), frozenset({"Steel", "Dragon"}))
-_species_type_item("Lustrous Orb", frozenset({484}), frozenset({"Water", "Dragon"}))
-_species_type_item("Griseous Orb", frozenset({487}), frozenset({"Ghost", "Dragon"}))
+_species_type_item("Adamant Orb", frozenset({ 483 }), frozenset({ "Steel", "Dragon" }))
+_species_type_item("Lustrous Orb", frozenset({ 484 }), frozenset({ "Water", "Dragon" }))
+_species_type_item("Griseous Orb", frozenset({ 487 }), frozenset({ "Ghost", "Dragon" }))
 
 
 @register_item("Soul Dew")
 class SoulDew(HeldItem):
     _HOLDERS = frozenset({380, 381})
 
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if (ctx.engine.ruleset.number < 7 or owner is not ctx.user or owner.identity.species_id not in self._HOLDERS
                 or ctx.move.spec.type_name not in ("Psychic", "Dragon")):
             return None
         return modify_raw(power, 4915)
 
-    async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if ctx.engine.ruleset.number >= 7 or owner.identity.species_id not in self._HOLDERS:
             return None
         return int(value * 1.5)
 
-    async def on_modify_spd(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         return await self.on_modify_spa(ctx, owner, value)
 
 
 @register_item("Punching Glove")
 class PunchingGlove(HeldItem):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not ctx.move.has_flag(MoveFlag.PUNCH):
             return None
         return modify_raw(power, 4506)
@@ -323,20 +328,20 @@ class PunchingGlove(HeldItem):
 @register_item("Light Ball")
 class LightBall(HeldItem):
     @staticmethod
-    def _is_pikachu(owner) -> bool:
+    def _is_pikachu(owner: Battler) -> bool:
         return owner.identity.species_name.lower().startswith("pikachu")
 
-    async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         return value * 2 if self._is_pikachu(owner) and ctx.ruleset.number != 3 else None
 
-    async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         return value * 2 if self._is_pikachu(owner) else None
 
 
 def _speed_halving_item(item_name: str):
     @register_item(item_name)
     class _SpeedHalver(HeldItem):
-        async def on_modify_spe(self, ctx, owner, value: int) -> int | None:
+        async def on_modify_spe(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
             return int(value * 0.5)
     _SpeedHalver.__name__ = item_name.replace(" ", "") + "Item"
     return _SpeedHalver
@@ -357,7 +362,7 @@ _RESIST_BERRIES = {
 def _resist_berry(item_name: str, move_type: str):
     @register_item(item_name)
     class _ResistBerry(HeldItem):
-        async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
+        async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
             if owner is not ctx.current_target or ctx.move.spec.type_name != move_type or ctx.hit_substitute or ctx.fixed_damage:
                 return None
             if move_type != "Normal" and ctx.result.effectiveness <= 1:
@@ -376,7 +381,7 @@ for _n, _t in _RESIST_BERRIES.items():
 def _flinch_chance_item(item_name: str):
     @register_item(item_name)
     class _FlinchChanceItem(HeldItem):
-        async def on_modify_secondary_chance(self, ctx, owner, chance: int) -> int | None:
+        async def on_modify_secondary_chance(self, ctx: MoveContext, owner: Battler, chance: int) -> int | None:
             if owner is not ctx.user or chance or ctx.move.category is MoveCategory.STATUS:
                 return None
             return 10
@@ -397,8 +402,8 @@ class MentalHerb(HeldItem):
 class WhiteHerb(HeldItem):
     STATS = ("atk", "defense", "spa", "spd", "spe", "accuracy", "evasion")
 
-    async def on_end_turn(self, ctx, owner) -> None:
-        lowered = [s for s in self.STATS if getattr(owner.stages, s, 0) < 0]
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        lowered = [s for s in self.STATS if owner.stages.get(s, 0) < 0]
         if not lowered:
             return
         for s in lowered:
@@ -409,7 +414,7 @@ class WhiteHerb(HeldItem):
 
 @register_item("Ring Target")
 class RingTarget(HeldItem):
-    async def on_modify_type_effectiveness(self, ctx, owner, effectiveness: float) -> float | None:
+    async def on_modify_type_effectiveness(self, ctx: MoveContext, owner: Battler, effectiveness: float) -> float | None:
         if owner not in ctx.targets or effectiveness != 0.0:
             return None
         return 1.0
@@ -418,7 +423,7 @@ class RingTarget(HeldItem):
 @register_item("Red Card")
 class RedCard(HeldItem):
     consumable = True
-    async def on_after_move_secondary(self, ctx, owner) -> None:
+    async def on_after_move_secondary(self, ctx: MoveContext, owner: Battler) -> None:
         attacker = ctx.user
         if (owner not in ctx.targets or owner.fainted or attacker.fainted or attacker.side is None or ctx.move.category is MoveCategory.STATUS
                 or ctx.hit_substitute or not attacker.side.alive_bench()):
@@ -430,7 +435,7 @@ class RedCard(HeldItem):
 
 @register_item("Destiny Knot")
 class DestinyKnot(HeldItem):
-    async def on_attract(self, ctx, owner, source) -> None:
+    async def on_attract(self, ctx: MoveContext, owner: Battler, source: Battler) -> None:
         if source is None or source is owner or source.has(Attract) or source.effective_ability() == "oblivious":
             return
         source.add(Attract(source_id=owner.id), ctx.events)
@@ -440,13 +445,13 @@ class DestinyKnot(HeldItem):
 @register_item("Eject Pack")
 class EjectPack(HeldItem):
     consumable = True
-    async def on_stat_drop_landed(self, ctx, owner, stat: str, diff: int) -> None:
-        move = getattr(ctx, "move", None)
-        if move is not None and move.spec.slug == "parting-shot":
+
+    async def on_stat_drop_landed(self, ctx: MoveContext, owner: Battler, stat: str, diff: int) -> None:
+        if ctx.move.spec.slug == "parting-shot":
             return
         owner.eject_pack_pending = True
 
-    async def on_eject_pack_check(self, ctx, owner) -> None:
+    async def on_eject_pack_check(self, ctx: MoveContext, owner: Battler) -> None:
         eng = ctx.engine
         if not owner.eject_pack_pending or owner.fainted or owner.side is None or not owner.side.alive_bench():
             return
@@ -455,13 +460,13 @@ class EjectPack(HeldItem):
         owner.eject_pack_pending = False
         lose_held_item(owner, ctx)
         eng.log.append(f"**{owner.name}** is switched out with the Eject Pack!")
-        eng._pending_pivot = {"user": owner, "kind": "switch"}
+        eng._pending_pivot = { "user": owner, "kind": "switch" }
 
 
 @register_item("Eject Button")
 class EjectButton(HeldItem):
     consumable = True
-    async def on_after_move_secondary(self, ctx, owner) -> None:
+    async def on_after_move_secondary(self, ctx: MoveContext, owner: Battler) -> None:
         eng = ctx.engine
         if (owner not in ctx.targets or owner.fainted or owner.side is None or ctx.move.category is MoveCategory.STATUS or ctx.hit_substitute
                 or not owner.side.alive_bench()):
@@ -474,7 +479,7 @@ class EjectButton(HeldItem):
 def _crit_boost_item(item_name: str):
     @register_item(item_name)
     class _CritBoostItem(HeldItem):
-        async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
+        async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
             if owner is not ctx.user:
                 return None
             return stage + 1
@@ -488,7 +493,7 @@ RazorClaw = _crit_boost_item("Razor Claw")
 
 @register_item("Safety Goggles")
 class SafetyGoggles(HeldItem):
-    async def on_try_hit(self, ctx, owner) -> bool | None:
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner not in ctx.targets or ctx.user is owner:
             return None
         if not ctx.move.has_flag(MoveFlag.POWDER):

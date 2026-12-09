@@ -106,3 +106,5 @@ class MoveContext:
     @property
     def field(self) -> Field:
         return self.battle.field
+
+Context = BattleContext | MoveContext

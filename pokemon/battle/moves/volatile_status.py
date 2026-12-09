@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..ability_util import ally_blocks
 from ..context import MoveContext
@@ -6,10 +7,13 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import Attract, Nightmare, PerishSong
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 @register_move("attract")
 class AttractMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:attract"):
             return
         user_gender = ctx.user.identity.gender
@@ -25,7 +29,7 @@ class AttractMove(Move):
 
 @register_move("nightmare")
 class NightmareMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if target.vitals.status != "sleep" or target.has(Nightmare):
             ctx.log("But it failed!")
             return
@@ -35,7 +39,7 @@ class NightmareMove(Move):
 
 @register_move("perish-song")
 class PerishSongMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if target.has(PerishSong):
             return
         target.add(PerishSong(), ctx.events)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..ability import Ability
 from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold, field_of
@@ -6,13 +7,16 @@ from ..registry import register_ability
 from ..status import inflict_status
 from .field_effects import get_weather
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context
 
 def _fixed_status_immunity(slug: str, display: str):
     statuses = ABILITY_STATUS_IMMUNITY[slug]
 
     @register_ability(slug)
     class _FixedStatusImmunity(Ability):
-        async def on_status_immunity(self, ctx, owner, status) -> bool | None:
+        async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
             if status not in statuses:
                 return None
             if attacker_breaks_mold(ctx):
@@ -35,7 +39,7 @@ PastelVeil = _fixed_status_immunity("pastel-veil", "Pastel Veil")
 
 @register_ability("own-tempo")
 class OwnTempo(Ability):
-    async def on_status_immunity(self, ctx, owner, status) -> bool | None:
+    async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         if status != "confusion" or attacker_breaks_mold(ctx):
             return None
         ctx.log(f"**{owner.name}**'s Own Tempo prevents confusion!")
@@ -44,7 +48,7 @@ class OwnTempo(Ability):
 
 @register_ability("comatose")
 class Comatose(Ability):
-    async def on_status_immunity(self, ctx, owner, status) -> bool | None:
+    async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         if status not in ABILITY_STATUS_IMMUNITY["comatose"]:
             return None
         return True
@@ -52,7 +56,7 @@ class Comatose(Ability):
 
 @register_ability("leaf-guard")
 class LeafGuard(Ability):
-    async def on_status_immunity(self, ctx, owner, status) -> bool | None:
+    async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         if attacker_breaks_mold(ctx):
             return None
         field = field_of(ctx)
@@ -67,7 +71,7 @@ class LeafGuard(Ability):
 class Synchronize(Ability):
     _MIRRORED = frozenset({"poison", "bad_poison", "burn", "paralysis"})
 
-    async def on_afflicted_with_status(self, ctx, owner, status) -> None:
+    async def on_afflicted_with_status(self, ctx: Context, owner: Battler, status: str) -> None:
         if status not in self._MIRRORED:
             return
         source = getattr(ctx, "user", None)
@@ -80,5 +84,5 @@ class Synchronize(Ability):
 
 @register_ability("magic-guard")
 class MagicGuard(Ability):
-    async def on_indirect_damage(self, ctx, owner, damage: int, source: str = "") -> int | None:
+    async def on_indirect_damage(self, ctx: Context, owner: Battler, damage: int, source: str = "") -> int | None:
         return 0

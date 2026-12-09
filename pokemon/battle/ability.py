@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from ..ecs.component import Effect
 from .battler import Battler
-from .context import BattleContext, MoveContext
+from .context import Context, BattleContext, MoveContext
 
 
+# TODO: make sure the `ctx` type for each of these hooks is as accurate as possible
+#       if a hook only accepts BattleContexts (doesn't need MoveContext fields), it should use BattleContext. If it only accepts MoveContexts, it should be MoveContext
+#       and if accepts either, it should use the generic Context 
 class Ability(Effect):
     slug: str = ""
     display_name: str = ""
@@ -33,26 +36,26 @@ class Ability(Effect):
     async def on_stat_drop_immunity(self, ctx: BattleContext, owner: Battler, stat: str) -> bool | None:
         pass
 
-    async def on_modify_stat_change(self, ctx: MoveContext | BattleContext, owner: Battler, stat: str, delta: int) -> int | None:
+    async def on_modify_stat_change(self, ctx: Context, owner: Battler, stat: str, delta: int) -> int | None:
         pass
 
-    async def on_stat_lowered(self, ctx: MoveContext | BattleContext, owner: Battler, stat: str, diff: int) -> None:
+    async def on_stat_lowered(self, ctx: Context, owner: Battler, stat: str, diff: int) -> None:
         pass
 
-    async def on_afflicted_with_status(self, ctx: MoveContext | BattleContext, owner: Battler, status: str) -> None:
+    async def on_afflicted_with_status(self, ctx: Context, owner: Battler, status: str) -> None:
         pass
 
     async def on_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
+    # TODO: this is current not called? some implementations also require `ctx` to be a `MoveContext`, not a `BattleContext`
     async def on_check_trapped(self, ctx: BattleContext, owner: Battler, fleeing: Battler) -> bool | None:
         pass
 
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         pass
 
-    async def on_indirect_damage(self, ctx: BattleContext | MoveContext, owner: Battler, damage: int,
-                                  source: str = "") -> int | None:
+    async def on_indirect_damage(self, ctx: Context, owner: Battler, damage: int, source: str = "") -> int | None:
         pass
 
     async def on_modify_drain(self, ctx: MoveContext, owner: Battler, amount: int) -> int | None:
@@ -124,7 +127,7 @@ class Ability(Effect):
     async def on_check_flinch_immune(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
-    async def on_modify_weight(self, ctx: MoveContext | BattleContext, owner: Battler, weight_kg: float) -> float | None:
+    async def on_modify_weight(self, ctx: Context, owner: Battler, weight_kg: float) -> float | None:
         pass
 
     async def on_flinched(self, ctx: MoveContext, owner: Battler) -> None:
@@ -139,5 +142,8 @@ class Ability(Effect):
     async def on_negates_burn_penalty(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
-    async def on_negates_paralysis_penalty(self, ctx: MoveContext | BattleContext, owner: Battler) -> bool | None:
+    async def on_negates_paralysis_penalty(self, ctx: Context, owner: Battler) -> bool | None:
+        pass
+
+    async def on_ally_block(self, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
         pass

@@ -9,6 +9,7 @@ from discord.ui import Button, Select, View
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.groups import item_group, pokemon_group
+from pokemon.commands.milestones import DEX_BALL_UNLOCKS, dex_ball_prices
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.form_rules import resolve_held_item_form
 from pokemon.dex.items_repo import (
@@ -23,6 +24,7 @@ from pokemon.dex.items_repo import (
     HELD_ITEMS,
     MEGA_STONES,
     POKEBALL_DATA,
+    POKEBALL_EMOJI,
     SHOP_CATEGORIES,
     TRADE_EVOLUTION_ITEMS,
 )
@@ -71,6 +73,28 @@ def _shop_category_items(category: str) -> dict[str, dict]:
         return {**FORM_ITEMS, **{k: HELD_ITEMS[k] for k in ("Blue Orb", "Red Orb", "Griseous Orb")},
                 **ARCEUS_PLATES, **GENESECT_DRIVES}
     return {}
+
+
+# SHOP_CATEGORIES pairs each category with its item table, so the menu emoji live here
+_CATEGORY_EMOJI: dict[str, object] = {
+    "Poké Balls": POKEBALL_EMOJI["Poké Ball"],
+    "Battle Items": BATTLE_ITEMS["Potion"]["emoji"],
+    "Held Items": "🎒",
+    "Evolution Items": "🔮",
+    "Training Items": "💊",
+    "Mega Stones": "💎",
+    "Miscellaneous": "🧩",
+}
+
+
+async def _shop_items_for(user_id: int, category: str) -> dict[str, dict]:
+    """What this trainer can actually buy in a category (the plain table plus anything their Pokédex has unlocked)."""
+    items = _shop_category_items(category)
+    if category != "Poké Balls":
+        return items
+    prices = dex_ball_prices(await repository.get_pokedex_seen(user_id))
+    unlocked = {n: {**POKEBALL_DATA[n], "price": price} for n, price in prices.items()}
+    return {n: unlocked.get(n, d) for n, d in POKEBALL_DATA.items() if n in unlocked or d.get("price") is not None}
 
 
 async def _usable_mega_stones(user_id: int) -> list[str]:
@@ -254,13 +278,18 @@ class ShopView(View):
     async def render_embed(self) -> Embed:
         balance = await repository.get_pokedollars(self.user_id)
         embed = Embed(title="Pokémon Shop", color=0xF7B71E, description="Pick a category below to browse and buy.")
+        if self.category == "Poké Balls":
+            unlocked = dex_ball_prices(await repository.get_pokedex_seen(self.user_id))
+            locked = [f"{POKEBALL_EMOJI[n]} **{n}** — {rule['requirement']}" for n, rule in DEX_BALL_UNLOCKS.items() if n not in unlocked]
+            if locked:
+                embed.add_field(name="🔒 Unlocked by your Pokédex", value="\n".join(locked), inline=False)
         embed.set_footer(text=f"Your balance: ₽{balance:,}")
         return embed
 
     def _show_categories(self):
         self.clear_items()
         sel = Select(placeholder="Browse a category...",
-                     options=[SelectOption(label=c, value=c, emoji=e) for c, e in SHOP_CATEGORIES])
+                     options=[SelectOption(label=c, value=c, emoji=_CATEGORY_EMOJI.get(c, "🛍️")) for c, _ in SHOP_CATEGORIES])
         sel.callback = self._on_category
         self.add_item(sel)
 
@@ -304,7 +333,7 @@ class ShopView(View):
             await self._render_tms(ctx)
             return
 
-        items = _shop_category_items(self.category)
+        items = await _shop_items_for(self.user_id, self.category)
         names = list(items.keys())
         pages = [names[i:i + 24] for i in range(0, len(names), 24)] or [[]]
         page = pages[min(self.page, len(pages) - 1)]
@@ -360,7 +389,7 @@ class ShopView(View):
         if item_name == "__none__":
             await ctx.response.defer()
             return
-        d = MEGA_STONES.get(item_name) if self.category == "Mega Stones" else _shop_category_items(self.category).get(item_name)
+        d = MEGA_STONES.get(item_name) if self.category == "Mega Stones" else (await _shop_items_for(self.user_id, self.category)).get(item_name)
         if not d:
             await ctx.response.send_message("That item is no longer available.", ephemeral=True)
             return

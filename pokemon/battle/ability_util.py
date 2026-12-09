@@ -13,6 +13,7 @@ from .volatile_base import GastroAcid
 
 if TYPE_CHECKING:
     from .field import Field
+    from .context import Context
 
 MOLD_BREAKER_SLUGS: frozenset[str] = frozenset({
     "mold-breaker", "teravolt", "turboblaze"
@@ -44,9 +45,36 @@ ABILITY_CANT_BE_OVERWRITTEN: frozenset[str] = frozenset({
     "disguise", "stance-change", "battle-bond", "power-construct", "zen-mode"
 })
 
+WEATHER_SUPPRESSING_SLUGS: frozenset[str] = frozenset({"air-lock", "cloud-nine"})
+
+ABILITY_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
+    "immunity": frozenset({"poison", "bad_poison"}),
+    "insomnia": frozenset({"sleep"}),
+    "vital-spirit": frozenset({"sleep"}),
+    "limber": frozenset({"paralysis"}),
+    "water-veil": frozenset({"burn"}),
+    "magma-armor": frozenset({"freeze"}),
+    "own-tempo": frozenset(),
+    "sweet-veil": frozenset({"sleep"}),
+    "pastel-veil": frozenset({"poison", "bad_poison"}),
+    "comatose": frozenset({"sleep", "poison", "bad_poison", "burn", "paralysis", "freeze"})
+}
+
+FULL_STAT_DROP_IMMUNITY_SLUGS: frozenset[str] = frozenset({
+    "clear-body", "white-smoke", "full-metal-body"
+})
+
+PER_STAT_DROP_IMMUNITY: dict[str, str] = {
+    "atk": "hyper-cutter",
+    "def": "big-pecks",
+    "acc": "keen-eye"
+}
+
+_ABILITY_FLAGS: dict[str, frozenset[str]] | None = None
+
 
 def attacker_breaks_mold(ctx: MoveContext) -> bool:
-    user = getattr(ctx, "user", None)
+    user = ctx.user
     if user is None:
         return False
     if user.has(GastroAcid):
@@ -60,35 +88,11 @@ def defender_ability_active(ctx: MoveContext, is_attacker_ability: bool) -> bool
     return not attacker_breaks_mold(ctx)
 
 
-WEATHER_SUPPRESSING_SLUGS: frozenset[str] = frozenset({"air-lock", "cloud-nine"})
-
-
 def weather_suppressed(field: Field) -> bool:
     return any(
         b.identity.ability_slug in WEATHER_SUPPRESSING_SLUGS
         for b in field.all_battlers()
     )
-
-
-FULL_STAT_DROP_IMMUNITY_SLUGS: frozenset[str] = frozenset({
-    "clear-body", "white-smoke", "full-metal-body"
-})
-
-PER_STAT_DROP_IMMUNITY: dict[str, str] = {
-    "atk": "hyper-cutter",
-    "def": "big-pecks",
-    "acc": "keen-eye",
-}
-
-def field_of(ctx):
-    return ctx.field if hasattr(ctx, "field") else ctx.battle.field
-
-
-def engine_of(ctx):
-    return ctx.engine if hasattr(ctx, "engine") else ctx.battle.engine
-
-
-_ABILITY_FLAGS: dict[str, frozenset[str]] | None = None
 
 
 def ability_flag(slug: str | None, flag: str) -> bool:
@@ -99,11 +103,14 @@ def ability_flag(slug: str | None, flag: str) -> bool:
     return bool(slug) and flag in _ABILITY_FLAGS.get(slug, ())
 
 
-def set_ability(ctx, owner: Battler, new_slug: str) -> None:
-    engine = engine_of(ctx)
+def set_ability(ctx: MoveContext, owner: Battler, new_slug: str) -> None:
+    engine = ctx.engine
     registry = engine.abilities
     events = engine.events
     old_slug = owner.identity.ability_slug
+    if owner.illusion is not None and new_slug != "illusion":
+        owner.illusion = None
+        engine.log.append(f"**{owner.name}**'s illusion wore off!")
     if owner._orig_ability_slug is None:
         owner._orig_ability_slug = old_slug
     if old_slug:
@@ -114,7 +121,7 @@ def set_ability(ctx, owner: Battler, new_slug: str) -> None:
     owner.add(new_instance, events)
 
 
-def lose_held_item(owner: Battler, ctx=None, taken: bool = False) -> None:
+def lose_held_item(owner: Battler, ctx: MoveContext = None, taken: bool = False) -> None:
     if owner.identity.ability_slug == "unburden":
         owner.unburden_active = True
     item = owner.identity.held_item
@@ -128,11 +135,11 @@ def lose_held_item(owner: Battler, ctx=None, taken: bool = False) -> None:
             _symbiosis(owner, ctx)
 
 
-def _symbiosis(user: Battler, ctx) -> None:
+def _symbiosis(user: Battler, ctx: MoveContext) -> None:
     if ctx.ruleset.number < 6:
         return
     eng = ctx.engine
-    pivot = getattr(eng, "_pending_pivot", None)
+    pivot = eng._pending_pivot
     if ctx.ruleset.number >= 7 and pivot is not None and pivot.get("user") is user:
         return
     for ally in ctx.field.allies_of(user):
@@ -150,21 +157,7 @@ def _symbiosis(user: Battler, ctx) -> None:
         return
 
 
-ABILITY_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
-    "immunity": frozenset({"poison", "bad_poison"}),
-    "insomnia": frozenset({"sleep"}),
-    "vital-spirit": frozenset({"sleep"}),
-    "limber": frozenset({"paralysis"}),
-    "water-veil": frozenset({"burn"}),
-    "magma-armor": frozenset({"freeze"}),
-    "own-tempo": frozenset(),
-    "sweet-veil": frozenset({"sleep"}),
-    "pastel-veil": frozenset({"poison", "bad_poison"}),
-    "comatose": frozenset({"sleep", "poison", "bad_poison", "burn", "paralysis", "freeze"})
-}
-
-
-async def ally_blocks(ctx, target, kind: str) -> bool:
+async def ally_blocks(ctx: Context, target: Battler, kind: str) -> bool:
     field = ctx.field
     for b in field.side_of(target).active:
         if b is not None and not b.fainted and await b.consult_first("on_ally_block", ctx, target, kind):
@@ -172,7 +165,7 @@ async def ally_blocks(ctx, target, kind: str) -> bool:
     return False
 
 
-def makes_contact(ctx) -> bool:
+def makes_contact(ctx: MoveContext) -> bool:
     if not ctx.move.has_flag(MoveFlag.CONTACT):
         return False
     return not (ctx.move.has_flag(MoveFlag.PUNCH) and ctx.user.effective_item() == "Punching Glove")

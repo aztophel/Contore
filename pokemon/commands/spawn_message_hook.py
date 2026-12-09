@@ -122,7 +122,7 @@ async def _expire_spawn(channel_id: int, message_id: int, ospawn: dict, timeout:
 
 
 async def spawn_pokemon(channel, ruleset) -> None:
-    encounter: WildEncounter = roll_wild_encounter(ruleset)
+    encounter: WildEncounter = roll_wild_encounter(ruleset, cr_neutral_legendary=True)
 
     file, fallback_url = await _make_silhouette(sprite_url(encounter.species.id, encounter.shiny, form_slug=encounter.form_slug, female=encounter.gender == "female"))
 

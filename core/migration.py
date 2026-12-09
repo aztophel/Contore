@@ -308,8 +308,7 @@ class _Planner:
                     f"**{absent:,}** of the {len(self._member_ids):,} members with XP or achievement data aren't in "
                     f"this server (yet). Their data is kept and applies as soon as they join.")
 
-        return MigrationPlan(self.source.id, self.source.name, self.dest.id, self.dest.name,
-                             self.tables, warnings, self.notes)
+        return MigrationPlan(self.source.id, self.source.name, self.dest.id, self.dest.name, self.tables, warnings, self.notes)
 
     async def _build_table(self, spec: TableSpec) -> TablePlan | None:
         pool = db.get_pool()

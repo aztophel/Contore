@@ -1,11 +1,16 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from random import choice
 
 from ..ability import Ability
-from ..ability_util import ABILITY_CANT_BE_GIVEN, engine_of, set_ability
-from ..registry import MoveRegistry, register_ability
+from ..ability_util import ABILITY_CANT_BE_GIVEN, set_ability
+from ..registry import register_ability
 from ..volatile import Substitute, transform_into
+
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import BattleContext
 
 _STAT_EMOJI = { "atk": "⚔", "spa": "✨" }
 
@@ -17,10 +22,11 @@ _ANTI_INTIMIDATE_GEN8 = frozenset({"inner-focus", "oblivious", "own-tempo", "scr
 
 @register_ability("intimidate")
 class Intimidate(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         if not foes:
             return
+        ctx.log(f"{owner.name}'s Intimidate lowered the opposing side's Attack!")    # announce first, then the per-target results
         for foe in foes:
             foe_ab = foe.identity.ability_slug
             if foe_ab in _ANTI_INTIMIDATE or (ctx.ruleset.number >= 8 and foe_ab in _ANTI_INTIMIDATE_GEN8):
@@ -31,12 +37,11 @@ class Intimidate(Ability):
             msg = await foe.clamp_stage(ctx, "atk", -1, from_foe=True)
             if msg:
                 ctx.log(msg)
-        ctx.log(f"{owner.name}'s Intimidate lowered the opposing side's Attack!")
 
 
 @register_ability("download")
 class Download(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         owner_side = ctx.field.side_of(owner)
         foes = [b for b in ctx.field.all_battlers()
                 if ctx.field.side_of(b) is not owner_side and not b.fainted and not b.has(Substitute)]
@@ -54,7 +59,7 @@ class Download(Ability):
 
 @register_ability("trace")
 class Trace(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         traceable = [f for f in foes if f.identity.ability_slug not in (ABILITY_CANT_BE_GIVEN | {"trace"})]
         if not traceable:
@@ -67,7 +72,7 @@ class Trace(Ability):
 
 @register_ability("imposter")
 class Imposter(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         side = ctx.field.side_of(owner)
         opposite_side = ctx.field.other_side(side)
         my_slot = side.active.index(owner)
@@ -82,7 +87,7 @@ class Imposter(Ability):
 
 @register_ability("frisk")
 class Frisk(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         for foe in foes:
             item = foe.identity.held_item
@@ -92,8 +97,8 @@ class Frisk(Ability):
 
 @register_ability("forewarn")
 class Forewarn(Ability):
-    async def on_switch_in(self, ctx, owner) -> None:
-        registry: MoveRegistry = engine_of(ctx).moves
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        registry = ctx.engine.moves
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         best_slug, best_power, best_foe = None, 0, None
         for foe in foes:

@@ -9,6 +9,7 @@ STATUS_CATCH_BONUS: dict[str, float] = {
     "paralysis": 1.5, "poison": 1.5, "bad_poison": 1.5, "burn": 1.5,
 }
 
+WATER_HABITATS: frozenset[str] = frozenset({"ocean", "swamp"})   # hunt areas that count as "diving" for the Dive Ball
 MOON_STONE_SPECIES_IDS: frozenset[int] = frozenset({30, 33, 35, 37, 44, 102, 120})
 
 
@@ -111,6 +112,7 @@ def exact_catch_result(
     wild_level: int | None = None,
     turn: int = 1,
     is_night: bool = False,
+    habitat: str | None = None,
     dex_seen: set[int] | None = None,
     my_species_id: int | None = None,
     my_level: int | None = None,
@@ -120,7 +122,7 @@ def exact_catch_result(
     dex_seen = dex_seen or set()
     mult = ball_multiplier(
         ball, ball_data, species, wild_level=wild_level or 1, wild_gender=wild_gender, wild_status=status,
-        turn=turn, is_night=is_night, dex_seen=dex_seen, my_species_id=my_species_id, my_level=my_level,
+        turn=turn, is_night=is_night, habitat=habitat, dex_seen=dex_seen, my_species_id=my_species_id, my_level=my_level,
         my_gender=my_gender)
     heavy_bonus = heavy_ball_bonus(species) if ball_data.get("cond") == "heavy" else 0.0
 
@@ -159,6 +161,7 @@ def ball_multiplier(
     turn: int,
     is_night: bool,
     dex_seen: set[int],
+    habitat: str | None = None,
     my_species_id: int | None = None,
     my_level: int | None = None,
     my_gender: str | None = None
@@ -192,7 +195,9 @@ def ball_multiplier(
     if cond == "turns":
         return min(4.0, 1.0 + (turn - 1) * (1229 / 4096))
     if cond == "night":
-        return mult if is_night else 1.0
+        return mult if is_night or habitat == "cave" else 1.0
+    if cond == "dive":
+        return mult if habitat in WATER_HABITATS else 1.0
     if cond == "first_turn":
         return mult if turn == 1 else 1.0
     if cond == "asleep":

@@ -1,17 +1,21 @@
 from __future__ import annotations
 
-import importlib
-import pkgutil
+from importlib import import_module
+from pkgutil import iter_modules
 
 from ..items import _item_classes
 
-for _mod_info in pkgutil.iter_modules(__path__):
-    importlib.import_module(f"{__name__}.{_mod_info.name}")
+for _mod_info in iter_modules(__path__):
+    import_module(f"{__name__}.{_mod_info.name}")
 
 
 def _gen3_residual_berries() -> None:
-    names = ("Aguav Berry", "Apicot Berry", "Berry Juice", "Figy Berry", "Ganlon Berry", "Iapapa Berry", "Lansat Berry", "Liechi Berry", "Mago Berry", "Oran Berry", "Petaya Berry",
-             "Salac Berry", "Sitrus Berry", "Starf Berry", "Wiki Berry")
+    names = (
+        "Aguav Berry", "Apicot Berry", "Berry Juice", "Figy Berry",
+        "Ganlon Berry", "Iapapa Berry", "Lansat Berry", "Liechi Berry",
+        "Mago Berry", "Oran Berry", "Petaya Berry", "Salac Berry",
+        "Sitrus Berry", "Starf Berry", "Wiki Berry"
+    )
     for name in names:
         cls = _item_classes.get(name)
         orig = getattr(cls, "on_update", None) if cls else None

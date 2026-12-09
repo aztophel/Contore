@@ -63,14 +63,13 @@ async def get_or_create_webhook(bot: commands.Bot, cid: int) -> tuple[Webhook, T
 
 
 def _forward_snapshot_extras(message: Message) -> tuple[str, list, list]:
-    snapshots = getattr(message, "message_snapshots", None) or []
-    if not snapshots:
+    if not message.message_snapshots:
         return "", [], []
-    snap = snapshots[0]
+    snap = message.message_snapshots[0]
     return (
-        getattr(snap, "content", "") or "",
-        list(getattr(snap, "attachments", []) or []),
-        list(getattr(snap, "embeds", []) or []),
+        snap.content or "",
+        snap.attachments,
+        snap.embeds
     )
 
 
