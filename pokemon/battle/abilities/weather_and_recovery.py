@@ -3,7 +3,7 @@ from __future__ import annotations
 from random import choice, random
 
 from ..ability import Ability
-from ..ability_util import attacker_breaks_mold, field_of, weather_suppressed
+from ..ability_util import attacker_breaks_mold, weather_suppressed
 from ..fixed import chain_mod, modify, modify_raw
 from ..registry import register_ability
 from .field_effects import get_raw_weather, get_weather
@@ -84,7 +84,7 @@ class SolarPower(Ability):
             ctx.log(f"**{owner.name}**'s Solar Power cost it HP! (−**{dmg:,}** HP)")
 
     async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
-        if _sun(field_of(ctx)):
+        if _sun(ctx.field):
             return int(value * 1.5)
         return None
 
@@ -199,8 +199,7 @@ def _weather_speed_double(slug: str, weather_check, display: str):
     @register_ability(slug)
     class _WeatherSpeed(Ability):
         async def on_modify_spe(self, ctx, owner, value: int) -> int | None:
-            field = field_of(ctx)
-            if weather_suppressed(field) or not weather_check(field):
+            if weather_suppressed(ctx.field) or not weather_check(ctx.field):
                 return None
             return value * 2
     _WeatherSpeed.__name__ = display.replace(" ", "") + "Ability"
@@ -216,12 +215,12 @@ SlushRush = _weather_speed_double("slush-rush", lambda f: get_weather(f) in ("ha
 @register_ability("sand-veil")
 class SandVeil(Ability):
     async def on_indirect_damage(self, ctx, owner, damage: int, source: str = "") -> int | None:
-        if source == "weather" and get_raw_weather(field_of(ctx)) == "sand":
+        if source == "weather" and get_raw_weather(ctx.field) == "sand":
             return 0
         return None
 
     async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
-        if owner not in ctx.targets or get_raw_weather(ctx.battle.field) != "sand":
+        if owner not in ctx.targets or get_raw_weather(ctx.field) != "sand":
             return None
         return chain_mod(mod, 3277)
 
@@ -229,12 +228,12 @@ class SandVeil(Ability):
 @register_ability("snow-cloak")
 class SnowCloak(Ability):
     async def on_indirect_damage(self, ctx, owner, damage: int, source: str = "") -> int | None:
-        if source == "weather" and get_raw_weather(field_of(ctx)) == "hail":
+        if source == "weather" and get_raw_weather(ctx.field) == "hail":
             return 0
         return None
 
     async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
-        if owner not in ctx.targets or get_raw_weather(ctx.battle.field) not in ("hail", "snow"):
+        if owner not in ctx.targets or get_raw_weather(ctx.field) not in ("hail", "snow"):
             return None
         return chain_mod(mod, 3277)
 
@@ -242,12 +241,12 @@ class SnowCloak(Ability):
 @register_ability("sand-force")
 class SandForce(Ability):
     async def on_indirect_damage(self, ctx, owner, damage: int, source: str = "") -> int | None:
-        if source == "weather" and get_raw_weather(field_of(ctx)) == "sand":
+        if source == "weather" and get_raw_weather(ctx.field) == "sand":
             return 0
         return None
 
     async def on_modify_power(self, ctx, owner, power: int) -> int | None:
-        if owner is not ctx.user or get_raw_weather(ctx.battle.field) != "sand":
+        if owner is not ctx.user or get_raw_weather(ctx.field) != "sand":
             return None
         if ctx.move.spec.type_name in ("Rock", "Ground", "Steel"):
             return modify_raw(power, 5325)

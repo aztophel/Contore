@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ..ability import Ability
-from ..ability_util import attacker_breaks_mold, field_of
+from ..ability_util import attacker_breaks_mold
 from ..move_spec import MoveCategory
 from ..registry import register_ability
 from .field_effects import get_terrain, get_weather
@@ -58,7 +58,7 @@ class FurCoat(Ability):
 @register_ability("grass-pelt")
 class GrassPelt(Ability):
     async def on_modify_def(self, ctx, owner, value: int) -> int | None:
-        if get_terrain(field_of(ctx)) != "grassy":
+        if get_terrain(ctx.field) != "grassy":
             return None
         return int(value * 1.5)
 
@@ -101,12 +101,12 @@ class Defeatist(Ability):
 @register_ability("flower-gift")
 class FlowerGift(Ability):
     async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
-        if get_weather(field_of(ctx)) not in ("sun", "harsh-sun"):
+        if get_weather(ctx.field) not in ("sun", "harsh-sun"):
             return None
         return int(value * 1.5)
 
     async def on_modify_spd(self, ctx, owner, value: int) -> int | None:
-        if get_weather(field_of(ctx)) not in ("sun", "harsh-sun"):
+        if get_weather(ctx.field) not in ("sun", "harsh-sun"):
             return None
         return int(value * 1.5)
 

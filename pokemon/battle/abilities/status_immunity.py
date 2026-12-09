@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..ability import Ability
-from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold, field_of
+from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold
 from ..registry import register_ability
 from ..status import inflict_status
 from .field_effects import get_weather
@@ -59,7 +59,7 @@ class LeafGuard(Ability):
     async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         if attacker_breaks_mold(ctx):
             return None
-        field = field_of(ctx)
+        field = ctx.field
 
         if get_weather(field) not in ("sun", "harsh-sun"):
             return None
