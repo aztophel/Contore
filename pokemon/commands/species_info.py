@@ -406,7 +406,7 @@ def build_species_embed(species: Species, shiny: bool = False) -> Embed:
         )
 
     embed.set_image(url="attachment://type_chart.png")
-    embed.set_footer(text=f"#{species.id:03d} {species.name}")
+    embed.set_footer(text=f"#{species.id:03d} {species.name} \u200b · \u200b pika pika")
     return embed
 
 
