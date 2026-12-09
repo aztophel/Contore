@@ -78,10 +78,7 @@ class Identity(Component):
 
     @property
     def name(self) -> str:
-        ident = self.identity
-        if not ident.emoji:
-            return ident.name
-        return f"{ident.emoji} {ident.name}"
+        return self.nickname or self.species_name
 
 
 @dataclass
@@ -188,7 +185,10 @@ class Battler(Entity):
 
     @property
     def name(self) -> str:
-        return self.identity.name
+        ident = self.identity
+        if not ident.emoji:
+            return ident.name
+        return f"{ident.emoji} {ident.name}"
 
     @property
     def fainted(self) -> bool:
