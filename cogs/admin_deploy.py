@@ -20,9 +20,9 @@ class DeployCog(commands.Cog):
         await ctx.response.send_message(("🔔 " if behind else "✅ Up to date. ") + msg, ephemeral=True)
 
     @deploy_group.command(name="pull", description="Pull the latest commit from the given branch and restart")
-    @app_commands.describe(branch="Branch to deploy (default: main)")
+    @app_commands.describe(branch="Branch to deploy")
     @is_owner()
-    async def deploy_pull(self, ctx: Interaction, branch: str = "main"):
+    async def deploy_pull(self, ctx: Interaction, branch: str = "master"):
         await ctx.response.defer(ephemeral=True)
         ok, msg = await deploy(branch)
         await ctx.followup.send(msg, ephemeral=True)

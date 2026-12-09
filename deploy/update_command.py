@@ -16,7 +16,7 @@ async def _run(*args: str, cwd: Path = REPO_ROOT) -> tuple[int, str, str]:
     return proc.returncode, out.decode(errors="ignore"), err.decode(errors="ignore")
 
 
-async def check_for_updates(branch: str = "main") -> tuple[bool, str]:
+async def check_for_updates(branch: str = "master") -> tuple[bool, str]:
     rc, _, err = await _run("git", "fetch", "origin", branch)
     if rc != 0:
         return False, f"git fetch failed:\n{err}"
@@ -25,7 +25,7 @@ async def check_for_updates(branch: str = "main") -> tuple[bool, str]:
     return behind > 0, f"{behind} commit(s) behind origin/{branch}"
 
 
-async def deploy(branch: str = "main") -> tuple[bool, str]:
+async def deploy(branch: str = "master") -> tuple[bool, str]:
     rc, _, err = await _run("git", "fetch", "origin", branch)
     if rc != 0:
         return False, f"❌ `git fetch` failed:\n```\n{err.strip()}\n```"

@@ -23,11 +23,6 @@ if TYPE_CHECKING:
 _NUM_WORDS = {0: "zero", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 _CURES = {"poison": {"poison", "bad_poison"}}
 
-_BY_TYPE = {
-    "heal": HealItem, "full": HealItem, "revive": ReviveItem, "max_revive": ReviveItem,
-    "cure": CureItem, "pp": PPItem, "pp_all": PPItem, "stat": StatItem,
-}
-
 
 @dataclass
 class CatchOutcome:
@@ -239,6 +234,12 @@ class PokeBall(BagItem):
             engine.log.append(("Oh no! The Pokémon broke free!", "Aww! It appeared to be caught!",
                                "Aargh! Almost had it!", "Gah! It was so close, too!")[min(shakes, 3)])
         return True
+
+
+_BY_TYPE = {
+    "heal": HealItem, "full": HealItem, "revive": ReviveItem, "max_revive": ReviveItem,
+    "cure": CureItem, "pp": PPItem, "pp_all": PPItem, "stat": StatItem
+}
 
 
 @lru_cache(maxsize=None)
