@@ -36,6 +36,6 @@ class BideMove(Move):
         ctx.log(f"**{user.name}** unleashed its fury!")
         dealt = min(source.vitals.hp, total * 2)
         source.vitals.hp = max(0, source.vitals.hp - dealt)
-        ctx.log(f"**{source.name}** took **{dealt:,}** damage!")
+        ctx.log(f"**{source.name}** took **{total * 2:,}** damage!")
         if source.fainted:
             ctx.log(f"**{source.name}** fainted!")

@@ -44,7 +44,7 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
     target.vitals.hp = max(0, target.vitals.hp - amount)
     dealt = min(amount, pre_hp)
     ctx.result.total_damage += dealt
-    ctx.log(f"**{target.name}** took **{dealt:,}** damage!")
+    ctx.log(f"**{target.name}** took **{amount:,}** damage!")
     if dealt > 0:
         target.last_damage_taken = dealt
         target.last_damage_category = ctx.move.category

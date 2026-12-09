@@ -97,7 +97,9 @@ def _emoji_for(b: Battler):
 
 
 async def render_battle_message(engine, my_side: Side, opp_side: Side, *, is_wild: bool,
-                                title: str | None = None) -> tuple[Embed, any]:
+                                title: str | None = None, rebuild_image: bool = True) -> tuple[Embed, any]:
+    if not rebuild_image:
+        return battle_embed(engine, title=title or battle_title(is_wild=is_wild)), None
     my_slots = [_battler_to_slot_data(b) for b in my_side.active]
     opp_slots = [_battler_to_slot_data(b) for b in opp_side.active]
     weather = engine.field.get_weather()
@@ -229,8 +231,13 @@ class BattleView(View):
         if value is not None:
             self._register()
 
-    async def render(self):
-        return await render_battle_message(self.engine, self.my_side, self.opp_side, is_wild=self.is_wild, title=self.title)
+    async def render(self, *, rebuild_image: bool = True):
+        return await render_battle_message(self.engine, self.my_side, self.opp_side, is_wild=self.is_wild,
+                                           title=self.title, rebuild_image=rebuild_image)
+
+    async def render_kwargs(self, *, rebuild_image: bool = True) -> dict:
+        embed, file = await self.render(rebuild_image=rebuild_image)
+        return { "embed": embed } if file is None else { "embed": embed, "attachments": [file] }
 
     def _trainer_name(self, trainer_id: int | None) -> str | None:
         guild = self.bot.get_guild(self.guild_id) if self.bot and self.guild_id else None
@@ -355,9 +362,8 @@ class BattleView(View):
             return
         await self.submit_and_advance(interaction, SwitchAction(user=self._vacated_battler(uid), replacement=replacement))
 
-    async def render_and_show(self, interaction: Interaction) -> None:
-        embed, file = await self.render()
-        await edit_message(interaction, embed=embed, attachments=[file], view=self)
+    async def render_and_show(self, interaction: Interaction, *, rebuild_image: bool = True) -> None:
+        await edit_message(interaction, **await self.render_kwargs(rebuild_image=rebuild_image), view=self)
 
     async def _on_fight(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
@@ -365,16 +371,14 @@ class BattleView(View):
             return
         moves = self.engine.legal_moves(active)
         view = MoveSelectView(self, active, moves)
-        embed, file = await self.render()
-        await interaction.response.edit_message(embed=embed, attachments=[file], view=view)
+        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
     async def _on_bag(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
         if active is None:
             return
         view = BagSelectView(self, active, interaction.user.id)
-        embed, file = await self.render()
-        await interaction.response.edit_message(embed=embed, attachments=[file], view=view)
+        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
     async def _on_switch(self, interaction: Interaction) -> None:
         uid = interaction.user.id
@@ -384,8 +388,7 @@ class BattleView(View):
         taken = self.engine.chosen_replacements(self.my_side)
         options = [b for b in self.engine.legal_switches(self.my_side) if b not in taken and self._owns(b, uid)]
         view = SwitchSelectView(self, active, options)
-        embed, file = await self.render()
-        await interaction.response.edit_message(embed=embed, attachments=[file], view=view)
+        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
     async def _on_exit(self, interaction: Interaction) -> None:
         living = [b for b in self.my_side.active if b is not None and not b.fainted] or [self._my_active_battler()]
@@ -398,7 +401,7 @@ class BattleView(View):
         uid = interaction.user.id
         self.engine.retract_actions(self.my_side, [b for b in self.my_side.active if b is not None and self._owns(b, uid)])
         self._build_menu()
-        await self.render_and_show(interaction)
+        await self.render_and_show(interaction, rebuild_image=False)
 
     async def on_timeout(self) -> None:
         if self.engine.is_over:
@@ -522,19 +525,19 @@ class BattleView(View):
                 await self.sibling._redraw()
         elif self.sibling is not None and self._choices_done():
             self.clear_items()
-            embed, file = await self.render()
+            kwargs = await self.render_kwargs(rebuild_image=False)
+            embed = kwargs["embed"]
             waiting = self._waiting_line()
             embed.description = f"{waiting}\n\n{embed.description}" if embed.description else waiting
-            await edit_message(interaction, embed=embed, attachments=[file], view=self)
+            await edit_message(interaction, **kwargs, view=self)
         else:
             self._build_menu()
-            await self.render_and_show(interaction)
+            await self.render_and_show(interaction, rebuild_image=False)
 
     async def _redraw(self) -> None:
         if self.message is None:
             return
-        embed, file = await self.render()
-        await self.message.edit(embed=embed, attachments=[file], view=self)
+        await self.message.edit(**await self.render_kwargs(), view=self)
 
     @staticmethod
     def _side_mentions(side: Side) -> str:
@@ -660,7 +663,7 @@ class _ChildBattleView(View):
 
     async def _on_back(self, interaction: Interaction) -> None:
         self.parent._build_menu()
-        await self.parent.render_and_show(interaction)
+        await self.parent.render_and_show(interaction, rebuild_image=False)
 
 
 class MoveSelectView(_ChildBattleView):
@@ -749,9 +752,8 @@ class MoveSelectView(_ChildBattleView):
         if chosen.needs_target_prompt:
             targets = target_choices(parent.engine.moves.spec(chosen.slug).target, self.user, parent.my_side, parent.opp_side)
             if len(targets) > 1:
-                embed, file = await parent.render()
                 await interaction.response.edit_message(
-                    embed=embed, attachments=[file],
+                    **await parent.render_kwargs(rebuild_image=False),
                     view=TargetSelectView(parent, self.user, chosen.slug, targets, mega=self.mega_pending))
                 return
             await parent.submit_and_advance(interaction, self._action(chosen.slug, tuple(targets)))
@@ -844,8 +846,7 @@ class BagSelectView(_ChildBattleView):
                 interaction, ItemAction(user=self.user, item_name=name, trainer_id=self.uid))
             return
         view = ItemTargetSelectView(self.parent, self.user, item, self.uid)
-        embed, file = await self.parent.render()
-        await interaction.response.edit_message(embed=embed, attachments=[file], view=view)
+        await interaction.response.edit_message(**await self.parent.render_kwargs(rebuild_image=False), view=view)
 
 
 class ItemTargetSelectView(_ChildBattleView):
@@ -879,5 +880,4 @@ class ItemTargetSelectView(_ChildBattleView):
 
     async def _on_back(self, interaction: Interaction) -> None:
         view = BagSelectView(self.parent, self.user, self.uid)
-        embed, file = await self.parent.render()
-        await interaction.response.edit_message(embed=embed, attachments=[file], view=view)
+        await interaction.response.edit_message(**await self.parent.render_kwargs(rebuild_image=False), view=view)
