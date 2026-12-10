@@ -22,12 +22,12 @@ from pokemon.commands.display import FAINTED, FEMALE, MALE, SHINY, STATUS_EMOJI,
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.moveset import move_display_name, move_summary
-from pokemon.commands.resolve import resolve_owned_pokemon, respond
+from pokemon.commands.resolve import resolve_owned_pokemon
 from pokemon.commands.stats import STAT_LABEL, calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
 from pokemon.dex.evolution import EvolutionCondition
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
-from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI, find_item
+from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.species import Species
@@ -89,7 +89,6 @@ _MONO_PATHS = {
     "bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
              "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"]
 }
-_mono_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
 
 _MULT_COLOR: dict[float, tuple[int, int, int]] = {
@@ -99,6 +98,22 @@ _MULT_COLOR: dict[float, tuple[int, int, int]] = {
 _MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "1/4", 0.375: "3/8", 0.5: "1/2", 1.25: "1.25", 1.5: "1.5", 2.0: "2", 3.0: "3", 4.0: "4" }
 _CELL_BORDER = (60, 60, 68, 255)
 _CELL_BLANK_FILL = (255, 255, 255, 18)
+_mono_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+
+
+_ANSI_RGB: dict[int, tuple[int, int, int]] = {
+    31: (222, 70, 74), 32: (27, 141, 77), 33: (179, 108, 0),
+    34: (38, 120, 210), 35: (196, 58, 140), 36: (0, 137, 149)
+}
+_SB_TEXT, _SB_DIM = (228, 228, 230), (150, 150, 156)
+_STAT_SCALE: list[tuple[int, tuple[int, int, int]]] = [
+    (30, _ANSI_RGB[31]), (60, _ANSI_RGB[33]), (90, _ANSI_RGB[32]),
+    (120, _ANSI_RGB[36]), (150, _ANSI_RGB[34]), (255, _ANSI_RGB[35])
+]
+STAT_BLOCK_WIDTH = 320
+
+_HEX_STAT_ORDER = ["hp", "attack", "defense", "special-defense", "speed", "special-attack"]
+_NO_CHART_ABILITY = "__none__"
 
 
 def affects_type_chart(ability: str | None) -> bool:
@@ -304,12 +319,19 @@ def _mono(style: str, size: int):
     return _mono_cache[key]
 
 
-_ANSI_RGB: dict[int, tuple[int, int, int]] = {
-    31: (222, 70, 74), 32: (27, 141, 77), 33: (179, 108, 0),
-    34: (38, 120, 210), 35: (196, 58, 140), 36: (0, 137, 149)
-}
-_SB_TEXT, _SB_DIM = (228, 228, 230), (150, 150, 156)
-STAT_BLOCK_WIDTH = 320
+def stat_value_rgb(value: int) -> tuple[int, int, int]:
+    if value <= _STAT_SCALE[0][0]:
+        return _STAT_SCALE[0][1]
+    for (v0, c0), (v1, c1) in zip(_STAT_SCALE, _STAT_SCALE[1:]):
+        if value <= v1:
+            t = (value - v0) / (v1 - v0)
+            return tuple(round(a + (b - a) * t) for a, b in zip(c0, c1))
+    return _STAT_SCALE[-1][1]
+
+
+def _draw_semibold(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, font, fill: tuple[int, int, int], anchor: str) -> None:
+    draw.text((xy[0] + 1, xy[1]), text, font=font, fill=fill + (120,), anchor=anchor)
+    draw.text(xy, text, font=font, fill=fill + (255,), anchor=anchor)
 
 
 def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
@@ -325,7 +347,7 @@ def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
 
 def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png") -> File:
     rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0)]
-    pad_x, pad_y, row_h, gap, seg = 12, 10, 21, 1, 12
+    pad_x, pad_y, row_h, gap = 12, 10, 21, 1
     height = pad_y * 2 + max(1, len(rows)) * row_h
 
     s = 4
@@ -338,20 +360,15 @@ def render_base_stats(base_stats: dict, nature: str | None = None, width: int = 
     dot_x = pad_x + font.getlength("SpD") + 8
     num_right = dot_x + font.getlength("·") + 8 + font.getlength("000")
     bar_x0, bar_x1 = num_right + 12, width - pad_x
-    cell = (bar_x1 - bar_x0) / seg
 
     shade: list[tuple[int, int, int, int, tuple[int, int, int]]] = []
     for i, (key, v) in enumerate(rows):
         y0 = pad_y + i * row_h + gap / 2
         y1 = y0 + row_h - gap
-        rgb = _ANSI_RGB[_stat_col(v, 255)]
-        cells = min(seg, v * seg // 255)
-        fill_x = bar_x0 + cells * cell
-        if cells:
+        rgb = stat_value_rgb(v)
+        fill_x = bar_x0 + (bar_x1 - bar_x0) * min(v, 255) / 255
+        if fill_x - bar_x0 >= 1:
             bd.rectangle([bar_x0 * s, y0 * s, fill_x * s, y1 * s], fill=rgb + (255,))
-            for c in range(1, cells):
-                x = (bar_x0 + c * cell) * s
-                bd.line([(x, y0 * s), (x, y1 * s)], fill=(0, 0, 0, 40), width=s)
         shade.append((round(fill_x), round(y0), round(bar_x1), round(y1), rgb))
 
     img = big.resize((width, height), Image.LANCZOS)
@@ -362,9 +379,9 @@ def render_base_stats(base_stats: dict, nature: str | None = None, width: int = 
                 draw.point((x, y), fill=rgb + (150,))
     for i, (key, v) in enumerate(rows):
         mid = pad_y + i * row_h + row_h / 2
-        draw.text((pad_x, mid), _STAT_SHORT[key], font=font, fill=_stat_label_rgb(key, nature), anchor="lm")
-        draw.text((dot_x, mid), "·", font=font, fill=_SB_DIM, anchor="lm")
-        draw.text((num_right, mid), str(v), font=font, fill=_SB_TEXT, anchor="rm")
+        _draw_semibold(draw, (pad_x, mid), _STAT_SHORT[key], font, _stat_label_rgb(key, nature), "lm")
+        _draw_semibold(draw, (dot_x, mid), "·", font, _SB_DIM, "lm")
+        _draw_semibold(draw, (num_right, mid), str(v), font, _SB_TEXT, "rm")
 
     buf = BytesIO()
     img.save(buf, "PNG")
@@ -416,9 +433,6 @@ def _generate_type_chart_image_sync(defender_types: list[str], ability: str | No
 def _hex_point(cx, cy, radius, index, total=6):
     angle = -pi / 2 + index * (2 * pi / total)
     return cx + radius * cos(angle), cy + radius * sin(angle)
-
-
-_HEX_STAT_ORDER = ["hp", "attack", "defense", "special-defense", "speed", "special-attack"]
 
 
 def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: int, nature: str, size: int = 320) -> File:
@@ -487,9 +501,6 @@ def _chart_abilities(species: Species) -> list:
     return [a for a in sorted_abilities(species) if affects_type_chart(a.name)]
 
 
-_NO_CHART_ABILITY = "__none__"
-
-
 def _ability_effect_summary(name: str) -> str:
     mods = ABILITY_TYPE_MODS.get(name)
     if mods:
@@ -546,7 +557,8 @@ class SpeciesButtons(ui.ActionRow):
             ).set_footer(
                 text=f"Page {idx + 1}/{len(chunks)}  ·  {len(evo_lines):,} evolution "
                     f" ·  {len(lv_lines):,} level-up  ·  {len(egg_lines):,} egg "
-                    f" ·  {len(oth_lines):,} TM/tutor")
+                    f" ·  {len(oth_lines):,} TM/tutor"
+            )
 
         embeds = [_embed_for(i) for i in range(len(chunks))]
         await ctx.response.send_message(
@@ -667,7 +679,7 @@ class SpeciesLayout(ui.LayoutView):
         else:
             container.add_item(ui.TextDisplay("**Type Chart**"))
         container.add_item(_gallery(chart_file))
-        container.add_item(ui.TextDisplay(f"-# #{species.id:03d} {species.name} \u200b · \u200b pika pika"))
+        container.add_item(ui.TextDisplay(f"-# **#{species.id:03d} {species.name} \u200b · \u200b pika pika**"))
 
         if len(self.chart_abilities) >= 2:
             options = [
@@ -675,8 +687,7 @@ class SpeciesLayout(ui.LayoutView):
                              description=_ability_effect_summary(a.name)[:100], default=a.name == self.ability)
                 for a in self.chart_abilities]
             if any(not affects_type_chart(a.name) for a in species.abilities):
-                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart",
-                                            default=self.ability == _NO_CHART_ABILITY))
+                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart", default=self.ability == _NO_CHART_ABILITY))
             select = ui.Select(placeholder="Type chart with ability...", options=options)
             select.callback = self._on_pick_ability
             container.add_item(ui.ActionRow(select))
@@ -801,6 +812,7 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
     container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(art)))
     container.add_item(ui.TextDisplay("\n".join(info_lines)))
+    container.add_item(ui.Separator())
     container.add_item(ui.TextDisplay(moves_text))
     container.add_item(gap())
 
@@ -825,15 +837,16 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     evs = loads(p.get("evs") or "{}")
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"])
     files.append(hex_file)
+    container.add_item(ui.Separator())
     container.add_item(_gallery(hex_file))
 
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
     container.add_item(ui.TextDisplay(f"-# Caught {caught_str} \u200b · \u200b ID #{p['id']}"))
+    container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
 
     layout = ui.LayoutView(timeout=300)
     layout.add_item(container)
-    layout.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
     return layout, files
 
 
