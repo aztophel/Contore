@@ -832,8 +832,8 @@ async def pokemon_info(ctx: Interaction, pokemon: str):
         await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
         return
     layout, files = await build_pokemon_info_layout(p)
-    if ctx.response.is_done():      # a Components V2 message can't be edited into an existing plain one, so send it fresh
-        await ctx.followup.send(view=layout, files=files, ephemeral=True)
+    if ctx.response.is_done():
+        await ctx.edit_original_response(content=None, embeds=[], view=layout, attachments=files)
     else:
         await ctx.response.send_message(view=layout, files=files, ephemeral=True)
 
