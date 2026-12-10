@@ -340,7 +340,7 @@ def _draw_semibold(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str
 def _panel(width: int, height: int) -> Image.Image:
     s = 4
     big = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
-    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=16 * s, fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=12 * s, fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
     return big.resize((width, height), Image.LANCZOS)
 
 
@@ -813,13 +813,14 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     line2 = [f"**Nature** {p['nature']}", f"**Bond** {p.get('friendship', 70)}"]
     line3 = []
     status = p.get("status_cond")
+    ability = p.get("ability")
     if status:
         line3.append(f"**Status** {STATUS_EMOJI.get(status, '')} {status.replace('_', ' ').title()}")
     if p.get("held_item"):
         line3.append(f"**Held Item** {item_display(p['held_item'])}")
-    if p.get("ability"):
-        line3.append(f"\n\u200b\n**Ability**: {move_display_name(p['ability'])}")
     info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3) if line]
+    if ability:
+        info_lines.extend(["\u200b", f"**Ability**: {move_display_name(ability)}"])
     if p.get("fainted_at"):
         dt = datetime.fromisoformat(p["fainted_at"])
         info_lines.append(f"{FAINTED} **fainted** <t:{int(dt.timestamp())}:R>")
