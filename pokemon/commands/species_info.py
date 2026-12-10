@@ -96,7 +96,7 @@ _MULT_COLOR: dict[float, tuple[int, int, int]] = {
     0.0: (27, 27, 38), 0.25: (124, 0, 0), 0.375: (144, 0, 0), 0.5: (164, 0, 0), 1.25: (60, 112, 10), 1.5: (68, 140, 8),
     2.0: (78, 154, 6), 3.0: (96, 184, 16), 4.0: (115, 210, 22)
 }
-_MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "1/4", 0.375: "3/8", 0.5: "1/2", 1.25: "1.25", 1.5: "1.5", 2.0: "2", 3.0: "3", 4.0: "4" }
+_MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "¼", 0.375: "⅜", 0.5: "½", 1.25: "1¼", 1.5: "1½", 2.0: "2", 3.0: "3", 4.0: "4" }
 _CELL_BORDER = (60, 60, 68, 255)
 _CELL_BLANK_FILL = (255, 255, 255, 18)
 
@@ -536,10 +536,6 @@ def sorted_abilities(species: Species) -> list:
     return sorted(species.abilities, key=lambda a: a.is_hidden)
 
 
-def _chart_abilities(species: Species) -> list:
-    return [a for a in sorted_abilities(species) if affects_type_chart(a.name)]
-
-
 def _ability_effect_summary(name: str) -> str:
     mods = ABILITY_TYPE_MODS.get(name)
     if mods:
@@ -662,16 +658,14 @@ class SpeciesLayout(ui.LayoutView):
     def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None):
         super().__init__(timeout=None)
         self.user_id, self.species, self.shiny = user_id, species, shiny
-        self.chart_abilities = _chart_abilities(species)
-        names = [a.name for a in self.chart_abilities]
-        self.ability: str | None = ability if ability in names or ability == _NO_CHART_ABILITY else (names[0] if names else None)
+        self.ability: str | None = ability
         self._bst_file: File | None = None
 
     async def build(self) -> list[File]:
         species, shiny = self.species, self.shiny
         self.clear_items()
         rarity = visual_rarity(species).upper()
-        chart_ability = None if self.ability == _NO_CHART_ABILITY else self.ability
+        chart_ability = None if not affects_type_chart(self.ability) else self.ability
         chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(species.types), chart_ability)
         if self._bst_file is None:
             self._bst_file = await asyncio.to_thread(render_base_stats, species.base_stats)
@@ -696,7 +690,8 @@ class SpeciesLayout(ui.LayoutView):
             f"**Egg Groups** {egg_grps} \u200b · \u200b **Egg Cycles** {species.hatch_counter:,} (~{egg_hatch_hours(species.id):,} h)",
             f"**EV Yield** {ev_yield_display(species.effort_yield)} \u200b · \u200b **Base Exp.** {species.base_experience:,}"
         ]
-        ab_lines = [f"**{move_display_name(a.name)}**{'  *(Hidden)*' if a.is_hidden else ''}" for a in sorted_abilities(species)]
+        abilities = sorted_abilities(species)
+        ab_lines = [f"**{move_display_name(a.name)}**{'  *(Hidden)*' if a.is_hidden else ''}" for a in abilities]
 
         container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
         container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(official_artwork_url(species.id, shiny))))
@@ -713,20 +708,18 @@ class SpeciesLayout(ui.LayoutView):
             container.add_item(ui.TextDisplay(f"**Mega Evolution{'s' if len(species.mega_forms) > 1 else ''}**\n{stone_str or names}"))
         container.add_item(ui.Separator())
         if chart_ability:
-            container.add_item(ui.TextDisplay(f"**Type Chart** · with **{move_display_name(chart_ability)}** *({_ability_effect_summary(chart_ability)})*"))
+            container.add_item(ui.TextDisplay(f"**Type Chart** (**{move_display_name(chart_ability)}**: *({_ability_effect_summary(chart_ability)}*)"))
         else:
             container.add_item(ui.TextDisplay("**Type Chart**"))
         container.add_item(_gallery(chart_file))
         container.add_item(ui.TextDisplay(f"-# **#{species.id:03d} {species.name} \u200b · \u200b pika pika**"))
 
-        if len(self.chart_abilities) >= 2:
+        if len(abilities) >= 2:
             options = [
                 SelectOption(label=move_display_name(a.name) + (" (Hidden)" if a.is_hidden else ""), value=a.name,
-                             description=_ability_effect_summary(a.name)[:100], default=a.name == self.ability)
-                for a in self.chart_abilities]
-            if any(not affects_type_chart(a.name) for a in species.abilities):
-                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart",
-                                            default=self.ability == _NO_CHART_ABILITY))
+                             description=_ability_effect_summary(a.name)[:100] if affects_type_chart(a.name) else "No effect", default=a.name == self.ability)
+                for a in abilities
+            ]
             select = ui.Select(placeholder="Type chart with ability...", options=options)
             select.callback = self._on_pick_ability
             container.add_item(ui.ActionRow(select))
