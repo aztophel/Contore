@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from discord import ButtonStyle, Embed, Interaction, SelectOption
+from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, NotFound, SelectOption
 from discord.ui import Button, Select, View
 
 from pokemon.battle import ai as battle_ai
@@ -40,6 +40,10 @@ from .battle_render import render_battle_png
 BOSS_EMOJI = "<:beyond:1514039587788292236>"
 _SEP = " \u200b · \u200b "
 _BATTLE_COLOR = 0xF52754
+_SHINY_COLOR = 0xFFD700
+_CONFIRM_RUN_RARITIES = {"legendary", "mythical"}
+MAX_TURN_FAILURES = 3
+log = logging.getLogger(__name__)
 _WIN_COLOR = 0xF7B71E
 _BOSS_WIN_COLOR = 0x880000
 
@@ -48,7 +52,7 @@ def _battler_to_slot_data(battler: Battler | None) -> dict | None:
     if battler is None:
         return None
     identity = battler.identity
-    shown = battler.illusion or battler            # Zoroark's Illusion: look like someone else, keep your own level and HP
+    shown = battler.illusion or battler
     shown_id = shown.identity
     return {
         "name": shown_id.name,
@@ -71,7 +75,7 @@ def _party_summary(side: Side) -> list[dict] | None:
     if roster is None:
         return None
     return [
-        {"fainted": b.fainted, "status": b.vitals.status, "active": b in side.active}
+        {"fainted": b.fainted, "status": b.vitals.status, "active": b in side.active, "ball": b.origin_ball}
         for b in roster
     ]
 
@@ -96,10 +100,16 @@ def _emoji_for(b: Battler):
     return species_emoji(b.identity.species_id, b.identity.shiny, b.identity.form_slug)
 
 
+def wild_battle_color(is_wild: bool, opp_side: Side) -> int:
+    encounter = opp_side.wild_encounter
+    return _SHINY_COLOR if is_wild and encounter is not None and encounter.shiny else _BATTLE_COLOR
+
+
 async def render_battle_message(engine, my_side: Side, opp_side: Side, *, is_wild: bool,
                                 title: str | None = None, rebuild_image: bool = True) -> tuple[Embed, any]:
+    color = wild_battle_color(is_wild, opp_side)
     if not rebuild_image:
-        return battle_embed(engine, title=title or battle_title(is_wild=is_wild)), None
+        return battle_embed(engine, title=title or battle_title(is_wild=is_wild), color=color), None
     my_slots = [_battler_to_slot_data(b) for b in my_side.active]
     opp_slots = [_battler_to_slot_data(b) for b in opp_side.active]
     weather = engine.field.get_weather()
@@ -110,7 +120,7 @@ async def render_battle_message(engine, my_side: Side, opp_side: Side, *, is_wil
         my_party=_party_summary(my_side), opp_party=_party_summary(opp_side),
         trainer_ids=None if is_wild else [getattr(opp_side, "trainer_id", 0)],
     )
-    return battle_embed(engine, title=title or battle_title(is_wild=is_wild)), file
+    return battle_embed(engine, title=title or battle_title(is_wild=is_wild), color=color), file
 
 
 def battle_embed(engine, *, title: str = "⚔️ Pokémon Battle", color: int = _BATTLE_COLOR) -> Embed:
@@ -219,6 +229,9 @@ class BattleView(View):
         self.boss_name = boss_name
         self.title = battle_title(is_wild=is_wild, boss_name=boss_name)
         self._message = None
+        self.current_child: _ChildBattleView | None = None
+        self._turn_failures = 0
+        self._moving_to_dms = False
         self._build_menu()
 
     @property
@@ -302,6 +315,7 @@ class BattleView(View):
         return [b for b in self.engine.legal_switches(self.my_side) if b not in taken]
 
     def _build_menu(self) -> None:
+        self.current_child = None
         self.clear_items()
         if self.engine.is_awaiting_replacement(self.my_side):
             options = self._forced_switch_options()
@@ -390,7 +404,21 @@ class BattleView(View):
         view = SwitchSelectView(self, active, options)
         await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
+    def _opponent_needs_run_confirmation(self) -> bool:
+        encounter = self.opp_side.wild_encounter
+        return self.is_wild and encounter is not None and encounter.species.rarity in _CONFIRM_RUN_RARITIES
+
     async def _on_exit(self, interaction: Interaction) -> None:
+        if self._opponent_needs_run_confirmation():
+            kwargs = await self.render_kwargs(rebuild_image=False)
+            rarity = self.opp_side.wild_encounter.species.rarity
+            warning = f"⚠️ **Run away from a {rarity} Pokémon?** It won't wait around for you to come back."
+            kwargs["embed"].description = f"{warning}\n\n{kwargs['embed'].description}" if kwargs["embed"].description else warning
+            await interaction.response.edit_message(**kwargs, view=RunConfirmView(self))
+            return
+        await self.run_away(interaction)
+
+    async def run_away(self, interaction: Interaction) -> None:
         living = [b for b in self.my_side.active if b is not None and not b.fainted] or [self._my_active_battler()]
         if not self.engine._awaiting_replacement:
             for b in living[1:]:
@@ -462,7 +490,7 @@ class BattleView(View):
     async def _throw_frame(self, interaction: Interaction, pause: float, push: bool) -> None:
         if push:
             try:
-                await edit_message(interaction, embed=battle_embed(self.engine, title=self.title), view=None)
+                await edit_message(interaction, embed=battle_embed(self.engine, title=self.title, color=wild_battle_color(self.is_wild, self.opp_side)), view=None)
             except Exception:
                 logging.getLogger(__name__).exception("throw animation frame failed")
         await asyncio.sleep(pause)
@@ -510,8 +538,13 @@ class BattleView(View):
             self.engine.on_throw = lambda pause, push=True: self._throw_frame(interaction, pause, push)
             try:
                 await self._resolve_and_settle()
+            except Exception:
+                log.exception("turn resolution failed")
+                await self._abort_turn(interaction)
+                return
             finally:
                 self.engine.on_throw = None
+            self._turn_failures = 0
             await self._flush_bags()
             if self.engine.is_over:
                 await self._show_battle_end(interaction)
@@ -522,7 +555,10 @@ class BattleView(View):
             await self.render_and_show(interaction)
             if self.sibling is not None:
                 self.sibling._build_menu()
-                await self.sibling._redraw()
+                try:
+                    await self.sibling._redraw()
+                except Exception:
+                    log.exception("could not refresh the sibling battle message")
         elif self.sibling is not None and self._choices_done():
             self.clear_items()
             kwargs = await self.render_kwargs(rebuild_image=False)
@@ -534,10 +570,108 @@ class BattleView(View):
             self._build_menu()
             await self.render_and_show(interaction, rebuild_image=False)
 
+    async def edit_own_message_final(self, **kwargs) -> None:
+        message = self.message
+        try:
+            await message.edit(**kwargs)
+        except HTTPException as e:
+            if e.status != 401 and e.code != 50027:
+                raise
+            await self.bot.get_partial_messageable(message.channel.id).get_partial_message(message.id).edit(**kwargs)
+
+    async def edit_own_message(self, **kwargs) -> None:
+        message = self.message
+        if message is None:
+            return
+        try:
+            try:
+                await message.edit(**kwargs)
+            except NotFound:
+                raise
+            except HTTPException as e:
+                if e.status != 401 and e.code != 50027:
+                    raise
+                channel = self.bot.get_partial_messageable(message.channel.id)
+                await channel.get_partial_message(message.id).edit(**kwargs)
+        except (NotFound, Forbidden):
+            await self.move_to_dms()
+
+    async def _abort_turn(self, interaction: Interaction) -> None:
+        self._turn_failures += 1
+        self.engine._pending.clear()
+        if self._turn_failures >= MAX_TURN_FAILURES:
+            self.engine.conclude(None, "error")
+            await self._show_battle_end(interaction)
+            if self.sibling is not None:
+                await self.sibling._show_battle_end(None)
+            return
+        for view in (self, self.sibling):
+            if view is not None:
+                view._build_menu()
+        await self.recover(interaction, "⚠️ Something went wrong resolving that turn, so everyone's choices were reset. Please choose again.")
+        if self.sibling is not None:
+            await self.sibling.recover(None)
+
     async def _redraw(self) -> None:
         if self.message is None:
             return
-        await self.message.edit(**await self.render_kwargs(), view=self)
+        await self.edit_own_message(**await self.render_kwargs(), view=self)
+
+    async def on_error(self, interaction: Interaction, error: Exception, item) -> None:
+        log.error("battle view error (item=%r)", item, exc_info=error)
+        await self.recover(interaction, "⚠️ Something went wrong with that action. Your battle is fine, so please try again.")
+
+    async def recover(self, interaction: Interaction | None, note: str | None = None) -> None:
+        if self.engine.is_over:
+            return
+        try:
+            self._build_menu()
+            kwargs = await self.render_kwargs(rebuild_image=False)
+            if note and kwargs["embed"].description:
+                kwargs["embed"].description = f"{note}\n\n{kwargs['embed'].description}"
+            elif note:
+                kwargs["embed"].description = note
+            if interaction is None:
+                await self.edit_own_message(**kwargs, view=self)
+            else:
+                await edit_message(interaction, **kwargs, view=self)
+        except (NotFound, Forbidden):
+            await self.move_to_dms()
+        except Exception:
+            log.exception("could not restore the battle menu")
+
+    async def restore_after_child_timeout(self, child: _ChildBattleView) -> None:
+        if self.current_child is not child or self.engine.is_over or self.message is None:
+            return
+        await self.recover(None)
+
+    async def _dm_target(self):
+        user_id = self.my_side.trainer_id if isinstance(self.my_side.trainer_id, int) else next(iter(self._participants()), None)
+        if user_id is None or self.bot is None:
+            return None
+        return self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
+
+    async def move_to_dms(self) -> bool:
+        if self.engine.is_over or self._moving_to_dms:
+            return False
+        self._moving_to_dms = True
+        try:
+            user = await self._dm_target()
+            self._build_menu()
+            embed, file = await self.render()
+            notes = ["-# The battle message was deleted, so the battle continues here."]
+            if len(self._participants()) > 1:
+                notes.append("-# Only the trainer who started it can fight from DMs.")
+            embed.description = "\n".join([*notes, *([embed.description] if embed.description else [])])
+            self.message = await user.send(embed=embed, file=file, view=self)
+            return True
+        except Exception:
+            log.exception("could not move the battle to DMs; ending it")
+            self.engine.conclude(None, "error")
+            await self._show_battle_end(None)
+            return False
+        finally:
+            self._moving_to_dms = False
 
     @staticmethod
     def _side_mentions(side: Side) -> str:
@@ -600,7 +734,9 @@ class BattleView(View):
         prefix = f"{log_text}\n\n" if log_text else ""
         forfeiter = interaction.user if (interaction is not None and conclusion == "forfeit") else None
 
-        if self.is_wild:
+        if conclusion == "error" and winner is None:
+            embed.description = f"{prefix}⚠️ The battle was called off because of an error. Nobody lost anything. Sorry about that!"
+        elif self.is_wild:
             if caught or winner is self.my_side:
                 embed.description = "\n".join(x for x in (log_text, *reward_lines) if x)
             elif conclusion == "forfeit":
@@ -631,11 +767,20 @@ class BattleView(View):
             embed.description = "\n".join(x for x in (text, *reward_lines) if x)
 
         self.clear_items()
-        if interaction is not None:
-            await edit_message(interaction, embed=embed, attachments=[file], view=None)
-        elif self.message is not None:
-            await self.message.edit(embed=embed, attachments=[file], view=None)
-        self.stop()
+        try:
+            try:
+                if interaction is not None:
+                    await edit_message(interaction, embed=embed, attachments=[file], view=None)
+                elif self.message is not None:
+                    await self.edit_own_message_final(embed=embed, attachments=[file], view=None)
+            except (NotFound, Forbidden):
+                file.reset()
+                user = await self._dm_target()
+                await user.send(embed=embed, file=file)
+        except Exception:
+            log.exception("could not show the end of the battle")
+        finally:
+            self.stop()
 
 
 def _bench_option(i: int, b: Battler) -> SelectOption:
@@ -652,9 +797,19 @@ class _ChildBattleView(View):
     def __init__(self, parent: BattleView, timeout: float = 180):
         super().__init__(timeout=timeout)
         self.parent = parent
+        parent.current_child = self
 
     async def interaction_check(self, interaction: Interaction) -> bool:
-        return await self.parent.interaction_check(interaction)
+        allowed = await self.parent.interaction_check(interaction)
+        if allowed:
+            self.parent._refresh_timeout()
+        return allowed
+
+    async def on_error(self, interaction: Interaction, error: Exception, item) -> None:
+        await self.parent.on_error(interaction, error, item)
+
+    async def on_timeout(self) -> None:
+        await self.parent.restore_after_child_timeout(self)
 
     def _add_back(self) -> None:
         back = _back_button()
@@ -666,12 +821,26 @@ class _ChildBattleView(View):
         await self.parent.render_and_show(interaction, rebuild_image=False)
 
 
+class RunConfirmView(_ChildBattleView):
+    def __init__(self, parent: BattleView, timeout: float = 60):
+        super().__init__(parent, timeout=timeout)
+        run = Button(label="Yes, run away", emoji="🏃", style=ButtonStyle.danger)
+        run.callback = self._on_confirm
+        self.add_item(run)
+        stay = Button(label="No, keep fighting", emoji="⚔️", style=ButtonStyle.green)
+        stay.callback = self._on_back
+        self.add_item(stay)
+
+    async def _on_confirm(self, interaction: Interaction) -> None:
+        await self.parent.run_away(interaction)
+
+
 class MoveSelectView(_ChildBattleView):
     def __init__(self, parent: BattleView, user: Battler, moves: list, timeout: float = 180):
         super().__init__(parent, timeout=timeout)
         self.user = user
         self.moves = moves
-        self.mega_status = parent.engine.mega_status(user)    # None (no button) | ("ready" | "spent", form)
+        self.mega_status = parent.engine.mega_status(user)
         self.mega_pending = False
         self._build()
 
@@ -688,7 +857,7 @@ class MoveSelectView(_ChildBattleView):
             btn = Button(label="Mega Evolving!", emoji=emoji, style=ButtonStyle.green, disabled=True, custom_id="bv:mega")
         elif state == "ready":
             btn = Button(label="Mega Evolve", emoji=emoji, style=ButtonStyle.blurple, custom_id="bv:mega")
-        else:       # this Pokémon could Mega Evolve, but the trainer already did it with another one
+        else:
             btn = Button(label="Mega Evolve (already used)", emoji=emoji, style=ButtonStyle.grey, disabled=True, custom_id="bv:mega")
         btn.callback = self._on_mega
         self.add_item(btn)
@@ -696,7 +865,7 @@ class MoveSelectView(_ChildBattleView):
     async def _on_mega(self, interaction: Interaction) -> None:
         self.mega_pending = True
         self._build()
-        await interaction.response.edit_message(view=self)      # the battle image doesn't change; only the buttons do
+        await interaction.response.edit_message(view=self)
 
     def _option(self, m, *, prefix: str = "", description: str | None = None, emoji=...) -> SelectOption:
         power = self.parent.engine.moves.spec(m.slug).base_power or "—"
@@ -706,10 +875,6 @@ class MoveSelectView(_ChildBattleView):
         return SelectOption(label=f"{prefix}{m.display_name}"[:25], value=m.slug, description=description[:100], **kwargs)
 
     def _fallback_option(self) -> SelectOption:
-        try:
-            self.parent.engine.moves.spec("struggle")
-        except KeyError:   # the new engine has no Struggle yet
-            return SelectOption(label="No moves available", value="__none__", description="No PP left!")
         return SelectOption(label="Struggle", value="struggle", description="No PP left!", emoji=TYPE_EMOJI["Typeless"])
 
     def _build(self) -> None:

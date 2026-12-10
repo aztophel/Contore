@@ -138,16 +138,16 @@ def _symbiosis(user: Battler, ctx: Context) -> None:
 
 
 ABILITY_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
-    "immunity": frozenset({"poison", "bad_poison"}),
-    "insomnia": frozenset({"sleep"}),
-    "vital-spirit": frozenset({"sleep"}),
-    "limber": frozenset({"paralysis"}),
-    "water-veil": frozenset({"burn"}),
-    "magma-armor": frozenset({"freeze"}),
-    "own-tempo": frozenset(),  # confusion only; handled separately
-    "sweet-veil": frozenset({"sleep"}),
-    "pastel-veil": frozenset({"poison", "bad_poison"}),
-    "comatose": frozenset({"sleep", "poison", "bad_poison", "burn", "paralysis", "freeze"})
+    "immunity": frozenset({ "poison", "bad_poison" }),
+    "insomnia": frozenset({ "sleep" }),
+    "vital-spirit": frozenset({ "sleep" }),
+    "limber": frozenset({ "paralysis" }),
+    "water-veil": frozenset({ "burn" }),
+    "magma-armor": frozenset({ "freeze" }),
+    "own-tempo": frozenset(), # handled separately
+    "sweet-veil": frozenset({ "sleep" }),
+    "pastel-veil": frozenset({ "poison", "bad_poison" }),
+    "comatose": frozenset({ "sleep", "poison", "bad_poison", "burn", "paralysis", "freeze" })
 }
 
 

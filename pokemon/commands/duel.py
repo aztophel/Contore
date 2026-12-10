@@ -246,7 +246,7 @@ async def pokemon_duel(
     ctx: Interaction, opponent: User,
     format: Literal["Singles", "Doubles", "Doubles 2v2"] = "Singles",
     your_partner: User | None = None, opponent_partner: User | None = None,
-    practice: bool = False, private: bool = False, allow_items: bool = True,  # TODO: private needs per-player ephemeral control panels; the flag is accepted but ignored
+    practice: bool = False, private: bool = False, allow_items: bool = True, # TODO: private needs per-player ephemeral control panels; the flag is accepted but ignored
     normalize_levels: bool = False, normalize_condition: bool = False,
 ):
     if opponent.id == ctx.user.id:

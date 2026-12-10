@@ -26,7 +26,7 @@ _BIRTHDAY_FORMATS_HELP = "e.g. `2001-03-14`, `03/14`, `14/03/2001`, `March 14`, 
 
 def _expand_year(raw: str) -> int:
     year = int(raw)
-    if len(raw) <= 2:     # two-digit years: 00-(current YY) -> 20xx, everything else -> 19xx
+    if len(raw) <= 2: # two-digit years: 00-(current YY) -> 20xx, everything else -> 19xx
         return 2000 + year if year <= datetime.now().year % 100 else 1900 + year
     return year
 
@@ -35,7 +35,7 @@ def _build_birthday(year: int | None, month: int, day: int) -> tuple[str, str]:
     if not 1 <= month <= 12:
         raise ValueError("date")
     try:
-        datetime(year if year is not None else 2000, month, day)   # 2000 is a leap year, so Feb 29 is fine without a year
+        datetime(year if year is not None else 2000, month, day)
     except ValueError:
         raise ValueError("date") from None
     if year is None:
@@ -46,8 +46,6 @@ def _build_birthday(year: int | None, month: int, day: int) -> tuple[str, str]:
 
 
 def _parse_birthday_input(date: str) -> tuple[str, str]:
-    """Accepts ISO dates, M/D(/Y) or D/M(/Y) (day-first only when the first number can't be a month),
-    month names in either order ("March 14th", "14 Mar 2001"), and 8-digit YYYYMMDD."""
     text = _NOISE_WORDS.sub(" ", _ORDINAL_SUFFIX.sub("", date.strip().lower())).replace(",", " ")
     text = text.strip()
     if not text:
@@ -58,7 +56,6 @@ def _parse_birthday_input(date: str) -> tuple[str, str]:
         month, before, after, extra = _MONTHS[named.group(2)], named.group(1), named.group(3), named.group(4)
         nums = [n for n in (before, after, extra) if n is not None]
         if before is not None and (after is not None or extra is not None):
-            # "2001 March 14" / "14 March 2001": whichever of the outer numbers is 4 digits is the year
             outer = [n for n in (before, after, extra) if n is not None]
             year_raw = next((n for n in outer if len(n) == 4), None)
             rest = [n for n in outer if n is not year_raw]
@@ -80,14 +77,14 @@ def _parse_birthday_input(date: str) -> tuple[str, str]:
         raise ValueError("format")
     if len(parts) == 3:
         a, b, c = parts
-        if len(a) == 4:                                    # Y-M-D
+        if len(a) == 4:
             return _build_birthday(int(a), int(b), int(c))
         if len(c) not in (2, 4):
             raise ValueError("format")
         first, second = int(a), int(b)
-        if first > 12 and second <= 12:                    # D/M/Y — only possible reading
+        if first > 12 and second <= 12:
             return _build_birthday(_expand_year(c), second, first)
-        return _build_birthday(_expand_year(c), first, second)   # M/D/Y (also the default when both fit)
+        return _build_birthday(_expand_year(c), first, second)
     if len(parts) == 2:
         first, second = int(parts[0]), int(parts[1])
         if first > 12 and second <= 12:
@@ -101,7 +98,6 @@ def _bad_format():
 
 
 def _stored_to_date(stored: str) -> datetime:
-    """Stored birthdays are YYYY-MM-DD, or 0000-MM-DD when the year is unknown (2000 stands in so Feb 29 parses)."""
     if stored.startswith("0000-"):
         return datetime.strptime("2000-" + stored[5:], "%Y-%m-%d")
     return datetime.strptime(stored, "%Y-%m-%d")
@@ -115,7 +111,7 @@ def _display_birthday(stored: str) -> str:
 def _this_year(bd: datetime, year: int) -> datetime:
     try:
         return bd.replace(year=year)
-    except ValueError:      # Feb 29 in a non-leap year
+    except ValueError:
         return bd.replace(year=year, month=3, day=1)
 
 

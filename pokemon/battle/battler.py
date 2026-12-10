@@ -133,7 +133,6 @@ class Battler(Entity):
         self.add(moves or Moveset())
         self.ability_override: str | None = None
         self.type_override: list[str] | None = None
-        # set by battle/mega.py when this Pokémon Mega Evolves (Transform deliberately doesn't copy it)
         self.mega_evolved: bool = False
         self.current_species: dict | None = None
         self.transformed_into: str | None = None
@@ -147,6 +146,7 @@ class Battler(Entity):
         self.side: object | None = None
         self.owner_id: int | None = None
         self.caught_ball: str | None = None
+        self.origin_ball: str | None = None
         self.render_species_id: int | None = None
         self.render_form: str | None = None
         self.acted_this_turn: bool = False
@@ -166,7 +166,7 @@ class Battler(Entity):
         self.truant_loafing: bool = False
         self.faint_seq_done: int = 0
         self.choice_locked_move: str | None = None
-        self.illusion: Battler | None = None     # who this Pokémon is currently pretending to be (Zoroark's Illusion)
+        self.illusion: Battler | None = None
 
     @property
     def identity(self) -> Identity:
@@ -186,7 +186,7 @@ class Battler(Entity):
 
     @property
     def name(self) -> str:
-        ident = (self.illusion or self).identity     # a disguised Pokémon goes by the name (and icon) of its disguise
+        ident = (self.illusion or self).identity
         if not ident.emoji:
             return ident.name
         return f"{ident.emoji} {ident.name}"
@@ -441,7 +441,6 @@ class Battler(Entity):
         return f"{subject}{_STAT_DISPLAY.get(key, key.upper())} {_STAT_CHANGE_LABELS.get(mag, 'changed')}!"
 
     def clear_temp(self, bus: EventBus | None = None) -> None:
-        # a Mega Evolution lasts until the battle ends: it survives switching out (its ability change included)
         megaed = self.mega_evolved
         mega_state = (self.current_species, self.render_form)
         for comp_type in list(self._components.keys()):

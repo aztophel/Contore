@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from pokemon.commands.display import species_emoji
+
 from ..dex.items_repo import MEGA_STONES
 from ..dex.species import SpeciesForm
 from ..dex.species import get_default_repository as _species_repo
@@ -23,7 +25,6 @@ RAYQUAZA_ID = 384
 
 
 def mega_form_for(battler: Battler) -> SpeciesForm | None:
-    """The Mega forme this Pokémon could take, ignoring whose turn it is or whether the trainer already used theirs."""
     ident = battler.identity
     if battler.mega_evolved or battler.transformed_into is not None:
         return None
@@ -44,14 +45,11 @@ def mega_form_for(battler: Battler) -> SpeciesForm | None:
 
 
 def mega_owner(battler: Battler):
-    """Who the Mega Evolution allowance belongs to: the Pokémon's trainer (sides can hold several in team battles)."""
     side = battler.side
     return battler.owner_id if battler.owner_id is not None else getattr(side, "trainer_id", None)
 
 
 def mega_status(engine: BattleEngine, battler: Battler) -> tuple[str, SpeciesForm] | None:
-    """None when Mega Evolution isn't on the table for this Pokémon at all (hide the button);
-    ("ready", form) when it can Mega Evolve now; ("spent", form) when it could, but the trainer already used theirs."""
     if not engine.ruleset.mechanics.has_mega_evolution or battler.fainted or battler.side is None:
         return None
     form = mega_form_for(battler)
@@ -65,7 +63,7 @@ def mega_status(engine: BattleEngine, battler: Battler) -> tuple[str, SpeciesFor
 
 def mega_display_name(battler: Battler, form: SpeciesForm) -> str:
     base = battler.identity.species_name
-    rest = form.name.replace(base, "", 1).replace("Mega", "", 1).strip()      # "Charizard Mega X" -> "X"
+    rest = form.name.replace(base, "", 1).replace("Mega", "", 1).strip()
     return f"Mega {base}" + (f" {rest}" if rest else "")
 
 
@@ -82,11 +80,7 @@ async def perform_mega_evolution(engine: BattleEngine, battle_ctx, user: Battler
     user.mega_evolved = True
     user.current_species = {"types": list(form.types), "base_stats": dict(form.base_stats)}
     user.render_form = form.slug
-    try:        # lazily: the battle package shouldn't need the Discord-side display code just to run
-        from pokemon.commands.display import species_emoji
-        user.identity.emoji = str(species_emoji(user.identity.species_id, user.identity.shiny, form.slug))
-    except Exception:
-        pass
+    user.identity.emoji = str(species_emoji(user.identity.species_id, user.identity.shiny, form.slug))
     engine.log.append(f"**{user.name}** has Mega Evolved into **{mega_display_name(user, form)}**!")
 
     if form.abilities:

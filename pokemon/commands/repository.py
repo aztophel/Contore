@@ -982,8 +982,6 @@ async def clear_boss_team(user_id: int) -> None:
     await p.execute("DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
 
 
-# An egg's contents (species, form, IVs, nature, ability, moves) are a surprise until it hatches, so the export only
-# carries what /pokemon eggs already shows. This is an allow-list so columns added to the table later stay hidden by default.
 _EGG_EXPORT_FIELDS = ("id", "owner_id", "parent_a", "parent_b", "ball_type", "created_at", "hatch_at", "hatch_guild_id")
 
 

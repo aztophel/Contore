@@ -119,7 +119,7 @@ def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderles
 def determine_egg_species(mine: dict, partner: dict) -> int:
     if mine["species_id"] in _MANAPHY_PHIONE_IDS or partner["species_id"] in _MANAPHY_PHIONE_IDS:
         if _is_ditto(mine) or _is_ditto(partner):
-            return 489  # Phione
+            return 489 # Phione
 
     for parent in (mine, partner):
         base = find_base_species_id(parent["species_id"])

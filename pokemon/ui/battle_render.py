@@ -10,6 +10,7 @@ from discord import File, PartialEmoji
 from PIL import Image, ImageDraw, ImageFont
 
 from pokemon.dex.items_repo import POKEBALL_EMOJI
+from pokemon.ui.ball_designs import draw_ball
 from pokemon.dex.sprites import sprite_url
 from pokemon.dex.time_slot import time_slot
 
@@ -469,13 +470,7 @@ def _draw_party_balls(img: Image.Image, x: int, y: int, party: list[dict] | None
             draw.line([cx - o, cy - o, cx + o, cy + o], fill=(225, 225, 228, 255), width=2)
             draw.line([cx - o, cy + o, cx + o, cy - o], fill=(225, 225, 228, 255), width=2)
         else:
-            top_col = _STATUS_BALL_TINT.get(info.get("status"), (214, 64, 58))
-            draw.pieslice([cx - r, cy - r, cx + r, cy + r], 180, 360, fill=top_col + (255,))
-            draw.pieslice([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=(248, 248, 246, 255))
-            draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(20, 20, 20, 255), width=1)
-            draw.line([cx - r, cy, cx + r, cy], fill=(20, 20, 20, 255), width=1)
-            ir = max(2, r // 3)
-            draw.ellipse([cx - ir, cy - ir, cx + ir, cy + ir], fill=(248, 248, 246, 255), outline=(20, 20, 20, 255), width=1)
+            img.alpha_composite(draw_ball(info.get("ball"), r, _STATUS_BALL_TINT.get(info.get("status"))), (cx - r - 1, cy - r - 1))
         if info.get("active"):
             draw.ellipse([cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3], outline=(255, 225, 70, 230), width=2)
 
@@ -492,15 +487,7 @@ def _draw_caught_ball_sync(img: Image.Image, cx: int, ground_y: int, ball_type: 
         return
 
     r = size // 2
-    top_col = (214, 64, 58)
-    draw.pieslice([cx - r, cy - r, cx + r, cy + r], 180, 360, fill=top_col + (255,))
-    draw.pieslice([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=(248, 248, 246, 255))
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(20, 20, 20, 255), width=max(2, r // 14))
-    draw.line([cx - r, cy, cx + r, cy], fill=(20, 20, 20, 255), width=max(2, r // 14))
-    ir = max(6, r // 3)
-    draw.ellipse([cx - ir, cy - ir, cx + ir, cy + ir], fill=(248, 248, 246, 255), outline=(20, 20, 20, 255), width=max(2, r // 16))
-    ir2 = max(3, r // 7)
-    draw.ellipse([cx - ir2, cy - ir2, cx + ir2, cy + ir2], fill=(225, 225, 228, 255), outline=(20, 20, 20, 255), width=1)
+    img.alpha_composite(draw_ball(ball_type, r, None, pad=0), (cx - r, cy - r))
 
 
 def _draw_hp_panel_sync(

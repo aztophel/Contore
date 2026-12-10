@@ -1,4 +1,3 @@
-"""Spell numerals out as English words (used by haiku detection so "42" counts as five syllables' worth of speech, not zero)."""
 from __future__ import annotations
 
 import re
@@ -15,7 +14,6 @@ _ORDINAL_IRREGULAR = {
 }
 _MAX_SPOKEN_DIGITS = 15
 
-# 1,234,567 | 42 | 3.14 | 21st — digits may be glued to letters ("4k"), so the ordinal suffix has its own boundary
 NUMERAL_RE = re.compile(r"(?<![\w.])(?P<int>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<frac>\d+))?(?P<ord>(?:st|nd|rd|th)\b)?", re.IGNORECASE)
 
 
@@ -79,7 +77,7 @@ def _spell_match(m: re.Match) -> str:
     digits = raw.replace(",", "")
     frac, ordinal = m.group("frac"), m.group("ord")
     if len(digits) > _MAX_SPOKEN_DIGITS or (len(digits) > 1 and digits[0] == "0" and not frac):
-        words = " ".join(_ONES[int(d)] for d in digits)     # IDs, phone numbers, "007"
+        words = " ".join(_ONES[int(d)] for d in digits)
     elif "," not in raw and not frac and not ordinal and _looks_like_year(digits, int(digits)):
         words = year_to_words(int(digits))
     else:

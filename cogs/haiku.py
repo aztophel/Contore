@@ -181,7 +181,7 @@ def count_syllables(word: str) -> int:
 def count_line_syllables(text: str) -> int:
     clean = _TAG_STRIP_RE.sub(" ", text)
     clean = _URL_RE.sub(" ", clean)
-    if _classify_word_script(clean) == "latin":     # numerals are spoken in English; other scripts keep their own counting
+    if _classify_word_script(clean) == "latin":
         clean = spell_numerals(clean)
     return sum(count_syllables(w) for w in _WORD_TOKEN_RE.findall(clean))
 

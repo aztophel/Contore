@@ -17,7 +17,7 @@ _STAT_EMOJI = { "atk": "⚔", "spa": "✨" }
 _ANTI_INTIMIDATE = frozenset({
     "clear-body", "white-smoke", "hyper-cutter", "full-metal-body"
 })
-_ANTI_INTIMIDATE_GEN8 = frozenset({"inner-focus", "oblivious", "own-tempo", "scrappy"})
+_ANTI_INTIMIDATE_GEN8 = frozenset({ "inner-focus", "oblivious", "own-tempo", "scrappy" })
 
 
 @register_ability("intimidate")
@@ -26,7 +26,7 @@ class Intimidate(Ability):
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         if not foes:
             return
-        ctx.log(f"{owner.name}'s Intimidate lowered the opposing side's Attack!")    # announce first, then the per-target results
+        ctx.log(f"{owner.name}'s Intimidate lowered the opposing side's Attack!")
         for foe in foes:
             foe_ab = foe.identity.ability_slug
             if foe_ab in _ANTI_INTIMIDATE or (ctx.ruleset.number >= 8 and foe_ab in _ANTI_INTIMIDATE_GEN8):

@@ -24,7 +24,7 @@ class MoveAction:
     user: Battler
     move_slug: str
     targets: tuple[Battler, ...] = ()
-    mega: bool = False      # Mega Evolve before moving (validated by the engine)
+    mega: bool = False
 
 
 @dataclass(frozen=True)

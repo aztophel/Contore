@@ -34,7 +34,6 @@ class Yes(View):
             self.add_item(cn)
 
     async def interaction_check(self, ctx: Interaction) -> bool:
-        # the people who can answer *and* the people who can cancel get through; _yes/_no/_cancel each re-check their own audience
         if ctx.user.id not in self.users and ctx.user.id not in self._cau:
             await ctx.response.send_message("This isn't for you!", ephemeral=True)
             return False

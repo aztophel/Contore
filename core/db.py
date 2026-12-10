@@ -607,10 +607,12 @@ async def db_add_achievement_def(guild_id: int, ach: dict):
         "rarity, type, secret, trigger_data, created_at, xp_reward, role_rewards, sort_order) "
         "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
         guild_id, ach["achievement_id"], ach["name"], ach.get("description"), ach.get("icon", "🏆"),
-        ach.get("points", 10), ach.get("rarity", "COMMON"), "automated" if trigger else "manual",   # vestigial column: derived from the trigger
+        ach.get("points", 10), ach.get("rarity", "COMMON"), "automated" if trigger else "manual",
         int(ach.get("secret", False)), json.dumps(trigger) if trigger else None,
         ach.get("created_at"), ach.get("xp_reward", 0),
-        json.dumps(role_rewards) if role_rewards else None, sort_order)
+        json.dumps(role_rewards) if role_rewards else None, sort_order
+    )
+    # TODO: remove type column entirely
     _ach_def_cache.pop(guild_id, None)
 
 

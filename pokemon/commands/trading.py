@@ -24,7 +24,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
     if user.id == ctx.user.id:
         owner_hint = ""
         other = await repository.get_pokemon(their_pokemon_id)
-        if other and other["owner_id"] != ctx.user.id:       # they picked someone else's Pokémon but filled in themselves as the partner
+        if other and other["owner_id"] != ctx.user.id:
             owner_hint = f" `#{their_pokemon_id}` belongs to <@{other['owner_id']}>. Did you mean to choose them as the `user`?"
         await ctx.response.send_message(f"You can't trade Pokémon with yourself.{owner_hint}", ephemeral=True,
                                         allowed_mentions=AllowedMentions.none())

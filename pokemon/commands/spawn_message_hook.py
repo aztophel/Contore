@@ -128,7 +128,8 @@ async def spawn_pokemon(channel, ruleset) -> None:
 
     embed = Embed(
         title="A wild Pokémon has appeared!",
-        description=f"Press **Battle!** to take it on. ({encounter.fuzzy_level_label()})", color=0x2ECC71)
+        description=f"Press **Battle!** to take it on. ({encounter.fuzzy_level_label()})",
+        color=0xFFD700 if encounter.shiny else 0x2ECC71)
     if file:
         embed.set_image(url="attachment://silhouette.png")
     elif fallback_url:
@@ -185,6 +186,24 @@ class SpawnHookCog(commands.Cog):
     @commands.Cog.listener()
     async def on_message(self, message: Message) -> None:
         await handle_pokemon_spawn(message)
+
+    @commands.Cog.listener()
+    async def on_raw_message_delete(self, payload) -> None:
+        """If someone deletes a battle's message, the battle carries on in the trainer's DMs."""
+        for view in list(CHANNEL_BATTLES.get(payload.channel_id, ())):
+            if view.message is not None and view.message.id == payload.message_id:
+                await view.move_to_dms()
+
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(self, payload) -> None:
+        for view in list(CHANNEL_BATTLES.get(payload.channel_id, ())):
+            if view.message is not None and view.message.id in payload.message_ids:
+                await view.move_to_dms()
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel) -> None:
+        for view in list(CHANNEL_BATTLES.get(channel.id, ())):
+            await view.move_to_dms()
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild) -> None:

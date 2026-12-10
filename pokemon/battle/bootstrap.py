@@ -4,9 +4,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import abilities as _abilities  # noqa: F401
-from . import held_items as _held_items  # noqa: F401
-from . import moves as _moves  # noqa: F401
+from . import abilities as _abilities
+from . import held_items as _held_items
+from . import moves as _moves
 from .items import ItemRegistry, registered_item_slugs
 from .registry import AbilityRegistry, MoveRegistry
 

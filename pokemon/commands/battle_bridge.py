@@ -83,7 +83,9 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
         emoji=str(species_emoji(species.id, bool(p.get("shiny")), p.get("form")))
     )
     vitals = Vitals(hp=current_hp, max_hp=max_hp, status=p.get("status_cond"))
-    return Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
+    battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
+    battler.origin_ball = p.get("ball_type")
+    return battler
 
 
 def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Battler:

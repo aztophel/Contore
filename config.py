@@ -48,6 +48,7 @@ EXTENSIONS: list[str] = [
     "cogs.export",
     "cogs.migrate",
     "cogs.misc",
+    "cogs.context_menus",
     "cogs.help",
 ]
 

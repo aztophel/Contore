@@ -97,12 +97,6 @@ async def check_level_evolutions(pokemon: dict) -> list:
     return list(found.values())
 
 
-# TODO: remove
-async def check_level_evolution(pokemon: dict):
-    conds = await check_level_evolutions(pokemon)
-    return conds[0] if conds else None
-
-
 async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, log: list[str]) -> None:
     p = await repository.get_pokemon(pokemon_id)
     if not p:

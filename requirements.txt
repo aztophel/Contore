@@ -21,5 +21,8 @@ spacy>=3.7
 transformers>=4.40
 torch>=2.2
 
+deep-translator>=1.11
+langdetect>=1.0.9
+
 numpy>=1.26
 psutil>=5.9

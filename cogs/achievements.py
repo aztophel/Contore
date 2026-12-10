@@ -366,7 +366,7 @@ async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id
 
     rarity = ach_def.get("rarity", "COMMON")
     secret = ach_def.get("secret")
-    if secret:      # secret unlocks are DMed, where role mentions would show up as "@unknown-role"
+    if secret:
         desc = spell_out_role_mentions(desc, guild)
     embed = Embed(title="Secret Achievement Unlocked!" if secret else "Achievement Unlocked!",
                   description=f"{member.mention} earned **{ach_def['icon']} {ach_def['name']}**",

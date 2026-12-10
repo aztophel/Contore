@@ -6,10 +6,10 @@ from pokemon.dex.species import Species
 
 STATUS_CATCH_BONUS: dict[str, float] = {
     "sleep": 2.5, "freeze": 2.5,
-    "paralysis": 1.5, "poison": 1.5, "bad_poison": 1.5, "burn": 1.5,
+    "paralysis": 1.5, "poison": 1.5, "bad_poison": 1.5, "burn": 1.5
 }
 
-WATER_HABITATS: frozenset[str] = frozenset({"ocean", "swamp"})   # hunt areas that count as "diving" for the Dive Ball
+WATER_HABITATS: frozenset[str] = frozenset({ "ocean", "swamp" })
 MOON_STONE_SPECIES_IDS: frozenset[int] = frozenset({30, 33, 35, 37, 44, 102, 120})
 
 

@@ -26,8 +26,6 @@ _THAWS_FROZEN_TARGET = frozenset({"scald", "steam-eruption", "scorching-sands", 
 async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
     spec = move.spec
     if spec.is_ohko:
-        # Like Showdown: stages, Compound Eyes, Wide Lens, Gravity etc. are all bypassed; the chance is the move's base accuracy
-        # plus the level gap. Only "always hits" effects (currently No Guard) still apply.
         if target.identity.level > ctx.user.identity.level:
             return False
         if await ctx.events.first("on_check_accuracy", ctx):

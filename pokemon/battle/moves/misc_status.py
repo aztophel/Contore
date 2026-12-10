@@ -133,15 +133,18 @@ class CamouflageMove(Move):
         if gen >= 6:
             new = {"electric": "Electric", "grassy": "Grass", "misty": "Fairy", "psychic": "Psychic"}.get(ctx.field.terrain, "Normal")
             if user.effective_types() == [new] or not _can_set_type(user, ctx):
-                _failed(ctx); return
+                _failed(ctx)
+                return
         elif gen == 5:
             new = "Ground"
             if not _can_set_type(user, ctx):
-                _failed(ctx); return
+                _failed(ctx)
+                return
         else:
             new = "Normal"
             if user.effective_types().__contains__("Normal") or not _can_set_type(user, ctx):
-                _failed(ctx); return
+                _failed(ctx)
+                return
         user.type_override = [new]
         ctx.log(f"**{user.name}** transformed into the {new} type!")
 
@@ -154,12 +157,14 @@ class ConversionMove(Move):
         if gen >= 6:
             new = _move_type(ctx, slugs[0])
             if new in user.effective_types() or not _can_set_type(user, ctx):
-                _failed(ctx); return
+                _failed(ctx)
+                return
         else:
             banned = {3: {"curse"}, 4: {"conversion", "curse"}, 5: {"conversion"}}[max(3, gen)]
             options = [t for t in (_move_type(ctx, s) for s in slugs if s not in banned) if t not in user.effective_types()]
             if not options or not _can_set_type(user, ctx):
-                _failed(ctx); return
+                _failed(ctx)
+                return
             new = random.choice(options)
         user.type_override = [new]
         ctx.log(f"**{user.name}** transformed into the {new} type!")
@@ -171,7 +176,8 @@ class ReflectTypeMove(Move):
         user = ctx.user
         types = [t for t in target.effective_types() if t != "???"]
         if not _can_set_type(user, ctx) or not types:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         user.type_override = list(types)
         ctx.log(f"**{user.name}**'s type changed to match **{target.name}**'s!")
 
@@ -182,7 +188,8 @@ def _add_type_move(slug: str, new: str):
         async def on_hit(self, ctx: MoveContext, target) -> None:
             types = list(target.effective_types())
             if new in types:
-                _failed(ctx); return
+                _failed(ctx)
+                return
             target.type_override = types + [new]
             ctx.log(f"{new} type was added to **{target.name}**!")
     _AddType.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
@@ -201,7 +208,8 @@ class _GrassFieldMove(_FieldMove):
         targets = [b for b in ctx.battle.field.all_battlers()
                    if not b.fainted and "Grass" in b.effective_types() and (not self.needs_grounded or b.is_grounded(field=ctx.field))]
         if not targets:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         for b in targets:
             for stat, delta in self.boosts:
                 await apply_stat_change(ctx, b, stat, delta)
@@ -224,7 +232,8 @@ class MagneticFluxMove(_FieldMove):
         side = ctx.battle.field.side_of(ctx.user)
         targets = [b for b in side.active if b is not None and not b.fainted and b.effective_ability() in ("plus", "minus")]
         if not targets:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         for b in targets:
             await apply_stat_change(ctx, b, "def", 1)
             await apply_stat_change(ctx, b, "spd", 1)
@@ -234,7 +243,8 @@ class MagneticFluxMove(_FieldMove):
 class VenomDrenchMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         if target.vitals.status not in ("poison", "bad_poison"):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         for stat in ("atk", "spa", "spe"):
             await apply_stat_change(ctx, target, stat, -1)
 
@@ -297,7 +307,8 @@ class IngrainMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user
         if user.has(IngrainTick):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         user.add(IngrainTick(), ctx.engine.events)
         user.add(_Ingrain(), ctx.engine.events)
         ctx.log(f"**{user.name}** planted its roots!")
@@ -308,7 +319,8 @@ class AquaRingMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user
         if user.has(AquaRing):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         user.add(AquaRing(), ctx.engine.events)
         ctx.log(f"**{user.name}** surrounded itself with a veil of water!")
 
@@ -318,7 +330,8 @@ class MagnetRiseMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user
         if user.has(MagnetRiseTick) or user.get(_Ingrain) is not None or user.has(SmackedDown) or ctx.field.gravity:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         user.add(MagnetRiseTick(), ctx.engine.events)
         user.add(_MagnetRise(), ctx.engine.events)
         ctx.log(f"**{user.name}** levitated with electromagnetism!")
@@ -328,8 +341,9 @@ class MagnetRiseMove(Move):
 class CaptivateMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         pair = {ctx.user.identity.gender, target.identity.gender}
-        if pair != {"male", "female"}:
-            _failed(ctx); return
+        if pair != { "male", "female" }:
+            _failed(ctx)
+            return
         await apply_stat_change(ctx, target, "spa", -2)
 
 
@@ -342,7 +356,7 @@ class TriAttackMove(BasicMove):
         if await ctx.events.first("on_suppress_secondary_effect", ctx):
             return
         for _ in range(ctx.hits_on_target):
-            chance = await ctx.events.reduce("on_modify_secondary_chance", ctx, 20)      # Serene Grace
+            chance = await ctx.events.reduce("on_modify_secondary_chance", ctx, 20)
             if chance and random.randint(1, 100) <= chance:
                 await inflict_status(ctx, target, random.choice(["burn", "paralysis", "freeze"]))
 
@@ -355,7 +369,8 @@ class AcupressureMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         options = [k for k in ("atk", "def", "spa", "spd", "spe") if target.stages.get(k, 0) < 6]
         if not options:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         await apply_stat_change(ctx, target, random.choice(options), 2)
 
 
@@ -416,12 +431,14 @@ class Conversion2Move(Move):
         user = ctx.user
         last = target.last_move_slug
         if not last or not _can_set_type(user, ctx):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         attack = _move_type(ctx, last)
         mine = user.effective_types()
         options = [t for t in _data(ctx.ruleset.number)["type_order"] if (t not in mine or ctx.ruleset.number == 3) and type_effectiveness(attack, [t], ruleset=ctx.ruleset) < 1.0]
         if not options:
-            _failed(ctx); return
+            _failed(ctx)
+            return
         new = random.choice(options)
         user.type_override = [new]
         ctx.log(f"**{user.name}** transformed into the {new} type!")
@@ -440,7 +457,8 @@ class ImprisonMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user
         if user.has(Imprison):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         user.add(Imprison(), ctx.engine.events)
         ctx.log(f"**{user.name}** sealed any moves its target shares with it!")
 
@@ -494,7 +512,8 @@ class EmbargoTick(Volatile):
 class EmbargoMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         if target.has(EmbargoTick):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         target.add(EmbargoTick(), ctx.engine.events)
         target.add(_EmbargoMarker(), ctx.engine.events)
         ctx.log(f"**{target.name}** can't use items anymore!")
@@ -521,7 +540,8 @@ class TelekinesisMove(Move):
         name = target.identity.species_name.lower()
         if (ctx.field.gravity or target.has(TelekinesisTick) or any(name.startswith(n) for n in ("diglett", "dugtrio", "sandygast", "palossand", "gengar-mega"))
                 or target.has(SmackedDown) or target.get(_Ingrain) is not None):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         target.add(TelekinesisTick(), ctx.engine.events)
         target.add(_Telekinesis(), ctx.engine.events)
         ctx.log(f"**{target.name}** was hurled into the air!")
@@ -623,7 +643,8 @@ class TormentMove(Move):
         if await ally_blocks(ctx, target, "volatile:torment"):
             return
         if target.has(Torment):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         target.add(Torment(), ctx.engine.events)
         ctx.log(f"**{target.name}** was subjected to torment!")
 

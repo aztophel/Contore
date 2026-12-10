@@ -19,8 +19,8 @@ class Side(Entity):
         self.bags: dict[int, dict[str, int]] = {}
         self.bag_used: dict[tuple[int, str], int] = {}
         self.dex_seen: set[int] = set()
-        self.mega_rings: set[int] = set()       # trainers carrying a Mega Ring
-        self.mega_used: set = set()             # trainers who've already spent their Mega Evolution this battle
+        self.mega_rings: set[int] = set()
+        self.mega_used: set = set()
         self.wild_encounter: WildEncounter | None = None
         self.field: Field | None = None
 

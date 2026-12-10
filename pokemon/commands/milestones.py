@@ -23,12 +23,10 @@ POKEDEX_MILESTONES: list[dict] = [
 ]
 
 
-# Balls that can't be bought until a Pokédex milestone is complete. "milestones" lists the POKEDEX_MILESTONES ids that
-# unlock it (any one of them is enough); the price is per ball, and replaces the ball's `None` shop price.
 DEX_BALL_UNLOCKS: dict[str, dict] = {
-    "Cherish Ball": {"price": 3_000, "milestones": (1, 2, 3, 4, 5, 6), "requirement": "completing any regional Pokédex"},
-    "Dream Ball":   {"price": 70_000, "milestones": (5,), "requirement": "completing the Unovan Pokédex"},
-    "Master Ball":  {"price": 100_000, "milestones": (0,), "requirement": "completing the National Pokédex"},
+    "Cherish Ball": { "price": 3_000, "milestones": (1, 2, 3, 4, 5, 6), "requirement": "completing any regional Pokédex" },
+    "Dream Ball":   { "price": 70_000, "milestones": (5,), "requirement": "completing the Unovan Pokédex" },
+    "Master Ball":  { "price": 100_000, "milestones": (0,), "requirement": "completing the National Pokédex" },
 }
 _MILESTONES_BY_ID = {m["id"]: m for m in POKEDEX_MILESTONES}
 

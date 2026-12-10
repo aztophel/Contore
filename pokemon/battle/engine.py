@@ -226,13 +226,11 @@ class BattleEngine:
         return next((s for s in self.sides if last in s.roster), None)
 
     async def start(self) -> None:
-        """Send out the starting Pokémon: entry abilities (Intimidate, Drizzle...) fire now, before anyone picks a move,
-        so their messages are on the very first battle screen. resolve_turn calls this too, as a fallback."""
         if self._battle_started:
             return
         self._battle_started = True
         battle_ctx = self._battle_ctx()
-        for side in self.sides:         # disguises (Illusion) go up before anyone's entry message
+        for side in self.sides:
             for b in side.active:
                 if b is not None:
                     await b.consult("on_before_switch_in", battle_ctx)
@@ -318,10 +316,10 @@ class BattleEngine:
             await mv.on_before_turn(hctx)
             self.log.extend(hctx.result.messages)
         await self._run_update(battle_ctx)
-        if self.ruleset.number >= 7:        # Gen 7+: the Mega's new Speed decides when it moves
+        if self.ruleset.number >= 7:
             await self._run_mega_evolutions(battle_ctx, move_actions)
             ordered = await self._order_actions(battle_ctx, move_actions)
-        else:                               # Gen 6: move order was fixed before the Mega Evolution
+        else:
             ordered = await self._order_actions(battle_ctx, move_actions)
             await self._run_mega_evolutions(battle_ctx, move_actions)
         await self._run_actions(battle_ctx, ordered, was_fainted)

@@ -276,7 +276,6 @@ class GTSBrowseView(View):
         self._update_buttons()
 
     async def _refresh_after_drop(self, ctx: Interaction, note: str) -> None:
-        """Show the browser again after the current listing went away (bought, cancelled, ...)."""
         if not self.listings and not self.exhausted:
             await self._fetch_more()
         self._update_buttons()
@@ -291,15 +290,12 @@ _MONEY_CHOICE = "__money__"
 
 
 class GTSBuyView(View):
-    """Quick-buy flow for a listing in /gts browse: pick what to pay with (if there's a choice), then confirm."""
-
     def __init__(self, browser: GTSBrowseView, listing: dict, offers: list[dict], money_cost: int | None, money_ok: bool):
         super().__init__(timeout=180)
         self.browser, self.listing, self.offers = browser, listing, offers
         self.money_cost, self.money_ok = money_cost, money_ok
-        # nothing to choose when the lister asks for "anything" or only a ₽0 payment
         self.free = not repository.listing_conditions(listing) or money_cost == 0
-        self.choice: dict | str | None = None       # an owned Pokémon, _MONEY_CHOICE, or None while undecided
+        self.choice: dict | str | None = None
         self.target = browser.pokemons[listing["pokemon_id"]]
         self._build_choice_menu()
 
@@ -317,7 +313,6 @@ class GTSBuyView(View):
             offers = [p for p in owned if any(_condition_needs_pokemon(c) and _condition_matches(c, p, money) for c in conditions)]
         return cls(browser, listing, offers, money_cost, money_ok)
 
-    # ---- display ----
     def embed(self) -> Embed:
         embed = Embed(title=f"Buy GTS Listing `#{self.listing['id']}`", color=0x2ECC71,
                       description=f"{_pokemon_line(self.target)}\n<@{self.listing['lister_id']}>'s listing")
@@ -344,10 +339,9 @@ class GTSBuyView(View):
             return f"This listing costs **₽{self.money_cost:,}**, and you don't have enough."
         return "None of your Pokémon meet this listing's requirements."
 
-    # ---- menus ----
     def _build_choice_menu(self) -> None:
         self.clear_items()
-        if self.free:                           # nothing to pick, go straight to confirming
+        if self.free:
             self._build_confirm_menu(free=True)
             return
         options: list[SelectOption] = []
@@ -376,7 +370,6 @@ class GTSBuyView(View):
         back.callback = self._on_back
         self.add_item(back)
 
-    # ---- callbacks ----
     async def interaction_check(self, ctx: Interaction) -> bool:
         return await self.browser.interaction_check(ctx)
 
@@ -444,7 +437,7 @@ async def gts_list(
     ctx: Interaction, pokemon: str, want_pokemon: str | None = None, want_min_ivs: str | None = None,
     want_nature: str | None = None, want_ability: str | None = None,
     want_gender: Literal["Male", "Female", "Genderless"] | None = None,
-    want_shiny: bool | None = None, want_money: int | None = None,
+    want_shiny: bool | None = None, want_money: int | None = None
 ):
     if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
@@ -488,12 +481,13 @@ async def gts_list(
     listing_id="The GTS listing ID", want_pokemon="Species that would satisfy this alternative condition",
     want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31'",
     want_nature="Required nature", want_ability="Required ability",
-    want_gender="Required gender", want_shiny="Require the trade to be shiny")
+    want_gender="Required gender", want_shiny="Require the trade to be shiny"
+)
 async def gts_add_condition(
     ctx: Interaction, listing_id: int, want_pokemon: str | None = None, want_min_ivs: str | None = None,
     want_nature: str | None = None, want_ability: str | None = None,
     want_gender: Literal["Male", "Female", "Genderless"] | None = None,
-    want_shiny: bool | None = None, want_money: int | None = None,
+    want_shiny: bool | None = None, want_money: int | None = None
 ):
     listing = await repository.get_gts_listing(listing_id)
     if not listing or listing["lister_id"] != ctx.user.id or listing["status"] != "active":
@@ -543,13 +537,15 @@ async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
         await ctx.response.send_message(
             f"This is the listing's only condition. Use {cmd_mention('gts cancel')} if you no longer want to ask "
             f"for anything, or {cmd_mention('gts addcondition')} first to add a replacement before removing this "
-            "one.", ephemeral=True)
+            "one.", ephemeral=True
+        )
         return
     removed = conditions.pop(index - 1)
     await repository.set_gts_conditions(listing_id, conditions)
     await ctx.response.send_message(
         f"Removed condition #{index} ({', '.join(_condition_desc(removed)) or 'anything'}) from listing "
-        f"`#{listing_id}`.", ephemeral=True)
+        f"`#{listing_id}`.", ephemeral=True
+    )
 
 
 @gts_group.command(name="browse", description="Browse GTS listings")
@@ -571,7 +567,7 @@ async def gts_browse(
     await ctx.response.defer(ephemeral=True)
     filters = {
         "_page_size": 10, "species_id": species_id, "min_ivs": parsed_min_ivs, "nature": nature,
-        "ability": ability, "gender": gender_key, "shiny": shiny, "fulfillable_only": fulfillable_only,
+        "ability": ability, "gender": gender_key, "shiny": shiny, "fulfillable_only": fulfillable_only
     }
 
     view = GTSBrowseView(ctx.user.id, [], {}, filters)
@@ -580,7 +576,8 @@ async def gts_browse(
         msg = (
             "None of the active listings matching your filters are something you can currently fulfill."
             if fulfillable_only else
-            "No listings match your filters." if has_filters else "No listings match right now.")
+            "No listings match your filters." if has_filters else "No listings match right now."
+        )
         await ctx.followup.send(msg, ephemeral=True)
         return
 
@@ -606,8 +603,7 @@ async def gts_mine(ctx: Interaction):
             for i, c in enumerate(conditions)
         ) or "  \u200b \u200b *(anything)*"
         lines.append(f"`#{listing['id']}` {_pokemon_line(p)}\n{cond_lines}")
-    await ctx.response.send_message(
-        embed=Embed(title="Your GTS Listings", description="\n\n".join(lines), color=0x5865F2), ephemeral=True)
+    await ctx.response.send_message(embed=Embed(title="Your GTS Listings", description="\n\n".join(lines), color=0x5865F2), ephemeral=True)
 
 
 @gts_group.command(name="cancel", description="Cancel one of your GTS listings")
@@ -621,11 +617,10 @@ async def gts_cancel(ctx: Interaction, listing_id: int):
 
 
 class FulfillError(Exception):
-    """A reason a listing can't be fulfilled with the given offer (the message is shown to the user)."""
+    pass
 
 
 async def _fulfillment_cost(user_id: int, listing: dict, offered: dict | None) -> int | None:
-    """Validate an offer against a listing's conditions and return the Pokédollars it costs (or None). Raises FulfillError."""
     conditions = repository.listing_conditions(listing)
     if offered is not None:
         matched = _matches_want(offered, conditions)
@@ -647,7 +642,6 @@ async def _fulfillment_cost(user_id: int, listing: dict, offered: dict | None) -
 
 
 async def _execute_fulfillment(client, channel, user, listing_id: int, offered: dict | None, want_money: int | None) -> str | None:
-    """Carry out a validated GTS trade. Returns an error message, or None on success."""
     listing = await repository.get_gts_listing(listing_id)
     if not listing or listing["status"] != "active":
         return "This listing was already closed."
@@ -673,7 +667,7 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
             lister = client.get_user(listing["lister_id"]) or await client.fetch_user(listing["lister_id"])
             await lister.send(text)
         except Exception:
-            pass    # closed DMs shouldn't undo (or abort) a trade that already went through
+            pass
 
     if offered:
         offered_sp = species_repo.get(offered["species_id"])
@@ -690,7 +684,8 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
         article = "n" if offered_name[:1].lower() in "aeiou" else ""
         await _dm_lister(
             f"Your GTS listing of {pokedisplay(target_p)} (`{listing['pokemon_id']}`) for a{article} "
-            f"**{offered_name}** was fulfilled!")
+            f"**{offered_name}** was fulfilled!"
+        )
 
         await maybe_trigger_trade_evolution(client, target_p["id"], partner_species_id=offered["species_id"])
         await maybe_trigger_trade_evolution(client, offered["id"], partner_species_id=target_p["species_id"])

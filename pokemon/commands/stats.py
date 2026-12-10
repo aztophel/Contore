@@ -40,7 +40,7 @@ def calc_stat_with_nature(base: int, level: int, iv: int, ev: int, stat: str, na
 
 
 def pokemon_max_hp(p: dict, species: Species) -> int:
-    if p["species_id"] == 292:  # Shedinja
+    if p["species_id"] == 292: # Shedinja
         return 1
     evs = p.get("evs")
     evs = json.loads(evs) if isinstance(evs, str) else (evs or {})
