@@ -7,13 +7,14 @@ from io import BytesIO
 from json import loads
 from math import cos, pi, sin
 
-from discord import ButtonStyle, Embed, File, Interaction, app_commands
-from discord.ui import Button, View, button
+from discord import ButtonStyle, Embed, File, Interaction, MediaGalleryItem, SelectOption, SeparatorSpacing, app_commands, ui
+from discord.ui import Button
 from discord.utils import MISSING
 from PIL import Image, ImageDraw, ImageFont
 
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
+
 from pokemon.commands import repository
 from pokemon.commands.breeding import egg_hatch_hours
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
@@ -49,6 +50,69 @@ def _species_mega_stones() -> dict[int, list[str]]:
 
 
 _SPECIES_MEGA_STONES = _species_mega_stones()
+
+
+ABILITY_TYPE_MODS: dict[str, dict[str, float]] = {
+    "levitate": { "Ground": 0.0 },
+    "volt-absorb": { "Electric": 0.0 },
+    "lightning-rod": { "Electric": 0.0 },
+    "motor-drive": { "Electric": 0.0 },
+    "water-absorb": { "Water": 0.0 },
+    "storm-drain": { "Water": 0.0 },
+    "dry-skin": { "Water": 0.0, "Fire": 1.25 },
+    "flash-fire": { "Fire": 0.0 },
+    "well-baked-body": { "Fire": 0.0 },
+    "sap-sipper": { "Grass": 0.0 },
+    "earth-eater": { "Ground": 0.0 },
+    "thick-fat": { "Fire": 0.5, "Ice": 0.5 },
+    "heatproof": { "Fire": 0.5 },
+    "water-bubble": { "Fire": 0.5 },
+    "purifying-salt": { "Ghost": 0.5 },
+    "fluffy": { "Fire": 2.0 }
+}
+SUPER_EFFECTIVE_REDUCERS = frozenset({ "filter", "solid-rock", "prism-armor" })
+WONDER_GUARD = "wonder-guard"
+
+
+_FONT_PATHS = {
+    "bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
+    "reg": ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"]
+}
+_font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+
+
+_MONO_PATHS = {
+    "reg": ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"],
+    "bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+             "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"]
+}
+_mono_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+
+
+_MULT_COLOR: dict[float, tuple[int, int, int]] = {
+    0.0: (27, 27, 38), 0.25: (124, 0, 0), 0.375: (144, 0, 0), 0.5: (164, 0, 0), 1.25: (60, 112, 10), 1.5: (68, 140, 8),
+    2.0: (78, 154, 6), 3.0: (96, 184, 16), 4.0: (115, 210, 22)
+}
+_MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "1/4", 0.375: "3/8", 0.5: "1/2", 1.25: "1.25", 1.5: "1.5", 2.0: "2", 3.0: "3", 4.0: "4" }
+_CELL_BORDER = (60, 60, 68, 255)
+_CELL_BLANK_FILL = (255, 255, 255, 18)
+
+
+def affects_type_chart(ability: str | None) -> bool:
+    return bool(ability) and (ability in ABILITY_TYPE_MODS or ability in SUPER_EFFECTIVE_REDUCERS or ability == WONDER_GUARD)
+
+
+def apply_ability(ability: str | None, attacking_type: str, base_multiplier: float) -> float:
+    if ability is None:
+        return base_multiplier
+    if ability == WONDER_GUARD:
+        return base_multiplier if base_multiplier > 1 else 0.0
+    if ability in SUPER_EFFECTIVE_REDUCERS:
+        return base_multiplier * 0.75 if base_multiplier > 1 else base_multiplier
+    return base_multiplier * ABILITY_TYPE_MODS.get(ability, {}).get(attacking_type, 1.0)
 
 
 def _humanize_egg_group(g: str) -> str:
@@ -193,15 +257,6 @@ def _stat_bar_lines(base_stats: dict, bst: int) -> str:
     return "```ansi\n" + "\n".join(lines) + "\n```"
 
 
-_FONT_PATHS = {
-    "bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
-    "reg": ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"]
-}
-_font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
-
-
 def _get_font(style: str, size: int):
     key = (style, size)
     if key not in _font_cache:
@@ -235,16 +290,90 @@ def _draw_shadowed_text(img, xy: tuple[float, float], text: str, font, fill=(255
     img.alpha_composite(layer, dest=(ox, oy))
 
 
-_MULT_COLOR: dict[float, tuple[int, int, int]] = {
-    0.0: (27, 27, 38), 0.25: (124, 0, 0), 0.5: (164, 0, 0), 2.0: (78, 154, 6), 4.0: (115, 210, 22)
+def _mono(style: str, size: int):
+    key = (style, size)
+    if key not in _mono_cache:
+        for path in _MONO_PATHS[style]:
+            try:
+                _mono_cache[key] = ImageFont.truetype(path, size)
+                break
+            except OSError:
+                continue
+        else:
+            _mono_cache[key] = ImageFont.load_default()
+    return _mono_cache[key]
+
+
+_ANSI_RGB: dict[int, tuple[int, int, int]] = {
+    31: (222, 70, 74), 32: (27, 141, 77), 33: (179, 108, 0),
+    34: (38, 120, 210), 35: (196, 58, 140), 36: (0, 137, 149)
 }
-_MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "1/4", 0.5: "1/2", 1.5: "1.5", 2.0: "2", 3.0: "3", 4.0: "4" }
-_CELL_BORDER = (60, 60, 68, 255)
-_CELL_BLANK_FILL = (255, 255, 255, 18)
+_SB_TEXT, _SB_DIM = (228, 228, 230), (150, 150, 156)
+STAT_BLOCK_WIDTH = 320
 
 
-def _generate_type_chart_image_sync(defender_types: list[str]) -> File:
-    mults = {t: type_effectiveness(t, defender_types) for t in TYPE_ORDER}
+def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
+    if nature == "Perfect":
+        return _ANSI_RGB[32]
+    if nature == "Wretch":
+        return _ANSI_RGB[31]
+    mods = NATURE_MODS.get(nature) if nature else None
+    if mods and stat in mods:
+        return _ANSI_RGB[32] if mods[0] == stat else _ANSI_RGB[31]
+    return _SB_TEXT
+
+
+def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png") -> File:
+    rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0)]
+    pad_x, pad_y, row_h, gap, seg = 12, 10, 21, 1, 12
+    height = pad_y * 2 + max(1, len(rows)) * row_h
+
+    s = 4
+    big = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(big)
+    bd.rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=8 * s,
+                         fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
+
+    font = _mono("reg", 14)
+    dot_x = pad_x + font.getlength("SpD") + 8
+    num_right = dot_x + font.getlength("·") + 8 + font.getlength("000")
+    bar_x0, bar_x1 = num_right + 12, width - pad_x
+    cell = (bar_x1 - bar_x0) / seg
+
+    shade: list[tuple[int, int, int, int, tuple[int, int, int]]] = []
+    for i, (key, v) in enumerate(rows):
+        y0 = pad_y + i * row_h + gap / 2
+        y1 = y0 + row_h - gap
+        rgb = _ANSI_RGB[_stat_col(v, 255)]
+        cells = min(seg, v * seg // 255)
+        fill_x = bar_x0 + cells * cell
+        if cells:
+            bd.rectangle([bar_x0 * s, y0 * s, fill_x * s, y1 * s], fill=rgb + (255,))
+            for c in range(1, cells):
+                x = (bar_x0 + c * cell) * s
+                bd.line([(x, y0 * s), (x, y1 * s)], fill=(0, 0, 0, 40), width=s)
+        shade.append((round(fill_x), round(y0), round(bar_x1), round(y1), rgb))
+
+    img = big.resize((width, height), Image.LANCZOS)
+    draw = ImageDraw.Draw(img)
+    for x0, y0, x1, y1, rgb in shade:
+        for y in range(y0, y1):
+            for x in range(x0 + ((x0 + y) & 1), x1, 2):
+                draw.point((x, y), fill=rgb + (150,))
+    for i, (key, v) in enumerate(rows):
+        mid = pad_y + i * row_h + row_h / 2
+        draw.text((pad_x, mid), _STAT_SHORT[key], font=font, fill=_stat_label_rgb(key, nature), anchor="lm")
+        draw.text((dot_x, mid), "·", font=font, fill=_SB_DIM, anchor="lm")
+        draw.text((num_right, mid), str(v), font=font, fill=_SB_TEXT, anchor="rm")
+
+    buf = BytesIO()
+    img.save(buf, "PNG")
+    buf.seek(0)
+    return File(buf, filename=filename)
+
+
+def _generate_type_chart_image_sync(defender_types: list[str], ability: str | None = None) -> File:
+    mults = {t: apply_ability(ability, t, type_effectiveness(t, defender_types)) for t in TYPE_ORDER}
     cols = 9
     rows_of_types = [TYPE_ORDER[:cols], TYPE_ORDER[cols:]]
 
@@ -350,83 +479,31 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
     return File(buf, filename="stats_hex.png")
 
 
-def build_species_embed(species: Species, shiny: bool = False) -> Embed:
-    rarity = visual_rarity(species).upper()
-    flavor = (species.flavor_text or "").strip()
-    gen_label = _GEN_ROMAN.get(species.generation_introduced, "?")
-
-    desc_parts = [
-        f"*{species.genus}* \u200b · \u200b {RARITY_EMOJI.get(rarity, "⚪")} {rarity}"
-        f" \u200b · \u200b Generation {gen_label}",
-        poketypes(species.types)
-    ]
-    if flavor:
-        desc_parts += ["\u200b", f"*{flavor}*", "\u200b"]
-
-    embed = Embed(
-        title=f"#{species.id:03d}  {species_emoji(species.id, shiny)} {species.name}",
-        description="\n".join(desc_parts), color=RARITY_COLORS.get(rarity, 0x5865F2))
-    embed.set_thumbnail(url=official_artwork_url(species.id, shiny))
-
-    embed.add_field(name="Height", value=f"{species.height_m:,.1f} m", inline=True)
-    embed.add_field(name="Weight", value=f"{species.weight_kg:,.1f} kg", inline=True)
-    embed.add_field(name="\u200b", value="\u200b", inline=True)
-
-    catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
-    embed.add_field(
-        name="Catch Rate",
-        value=f"{species.catch_rate}/255\n> -# `{catch_pct:.1f}%` \u200b · \u200b Poké Ball, full HP", inline=True
-    )
-    embed.add_field(name="Base Friendship", value=str(species.base_friendship), inline=True)
-    embed.add_field(name="Growth Rate", value=species.growth_rate.replace("-", " ").title(), inline=True)
-
-    embed.add_field(name="Gender", value=gender_display(species.gender_rate), inline=True)
-    egg_grps = ", ".join(_humanize_egg_group(g) for g in species.egg_groups) or "Unknown"
-    embed.add_field(name="Egg Groups", value=egg_grps, inline=True)
-
-    embed.add_field(name="Egg Cycles", value=f"{species.hatch_counter:,} (~{egg_hatch_hours(species.id):,} h)", inline=True)
-
-    embed.add_field(name="EV Yield", value=ev_yield_display(species.effort_yield), inline=True)
-    embed.add_field(name="Base Exp.", value=f"{species.base_experience:,}", inline=True)
-    embed.add_field(name="\u200b", value="\u200b", inline=True)
-
-    ab_lines = [f"**{move_display_name(a.name)}**{'  *(H)*' if a.is_hidden else ''}" for a in species.abilities]
-    embed.add_field(name="Abilities", value="\n".join(ab_lines) or "—", inline=False)
-
-    embed.add_field(name=f"Base Stats (BST: {species.bst:,})", value=_stat_bar_lines(species.base_stats, species.bst), inline=False)
-    embed.add_field(name="Evolution Chain", value=evo_chain_text(species.id, shiny), inline=False)
-
-    if species.mega_forms:
-        stones = _SPECIES_MEGA_STONES.get(species.id, [])
-        stone_str = "  ".join(f"{MEGA_STONES[s]['emoji']} **{s}**" for s in stones)
-        mega_names = "  /  ".join(f.name for f in species.mega_forms)
-        embed.add_field(
-            name=f"Mega Evolution{'s' if len(species.mega_forms) > 1 else ''}",
-            value=stone_str or mega_names, inline=False
-        )
-
-    embed.set_image(url="attachment://type_chart.png")
-    embed.set_footer(text=f"#{species.id:03d} {species.name} \u200b · \u200b pika pika")
-    return embed
+def sorted_abilities(species: Species) -> list:
+    return sorted(species.abilities, key=lambda a: a.is_hidden)
 
 
-class SpeciesLinkView(View):
-    def __init__(self, species: Species, shiny: bool = False):
-        super().__init__(timeout=300)
-        self.species = species
-        self.shiny = shiny
-
-    @button(label="Species Info", emoji="📖", style=ButtonStyle.blurple)
-    async def _view_species(self, ctx: Interaction, _: Button):
-        embed = build_species_embed(self.species, self.shiny)
-        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(self.species.types))
-        view = SpeciesView(ctx.user.id, self.species, self.shiny)
-        await ctx.response.send_message(embed=embed, file=chart_file, view=view, ephemeral=True)
+def _chart_abilities(species: Species) -> list:
+    return [a for a in sorted_abilities(species) if affects_type_chart(a.name)]
 
 
-class SpeciesView(View):
+_NO_CHART_ABILITY = "__none__"
+
+
+def _ability_effect_summary(name: str) -> str:
+    mods = ABILITY_TYPE_MODS.get(name)
+    if mods:
+        return ", ".join(f"{t} ×{m:g}" for t, m in mods.items())
+    return "Super-effective hits ×0.75" if name != WONDER_GUARD else "Only super-effective hits do damage"
+
+
+def _gallery(file: File) -> ui.MediaGallery:
+    return ui.MediaGallery(MediaGalleryItem(f"attachment://{file.filename}"))
+
+
+class SpeciesButtons(ui.ActionRow):
     def __init__(self, user_id: int, species: Species, shiny: bool = False):
-        super().__init__(timeout=None)
+        super().__init__()
         self.user_id = user_id
         self.species = species
         self.shiny = shiny
@@ -435,7 +512,7 @@ class SpeciesView(View):
         if not species.mega_forms:
             self.remove_item(self.btn_megas)
 
-    @button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
+    @ui.button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
     async def btn_moves(self, ctx: Interaction, _: Button):
         learnset = get_learnsets().get(self.species.id)
 
@@ -477,25 +554,25 @@ class SpeciesView(View):
             ephemeral=True
         )
 
-    @button(label="Ability Info", emoji="✨", style=ButtonStyle.blurple, custom_id="sv:abilities")
+    @ui.button(label="Ability Info", emoji="✨", style=ButtonStyle.blurple, custom_id="sv:abilities")
     async def btn_abilities(self, ctx: Interaction, _: Button):
 
         await ctx.response.defer(ephemeral=True, thinking=True)
-        if not self.species.abilities:
+        if not sorted_abilities(self.species):
             await ctx.edit_original_response(content="No ability data available.")
             return
         flavor_repo = get_ability_flavor()
         embed = Embed(
             title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} \u200b · \u200b Abilities",
             color=0x5865F2)
-        for ab in self.species.abilities:
+        for ab in sorted_abilities(self.species):
             label = move_display_name(ab.name)
             if ab.is_hidden:
                 label += "  *(Hidden Ability)*"
             embed.add_field(name=label, value=flavor_repo.get(ab.name) or "—", inline=False)
         await ctx.edit_original_response(embed=embed)
 
-    @button(label="Alternate Forms", emoji="🔀", style=ButtonStyle.blurple, custom_id="sv:forms")
+    @ui.button(label="Alternate Forms", emoji="🔀", style=ButtonStyle.blurple, custom_id="sv:forms")
     async def btn_forms(self, ctx: Interaction, _: Button):
         embeds = []
         for f in self.species.forms:
@@ -511,7 +588,7 @@ class SpeciesView(View):
             ephemeral=True
         )
 
-    @button(label="Mega Evolutions", emoji=MEGA_BADGE, style=ButtonStyle.blurple, custom_id="sv:megas")
+    @ui.button(label="Mega Evolutions", emoji=MEGA_BADGE, style=ButtonStyle.blurple, custom_id="sv:megas")
     async def btn_megas(self, ctx: Interaction, _: Button):
         stones = _SPECIES_MEGA_STONES.get(self.species.id, [])
         embeds = []
@@ -531,10 +608,105 @@ class SpeciesView(View):
         )
 
 
+class SpeciesLayout(ui.LayoutView):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None):
+        super().__init__(timeout=None)
+        self.user_id, self.species, self.shiny = user_id, species, shiny
+        self.chart_abilities = _chart_abilities(species)
+        names = [a.name for a in self.chart_abilities]
+        self.ability: str | None = ability if ability in names or ability == _NO_CHART_ABILITY else (names[0] if names else None)
+        self._bst_file: File | None = None
+
+    async def build(self) -> list[File]:
+        species, shiny = self.species, self.shiny
+        self.clear_items()
+        rarity = visual_rarity(species).upper()
+        chart_ability = None if self.ability == _NO_CHART_ABILITY else self.ability
+        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(species.types), chart_ability)
+        if self._bst_file is None:
+            self._bst_file = await asyncio.to_thread(render_base_stats, species.base_stats)
+        bst_file = File(BytesIO(self._bst_file.fp.getvalue()), filename=self._bst_file.filename)
+
+        flavor = (species.flavor_text or "").strip()
+        header = [
+            f"## #{species.id:03d}  {species_emoji(species.id, shiny)} {species.name}",
+            f"*{species.genus}* \u200b · \u200b {RARITY_EMOJI.get(rarity, '⚪')} {rarity}"
+            f" \u200b · \u200b Generation {_GEN_ROMAN.get(species.generation_introduced, '?')}",
+            poketypes(species.types)
+        ]
+        if flavor:
+            header.append(f"*{flavor}*")
+        catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
+        egg_grps = ", ".join(_humanize_egg_group(g) for g in species.egg_groups) or "Unknown"
+        facts = [
+            f"**Height** {species.height_m:,.1f} m \u200b · \u200b **Weight** {species.weight_kg:,.1f} kg",
+            f"**Catch Rate** {species.catch_rate}/255 (`{catch_pct:.1f}%` Poké Ball, full HP)",
+            f"**Base Friendship** {species.base_friendship} \u200b · \u200b **Growth Rate** {species.growth_rate.replace('-', ' ').title()}",
+            f"**Gender** {gender_display(species.gender_rate)}",
+            f"**Egg Groups** {egg_grps} \u200b · \u200b **Egg Cycles** {species.hatch_counter:,} (~{egg_hatch_hours(species.id):,} h)",
+            f"**EV Yield** {ev_yield_display(species.effort_yield)} \u200b · \u200b **Base Exp.** {species.base_experience:,}"
+        ]
+        ab_lines = [f"**{move_display_name(a.name)}**{'  *(Hidden)*' if a.is_hidden else ''}" for a in sorted_abilities(species)]
+
+        container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
+        container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(official_artwork_url(species.id, shiny))))
+        container.add_item(ui.Separator())
+        container.add_item(ui.TextDisplay("\n".join(facts)))
+        container.add_item(ui.TextDisplay("**Abilities**\n" + ("\n".join(ab_lines) or "—")))
+        container.add_item(ui.TextDisplay(f"**Base Stats (BST: {species.bst:,})**"))
+        container.add_item(_gallery(bst_file))
+        container.add_item(ui.TextDisplay("**Evolution Chain**\n" + evo_chain_text(species.id, shiny)))
+        if species.mega_forms:
+            stones = _SPECIES_MEGA_STONES.get(species.id, [])
+            stone_str = "  ".join(f"{MEGA_STONES[st]['emoji']} **{st}**" for st in stones)
+            names = "  /  ".join(f.name for f in species.mega_forms)
+            container.add_item(ui.TextDisplay(f"**Mega Evolution{'s' if len(species.mega_forms) > 1 else ''}**\n{stone_str or names}"))
+        container.add_item(ui.Separator())
+        if chart_ability:
+            container.add_item(ui.TextDisplay(f"**Type Chart** · with **{move_display_name(chart_ability)}** *({_ability_effect_summary(chart_ability)})*"))
+        else:
+            container.add_item(ui.TextDisplay("**Type Chart**"))
+        container.add_item(_gallery(chart_file))
+        container.add_item(ui.TextDisplay(f"-# #{species.id:03d} {species.name} \u200b · \u200b pika pika"))
+
+        if len(self.chart_abilities) >= 2:
+            options = [
+                SelectOption(label=move_display_name(a.name) + (" (Hidden)" if a.is_hidden else ""), value=a.name,
+                             description=_ability_effect_summary(a.name)[:100], default=a.name == self.ability)
+                for a in self.chart_abilities]
+            if any(not affects_type_chart(a.name) for a in species.abilities):
+                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart",
+                                            default=self.ability == _NO_CHART_ABILITY))
+            select = ui.Select(placeholder="Type chart with ability...", options=options)
+            select.callback = self._on_pick_ability
+            container.add_item(ui.ActionRow(select))
+        container.add_item(SpeciesButtons(self.user_id, species, shiny))
+        self.add_item(container)
+        return [chart_file, bst_file]
+
+    async def _on_pick_ability(self, ctx: Interaction) -> None:
+        self.ability = ctx.data["values"][0]
+        files = await self.build()
+        await ctx.response.edit_message(view=self, attachments=files)
+
+
+class SpeciesLinkButtons(ui.ActionRow):
+    def __init__(self, species: Species, shiny: bool = False, ability: str | None = None):
+        super().__init__()
+        self.species, self.shiny, self.ability = species, shiny, ability
+
+    @ui.button(label="Species Info", emoji="📖", style=ButtonStyle.blurple)
+    async def _view_species(self, ctx: Interaction, _: Button):
+        layout = SpeciesLayout(ctx.user.id, self.species, self.shiny, ability=self.ability)
+        files = await layout.build()
+        await ctx.response.send_message(view=layout, files=files, ephemeral=True)
+
+
 @pokemon_group.command(name="species", description="View detailed information about any Pokémon species")
 @app_commands.describe(
     query="National Dex number (e.g. 25) or name (e.g. Pikachu)",
-    ephemeral="Whether to make this species visible only to you or not")
+    ephemeral="Whether to make this species visible only to you or not"
+)
 @app_commands.autocomplete(query=species_autocomplete)
 async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
     species = resolve_species(query)
@@ -544,14 +716,12 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
             "**`25`**.", ephemeral=True)
         return
 
-    shiny = random.randint(1, 4096) == 1
-    embed = build_species_embed(species, shiny)
-    chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(species.types))
-    view = SpeciesView(ctx.user.id, species, shiny)
-    await ctx.response.send_message(embed=embed, file=chart_file, view=view, ephemeral=ephemeral)
+    layout = SpeciesLayout(ctx.user.id, species, shiny=random.randint(1, 4096) == 1)
+    files = await layout.build()
+    await ctx.response.send_message(view=layout, files=files, ephemeral=ephemeral)
 
 
-async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
+async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]:
     species_repo = get_species_repo()
     species = species_repo.get(p["species_id"])
     if not species:
@@ -572,40 +742,42 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
 
     max_hp = pokemon_max_hp(p, species)
     cur_hp = p.get("current_hp") or max_hp
-
     ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
-    embed = Embed(
-        title=f"{ball} {SHINY + ' ' if shiny else ''}{p.get('nickname') or base_name}",
-        description=(
-            f"{pokemoji(p)} {'**' + (p.get('nickname') or 'Unnamed') + '** \u200b · \u200b '}{base_name}\n"
-            f"{poketypes(display_types)}\n{RARITY_EMOJI.get(rarity, "⚪")} {rarity}"
-            + (f"\n\u200b\n**Ability**: {move_display_name(p['ability'])}" if p.get("ability") else "")),
-        color=RARITY_COLORS.get(rarity, 0x5865F2))
+
+    name = p.get("nickname") or base_name
+    header = [
+        f"## {ball} {SHINY + ' ' if shiny else ''}{name}",
+        f"{pokemoji(p)} **{p.get('nickname') or 'Unnamed'}** \u200b · \u200b {base_name}",
+        poketypes(display_types),
+        f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}"]
+    if p.get("ability"):
+        header += ["\u200b", f"**Ability**: {move_display_name(p['ability'])}"]
 
     xp = total_xp_for_level(p["level"], species.growth_rate)
     needed = max(1, total_xp_for_level(p["level"] + 1, species.growth_rate) - xp)
     current = int(p["xp"] - xp)
     filled = max(0, min(6, current * 6 // needed))
-    embed.add_field(name="Level", value=str(p["level"]), inline=True)
-    embed.add_field(name="Exp.", value=f"`{'█' * filled}{'░' * (6 - filled)}`", inline=True)
-    embed.add_field(name="HP", value=f"{0 if p.get('fainted_at') else cur_hp}/{max_hp}", inline=True)
+    line1 = [f"**Level** {p['level']}", f"**Exp.** `{'█' * filled}{'░' * (6 - filled)}`",
+             f"**HP** {0 if p.get('fainted_at') else cur_hp}/{max_hp}"]
+    line2 = []
     g = gender_str(p.get("gender"))
     if g:
-        embed.add_field(name="Gender", value=f"{g} {p.get('gender', 'genderless').title()}", inline=True)
-    embed.add_field(name="Nature", value=p["nature"], inline=True)
-    embed.add_field(name="Bond", value=str(p.get("friendship", 70)), inline=True)
-
+        line2.append(f"**Gender** {g} {p.get('gender', 'genderless').title()}")
+    line2 += [f"**Nature** {p['nature']}", f"**Bond** {p.get('friendship', 70)}"]
+    line3 = []
     status = p.get("status_cond")
     if status:
-        embed.add_field(name="Status", value=f"{STATUS_EMOJI.get(status, '')} {status.replace('_', ' ').title()}", inline=True)
+        line3.append(f"**Status** {STATUS_EMOJI.get(status, '')} {status.replace('_', ' ').title()}")
     if p.get("held_item"):
-        embed.add_field(name="Held Item", value=item_display(p["held_item"]), inline=True)
+        line3.append(f"**Held Item** {item_display(p['held_item'])}")
+    info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3) if line]
     if p.get("fainted_at"):
         dt = datetime.fromisoformat(p["fainted_at"])
-        embed.add_field(name=f"{FAINTED} fainted", value=f"<t:{int(dt.timestamp())}:R>", inline=False)
+        info_lines.append(f"{FAINTED} **fainted** <t:{int(dt.timestamp())}:R>")
 
     moves_raw = loads(p.get("moves") or "[]")
     if moves_raw:
+        indent = " \u200b" * 8
         move_lines = []
         for mv in moves_raw:
             summary = move_summary(mv["name"])
@@ -614,46 +786,55 @@ async def build_pokemon_full_embed(p: dict) -> tuple[Embed, File, View]:
             cat_emoji = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
             move_lines.append(
                 f"{typ} **{move_display_name(mv['name'])}** ({cat_emoji}) \u200b · \u200b {power} BP\n"
-                f"{' \u200b' * 8} · \u200b PP {mv['pp']}/{mv['max_pp']}"
-            )
-        embed.add_field(name="Moves", value="\n".join(move_lines) + "\n\u200b", inline=False)
+                f"{indent} · \u200b PP {mv['pp']}/{mv['max_pp']}")
+        moves_text = "**Moves**\n" + "\n".join(move_lines)
     else:
-        embed.add_field(name="Moves", value="*None assigned yet*\n\u200b", inline=False)
+        moves_text = "**Moves**\n*None assigned yet*"
 
+    cosmetic_id = p.get("cosmetic_species_id")
+    if cosmetic_id and cosmetic_id != p["species_id"]:
+        art = official_artwork_url(cosmetic_id, shiny, p.get("cosmetic_form"))
+    else:
+        art = official_artwork_url(p["species_id"], shiny, p.get("form"))
+
+    gap = lambda: ui.Separator(visible=False, spacing=SeparatorSpacing.small)
+    container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
+    container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(art)))
+    container.add_item(ui.TextDisplay("\n".join(info_lines)))
+    container.add_item(ui.TextDisplay(moves_text))
+    container.add_item(gap())
+
+    files: list[File] = []
     if display_stats:
-        stat_str = "\n".join(
-            f"{_stat_dis(key, p['nature'])} · {v:>3} \u001b[{_stat_col(v, 255)}m{'█' * (v * 12 // 255)}{'░' * (12 - v * 12 // 255)}\u001b[0m"
-            for key in STAT_KEYS if (v := display_stats.get(key, 0)))
-        embed.add_field(name=f"Base Stats (BST: {display_bst:,})", value=f"```ansi\n{stat_str}\n```", inline=False)
+        bst_file = await asyncio.to_thread(render_base_stats, display_stats, p["nature"])
+        files.append(bst_file)
+        container.add_item(ui.TextDisplay(f"**Base Stats (BST: {display_bst:,})**"))
+        container.add_item(_gallery(bst_file))
 
     evos = get_evolution_repo().evolutions_from(p["species_id"])
     if evos:
-        evo_lines = [
-            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e)})"
-            for e in evos]
-        embed.add_field(name="Evolutions", value="\n".join(evo_lines), inline=False)
-
+        container.add_item(ui.TextDisplay("**Evolutions**\n" + "\n".join(
+            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e)})" for e in evos)))
     stones = _SPECIES_MEGA_STONES.get(p["species_id"], [])
     if stones:
         form_str = "  /  ".join(f.name for f in species.mega_forms) if species.mega_forms else f"Mega {species.name}"
-        stone_str = " / ".join(f"{MEGA_STONES[s]['emoji']} {s}" for s in stones)
-        embed.add_field(name="Mega Evolution", value=f"{form_str}\n{stone_str}", inline=False)
+        stone_str = " / ".join(f"{MEGA_STONES[st]['emoji']} {st}" for st in stones)
+        container.add_item(ui.TextDisplay(f"**Mega Evolution**\n{form_str}\n{stone_str}"))
 
     ivs = repository.parse_ivs(p.get("ivs"))
     evs = loads(p.get("evs") or "{}")
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"])
+    files.append(hex_file)
+    container.add_item(_gallery(hex_file))
 
-    cosmetic_id = p.get("cosmetic_species_id")
-    if cosmetic_id and cosmetic_id != p["species_id"]:
-        embed.set_thumbnail(url=official_artwork_url(cosmetic_id, shiny, p.get("cosmetic_form")))
-    else:
-        embed.set_thumbnail(url=official_artwork_url(p["species_id"], shiny, p.get("form")))
-    embed.set_image(url="attachment://stats_hex.png")
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
-    embed.set_footer(text=f"Caught {caught_str}   ·   ID #{p['id']}")
+    container.add_item(ui.TextDisplay(f"-# Caught {caught_str} \u200b · \u200b ID #{p['id']}"))
 
-    return embed, hex_file, SpeciesLinkView(species, shiny)
+    layout = ui.LayoutView(timeout=300)
+    layout.add_item(container)
+    layout.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
+    return layout, files
 
 
 @pokemon_group.command(name="info", description="View detailed info about one of your Pokémon")
@@ -663,8 +844,11 @@ async def pokemon_info(ctx: Interaction, pokemon: str):
     if not p or p["owner_id"] != ctx.user.id:
         await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
         return
-    embed, hex_file, view = await build_pokemon_full_embed(p)
-    await respond(ctx, embed=embed, file=hex_file, view=view, ephemeral=True)
+    layout, files = await build_pokemon_info_layout(p)
+    if ctx.response.is_done():
+        await ctx.edit_original_response(content=None, embeds=[], view=layout, attachments=files)
+    else:
+        await ctx.response.send_message(view=layout, files=files, ephemeral=True)
 
 
 async def setup(bot) -> None:
