@@ -5,6 +5,7 @@ from json import loads
 from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Modal, Select, TextInput, View, button
+from discord.utils import MISSING
 
 from core.scheduling import spawn_task
 from pokemon.commands import repository
@@ -12,9 +13,11 @@ from pokemon.commands.display import item_display, item_display_plural, pokedisp
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
 from pokemon.commands.groups import item_group
 from pokemon.commands.moveset import move_display_name, move_pp
-from pokemon.commands.resolve import resolve_owned_pokemon, respond
+from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond
 from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
+from pokemon.commands.spawning import NATURES
+from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
@@ -67,6 +70,78 @@ class DNASplicersChoiceView(View):
         await ctx.response.edit_message(content=f"Kyurem fused with **{pname}** into **{form_name}**!", view=None)
 
 
+ROTOM_ID = 479
+_NATURE_STAT = {"attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe"}
+
+
+def _nature_blurb(nature: str) -> str:
+    mods = NATURE_MODS.get(nature)
+    return "Neutral" if not mods else f"+{_NATURE_STAT[mods[0]]}, −{_NATURE_STAT[mods[1]]}"
+
+
+class NatureCapsuleView(View):
+    def __init__(self, user_id: int, pokemon_id: int, current: str):
+        super().__init__(timeout=180)
+        self.user_id, self.pokemon_id, self.current = user_id, pokemon_id, current
+        options = [SelectOption(label=f"{n} ({_nature_blurb(n)})", value=n) for n in NATURES if n != current]
+        select = Select(placeholder="Choose a new Nature...", options=options[:25])
+        select.callback = self._on_pick
+        self.add_item(select)
+
+    async def interaction_check(self, ctx: Interaction) -> bool:
+        if ctx.user.id != self.user_id:
+            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            return False
+        return True
+
+    async def _on_pick(self, ctx: Interaction) -> None:
+        nature = ctx.data["values"][0]
+        p = await repository.get_pokemon(self.pokemon_id)
+        if p is None or p["owner_id"] != self.user_id or self.user_id in ACTIVE_BATTLES:
+            await ctx.response.edit_message(content="That Pokémon's Nature can't be changed right now.", view=None)
+            return
+        if await repository.get_item_qty(self.user_id, "Nature Capsule") <= 0:
+            await ctx.response.edit_message(content="You're out of Nature Capsules.", view=None)
+            return
+        await repository.add_item(self.user_id, "Nature Capsule", -1)
+        await repository.set_pokemon_nature(self.pokemon_id, nature)
+        await ctx.response.edit_message(
+            content=f"🌿 {pokedisplay_naked(p)}'s Nature changed from **{self.current}** to **{nature}** ({_nature_blurb(nature)})!",
+            view=None
+        )
+        self.stop()
+
+
+class RotomCatalogView(View):
+    def __init__(self, user_id: int, pokemon_id: int, species, current_form: str | None):
+        super().__init__(timeout=180)
+        self.user_id, self.pokemon_id = user_id, pokemon_id
+        options = [SelectOption(label=species.name, value="__base__", emoji="🔌")] + [
+            SelectOption(label=f.name, value=f.slug) for f in species.forms if not f.is_battle_only and not f.is_mega
+        ]
+        options = [o for o in options if (o.value if o.value != "__base__" else None) != current_form]
+        self.names = {o.value: o.label for o in options}
+        select = Select(placeholder="Choose an appliance...", options=options[:25])
+        select.callback = self._on_pick
+        self.add_item(select)
+
+    async def interaction_check(self, ctx: Interaction) -> bool:
+        if ctx.user.id != self.user_id:
+            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            return False
+        return True
+
+    async def _on_pick(self, ctx: Interaction) -> None:
+        value = ctx.data["values"][0]
+        p = await repository.get_pokemon(self.pokemon_id)
+        if p is None or p["owner_id"] != self.user_id or self.user_id in ACTIVE_BATTLES:
+            await ctx.response.edit_message(content="Rotom can't be changed right now.", view=None)
+            return
+        await repository.set_pokemon_form(self.pokemon_id, None if value == "__base__" else value)
+        await ctx.response.edit_message(content=f"📱 {pokedisplay_naked(p)} took over **{self.names[value]}**!", view=None)
+        self.stop()
+
+
 async def _handle_dna_splicers(ctx: Interaction, p: dict) -> tuple[bool, str]:
     if p.get("form") in ("kyurem-white", "kyurem-black"):
         partner_id = await repository.unfuse_partner(p["id"])
@@ -81,8 +156,7 @@ async def _handle_dna_splicers(ctx: Interaction, p: dict) -> tuple[bool, str]:
         return False, "DNA Splicers needs Reshiram or Zekrom in your collection to fuse with Kyurem."
     if reshiram and zekrom:
         view = DNASplicersChoiceView(p["id"])
-        await ctx.response.send_message(
-            "Both Reshiram and Zekrom are available. Which should Kyurem fuse with?", view=view, ephemeral=True)
+        await ctx.response.send_message("Both Reshiram and Zekrom are available. Which should Kyurem fuse with?", view=view, ephemeral=True)
         return True, ""
 
     partner = reshiram or zekrom
@@ -192,7 +266,8 @@ class IVBoosterView(View):
         lines = [f"**{STAT_LABEL[s]:<7}** {self.ivs.get(s, 0):>2}/31" for s in STAT_KEYS]
         embed = Embed(
             title=f"Distributing IV Booster points for {self.pname}",
-            description="\n".join(lines) + f"\n\n**Points remaining:** {self.pool}/10", color=0xF52754)
+            description="\n".join(lines) + f"\n\n**Points remaining:** {self.pool}/10", color=0xF52754
+        )
         embed.set_footer(text="Spend each point on whichever stat needs it most, then press Confirm.")
         return embed
 
@@ -228,7 +303,8 @@ class IVBoosterView(View):
         await repository.set_pokemon_ivs(self.pokemon_id, self.ivs)
         await ctx.response.edit_message(
             content=f"🧬 {self.pname}'s IVs were updated! (Overall: {iv_avg_percent(self.ivs):.1f}%)",
-            embed=None, view=None)
+            embed=None, view=None
+        )
         self.stop()
 
     @button(label="Cancel", style=ButtonStyle.danger, emoji="✖️")
@@ -371,21 +447,54 @@ async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[
 
 @item_group.command(name="use", description="Use any item from your bag on one of your Pokémon")
 @app_commands.describe(
-    pokemon="The Pokémon to use the item on (ID, nickname, or species name)", item="The item to use")
-@app_commands.autocomplete(item=_item_use_autocomplete)
-async def item_use(ctx: Interaction, pokemon: str, item: str):
+    pokemon="The Pokémon to use the item on (ID, nickname, or species name)", item="The item to use",
+    item2="Another item to use", item3="Another item to use"
+)
+@app_commands.autocomplete(item=_item_use_autocomplete, item2=_item_use_autocomplete, item3=_item_use_autocomplete)
+async def item_use(ctx: Interaction, pokemon: str, item: str, item2: str | None = None, item3: str | None = None):
     if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message(
             "Finish your current battle first! Items used mid-battle go through the Bag menu there.",
-            ephemeral=True)
+            ephemeral=True
+        )
         return
 
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
         await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
         return
-    pokemon_id = p["id"]
 
+    names = [n for n in (item, item2, item3) if n]
+    if len(names) == 1:
+        await _use_item(ctx, p, names[0], _respond)
+        return
+
+    lines: list[str] = []
+
+    async def respond(ctx: Interaction, content: str | None = None, **kwargs) -> None:
+        if content and not kwargs.keys() & { "view", "embed" }:
+            lines.append(content)
+        elif ctx.response.is_done():
+            await ctx.followup.send(content or MISSING, **kwargs)
+        else:
+            await ctx.response.send_message(content, **kwargs)
+
+    for name in names:
+        fresh = await repository.get_pokemon(p["id"])
+        if not fresh or fresh["owner_id"] != ctx.user.id:
+            lines.append("That Pokémon is no longer yours, so the remaining items weren't used.")
+            break
+        await _use_item(ctx, fresh, name, respond)
+    if lines:
+        text = "\n".join(lines)
+        if ctx.response.is_done():
+            await ctx.followup.send(text, ephemeral=True)
+        else:
+            await ctx.response.send_message(text, ephemeral=True)
+
+
+async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
+    pokemon_id = p["id"]
     species = get_species_repo().get(p["species_id"])
     if not species:
         await respond(ctx, "Unknown species data.", ephemeral=True)
@@ -413,6 +522,14 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
         ok, msg = await _handle_dna_splicers(ctx, p)
         if msg:
             await respond(ctx, msg, ephemeral=True)
+        return
+
+    if item_clean == "Rotom Catalog":
+        if species.id != ROTOM_ID:
+            await respond(ctx, "The Rotom Catalog only works on Rotom.", ephemeral=True)
+            return
+        await respond(ctx, f"Which appliance should {pokedisplay(p)} possess?",
+                  view=RotomCatalogView(ctx.user.id, pokemon_id, species, p.get("form")), ephemeral=True)
         return
 
     if item_clean in FORM_ITEMS:
@@ -496,6 +613,14 @@ async def item_use(ctx: Interaction, pokemon: str, item: str):
             return
         view = IVBoosterView(ctx.user.id, pokemon_id, pokedisplay_naked(p), ivs)
         await respond(ctx, embed=view.build_embed(), view=view, ephemeral=True)
+        return
+
+    if item_clean == "Nature Capsule":
+        if species.rarity not in ("legendary", "mythical"):
+            await respond(ctx, "Nature Capsules only work on Legendary and Mythical Pokémon. Everything else can be hunted for its Nature.", ephemeral=True)
+            return
+        await respond(ctx, f"Which Nature should {pokedisplay(p)} have? (Currently **{p['nature']}**)",
+                  view=NatureCapsuleView(ctx.user.id, pokemon_id, p["nature"]), ephemeral=True)
         return
 
     if item_clean == "Ability Capsule":

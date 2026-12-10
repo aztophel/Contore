@@ -16,6 +16,7 @@ from aiohttp import ClientSession
 
 from config import DATA_DIR
 from pokemon.battle.move_spec import MoveSpec
+from pokemon.dex.egg_moves import reclassify_unobtainable_egg_moves
 from pokemon.dex.items_repo import ALL_CATALOG_TABLES, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.species import SPRITE_KEYS
 from pokemon.dex.stat_keys import SHORT_TO_LONG
@@ -429,6 +430,7 @@ def build_learnsets_from_showdown(showdown_dir: Path, species_records: list[dict
             "tm_moves": sorted(methods.get("M", ())),
             "tutor_moves": sorted(methods.get("T", ()))
         }
+    reclassify_unobtainable_egg_moves(out, species_records)
     return out
 
 
@@ -634,6 +636,7 @@ def build_learnsets_from_pokeapi_cache(cache_dir: Path, species_records: list[di
             "tm_moves": sorted(moves_pool),
             "tutor_moves": []
         }
+    reclassify_unobtainable_egg_moves(out, species_records)      # SV "reminder" moves show up as egg moves for unbreedable lines
     return out
 
 

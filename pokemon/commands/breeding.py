@@ -18,6 +18,7 @@ from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import MoveSlot, move_pp
 from pokemon.commands.resolve import PokemonPickView, find_pokemon_by_query, resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES, pick_ability, roll_gender, roll_ivs
+from pokemon.dex.items_repo import find_item
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
@@ -28,6 +29,7 @@ BREED_COOLDOWN_SECONDS = 21600
 BREED_COST_BY_RARITY: dict[str, int] = {
     "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000
 }
+DIFFERENT_OT_DISCOUNT = 0.25
 _UNINHERITABLE_BALLS: frozenset[str] = frozenset({"Master Ball", "Cherish Ball"})
 
 POWER_ITEM_IV_STAT: dict[str, str] = {
@@ -96,8 +98,7 @@ def breeding_mother(mine: dict, partner: dict) -> dict | None:
     return None
 
 
-def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless",
-              gender_b: str = "genderless") -> tuple[bool, str]:
+def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless", gender_b: str = "genderless") -> tuple[bool, str]:
     a_grps, b_grps = set(species_a.egg_groups), set(species_b.egg_groups)
     if (species_a.id in _MANAPHY_PHIONE_IDS and "ditto" in b_grps) or \
        (species_b.id in _MANAPHY_PHIONE_IDS and "ditto" in a_grps):
@@ -296,10 +297,24 @@ def egg_hatch_hours(species_id: int) -> int:
     return max(2, round(cycles * 0.6))
 
 
-def breed_cost_for_species(species_id: int) -> int:
+def different_original_trainers(mine: dict, partner: dict) -> bool:
+    return mine["original_trainer_id"] != partner["original_trainer_id"]
+
+
+def breed_cost_for_species(species_id: int, *, different_ot: bool = False) -> int:
     sp = get_species_repo().get(species_id)
     rarity = sp.rarity if sp else "common"
-    return BREED_COST_BY_RARITY.get(rarity, BREED_COST_BY_RARITY["common"])
+    cost = BREED_COST_BY_RARITY.get(rarity, BREED_COST_BY_RARITY["common"])
+    return round(cost * (1 - DIFFERENT_OT_DISCOUNT)) if different_ot else cost
+
+
+def _with_held_item(p: dict) -> str:
+    shown = pokedisplay(p)
+    item = p.get("held_item")
+    if not item:
+        return shown
+    info = find_item(item)
+    return f"{shown} {info.emoji if info else '🎁'}"
 
 
 def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_ts: float) -> None:
@@ -382,7 +397,9 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         return
 
     predicted_child = determine_egg_species(mine, partner)
-    predicted_cost = breed_cost_for_species(predicted_child)
+    different_ot = different_original_trainers(mine, partner)
+    predicted_cost = breed_cost_for_species(predicted_child, different_ot=different_ot)
+    discount_note = f" ({DIFFERENT_OT_DISCOUNT:.0%} off for different Original Trainers)" if different_ot else ""
     predicted_sp = species_repo.get(predicted_child)
 
     balance = await repository.get_pokedollars(ctx.user.id)
@@ -399,7 +416,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         if not mine2 or not partner2:
             return None
         child = determine_egg_species(mine2, partner2)
-        cost = breed_cost_for_species(child)
+        cost = breed_cost_for_species(child, different_ot=different_original_trainers(mine2, partner2))
         if await repository.get_pokedollars(ctx.user.id) < cost:
             return None
         await repository.add_pokedollars(ctx.user.id, -cost)
@@ -434,7 +451,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             deny={"embed": Embed(description="Breeding cancelled.", colour=0xFF0000)}
         )
         await respond(
-            ctx, f"Breed {pokedisplay(mine)} with {pokedisplay(partner)} for **~₽{predicted_cost:,}**? "
+            ctx, f"Breed {_with_held_item(mine)} with {_with_held_item(partner)} for **~₽{predicted_cost:,}**{discount_note}? "
             f"You'll receive the **{species_emoji(predicted_child)} "
             f"{predicted_sp.name if predicted_sp else '?'}** egg.", view=yes, ephemeral=True
         )
@@ -455,8 +472,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         deny={"embed": Embed(description="Declined.", colour=0xFF0000)}
     )
     await respond(
-        ctx, f"<@{partner['owner_id']}>, {ctx.user.mention} wants to breed their {pokedisplay(mine)} with your "
-        f"{pokedisplay(partner)}! This will cost {ctx.user.mention} ~**₽{predicted_cost:,}**. Do you accept?",
+        ctx, f"<@{partner['owner_id']}>, {ctx.user.mention} wants to breed their {_with_held_item(mine)} with your "
+        f"{_with_held_item(partner)}! This will cost {ctx.user.mention} ~**₽{predicted_cost:,}**{discount_note}. Do you accept?",
         view=yes, allowed_mentions=AllowedMentions(users=True)
     )
     await yes.wait()

@@ -188,6 +188,7 @@ FORM_ITEMS: ItemTable = {
     "DNA Splicers":  { "emoji": PartialEmoji(name="dna_splicers",  id=1519186240522682441), "price": 50000, "gen": 5, "desc": "Fuses Kyurem with a Reshiram or Zekrom you own into White/Black Kyurem, or separates it back." },
     "Reveal Glass":  { "emoji": PartialEmoji(name="reveal_glass",  id=1519186254858555453), "price": 30000, "gen": 5, "desc": "Switches Tornadus/Thundurus/Landorus between Incarnate and Therian formes." },
     "Prison Bottle": { "emoji": PartialEmoji(name="prison_bottle", id=1519186267055718502), "price": 30000, "gen": 6, "desc": "Switches Hoopa between Confined and Unbound formes." },
+    "Rotom Catalog": { "emoji": "📱",                                                       "price": 30000, "gen": 8, "desc": "Lets Rotom take over any appliance (or go back to normal)." },
     "Meteorite":     { "emoji": PartialEmoji(name="meteorite",     id=1519186281756885102), "price": 30000, "gen": 3, "desc": "Cycles Deoxys between Normal, Attack, Defense, and Speed formes." }
 }
 ARCEUS_PLATES: ItemTable = {
@@ -291,6 +292,7 @@ CUSTOM_TRAINING_ITEMS: ItemTable = {
     "EV Reorganizer":   { "emoji": "🔄",                                                         "price": 100000, "gen": 6, "desc": "Allows you to redistribute your Pokémon's EVs how you wish." },
     "PP Up":            { "emoji": PartialEmoji(name="pp_up",           id=1522722481134243972), "price": 4000,   "gen": 2, "desc": "Raises one move's max PP by 1/5 of its base PP (max 3 uses per move)." },
     "PP Max":           { "emoji": PartialEmoji(name="pp_max",          id=1522722485232075022), "price": 10000,  "gen": 3, "desc": "Instantly maxes out a single move's PP, as if it had 3 PP Ups." },
+    "Nature Capsule":   { "emoji": "🌿",                                                         "price": 40000,  "gen": 6, "desc": "Lets you change the Nature of a Legendary or Mythical Pokémon." },
     "Ability Capsule":  { "emoji": PartialEmoji(name="ability_capsule", id=1535869544915148840), "price": 5000,   "gen": 6, "desc": "Swaps a Pokémon between its two standard Abilities." },
 }
 

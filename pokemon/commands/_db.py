@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS pokemon_owned (
     evs                 TEXT DEFAULT '{}',
     nature              TEXT NOT NULL,
     ability             TEXT,
+    ability_before_form TEXT,
     shiny               INTEGER NOT NULL DEFAULT 0,
     cosmetic_species_id INTEGER DEFAULT NULL,
     cosmetic_form       TEXT DEFAULT NULL,

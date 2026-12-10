@@ -6,6 +6,9 @@ from pathlib import Path
 
 from config import DATA_DIR
 
+from .egg_moves import reclassify_unobtainable_egg_moves
+from .species import get_default_repository as get_species_repo
+
 DEFAULT_DATA_PATH = DATA_DIR / "learnsets.json"
 
 
@@ -41,6 +44,12 @@ def _learnset_from_dict(species_id: int, raw: dict) -> Learnset:
 _EMPTY = Learnset(species_id=-1)
 
 
+def _reclassify_with_species_data(raw: dict[str, dict]) -> None:
+    records = [{ "id": sp.id, "prevo": sp.prevo, "gender_rate": sp.gender_rate, "egg_groups": sp.egg_groups }
+               for sp in get_species_repo().all()]
+    reclassify_unobtainable_egg_moves(raw, records)
+
+
 class LearnsetRepository:
     def __init__(self, learnsets: dict[int, Learnset]):
         self._by_id = learnsets
@@ -52,6 +61,7 @@ class LearnsetRepository:
             return cls({})
         with path.open(encoding="utf-8") as fh:
             raw = json.load(fh)
+        _reclassify_with_species_data(raw)
         return cls({int(sid): _learnset_from_dict(int(sid), entry) for sid, entry in raw.items()})
 
     def get(self, species_id: int) -> Learnset:

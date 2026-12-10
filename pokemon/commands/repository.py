@@ -8,6 +8,7 @@ from core.db import db_set_progress
 from pokemon.commands import leveling, moveset, spawning
 from pokemon.commands._db import affected, pool
 from pokemon.commands.leveling import level_from_xp
+from pokemon.dex.form_abilities import resolve_form_change
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
@@ -261,7 +262,13 @@ async def set_pokemon_moves(pokemon_id: int, moves: list[dict]) -> None:
 
 async def set_pokemon_form(pokemon_id: int, form: str | None) -> None:
     p = await pool()
-    await p.execute("UPDATE pokemon_owned SET form=$1 WHERE id=$2", form, pokemon_id)
+    row = await p.fetchrow("SELECT species_id, form, ability, ability_before_form FROM pokemon_owned WHERE id=$1", pokemon_id)
+    if row is None or row["form"] == form:
+        return
+    species = get_species_repo().get(row["species_id"])
+    ability, remembered = (row["ability"], row["ability_before_form"]) if species is None else \
+        resolve_form_change(species, row["form"], form, row["ability"], row["ability_before_form"])
+    await p.execute("UPDATE pokemon_owned SET form=$1, ability=$2, ability_before_form=$3 WHERE id=$4", form, ability, remembered, pokemon_id)
 
 
 async def set_pokemon_ivs(pokemon_id: int, ivs: dict) -> None:
@@ -272,6 +279,11 @@ async def set_pokemon_ivs(pokemon_id: int, ivs: dict) -> None:
 async def set_pokemon_evs(pokemon_id: int, evs: dict) -> None:
     p = await pool()
     await p.execute("UPDATE pokemon_owned SET evs=$1 WHERE id=$2", dumps(evs), pokemon_id)
+
+
+async def set_pokemon_nature(pokemon_id: int, nature: str) -> None:
+    p = await pool()
+    await p.execute("UPDATE pokemon_owned SET nature=$1 WHERE id=$2", nature, pokemon_id)
 
 
 async def set_pokemon_ability(pokemon_id: int, ability: str) -> None:

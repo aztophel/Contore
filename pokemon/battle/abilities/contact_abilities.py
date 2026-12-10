@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from random import randint, random
 
@@ -9,6 +10,10 @@ from ..move_spec import MoveCategory
 from ..registry import register_ability
 from ..status import inflict_status
 from ..volatile import Disable
+
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import MoveContext
 
 
 def _defender_ability_suppressed(ctx) -> bool:
@@ -27,7 +32,7 @@ def _contact_status_proc(slug: str):
 
     @register_ability(slug)
     class _ContactStatusProc(Ability):
-        async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+        async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
             if owner not in ctx.targets or not makes_contact(ctx) or _defender_ability_suppressed(ctx):
                 return
             attacker = ctx.user
@@ -45,7 +50,7 @@ PoisonPoint = _contact_status_proc("poison-point")
 
 @register_ability("effect-spore")
 class EffectSpore(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx) or _defender_ability_suppressed(ctx):
             return
         attacker = ctx.user
@@ -53,7 +58,7 @@ class EffectSpore(Ability):
             return
         if ((ctx.ruleset.number >= 6 and "Grass" in attacker.effective_types()) or attacker.effective_ability() == "overcoat" or attacker.effective_item() == "Safety Goggles"):
             return
-        r = random.randint(0, 99)
+        r = randint(0, 99)
         status = "sleep" if r < 11 else "paralysis" if r < 21 else "poison" if r < 30 else None
         if status is None:
             return
@@ -64,7 +69,7 @@ class EffectSpore(Ability):
 def _contact_recoil(slug: str, display: str, fraction: int):
     @register_ability(slug)
     class _ContactRecoil(Ability):
-        async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+        async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
             if owner not in ctx.targets or not makes_contact(ctx) or _defender_ability_suppressed(ctx):
                 return
             attacker = ctx.user
@@ -83,7 +88,7 @@ IronBarbs = _contact_recoil("iron-barbs", "Iron Barbs", 8)
 
 @register_ability("aftermath")
 class Aftermath(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not owner.fainted or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -96,7 +101,7 @@ class Aftermath(Ability):
 
 @register_ability("innards-out")
 class InnardsOut(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not owner.fainted or damage <= 0 or _defender_ability_suppressed(ctx):
             return
         attacker = ctx.user
@@ -110,7 +115,7 @@ class InnardsOut(Ability):
 
 @register_ability("cursed-body")
 class CursedBody(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or damage <= 0 or _defender_ability_suppressed(ctx):
             return
 
@@ -123,7 +128,7 @@ class CursedBody(Ability):
 
 @register_ability("mummy")
 class Mummy(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -135,7 +140,7 @@ class Mummy(Ability):
 
 @register_ability("gooey")
 class Gooey(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -146,7 +151,7 @@ class Gooey(Ability):
 
 @register_ability("cute-charm")
 class CuteCharm(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -160,7 +165,7 @@ class CuteCharm(Ability):
 
 @register_ability("pickpocket")
 class Pickpocket(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not makes_contact(ctx):
             return
         attacker = ctx.user
@@ -178,7 +183,7 @@ class Pickpocket(Ability):
 
 @register_ability("color-change")
 class ColorChange(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         move_type = ctx.move.spec.type_name
         if owner not in ctx.targets or owner.fainted or move_type in owner.effective_types():
             return
@@ -188,7 +193,7 @@ class ColorChange(Ability):
 
 @register_ability("poison-touch")
 class PoisonTouch(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner is not ctx.user or not makes_contact(ctx):
             return
         for target in ctx.targets:
@@ -204,7 +209,7 @@ class PoisonTouch(Ability):
 
 @register_ability("justified")
 class Justified(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or ctx.move.spec.type_name != "Dark":
             return
         msg = await owner.clamp_stage(ctx, "atk", 1)
@@ -214,7 +219,7 @@ class Justified(Ability):
 
 @register_ability("rattled")
 class Rattled(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or ctx.move.spec.type_name not in ("Bug", "Ghost", "Dark"):
             return
         msg = await owner.clamp_stage(ctx, "spe", 1)
@@ -224,7 +229,7 @@ class Rattled(Ability):
 
 @register_ability("weak-armor")
 class WeakArmor(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or ctx.move.category is not MoveCategory.PHYSICAL:
             return
         def_msg = await owner.clamp_stage(ctx, "def", -1)
@@ -237,7 +242,7 @@ class WeakArmor(Ability):
 
 @register_ability("anger-point")
 class AngerPoint(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not ctx.result.critical or _defender_ability_suppressed(ctx):
             return
         msg = await owner.clamp_stage(ctx, "atk", 6 - owner.stages.get("atk", 0))
@@ -246,7 +251,7 @@ class AngerPoint(Ability):
 
 @register_ability("moxie")
 class Moxie(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner is not ctx.user:
             return
         if any(t.fainted for t in ctx.targets):
@@ -257,7 +262,7 @@ class Moxie(Ability):
 
 @register_ability("magician")
 class Magician(Ability):
-    async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner is not ctx.user or owner.identity.held_item:
             return
         for target in ctx.targets:

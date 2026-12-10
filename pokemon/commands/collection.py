@@ -15,6 +15,8 @@ from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import FAINTED, HOLDING_ITEM, egg_emoji, gender_str, item_display, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.evolution import maybe_trigger_trade_evolution
 from pokemon.commands.groups import pokemon_group, profile_group
+from pokemon.commands.list_filters import (
+    ability_autocomplete, apply_filters, egg_group_autocomplete, rarity_autocomplete, type_autocomplete)
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES
@@ -166,19 +168,27 @@ async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, bree
     user="Whose collection to view (leave blank for your own)",
     species="Only show Pokémon of this species", gender="Only show Pokémon of this gender",
     nature="Only show Pokémon with this nature", shiny="Only show shiny (or only non-shiny) Pokémon",
-    favorite_only="Only show your favorited Pokémon", sort="How to sort the list", order="Sort direction")
-@app_commands.autocomplete(species=species_autocomplete)
+    favorite_only="Only show your favorited Pokémon", sort="How to sort the list", order="Sort direction",
+    generation="Species generation", type="Type", ability="Ability",
+    egg_groups="Egg group(s), comma-separated", rarity="Rarity"
+)
+@app_commands.autocomplete(
+    species=species_autocomplete, type=type_autocomplete, ability=ability_autocomplete,
+    egg_groups=egg_group_autocomplete, rarity=rarity_autocomplete
+)
 @app_commands.choices(
     gender=[Choice(name=n, value=n) for n in ("Male", "Female", "Genderless")],
     nature=[Choice(name=n, value=n) for n in NATURES],
     sort=[Choice(name=n, value=n) for n in ("ID", "Level", "IV", "Name", "Species", "BST")],
-    order=[Choice(name=n, value=n) for n in ("Ascending", "Descending")],
+    order=[Choice(name=n, value=n) for n in ("Ascending", "Descending")]
 )
 async def pokemon_boxes(
     ctx: Interaction, user: User | None = None, species: str | None = None,
     gender: Choice[str] | None = None, nature: Choice[str] | None = None,
     shiny: bool | None = None, favorite_only: bool | None = None,
     sort: Choice[str] | None = None, order: Choice[str] | None = None,
+    generation: app_commands.Range[int, 1, 9] | None = None, type: str | None = None, ability: str | None = None,
+    egg_groups: str | None = None, rarity: str | None = None
 ):
     await ctx.response.defer(ephemeral=(user is None))
     target = user or ctx.user
@@ -212,6 +222,11 @@ async def pokemon_boxes(
         filtered = [p for p in filtered if bool(p["shiny"]) == shiny]
     if favorite_only:
         filtered = [p for p in filtered if p["favorite"]]
+    if any(v is not None for v in (generation, type, ability, egg_groups, rarity)):
+        filtered, problem = apply_filters(filtered, generation=generation, types=type, ability=ability, egg_groups=egg_groups, rarity=rarity)
+        if problem:
+            await ctx.followup.send(problem, ephemeral=True)
+            return
 
     if not filtered:
         await ctx.followup.send("No Pokémon match those filters.", ephemeral=True)

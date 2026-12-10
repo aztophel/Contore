@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from json import loads
 
-from discord import Interaction, SelectOption, app_commands
-from discord.ui import Select, View
+from discord import ButtonStyle, Interaction, SelectOption, app_commands
+from discord.ui import Button, Select, View
 
 from pokemon.commands import repository
 from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokemon_display_name
-from pokemon.commands.groups import pokemon_group
+from pokemon.commands.groups import pokemon_group, team_group
 from pokemon.commands.moveset import move_display_name, move_summary
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
@@ -160,6 +160,82 @@ class MoveRelearnView(View):
             content=f"{name} already knows 4 moves. Which one should be forgotten to make room for "
                     f"**{summary['display_name']}**?",
             view=learn_view)
+
+
+class MoveReorderView(View):
+    def __init__(self, user_id: int, pokemon_id: int, title: str, moves: list[dict], selected: int = 0):
+        super().__init__(timeout=300)
+        self.user_id, self.pokemon_id, self.title, self.moves, self.selected = user_id, pokemon_id, title, moves, selected
+        self._build()
+
+    def _build(self) -> None:
+        self.clear_items()
+        options = [
+            SelectOption(label=f"{i + 1}. {move_display_name(m['name'])}"[:100], value=str(i), default=i == self.selected,
+                         description=f"PP {m['pp']}/{m['max_pp']}")
+            for i, m in enumerate(self.moves)]
+        select = Select(placeholder="Pick a move to move...", options=options)
+        select.callback = self._on_select
+        self.add_item(select)
+        for label, emoji, delta in (("Up", "⬆️", -1), ("Down", "⬇️", 1)):
+            target = self.selected + delta
+            btn = Button(label=label, emoji=emoji, style=ButtonStyle.blurple, disabled=not 0 <= target < len(self.moves))
+            btn.callback = self._shove(delta)
+            self.add_item(btn)
+        done = Button(label="Done", emoji="✅", style=ButtonStyle.green)
+        done.callback = self._on_done
+        self.add_item(done)
+
+    def render(self) -> str:
+        lines = [f"{'▶' if i == self.selected else '▫️'} **{i + 1}.** {move_display_name(m['name'])}" for i, m in enumerate(self.moves)]
+        return f"**{self.title}**'s moves\n" + "\n".join(lines)
+
+    async def interaction_check(self, ctx: Interaction) -> bool:
+        if ctx.user.id != self.user_id:
+            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            return False
+        return True
+
+    async def _on_select(self, ctx: Interaction) -> None:
+        self.selected = int(ctx.data["values"][0])
+        self._build()
+        await ctx.response.edit_message(content=self.render(), view=self)
+
+    def _shove(self, delta: int):
+        async def callback(ctx: Interaction) -> None:
+            if ctx.user.id in ACTIVE_BATTLES:
+                await ctx.response.edit_message(content="Finish your current battle first!", view=None)
+                return
+            target = self.selected + delta
+            if 0 <= target < len(self.moves):
+                self.moves[self.selected], self.moves[target] = self.moves[target], self.moves[self.selected]
+                self.selected = target
+                await repository.set_pokemon_moves(self.pokemon_id, self.moves)
+            self._build()
+            await ctx.response.edit_message(content=self.render(), view=self)
+        return callback
+
+    async def _on_done(self, ctx: Interaction) -> None:
+        await ctx.response.edit_message(content=self.render().replace("▶", "▫️") + "\n\nMove order saved!", view=None)
+        self.stop()
+
+
+@team_group.command(name="moves", description="Reorder a Pokémon's moves")
+@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
+async def pokemon_reorder(ctx: Interaction, pokemon: str):
+    if ctx.user.id in ACTIVE_BATTLES:
+        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        return
+    p = await resolve_owned_pokemon(ctx, pokemon)
+    if not p or p["owner_id"] != ctx.user.id:
+        await respond(ctx, f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
+        return
+    moves = loads(p.get("moves") or "[]")
+    if len(moves) < 2:
+        await respond(ctx, f"{pokedisplay(p)} needs at least two moves to reorder them.", ephemeral=True)
+        return
+    view = MoveReorderView(ctx.user.id, p["id"], f"{pokemon_display_name(p)}", moves)
+    await respond(ctx, view.render(), view=view, ephemeral=True)
 
 
 @pokemon_group.command(name="relearn", description="Have one of your Pokémon relearn a previously learnable move")
