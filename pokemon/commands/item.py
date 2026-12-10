@@ -6,12 +6,15 @@ from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
+from core.mentions import cmd_mention
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.milestones import DEX_BALL_UNLOCKS, dex_ball_prices
+from pokemon.commands.moveset import get_move_registry, move_display_name
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.form_rules import resolve_held_item_form
+from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.items_repo import (
     ARCEUS_PLATES,
     BATTLE_ITEMS,
@@ -26,11 +29,46 @@ from pokemon.dex.items_repo import (
     POKEBALL_DATA,
     POKEBALL_EMOJI,
     SHOP_CATEGORIES,
+    TM_EMOJIS,
     TRADE_EVOLUTION_ITEMS,
 )
+from pokemon.dex.tm_shop import compute_tm_shop_moves, tm_price
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
-BAG_CATEGORIES: list[str] = [c for c, _ in SHOP_CATEGORIES if c != "TMs"]
+BAG_CATEGORIES: list[str] = [c for c, *_ in SHOP_CATEGORIES if c != "TMs"]
+
+_tm_pool: list[str] | None = None
+
+
+def tm_shop_moves() -> list[str]:
+    global _tm_pool
+    if _tm_pool is None:
+        registry = get_move_registry()
+        _tm_pool = compute_tm_shop_moves(get_learnsets().all(), lambda slug: slug in registry)
+    return _tm_pool
+
+
+def _tm_spec(slug: str):
+    try:
+        return get_move_registry().spec(slug)
+    except KeyError:
+        return None
+
+
+def _tm_emoji(spec) -> object:
+    return TM_EMOJIS.get(spec.type_name, TM_EMOJIS["Normal"])
+
+
+def _add_chunked_field(embed: Embed, name: str, lines: list[str]) -> None:
+    chunk, size = [], 0
+    for line in lines:
+        if size + len(line) + 1 > 1000 and chunk:
+            embed.add_field(name=name, value="\n".join(chunk), inline=False)
+            chunk, size = [], 0
+        chunk.append(line)
+        size += len(line) + 1
+    if chunk:
+        embed.add_field(name=name, value="\n".join(chunk), inline=False)
 
 
 def _bag_category_items(category: str) -> dict[str, dict]:
@@ -75,20 +113,7 @@ def _shop_category_items(category: str) -> dict[str, dict]:
     return {}
 
 
-# SHOP_CATEGORIES pairs each category with its item table, so the menu emoji live here
-_CATEGORY_EMOJI: dict[str, object] = {
-    "Poké Balls": POKEBALL_EMOJI["Poké Ball"],
-    "Battle Items": BATTLE_ITEMS["Potion"]["emoji"],
-    "Held Items": "🎒",
-    "Evolution Items": "🔮",
-    "Training Items": "💊",
-    "Mega Stones": "💎",
-    "Miscellaneous": "🧩",
-}
-
-
 async def _shop_items_for(user_id: int, category: str) -> dict[str, dict]:
-    """What this trainer can actually buy in a category (the plain table plus anything their Pokédex has unlocked)."""
     items = _shop_category_items(category)
     if category != "Poké Balls":
         return items
@@ -215,22 +240,17 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         if not lines:
             continue
         shown_any = True
-        chunk, size = [], 0
-        for line in lines:
-            if size + len(line) + 1 > 1000 and chunk:
-                embed.add_field(name=cat, value="\n".join(chunk), inline=False)
-                chunk, size = [], 0
-            chunk.append(line)
-            size += len(line) + 1
-        if chunk:
-            embed.add_field(name=cat, value="\n".join(chunk), inline=False)
+        _add_chunked_field(embed, cat, lines)
 
     if not cat_value or cat_value == "TMs":
         tm_owned = {n: q for n, q in owned.items() if n.startswith("TM: ")}
         if tm_owned:
             shown_any = True
-            tm_lines = [f"**· {n[4:].replace('-', ' ').title()}** ×{q}" for n, q in sorted(tm_owned.items())]
-            embed.add_field(name="TMs", value="\n".join(tm_lines)[:1000], inline=False)
+            tm_lines = []
+            for n, q in sorted(tm_owned.items()):
+                spec = _tm_spec(n[4:])
+                tm_lines.append(f"**{_tm_emoji(spec) if spec else '·'} {move_display_name(n[4:])}** ×{q}")
+            _add_chunked_field(embed, "TMs", tm_lines)
 
     if not shown_any:
         msg = f"You don't have any {cat_value.lower()}." if cat_value else "Your bag is empty."
@@ -247,6 +267,7 @@ class ShopView(View):
         super().__init__(timeout=None)
         self.user_id = user_id
         self.category: str | None = None
+        self.tm_type: str | None = None
         self.page = 0
         self.purchase_log: list[list] = []
         self._show_categories()
@@ -289,7 +310,8 @@ class ShopView(View):
     def _show_categories(self):
         self.clear_items()
         sel = Select(placeholder="Browse a category...",
-                     options=[SelectOption(label=c, value=c, emoji=_CATEGORY_EMOJI.get(c, "🛍️")) for c, _ in SHOP_CATEGORIES])
+            options=[SelectOption(label=c, value=c, emoji=emoji) for c, emoji, _ in SHOP_CATEGORIES]
+        )
         sel.callback = self._on_category
         self.add_item(sel)
 
@@ -298,6 +320,7 @@ class ShopView(View):
 
         async def _cb(ctx: Interaction):
             self.page = 0
+            self.tm_type = None
             self._show_categories()
             await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
@@ -377,12 +400,64 @@ class ShopView(View):
         await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
     async def _render_tms(self, ctx: Interaction):
+        pool = tm_shop_moves()
         self.clear_items()
-        self.add_item(self._back_button())
-        await ctx.response.edit_message(
-            content=(self._log_content() or "")
-            + "\n-# TMs aren't available in the shop yet -- move data hasn't been loaded.",
-            embed=await self.render_embed(), view=self)
+        if not pool:
+            self.add_item(self._back_button())
+            await ctx.response.edit_message(
+                content=(self._log_content() or "")
+                + "\n-# TMs aren't available in the shop yet (move data hasn't been loaded). This message should not occur. If you are reading this, please report it.",
+                embed=await self.render_embed(), view=self
+            )
+            return
+
+        by_type: dict[str, list[str]] = {}
+        for mv in pool:
+            by_type.setdefault(_tm_spec(mv).type_name, []).append(mv)
+
+        if self.tm_type not in by_type:
+            self.tm_type = None
+            options = [SelectOption(label=t, value=t, emoji=TM_EMOJIS.get(t, TM_EMOJIS["Normal"]))
+                       for t in sorted(by_type)]
+            sel = Select(placeholder="Choose a TM type...", options=options)
+
+            async def _pick_type(ctx2: Interaction):
+                self.tm_type = ctx2.data["values"][0]
+                self.page = 0
+                await self._render_tms(ctx2)
+
+            sel.callback = _pick_type
+            self.add_item(sel)
+            self.add_item(self._back_button())
+            await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
+            return
+
+        moves_of_type = by_type[self.tm_type]
+        pages = [moves_of_type[i:i + 24] for i in range(0, len(moves_of_type), 24)]
+        page = pages[min(self.page, len(pages) - 1)]
+        options = []
+        for mv in page:
+            spec = _tm_spec(mv)
+            options.append(SelectOption(
+                label=spec.display_name[:25], value=mv,
+                description=(f"{spec.type_name} \u200b · \u200b {spec.category.value.title()} \u200b · \u200b "
+                             f"{spec.base_power or '—'} BP \u200b · \u200b ₽{tm_price(spec):,}")[:100],
+                emoji=_tm_emoji(spec)))
+        sel = Select(placeholder=f"Choose a {self.tm_type}-type TM...", options=options)
+        sel.callback = self._buy_tm
+        self.add_item(sel)
+        if len(pages) > 1:
+            self._add_pager(len(pages))
+        back = Button(label="Back", style=ButtonStyle.gray, emoji="↩️")
+
+        async def _back_types(ctx2: Interaction):
+            self.tm_type = None
+            self.page = 0
+            await self._render_tms(ctx2)
+
+        back.callback = _back_types
+        self.add_item(back)
+        await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
     async def _buy_simple(self, ctx: Interaction):
         item_name = ctx.data["values"][0]
@@ -403,6 +478,24 @@ class ShopView(View):
         emoji = d.get("emoji", "❔")
         self._log_purchase(f"{emoji} {item_name}", price)
         await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
+
+    async def _buy_tm(self, ctx: Interaction):
+        move_name = ctx.data["values"][0]
+        spec = _tm_spec(move_name)
+        if spec is None or move_name not in tm_shop_moves():
+            await ctx.response.send_message("That TM is no longer available.", ephemeral=True)
+            return
+        price = tm_price(spec)
+        balance = await repository.get_pokedollars(self.user_id)
+        if balance < price:
+            await ctx.response.send_message(f"You need **₽{price:,}** but only have **₽{balance:,}**.", ephemeral=True)
+            return
+        await repository.add_pokedollars(self.user_id, -price)
+        await repository.add_item(self.user_id, f"TM: {move_name}", 1)
+        self._log_purchase(f"{_tm_emoji(spec)} {spec.display_name} (TM)", price)
+        await ctx.response.edit_message(
+            content=(self._log_content() or "") + f"\nUse {cmd_mention('pokemon item use')} to teach it to a Pokémon.",
+            embed=await self.render_embed(), view=self)
 
 
 @pokemon_group.command(name="shop", description="Browse and buy items for your Pokémon journey")

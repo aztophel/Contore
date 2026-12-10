@@ -7,6 +7,7 @@ from typing import Any
 from discord import PartialEmoji
 
 from config import DATA_DIR
+
 from pokemon.generations.ruleset import GenerationRuleset
 
 ItemTable = dict[str, dict[str, Any]]
@@ -277,7 +278,7 @@ EV_VITAMINS: ItemTable = {
     "Iron":    { "emoji": PartialEmoji(name="iron",    id=1519188283794657321), "stat": "def", "price": 2000, "gen": 1, "desc": "+10 EVs in Defense (max 100/stat)." },
     "Calcium": { "emoji": PartialEmoji(name="calcium", id=1519188288190021642), "stat": "spa", "price": 2000, "gen": 1, "desc": "+10 EVs in Sp. Atk (max 100/stat)." },
     "Zinc":    { "emoji": PartialEmoji(name="zinc",    id=1519188292418011268), "stat": "spd", "price": 2000, "gen": 1, "desc": "+10 EVs in Sp. Def (max 100/stat)." },
-    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "spe", "price": 2000, "gen": 1, "desc": "+10 EVs in Speed (max 100/stat)." },
+    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "spe", "price": 2000, "gen": 1, "desc": "+10 EVs in Speed (max 100/stat)." }
 }
 EV_BERRIES: ItemTable = {
     "Pomeg Berry":  { "emoji": PartialEmoji(name="pomeg_berry",  id=1519188304501801136), "stat": "hp",  "price": 500, "gen": 3, "desc": "-10 EVs in HP." },
@@ -285,7 +286,7 @@ EV_BERRIES: ItemTable = {
     "Qualot Berry": { "emoji": PartialEmoji(name="qualot_berry", id=1519188319999623188), "stat": "def", "price": 500, "gen": 3, "desc": "-10 EVs in Defense." },
     "Hondew Berry": { "emoji": PartialEmoji(name="hondew_berry", id=1519188326895063070), "stat": "spa", "price": 500, "gen": 3, "desc": "-10 EVs in Sp. Atk." },
     "Grepa Berry":  { "emoji": PartialEmoji(name="grepa_berry",  id=1519188333643956398), "stat": "spd", "price": 500, "gen": 3, "desc": "-10 EVs in Sp. Def." },
-    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "spe", "price": 500, "gen": 3, "desc": "-10 EVs in Speed." },
+    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "spe", "price": 500, "gen": 3, "desc": "-10 EVs in Speed." }
 }
 CUSTOM_TRAINING_ITEMS: ItemTable = {
     "IV Booster":       { "emoji": "🧬",                                                         "price": 80000,  "gen": 6, "desc": "Grants a pool of 10 IV points you can distribute across stats you choose." },
@@ -293,17 +294,39 @@ CUSTOM_TRAINING_ITEMS: ItemTable = {
     "PP Up":            { "emoji": PartialEmoji(name="pp_up",           id=1522722481134243972), "price": 4000,   "gen": 2, "desc": "Raises one move's max PP by 1/5 of its base PP (max 3 uses per move)." },
     "PP Max":           { "emoji": PartialEmoji(name="pp_max",          id=1522722485232075022), "price": 10000,  "gen": 3, "desc": "Instantly maxes out a single move's PP, as if it had 3 PP Ups." },
     "Nature Capsule":   { "emoji": "🌿",                                                         "price": 40000,  "gen": 6, "desc": "Lets you change the Nature of a Legendary or Mythical Pokémon." },
-    "Ability Capsule":  { "emoji": PartialEmoji(name="ability_capsule", id=1535869544915148840), "price": 5000,   "gen": 6, "desc": "Swaps a Pokémon between its two standard Abilities." },
+    "Ability Capsule":  { "emoji": PartialEmoji(name="ability_capsule", id=1535869544915148840), "price": 5000,   "gen": 6, "desc": "Swaps a Pokémon between its two standard Abilities." }
 }
 
-SHOP_CATEGORIES: list[tuple[str, ItemTable]] = [
-    ("Poké Balls", POKEBALL_DATA),
-    ("Battle Items", BATTLE_ITEMS),
-    ("Held Items", HELD_ITEMS),
-    ("Evolution Items", {**EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS}),
-    ("Training Items", {**EV_VITAMINS, **EV_BERRIES, **CUSTOM_TRAINING_ITEMS}),
-    ("Mega Stones", MEGA_STONES),
-    ("Miscellaneous", {**FORM_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES})
+TM_EMOJIS: dict[str, PartialEmoji] = {
+    "Normal":   PartialEmoji(name="tm_normal",   id=1535555983085142056),
+    "Fire":     PartialEmoji(name="tm_fire",     id=1535556024097054801),
+    "Water":    PartialEmoji(name="tm_water",    id=1535556029247393792),
+    "Electric": PartialEmoji(name="tm_electric", id=1535556037556572210),
+    "Grass":    PartialEmoji(name="tm_grass",    id=1535556033697677372),
+    "Ice":      PartialEmoji(name="tm_ice",      id=1535556046372741150),
+    "Fighting": PartialEmoji(name="tm_fighting", id=1535555987065274459),
+    "Poison":   PartialEmoji(name="tm_poison",   id=1535555996980609034),
+    "Ground":   PartialEmoji(name="tm_ground",   id=1535556001535889459),
+    "Flying":   PartialEmoji(name="tm_flying",   id=1535555991528022056),
+    "Psychic":  PartialEmoji(name="tm_psychic",  id=1535556041809461268),
+    "Bug":      PartialEmoji(name="tm_bug",      id=1535556010293596243),
+    "Rock":     PartialEmoji(name="tm_rock",     id=1535556006048702504),
+    "Ghost":    PartialEmoji(name="tm_ghost",    id=1535556015087550504),
+    "Dragon":   PartialEmoji(name="tm_dragon",   id=1535556051406168095),
+    "Dark":     PartialEmoji(name="tm_dark",     id=1535556056053317733),
+    "Steel":    PartialEmoji(name="tm_steel",    id=1535556020192153660),
+    "Fairy":    PartialEmoji(name="tm_fairy",    id=1535556059941314570)
+}
+
+SHOP_CATEGORIES: list[tuple[str, PartialEmoji | str, ItemTable]] = [
+    ("Poké Balls", POKEBALL_EMOJI["Poké Ball"], POKEBALL_DATA),
+    ("Battle Items", PartialEmoji(name="potion", id=1519185975195074730), BATTLE_ITEMS),
+    ("Held Items", PartialEmoji(name="life_orb", id=1519186136445091861), HELD_ITEMS),
+    ("Evolution Items", PartialEmoji(name="water_stone", id=1519187551108333580), { **EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS }),
+    ("Training Items", PartialEmoji(name="hp_up", id=1519188275439337562), { **EV_VITAMINS, **EV_BERRIES, **CUSTOM_TRAINING_ITEMS }),
+    ("Mega Stones", PartialEmoji(name="mega_o", id=1525712362257121381), MEGA_STONES),
+    ("TMs", TM_EMOJIS["Dragon"], {}),
+    ("Miscellaneous", PartialEmoji(name="gracidea", id=1519186229340405910), { **FORM_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES })
 ]
 
 ALL_CATALOG_TABLES: list[ItemTable] = [

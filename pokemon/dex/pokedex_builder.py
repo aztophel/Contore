@@ -16,8 +16,8 @@ from aiohttp import ClientSession
 
 from config import DATA_DIR
 from pokemon.battle.move_spec import MoveSpec
-from pokemon.dex.egg_moves import reclassify_unobtainable_egg_moves
 from pokemon.dex.items_repo import ALL_CATALOG_TABLES, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
 from pokemon.dex.species import SPRITE_KEYS
 from pokemon.dex.stat_keys import SHORT_TO_LONG
 

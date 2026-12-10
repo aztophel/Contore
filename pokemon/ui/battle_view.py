@@ -26,6 +26,7 @@ from pokemon.commands.team import get_battle_team
 from pokemon.dex.items_repo import BATTLE_ITEMS, MEGA_STONES, POKEBALL_DATA, POKEBALL_EMOJI
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
+from pokemon.ui.assets import MEGA_BADGE
 from pokemon.ui.battle_registry import ACTIVE_BATTLES, CHANNEL_BATTLES
 
 from ..battle.bag import resolve_bag_item
@@ -852,13 +853,12 @@ class MoveSelectView(_ChildBattleView):
             return
         state, _form = self.mega_status
         stone = MEGA_STONES.get(self.user.identity.held_item or "")
-        emoji = stone["emoji"] if stone else "💎"
         if self.mega_pending:
-            btn = Button(label="Mega Evolving!", emoji=emoji, style=ButtonStyle.green, disabled=True, custom_id="bv:mega")
+            btn = Button(label="Mega Evolving!", emoji=MEGA_BADGE, style=ButtonStyle.green, disabled=True, custom_id="bv:mega")
         elif state == "ready":
-            btn = Button(label="Mega Evolve", emoji=emoji, style=ButtonStyle.blurple, custom_id="bv:mega")
+            btn = Button(label="Mega Evolve", emoji=MEGA_BADGE, style=ButtonStyle.blurple, custom_id="bv:mega")
         else:
-            btn = Button(label="Mega Evolve (already used)", emoji=emoji, style=ButtonStyle.grey, disabled=True, custom_id="bv:mega")
+            btn = Button(label="Mega Evolve (already used)", emoji=MEGA_BADGE, style=ButtonStyle.grey, disabled=True, custom_id="bv:mega")
         btn.callback = self._on_mega
         self.add_item(btn)
 

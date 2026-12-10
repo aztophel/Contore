@@ -8,9 +8,7 @@ from core.db import db_set_progress
 from pokemon.commands import leveling, moveset, spawning
 from pokemon.commands._db import affected, pool
 from pokemon.commands.leveling import level_from_xp
-from pokemon.dex.form_abilities import resolve_form_change
-from pokemon.dex.species import Species
-from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.species import Species, get_default_repository as get_species_repo, resolve_form_change
 from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
 
 _FRIENDSHIP_RESTORE_WEEKS = 4
