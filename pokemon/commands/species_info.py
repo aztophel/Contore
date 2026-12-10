@@ -496,11 +496,17 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
         vw = draw.textlength(vtxt, font=font_val)
         draw.text((lx - vw / 2, ly + 3), vtxt, fill=(165, 190, 225), font=font_val)
 
-    def _poly_for(values: dict, scale: float):
-        return [_hex_point(cx, cy, max_r * max(0.0, min(1.0, values.get(k, 0) / scale)), i)
-                for i, k in enumerate(_HEX_STAT_ORDER)]
+    def _poly_for(values: dict, scale: float, floor: float = 0.0, sqrt: bool = False):
+        pts = []
+        for i, k in enumerate(_HEX_STAT_ORDER):
+            frac = max(0.0, min(1.0, values.get(k, 0) / scale))
+            if sqrt:
+                frac = frac ** 0.5
+            pts.append(_hex_point(cx, cy, max_r * (floor + (1 - floor) * frac), i))
+        return pts
 
-    iv_pts, ev_pts = _poly_for(ivs, 31), _poly_for(evs, 252)
+    iv_pts = _poly_for(ivs, 31)
+    ev_pts = _poly_for(evs, 252, floor=0.08, sqrt=True)
 
     ev_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     ImageDraw.Draw(ev_layer, "RGBA").polygon(ev_pts, fill=(231, 76, 60, 90), outline=(231, 76, 60, 230))
@@ -796,8 +802,6 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
         poketypes(display_types),
         f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}"
     ]
-    if p.get("ability"):
-        header += ["\u200b", f"**Ability**: {move_display_name(p['ability'])}"]
 
     xp = total_xp_for_level(p["level"], species.growth_rate)
     needed = max(1, total_xp_for_level(p["level"] + 1, species.growth_rate) - xp)
@@ -813,6 +817,8 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
         line3.append(f"**Status** {STATUS_EMOJI.get(status, '')} {status.replace('_', ' ').title()}")
     if p.get("held_item"):
         line3.append(f"**Held Item** {item_display(p['held_item'])}")
+    if p.get("ability"):
+        line3.append(f"\n\u200b\n**Ability**: {move_display_name(p['ability'])}")
     info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3) if line]
     if p.get("fainted_at"):
         dt = datetime.fromisoformat(p["fainted_at"])
@@ -869,7 +875,7 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
         container.add_item(ui.TextDisplay(f"**Mega Evolution**\n{form_str}\n{stone_str}"))
 
     ivs = repository.parse_ivs(p.get("ivs"))
-    evs = loads(p.get("evs") or "{}")
+    evs = repository.parse_evs(p.get("evs") or "{}")
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"])
     files.append(hex_file)
     container.add_item(ui.Separator())

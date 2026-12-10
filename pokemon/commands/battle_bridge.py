@@ -11,7 +11,7 @@ from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
-from pokemon.commands.display import pokedisplay, pokemoji, species_emoji
+from pokemon.commands.display import pokedisplay, species_emoji
 from pokemon.commands.evolution import handle_level_up
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.repository import (
@@ -25,6 +25,7 @@ from pokemon.commands.repository import (
     get_pokemon,
     get_pokemon_config,
     parse_ivs,
+    parse_evs,
     record_legendary_catch,
     set_pokedex_seen,
     set_pokemon_battle_state,
@@ -66,7 +67,7 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     species = species or get_species_repo().get(p["species_id"])
     ivs = parse_ivs(p.get("ivs"))
     evs = p.get("evs")
-    evs = loads(evs) if isinstance(evs, str) else (evs or {})
+    evs = evs = parse_evs(p.get("evs")) if isinstance(evs, str) else (evs or {})
     nature = p.get("nature", "Hardy")
     level = p["level"]
     base_stats = (species.form(p.get("form")).base_stats if p.get("form") and species.form(p.get("form")) else species.base_stats)
