@@ -89,6 +89,7 @@ _MONO_PATHS = {
     "bold": ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
              "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"]
 }
+_mono_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
 
 _MULT_COLOR: dict[float, tuple[int, int, int]] = {
@@ -98,7 +99,6 @@ _MULT_COLOR: dict[float, tuple[int, int, int]] = {
 _MULT_LABEL: dict[float, str] = { 0.0: "0", 0.25: "1/4", 0.375: "3/8", 0.5: "1/2", 1.25: "1.25", 1.5: "1.5", 2.0: "2", 3.0: "3", 4.0: "4" }
 _CELL_BORDER = (60, 60, 68, 255)
 _CELL_BLANK_FILL = (255, 255, 255, 18)
-_mono_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
 
 _ANSI_RGB: dict[int, tuple[int, int, int]] = {
@@ -111,6 +111,9 @@ _STAT_SCALE: list[tuple[int, tuple[int, int, int]]] = [
     (120, _ANSI_RGB[36]), (150, _ANSI_RGB[34]), (255, _ANSI_RGB[35])
 ]
 STAT_BLOCK_WIDTH = 320
+
+_XP_RGB = (88, 160, 255)
+SHADE_CELL = 2
 
 _HEX_STAT_ORDER = ["hp", "attack", "defense", "special-defense", "speed", "special-attack"]
 _NO_CHART_ABILITY = "__none__"
@@ -329,9 +332,30 @@ def stat_value_rgb(value: int) -> tuple[int, int, int]:
     return _STAT_SCALE[-1][1]
 
 
-def _draw_semibold(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, font, fill: tuple[int, int, int], anchor: str) -> None:
+def _draw_semibold(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, font, fill: tuple[int, int, int], anchor: str = "la") -> None:
     draw.text((xy[0] + 1, xy[1]), text, font=font, fill=fill + (120,), anchor=anchor)
     draw.text(xy, text, font=font, fill=fill + (255,), anchor=anchor)
+
+
+def _panel(width: int, height: int) -> Image.Image:
+    s = 4
+    big = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=8 * s, fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
+    return big.resize((width, height), Image.LANCZOS)
+
+
+def _draw_bar(draw: ImageDraw.ImageDraw, x0: int, y0: int, x1: int, y1: int, frac: float, rgb: tuple[int, int, int]) -> None:
+    fill_x = x0 + round((x1 - x0) * max(0.0, min(1.0, frac)))
+    if fill_x > x0:
+        draw.rectangle([x0, y0, fill_x - 1, y1 - 1], fill=rgb + (255,))
+    if fill_x >= x1:
+        return
+    draw.rectangle([fill_x, y0, x1 - 1, y1 - 1], fill=rgb + (40,))
+    c = SHADE_CELL
+    for y in range(y0, y1):
+        for x in range(fill_x, x1):
+            if ((x - x0) // c + (y - y0) // c) % 2 == 0:
+                draw.point((x, y), fill=rgb + (175,))
 
 
 def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
@@ -347,41 +371,50 @@ def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
 
 def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png") -> File:
     rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0)]
-    pad_x, pad_y, row_h, gap = 12, 10, 21, 1
-    height = pad_y * 2 + max(1, len(rows)) * row_h
+    pad_x, pad_y, row_h, gap = 12, 10, 22, 2
+    height = pad_y * 2 + max(1, len(rows)) * row_h - gap
 
-    s = 4
-    big = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(big)
-    bd.rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=8 * s,
-                         fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
-
+    img = _panel(width, height)
+    draw = ImageDraw.Draw(img)
     font = _mono("reg", 14)
-    dot_x = pad_x + font.getlength("SpD") + 8
-    num_right = dot_x + font.getlength("·") + 8 + font.getlength("000")
+    dot_x = pad_x + round(font.getlength("SpD")) + 8
+    num_right = dot_x + round(font.getlength("·")) + 8 + round(font.getlength("000"))
     bar_x0, bar_x1 = num_right + 12, width - pad_x
 
-    shade: list[tuple[int, int, int, int, tuple[int, int, int]]] = []
     for i, (key, v) in enumerate(rows):
-        y0 = pad_y + i * row_h + gap / 2
+        y0 = pad_y + i * row_h
         y1 = y0 + row_h - gap
-        rgb = stat_value_rgb(v)
-        fill_x = bar_x0 + (bar_x1 - bar_x0) * min(v, 255) / 255
-        if fill_x - bar_x0 >= 1:
-            bd.rectangle([bar_x0 * s, y0 * s, fill_x * s, y1 * s], fill=rgb + (255,))
-        shade.append((round(fill_x), round(y0), round(bar_x1), round(y1), rgb))
-
-    img = big.resize((width, height), Image.LANCZOS)
-    draw = ImageDraw.Draw(img)
-    for x0, y0, x1, y1, rgb in shade:
-        for y in range(y0, y1):
-            for x in range(x0 + ((x0 + y) & 1), x1, 2):
-                draw.point((x, y), fill=rgb + (150,))
-    for i, (key, v) in enumerate(rows):
-        mid = pad_y + i * row_h + row_h / 2
+        _draw_bar(draw, bar_x0, y0, bar_x1, y1, v / 255, stat_value_rgb(v))
+        mid = (y0 + y1) / 2
         _draw_semibold(draw, (pad_x, mid), _STAT_SHORT[key], font, _stat_label_rgb(key, nature), "lm")
         _draw_semibold(draw, (dot_x, mid), "·", font, _SB_DIM, "lm")
         _draw_semibold(draw, (num_right, mid), str(v), font, _SB_TEXT, "rm")
+
+    buf = BytesIO()
+    img.save(buf, "PNG")
+    buf.seek(0)
+    return File(buf, filename=filename)
+
+
+def render_level_bar(level: int, xp_into_level: int, xp_needed: int, width: int = STAT_BLOCK_WIDTH, filename: str = "level.png") -> File:
+    pad_x, pad_y = 12, 9
+    height = 52
+    img = _panel(width, height)
+    draw = ImageDraw.Draw(img)
+    f_lbl, f_lvl, f_xp = _mono("reg", 13), _mono("bold", 17), _mono("reg", 12)
+
+    maxed = level >= 100
+    top = pad_y + 9
+    _draw_semibold(draw, (pad_x, top), "Lv.", f_lbl, _SB_DIM, "ls")
+    draw.text((pad_x + round(f_lbl.getlength("Lv. ")), top + 1), str(level), font=f_lvl, fill=_SB_TEXT, anchor="ls")
+    if maxed:
+        right = "MAX LEVEL"
+    else:
+        right = f"{max(0, xp_into_level):,} / {xp_needed:,} XP"
+    _draw_semibold(draw, (width - pad_x, top), right, f_xp, _SB_DIM, "rs")
+
+    bar_y0, bar_y1 = height - pad_y - 14, height - pad_y
+    _draw_bar(draw, pad_x, bar_y0, width - pad_x, bar_y1, 1.0 if maxed else xp_into_level / max(1, xp_needed), _XP_RGB)
 
     buf = BytesIO()
     img.save(buf, "PNG")
@@ -568,7 +601,6 @@ class SpeciesButtons(ui.ActionRow):
 
     @ui.button(label="Ability Info", emoji="✨", style=ButtonStyle.blurple, custom_id="sv:abilities")
     async def btn_abilities(self, ctx: Interaction, _: Button):
-
         await ctx.response.defer(ephemeral=True, thinking=True)
         if not sorted_abilities(self.species):
             await ctx.edit_original_response(content="No ability data available.")
@@ -687,7 +719,8 @@ class SpeciesLayout(ui.LayoutView):
                              description=_ability_effect_summary(a.name)[:100], default=a.name == self.ability)
                 for a in self.chart_abilities]
             if any(not affects_type_chart(a.name) for a in species.abilities):
-                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart", default=self.ability == _NO_CHART_ABILITY))
+                options.append(SelectOption(label="Its other abilities", value=_NO_CHART_ABILITY, description="Abilities that don't change the chart",
+                                            default=self.ability == _NO_CHART_ABILITY))
             select = ui.Select(placeholder="Type chart with ability...", options=options)
             select.callback = self._on_pick_ability
             container.add_item(ui.ActionRow(select))
@@ -724,7 +757,8 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
     if species is None:
         await ctx.response.send_message(
             f"No Pokémon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like "
-            "**`25`**.", ephemeral=True)
+            "**`25`**.", ephemeral=True
+        )
         return
 
     layout = SpeciesLayout(ctx.user.id, species, shiny=random.randint(1, 4096) == 1)
@@ -760,21 +794,19 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
         f"## {ball} {SHINY + ' ' if shiny else ''}{name}",
         f"{pokemoji(p)} **{p.get('nickname') or 'Unnamed'}** \u200b · \u200b {base_name}",
         poketypes(display_types),
-        f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}"]
+        f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}"
+    ]
     if p.get("ability"):
         header += ["\u200b", f"**Ability**: {move_display_name(p['ability'])}"]
 
     xp = total_xp_for_level(p["level"], species.growth_rate)
     needed = max(1, total_xp_for_level(p["level"] + 1, species.growth_rate) - xp)
     current = int(p["xp"] - xp)
-    filled = max(0, min(6, current * 6 // needed))
-    line1 = [f"**Level** {p['level']}", f"**Exp.** `{'█' * filled}{'░' * (6 - filled)}`",
-             f"**HP** {0 if p.get('fainted_at') else cur_hp}/{max_hp}"]
-    line2 = []
+    line1 = [f"**HP** {0 if p.get('fainted_at') else cur_hp}/{max_hp}"]
     g = gender_str(p.get("gender"))
     if g:
-        line2.append(f"**Gender** {g} {p.get('gender', 'genderless').title()}")
-    line2 += [f"**Nature** {p['nature']}", f"**Bond** {p.get('friendship', 70)}"]
+        line1.append(f"**Gender** {g} {p.get('gender', 'genderless').title()}")
+    line2 = [f"**Nature** {p['nature']}", f"**Bond** {p.get('friendship', 70)}"]
     line3 = []
     status = p.get("status_cond")
     if status:
@@ -811,12 +843,15 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     gap = lambda: ui.Separator(visible=False, spacing=SeparatorSpacing.small)
     container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
     container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(art)))
+    files: list[File] = []
+    level_file = await asyncio.to_thread(render_level_bar, p["level"], current, needed)
+    files.append(level_file)
+    container.add_item(_gallery(level_file))
     container.add_item(ui.TextDisplay("\n".join(info_lines)))
     container.add_item(ui.Separator())
     container.add_item(ui.TextDisplay(moves_text))
     container.add_item(gap())
 
-    files: list[File] = []
     if display_stats:
         bst_file = await asyncio.to_thread(render_base_stats, display_stats, p["nature"])
         files.append(bst_file)
@@ -842,7 +877,7 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
 
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
-    container.add_item(ui.TextDisplay(f"-# Caught {caught_str} \u200b · \u200b ID #{p['id']}"))
+    container.add_item(ui.TextDisplay(f"-# **Caught {caught_str} \u200b · \u200b ID #{p['id']}**"))
     container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
 
     layout = ui.LayoutView(timeout=300)
