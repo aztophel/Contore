@@ -340,7 +340,7 @@ def _draw_semibold(draw: ImageDraw.ImageDraw, xy: tuple[float, float], text: str
 def _panel(width: int, height: int) -> Image.Image:
     s = 4
     big = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
-    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=8 * s, fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * s - 1, height * s - 1], radius=16 * s, fill=(0, 0, 0, 38), outline=(255, 255, 255, 30), width=s)
     return big.resize((width, height), Image.LANCZOS)
 
 
