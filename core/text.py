@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import asyncio
 import random
 import re
 
 from discord import Embed, Message
 from discord.utils import escape_markdown
 
-from core.nlp import get_classifier
+from core.nlp import classify
 
 _TAG_STRIP_RE = re.compile(r"<a?:\w+:\d+>|<@!?\d+>|<#\d+>|<@&\d+>")
 _URL_RE = re.compile(
@@ -171,7 +170,7 @@ async def uwuify(text: str) -> str:
         return "general"
 
     async def classify_context(text):
-        results = (await asyncio.to_thread(get_classifier(), text))[0]
+        results = await classify(text)
         return map_label(max(results, key=lambda x: x["score"])["label"])
 
     _ctx = await classify_context(text)

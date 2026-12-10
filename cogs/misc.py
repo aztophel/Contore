@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import random
 import re
@@ -11,7 +10,7 @@ from discord.app_commands import allowed_contexts, describe
 from discord.ext import commands
 
 from core.emoji import custom_hash
-from core.nlp import get_nlp
+from core.nlp import parse
 from core.text import format_reply
 
 MAX_DICE_PER_TERM = 1000
@@ -484,7 +483,7 @@ class MiscCog(commands.Cog):
     @app_commands.command(name="8ball", description="Query the oracle for answers to your mortal worries")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def magic_8ball(self, ctx: Interaction, question: str):
-        doc = await asyncio.to_thread(get_nlp(), question)
+        doc = await parse(question)
         if not doc.text.strip():
             await ctx.response.send_message(random.choice(pipe_up))
             return

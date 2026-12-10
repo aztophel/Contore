@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import random
 
 from discord import Interaction, Message
@@ -8,25 +7,18 @@ from discord.app_commands import ContextMenu
 from discord.ext import commands
 
 from core.discord_utils import ALL
-from core.nlp import TOKENIZER_KWARGS, exp_falloff_choice, get_classifier
+from core.nlp import classify, exp_falloff_choice
 from core.permissions import OWNER_ID
 from core.text import _TAG_STRIP_RE
 from core.translate import language_name, translate_to_english
 
 
-def _classify(text: str) -> list[dict]:
-    # get_classifier() loads the model on first use, which is slow, so it has to run off the event loop too
-    return get_classifier()(text, **TOKENIZER_KWARGS)[0]
-
-
 class ContextMenusCog(commands.Cog):
-    """Right-click / long-press message actions: Translate and Sentiment Analysis."""
-
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.menus = [
             ContextMenu(name="Translate", callback=self.translate, allowed_contexts=ALL),
-            ContextMenu(name="Sentiment Analysis", callback=self.sentiment_analysis, allowed_contexts=ALL),
+            ContextMenu(name="Sentiment Analysis", callback=self.sentiment_analysis, allowed_contexts=ALL)
         ]
         for menu in self.menus:
             self.bot.tree.add_command(menu)
@@ -64,7 +56,7 @@ class ContextMenusCog(commands.Cog):
             return
 
         await ctx.response.defer()
-        result = await asyncio.to_thread(_classify, text)
+        result = await classify(text)
         await ctx.followup.send(
             f"`{exp_falloff_choice(sorted(result, key=lambda x: x['score']))['label'].capitalize()}` "
             f"({(result[0]['score'] + random.uniform(-0.05, 0.05)) * 100:.2f}%)")

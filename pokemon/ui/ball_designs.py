@@ -34,7 +34,7 @@ BALL_DESIGNS: dict[str, dict] = {
     "Heal Ball":    {"top": (240, 134, 176), "bottom": _WHITE, "band": _INK, "button": _WHITE, "marks": [("cross", (255, 250, 250))]},
     "Quick Ball":   {"top": (66, 164, 234), "bottom": _WHITE, "band": _INK, "button": _WHITE, "marks": [("side_stripes", (250, 214, 60))]},
     "Dream Ball":   {"top": (240, 150, 204), "bottom": (186, 224, 255), "band": _WHITE, "button": _WHITE, "marks": [("sparkle", (255, 255, 255))]},
-    "Cherish Ball": {"top": (210, 40, 52), "bottom": (36, 36, 42), "band": (240, 196, 70), "button": (240, 196, 70), "marks": [("side_stripes", (240, 196, 70))]},
+    "Cherish Ball": {"top": (210, 40, 52), "bottom": (36, 36, 42), "band": (240, 196, 70), "button": (240, 196, 70), "marks": [("side_stripes", (240, 196, 70))]}
 }
 
 
@@ -94,8 +94,8 @@ def _mark(draw: ImageDraw.ImageDraw, kind: str, color: tuple, c: float, r: float
 
 
 def draw_ball(ball: str | None, radius: int, status_tint: tuple[int, int, int] | None = None, pad: int = 1) -> Image.Image:
-    """RGBA tile (2*radius + 2*pad square) of the ball's icon. A status tint replaces the top colour (the status read-out)."""
-    return _ball_tile(ball if ball in BALL_DESIGNS else "Poké Ball", radius, status_tint, pad).copy()
+    #return _ball_tile(ball if ball in BALL_DESIGNS else "Poké Ball", radius, status_tint, pad).copy()
+    return _ball_tile("Poké Ball", radius, status_tint, pad).copy()
 
 
 @lru_cache(maxsize=512)

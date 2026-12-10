@@ -1,28 +1,40 @@
 from __future__ import annotations
 
+import asyncio
 import re
+import threading
 from collections import defaultdict, deque
 
-import nltk
-import pykakasi
 import pyphen
 from discord import AllowedMentions, Embed, Interaction, Message
 from discord.app_commands import Group, default_permissions, guild_only
 from discord.ext import commands
-from nltk.corpus import cmudict
 
 import core.db as db
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.numwords import spell_numerals
 from core.text import _TAG_STRIP_RE, _URL_RE
 
-try:
-    nltk.data.find("corpora/cmudict")
-except LookupError:
-    nltk.download("cmudict", quiet=True)
+_CMUDICT: dict[str, list[list[str]]] = {}
+_KAKASI = None
+_SYLLABLE_DATA_READY = threading.Event()
 
-_CMUDICT: dict[str, list[list[str]]] = cmudict.dict()
-_KAKASI = pykakasi.kakasi()
+
+def _load_syllable_data() -> None:
+    global _CMUDICT, _KAKASI
+    import nltk
+    import pykakasi
+    from nltk.corpus import cmudict
+
+    try:
+        nltk.data.find("corpora/cmudict")
+    except LookupError:
+        nltk.download("cmudict", quiet=True)
+
+    _CMUDICT = cmudict.dict()
+    _KAKASI = pykakasi.kakasi()
+    _SYLLABLE_DATA_READY.set()
+
 
 _SYLLABLE_EXCEPTIONS = {
     "the": 1, "are": 1, "were": 1, "one": 1, "their": 1, "fire": 1, "hour": 1,
@@ -189,6 +201,16 @@ def count_line_syllables(text: str) -> int:
 class HaikuCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self._data_task: asyncio.Task | None = None
+
+    async def cog_load(self):
+        self._data_task = asyncio.create_task(self._load_data())
+
+    async def _load_data(self):
+        try:
+            await asyncio.to_thread(_load_syllable_data)
+        except Exception as e:
+            print(f"[haiku] couldn't load syllable data, haiku detection is disabled: {type(e).__name__}: {e}")
 
     haiku_group = Group(name="haiku", description="Haiku detection settings", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
@@ -203,7 +225,7 @@ class HaikuCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
-        if message.author.bot or not message.guild:
+        if message.author.bot or not message.guild or not _SYLLABLE_DATA_READY.is_set():
             return
         if not await db.db_get_haiku_enabled(message.guild.id):
             return

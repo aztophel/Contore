@@ -15,6 +15,7 @@ from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
 from core.imaging import close_http_session
 from core.mentions import register_synced_commands
+from core.nlp import start_warm_up
 
 from pokemon.battle.bootstrap import BattleRegistries, load_registries
 from pokemon.commands._db import ensure_schema
@@ -36,6 +37,8 @@ class ContoreBot(Bot):
         self.pokemon_registries: BattleRegistries | None = None
 
     async def setup_hook(self):
+        start_warm_up()
+
         await db_init()
 
         for extension in config.EXTENSIONS:
