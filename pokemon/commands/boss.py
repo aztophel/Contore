@@ -65,7 +65,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "gender": row.get("gender", "genderless"),
         "level": row["level"],
         "xp": float(total_xp_for_level(row["level"], growth_rate)),
-        "current_hp": pokemon_max_hp(p, species) if species else 1,
+        "current_hp": None,
         "fainted_at": None,
         "hurt_at": None,
         "pp_reset_at": None,
@@ -86,6 +86,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "favorite": 0,
         "team_left_at": None
     }
+    p["current_hp"] = pokemon_max_hp(p, species) if species else 1
     return p
 
 
