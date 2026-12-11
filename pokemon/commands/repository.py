@@ -965,7 +965,7 @@ async def get_boss_team_slots(user_id: int) -> list[dict]:
 
 async def add_boss_team_slot(
     user_id: int, *, species_id: int, level: int, nickname: str | None, gender: str, moves: list[dict],
-    held_item: str | None, nature: str, ability: str | None, evs: dict, ivs: dict,
+    held_item: str | None, nature: str, ability: str | None, evs: dict, ivs: dict, shiny: bool
 ) -> int:
     p = await pool()
     next_slot = await p.fetchval("SELECT COALESCE(MAX(slot), -1) + 1 FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
@@ -973,10 +973,10 @@ async def add_boss_team_slot(
         raise ValueError("A boss team can only have 6 Pokémon.")
     await p.execute(
         "INSERT INTO pokemon_boss_team_slots"
-        "(boss_user_id, slot, species_id, level, nickname, gender, moves, held_item, nature, ability, evs, ivs) "
-        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+        "(boss_user_id, slot, species_id, level, nickname, gender, moves, held_item, nature, ability, evs, ivs, shiny) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         user_id, next_slot, species_id, level, nickname, gender, dumps(moves), held_item, nature, ability,
-        dumps(evs), dumps(ivs)
+        dumps(evs), dumps(ivs), shiny
     )
     return next_slot
 

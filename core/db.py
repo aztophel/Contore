@@ -228,9 +228,9 @@ async def db_init() -> None:
         votes        TEXT   NOT NULL DEFAULT '{}',
         ended        INTEGER NOT NULL DEFAULT 0,
         created_at   TEXT   NOT NULL,
-        anonymous    INTEGER NOT NULL DEFAULT 0
+        anonymous    INTEGER NOT NULL DEFAULT 0,
+        hide_results INTEGER NOT NULL DEFAULT 0
     );
-    ALTER TABLE polls ADD COLUMN IF NOT EXISTS hide_results INTEGER NOT NULL DEFAULT 0;
 
     CREATE INDEX IF NOT EXISTS idx_roles_on_messages_guild ON roles_on_messages(guild_id);
     CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC);

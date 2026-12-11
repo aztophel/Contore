@@ -11,11 +11,11 @@ CREATE TABLE IF NOT EXISTS pokemon_config (
     spawn_channel      BIGINT,
     spawn_min          INTEGER NOT NULL DEFAULT 15,
     spawn_chance       DOUBLE PRECISION NOT NULL DEFAULT 0.005,
-    catch_xp           INTEGER NOT NULL DEFAULT 25
+    catch_xp           INTEGER NOT NULL DEFAULT 25,
+    generation INTEGER NOT NULL DEFAULT 6,
+    dex_cap_generation INTEGER,
+    restrict_mode TEXT NOT NULL DEFAULT 'spawn_only'
 );
-ALTER TABLE pokemon_config ADD COLUMN IF NOT EXISTS generation INTEGER NOT NULL DEFAULT 6;
-ALTER TABLE pokemon_config ADD COLUMN IF NOT EXISTS dex_cap_generation INTEGER;
-ALTER TABLE pokemon_config ADD COLUMN IF NOT EXISTS restrict_mode TEXT NOT NULL DEFAULT 'spawn_only';
 
 CREATE TABLE IF NOT EXISTS pokemon_owned (
     id                  BIGSERIAL PRIMARY KEY,
@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS pokemon_boss_team_slots (
     ability      TEXT,
     evs          TEXT NOT NULL DEFAULT '{}',
     ivs          TEXT NOT NULL DEFAULT '{}',
+    shiny        BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (boss_user_id, slot)
 );
 

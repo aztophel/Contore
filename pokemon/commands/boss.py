@@ -73,7 +73,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "evs": dumps(evs),
         "nature": row.get("nature", "Hardy"),
         "ability": row.get("ability"),
-        "shiny": 1,
+        "shiny": row.get("shiny", 0),
         "cosmetic_species_id": None,
         "cosmetic_form": None,
         "caught_at": None,
@@ -100,7 +100,8 @@ async def start_boss_battle(
 ):
     return await start_boss_encounter(
         bot, challengers, boss_user_id, boss_team, format=format, allow_items=allow_items,
-        channel_id=channel_id, guild_id=guild_id)
+        channel_id=channel_id, guild_id=guild_id
+    )
 
 
 def _validated_personality(text: str | None) -> str | None:
@@ -117,7 +118,7 @@ _AI_DESCRIBE = dict(
 
 @boss_admin_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
 @app_commands.describe(**_AI_DESCRIBE)
-# TODO: add personality choices
+# TODO: add personality choices as an actual Choice thing
 @is_owner()
 async def boss_set(
     ctx: Interaction, user: User, display_name: str,
@@ -135,7 +136,7 @@ async def boss_set(
     )
     _invalidate_cache()
     await ctx.response.send_message(
-        f"{user.mention} is now a boss battle (**{display_name}**). Use {cmd_mention('boss addmon')} to build "
+        f"{user.mention} is now a boss battle (**{display_name}**). Use {cmd_mention('pokeboss addmon')} to build "
         "their team.", ephemeral=True
     )
 
@@ -215,11 +216,11 @@ async def boss_addmon(
     ctx: Interaction, user: User, species: str, level: app_commands.Range[int, 1, 255], moves: str,
     nickname: str | None = None, held_item: str | None = None, nature: Choice[str] | None = None,
     ability: str | None = None, gender: Choice[str] | None = None, evs: str | None = None, ivs: str | None = None,
-    force: bool = False
+    shiny: bool = False, force: bool = False
 ):
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('boss set')} first.", ephemeral=True)
+        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('pokeboss set')} first.", ephemeral=True)
         return
 
     sp = resolve_species(species)
@@ -279,7 +280,7 @@ async def boss_addmon(
     slot = await repository.add_boss_team_slot(
         user.id, species_id=sp.id, level=level, nickname=nickname, gender=gender_key, moves=resolved_moves,
         held_item=held_item, nature=(nature.value if nature else "Hardy"), ability=ability_slug,
-        evs=ev_dict, ivs=iv_dict
+        evs=ev_dict, ivs=iv_dict, shiny=shiny
     )
 
     move_list = ", ".join(move_display_name(m["name"]) for m in resolved_moves)
