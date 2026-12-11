@@ -91,6 +91,23 @@ def battle_title(*, is_wild: bool, boss_name: str | None = None) -> str:
     return "⚔️ Pokémon Battle"
 
 
+async def resolve_trainer_names(bot, guild_id: int | None, user_ids) -> dict[int, str]:
+    guild = bot.get_guild(guild_id) if bot is not None and guild_id else None
+    names: dict[int, str] = {}
+    for uid in user_ids:
+        if not isinstance(uid, int) or uid in names:
+            continue
+        user = (guild.get_member(uid) if guild is not None else None) or (bot.get_user(uid) if bot is not None else None)
+        if user is None and bot is not None:
+            try:
+                user = await bot.fetch_user(uid)
+            except HTTPException:
+                user = None
+        if user is not None:
+            names[uid] = user.display_name
+    return names
+
+
 def _fit_description(lines: list[str], limit: int = 4000) -> str:
     text = "\n".join(lines)
     while len(text) > limit and len(lines) > 1:
@@ -128,7 +145,7 @@ async def render_battle_message(engine, my_side: Side, opp_side: Side, *, is_wil
 
 def battle_embed(engine, *, title: str = "⚔️ Pokémon Battle", color: int = _BATTLE_COLOR) -> Embed:
     embed = Embed(title=title, color=color)
-    lines = engine.log[getattr(engine, "log_start", 0):]
+    lines = engine.log[getattr(engine, "turn_log_start", 0):]
     if lines:
         embed.description = _fit_description(lines)
     embed.set_image(url="attachment://battle.png")
@@ -150,6 +167,7 @@ async def start_wild_encounter(
     ruleset = ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
 
     engine, my_side, opp_side = build_wild_battle_engine(bot, user, team, encounter, ruleset)
+    engine.trainer_names[user.id] = user.display_name
     await populate_bags(my_side)
     await populate_mega_rings(my_side)
     await engine.start()
@@ -167,6 +185,7 @@ async def start_pvp_encounter(
 
     engine, side_a, side_b = build_pvp_battle_engine(
         bot, rosters, side_a_ids, side_b_ids, ruleset, format=format)
+    engine.trainer_names.update(await resolve_trainer_names(bot, guild_id, [*side_a_ids, *side_b_ids]))
 
     if allow_items:
         await populate_bags(side_a, side_b)
@@ -204,6 +223,9 @@ async def start_boss_encounter(
     rosters = {u.id: await get_battle_team(u.id) for u in challengers}
     engine, challenger_side, boss_side = build_boss_battle_engine(
         bot, rosters, [u.id for u in challengers], boss_user_id, boss_team, ruleset, format=format)
+    boss_name = (boss_cfg or {}).get("display_name") or "Boss"
+    engine.trainer_names.update({u.id: u.display_name for u in challengers})
+    engine.trainer_names[boss_user_id] = boss_name
     if allow_items:
         await populate_bags(challenger_side)
     await populate_mega_rings(challenger_side)
@@ -212,7 +234,7 @@ async def start_boss_encounter(
     view = BattleView(
         engine, challenger_side, boss_side, is_wild=False, ai_side=boss_side, bot=bot,
         guild_id=guild_id, allow_items=allow_items,
-        boss_name=(boss_cfg or {}).get("display_name") or "Boss"
+        boss_name=boss_name
     )
     embed, file = await view.render()
     return embed, file, view

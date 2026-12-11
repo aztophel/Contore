@@ -48,6 +48,8 @@ class BattleEngine:
         self._apply_generation_base_stats()
         self.log: list[str] = []
         self.log_start = 0
+        self.turn_log_start = 0
+        self.trainer_names: dict[int | str, str] = {}
         self.turn_number = 0
         self.conclusion: str | None = None
         self.on_throw = None
@@ -225,6 +227,14 @@ class BattleEngine:
             return None
         return next((s for s in self.sides if last in s.roster), None)
 
+    def trainer_name(self, trainer_id: int | str | None, default: str = "The trainer") -> str:
+        if trainer_id is None:
+            return default
+        name = self.trainer_names.get(trainer_id)
+        if name:
+            return name
+        return trainer_id if isinstance(trainer_id, str) else default
+
     async def start(self) -> None:
         if self._battle_started:
             return
@@ -241,6 +251,8 @@ class BattleEngine:
 
     async def resolve_turn(self) -> None:
         self.log_start = len(self.log)
+        if not self._awaiting_replacement:
+            self.turn_log_start = self.log_start
         battle_ctx = self._battle_ctx()
 
         if not self._battle_started:
@@ -299,8 +311,9 @@ class BattleEngine:
             if isinstance(a, ForfeitAction):
                 forfeiter = self.field.side_of(a.user)
                 foe = next((s for s in self.sides if s is not forfeiter), None)
+                who = self.trainer_name(a.user.owner_id or forfeiter.trainer_id)
                 self.log.append("You ran away safely!" if foe is not None and foe.wild_encounter is not None
-                                else f"{forfeiter.trainer_id or 'The trainer'} forfeited the battle!")
+                                else f"**{who}** forfeited the battle!")
                 self.conclude(foe, "forfeit")
                 return
 
@@ -662,6 +675,7 @@ class BattleEngine:
         await move.on_move_start(ctx)
         await user.consult("on_prepare_hit", ctx)
         if not targets:
+            self.log.append(f"**{user.name}** used **{move.spec.display_name}**!")
             ctx.log("But it failed!")
             await move.on_after_move(ctx, False)
             self.log.extend(ctx.result.messages)
@@ -862,12 +876,15 @@ class BattleEngine:
         for s in replacement.moves.slots:
             s.used = False
         await replacement.consult("on_before_switch_in", battle_ctx)
-        self.log.append(f"{side.trainer_id} sent out **{replacement.name}**!")
+        who = self.trainer_name(replacement.owner_id or side.trainer_id)
+        self.log.append(f"**{who}** sent out **{replacement.name}**!")
         if battle_ctx.ruleset.number >= 5:
             self._deliver_slot_condition(side, slot, replacement)
         for msg in await apply_entry_hazards(battle_ctx, replacement, side):
             self.log.append(msg)
         if replacement.fainted:
+            self.log.append(f"**{replacement.name}** fainted!")
+            await self._process_faints(battle_ctx)
             return
         if battle_ctx.ruleset.number < 5:
             self._deliver_slot_condition(side, slot, replacement)

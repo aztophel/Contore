@@ -752,7 +752,7 @@ class SpeciesLinkButtons(ui.ActionRow):
 )
 @app_commands.autocomplete(query=species_autocomplete)
 async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
-    species = resolve_species(query)
+    species = resolve_species(query, fuzzy=True)
     if species is None:
         await ctx.response.send_message(
             f"No Pokémon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like "

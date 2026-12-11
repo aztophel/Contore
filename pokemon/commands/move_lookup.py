@@ -16,42 +16,39 @@ _CATEGORY_COLOR = {"physical": 0xC0392B, "special": 0x2980B9, "status": 0x27AE60
 _CATEGORY_EMOJI = {"physical": "⚔️", "special": "✨", "status": "🌀"}
 
 
-async def move_name_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
-    cur = current.lower()
+def _all_move_slugs() -> list[str]:
     registry = get_move_registry()
     slugs = list(getattr(registry, "_specs", {}).keys())
-    if not slugs:
-        seen: set[str] = set()
-        for sid in range(1, 722):
-            ls = get_learnsets().get(sid)
-            seen.update(mv for _, mv in ls.level_moves)
-            seen.update(ls.egg_moves)
-            seen.update(ls.tm_moves)
-            seen.update(ls.tutor_moves)
-        slugs = sorted(seen)
+    if slugs:
+        return slugs
+    seen: set[str] = set()
+    for sid in range(1, 722):
+        ls = get_learnsets().get(sid)
+        seen.update(mv for _, mv in ls.level_moves)
+        seen.update(ls.egg_moves)
+        seen.update(ls.tm_moves)
+        seen.update(ls.tutor_moves)
+    return sorted(seen)
 
+
+async def move_name_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
+    cur = current.lower()
+    slugs = _all_move_slugs()
     matches = [
         Choice(name=move_display_name(slug)[:100], value=slug)
         for slug in slugs if cur in move_display_name(slug).lower()
     ]
     matches.sort(key=lambda c: c.name)
+    if not matches and cur.strip():
+        display_to_slug = {move_display_name(slug).lower(): slug for slug in slugs}
+        close = get_close_matches(cur.strip(), display_to_slug.keys(), n=10, cutoff=0.6)
+        matches = [Choice(name=move_display_name(display_to_slug[c])[:100], value=display_to_slug[c]) for c in close]
     return matches[:25]
 
 
 def _resolve_move_slug(text: str) -> str | None:
     guess = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['.]", "", text.strip().lower())).strip("-")
-
-    registry = get_move_registry()
-    slugs = list(getattr(registry, "_specs", {}).keys())
-    if not slugs:
-        seen: set[str] = set()
-        for sid in range(1, 722):
-            ls = get_learnsets().get(sid)
-            seen.update(mv for _, mv in ls.level_moves)
-            seen.update(ls.egg_moves)
-            seen.update(ls.tm_moves)
-            seen.update(ls.tutor_moves)
-        slugs = sorted(seen)
+    slugs = _all_move_slugs()
 
     if guess in slugs:
         return guess
