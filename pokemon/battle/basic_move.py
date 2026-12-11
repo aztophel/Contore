@@ -10,7 +10,7 @@ from .move import Move
 from .move_spec import MoveCategory, _self_boost_moves
 from .stats import apply_stat_change
 from .status import inflict_status
-from .volatile import Flinch, FocusPunchCharge
+from .volatile import FocusPunchCharge, try_flinch
 
 
 class BasicMove(Move):
@@ -45,7 +45,7 @@ class BasicMove(Move):
                 chance = await ctx.events.reduce("on_modify_secondary_chance", ctx, spec.flinch_chance)
                 if chance and random.randint(1, 100) <= chance:
                     if not target.has(FocusPunchCharge):
-                        target.add(Flinch(), ctx.battle.engine.events)
+                        await try_flinch(ctx, target)
 
     async def _apply_stat_changes(self, ctx: MoveContext, target: Battler, on_body: bool = True, hit_index: int = 0) -> None:
         spec = self.spec

@@ -294,3 +294,21 @@ def get_default_repository() -> SpeciesRepository:
     if _default_repository is None:
         _default_repository = SpeciesRepository.load()
     return _default_repository
+
+
+EGG_GROUP_NAMES: dict[str, str] = {
+    "monster": "Monster", "water1": "Water 1", "water2": "Water 2", "water3": "Water 3", "bug": "Bug", "flying": "Flying",
+    "ground": "Field", "fairy": "Fairy", "plant": "Grass", "humanshape": "Human-Like", "mineral": "Mineral",
+    "indeterminate": "Amorphous", "ditto": "Ditto", "dragon": "Dragon", "no-eggs": "Undiscovered"
+}
+FIELD_EGG_GROUP_RENAMED_IN = 4
+
+
+def egg_group_name(key: str, generation: int | None = None) -> str:
+    if key == "ground" and generation is not None and generation < FIELD_EGG_GROUP_RENAMED_IN:
+        return "Ground"
+    return EGG_GROUP_NAMES.get(key, key.replace("-", " ").title())
+
+
+def egg_group_names(generation: int | None = None) -> list[str]:
+    return [egg_group_name(k, generation) for k in EGG_GROUP_NAMES]

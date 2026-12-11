@@ -84,6 +84,13 @@ class Flinch(Volatile):
     slug: str = "flinch"
 
 
+async def try_flinch(ctx: MoveContext, target: Battler) -> bool:
+    if await target.consult_first("on_check_flinch_immune", ctx):
+        return False
+    target.add(Flinch(), ctx.engine.events)
+    return True
+
+
 @dataclass
 class FlashFireBoost(Volatile):
     slug: str = "flash-fire-boost"
@@ -101,7 +108,7 @@ class ProtectionActive(Volatile):
 
     async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         move = ctx.move
-        if move.has_flag(MoveFlag.PROTECT_BYPASS):
+        if ctx.ruleset.number < _BREAKS_PROTECT.get(move.slug, 99) and move.has_flag(MoveFlag.PROTECT_BYPASS):
             return None
         if ctx.ruleset.number >= _BREAKS_PROTECT.get(move.slug, 99):
             owner.remove(ProtectionActive, ctx.engine.events)

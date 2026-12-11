@@ -7,7 +7,7 @@ from typing import Literal
 from discord import AllowedMentions, ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.ui import Button, Select, View, button
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from pokemon.commands import repository, transfer
 from pokemon.commands.dex_search import resolve_species
 from pokemon.commands.display import SHINY, gender_str, item_display, pokedisplay, pokedisplay_naked

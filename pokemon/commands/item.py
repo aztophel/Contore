@@ -6,13 +6,13 @@ from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.milestones import DEX_BALL_UNLOCKS, dex_ball_prices
 from pokemon.commands.moveset import get_move_registry, move_display_name
-from pokemon.commands.resolve import resolve_owned_pokemon, respond
+from pokemon.commands.resolve import resolve_owned_pokemon, respond, strip_item_label
 from pokemon.dex.form_rules import resolve_held_item_form
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.items_repo import (
@@ -36,6 +36,12 @@ from pokemon.dex.tm_shop import compute_tm_shop_moves, tm_price
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 BAG_CATEGORIES: list[str] = [c for c, *_ in SHOP_CATEGORIES if c != "TMs"]
+TYPE_ORDER = [
+    "Normal", "Fire", "Water", "Electric", "Grass", "Ice",
+    "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug",
+    "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
+]
+TYPE_RANK = {t: i for i, t in enumerate(TYPE_ORDER)}
 
 _tm_pool: list[str] | None = None
 
@@ -142,6 +148,7 @@ async def held_item_autocomplete(ctx: Interaction, current: str) -> list[Choice[
     qties = await repository.get_item_qties(ctx.user.id)
     all_holdable = {**HELD_ITEMS, **MEGA_STONES, **TRADE_EVOLUTION_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES}
     options = []
+    current = strip_item_label(current)
     for name in all_holdable:
         qty = qties.get(name, 0)
         if qty > 0 and current.lower() in name.lower():
@@ -172,6 +179,7 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
     pokemon_id = p["id"]
 
     all_holdable = {**HELD_ITEMS, **MEGA_STONES, **TRADE_EVOLUTION_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES}
+    item = strip_item_label(item)
     matched = next((n for n in all_holdable if n.lower() == item.lower()), None)
     if not matched:
         await respond(ctx, "That item doesn't exist or can't be held.", ephemeral=True)
@@ -417,8 +425,10 @@ class ShopView(View):
 
         if self.tm_type not in by_type:
             self.tm_type = None
-            options = [SelectOption(label=t, value=t, emoji=TM_EMOJIS.get(t, TM_EMOJIS["Normal"]))
-                       for t in sorted(by_type)]
+            options = [
+                SelectOption(label=t, value=t, emoji=TM_EMOJIS.get(t, TM_EMOJIS["Normal"]))
+                for t in sorted(by_type, key=lambda t: (TYPE_RANK.get(t, len(TYPE_ORDER)), t))
+            ]
             sel = Select(placeholder="Choose a TM type...", options=options)
 
             async def _pick_type(ctx2: Interaction):

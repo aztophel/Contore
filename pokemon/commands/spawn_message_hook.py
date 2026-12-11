@@ -11,7 +11,7 @@ from discord.ui import Button, View, button
 from discord.utils import MISSING
 
 from core.imaging import make_silhouette
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.spawn_state import active_spawns

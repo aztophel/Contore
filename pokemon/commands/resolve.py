@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from difflib import get_close_matches
 
 from discord import Interaction, SelectOption
@@ -9,6 +10,13 @@ from discord.utils import MISSING
 from pokemon.commands import repository
 from pokemon.commands.display import pokemoji, pokemon_display_name
 from pokemon.dex.species import get_default_repository as get_species_repo
+
+
+_QTY_SUFFIX = re.compile(r"\s*\(\s*[×xX]?\s*\d+\s*\)\s*$")
+
+
+def strip_item_label(text: str) -> str:
+    return _QTY_SUFFIX.sub("", text).strip()
 
 
 async def find_pokemon_by_query(

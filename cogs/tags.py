@@ -10,7 +10,7 @@ from discord.ext import commands
 import core.db as db
 from core.attachments import persist_attachment
 from core.discord_utils import GUILD, GUILD_INSTALL
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 
 _TAG_TRIGGER_CACHE: dict[int, dict[str, str]] = {}
 

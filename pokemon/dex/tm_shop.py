@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from pokemon.battle.move_spec import MoveCategory, MoveSpec
+from pokemon.battle.move_spec import MoveCategory, MoveSpec, MoveTarget, _self_boost_moves
 from pokemon.dex.learnsets_repo import Learnset
 
 TM_EXCLUDED_MOVES: frozenset[str] = frozenset({
@@ -27,11 +27,28 @@ def compute_tm_shop_moves(learnsets: Iterable[Learnset], has_spec: Callable[[str
     return sorted(m for m in pool if has_spec(m))
 
 
+_OWN_SIDE_TARGETS = frozenset({
+    MoveTarget.USER, MoveTarget.USERS_FIELD, MoveTarget.USER_AND_ALLIES, MoveTarget.USER_OR_ALLY,
+    MoveTarget.ENTIRE_FIELD, MoveTarget.ALL_POKEMON,
+})
+
+
+def stat_change_value(spec: MoveSpec) -> int:
+    value = 0
+    for sc in spec.stat_changes:
+        if spec.category == MoveCategory.STATUS:
+            on_user = spec.target in _OWN_SIDE_TARGETS
+        else:
+            on_user = spec.slug in _self_boost_moves() or sc.change > 0
+        value += abs(sc.change) if (sc.change > 0) == on_user else -abs(sc.change)
+    return value
+
+
 def tm_price(spec: MoveSpec) -> int:
     if spec.category == MoveCategory.STATUS:
         base = 2000
         if spec.stat_changes:
-            base += 400 * len(spec.stat_changes) # TODO: cheaper for self-lowering/foe-raising changes, pricier for self-raising/foe-lowering ones
+            base += 400 * stat_change_value(spec)
         if spec.ailment and not spec.ailment_chance:
             base += 1200
         elif spec.ailment:
@@ -54,7 +71,8 @@ def tm_price(spec: MoveSpec) -> int:
     if spec.flinch_chance:
         base += spec.flinch_chance * 5
     if spec.stat_changes:
-        base += 150 * len(spec.stat_changes) * spec.stat_chance / 100
+        chance = 100 if spec.slug in _self_boost_moves() else spec.stat_chance
+        base += 150 * stat_change_value(spec) * chance / 100
     if spec.drain > 0:
         base *= 1.15
     if spec.drain < 0:

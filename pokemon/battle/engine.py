@@ -62,6 +62,7 @@ class BattleEngine:
         self._pending: dict[tuple[int, int], BattleAction] = {}
         self._awaiting_replacement: dict[int, list[int]] = {}
         self._pivot_slots: dict[tuple[int, int], str] = {}
+        self._ability_trapped: set[int] = set()
         self._mid_turn: tuple | None = None
         self._pending_pivot: dict | None = None
         self._left_slot: dict[int, tuple] = {}
@@ -143,13 +144,56 @@ class BattleEngine:
             ))
         return out
 
+    async def effective_move_type(self, battler: Battler, move_slug: str) -> str:
+        move = self.moves.get(move_slug)
+        ctx = MoveContext(battle=self._battle_ctx(), move=move, user=battler)
+        move_type = await move.on_modify_type(ctx, None, move.spec.type_name) or move.spec.type_name
+        return await self.events.reduce("on_modify_move_type", ctx, move_type)
+
     def legal_switches(self, side: Side) -> list[Battler]:
         if any(key[0] == id(side) for key in self._pivot_slots):
             return side.alive_bench()
-        for b in side.active:
-            if b is not None and not b.fainted and any(getattr(v, "traps_switching", False) for v in b.effects()):
-                return []
+        if any(self.is_trapped(b) for b in side.active):
+            return []
         return side.alive_bench()
+
+    def is_trapped(self, battler: Battler | None) -> bool:
+        if battler is None or battler.fainted:
+            return False
+        gen = self.ruleset.number
+        if gen >= 4 and battler.effective_item() == "Shed Shell":
+            return False
+        if gen >= 6 and "Ghost" in battler.effective_types():
+            return False
+        if any(getattr(v, "traps_switching", False) for v in battler.effects()):
+            return True
+        return id(battler) in self._ability_trapped
+
+    def can_escape(self, battler: Battler | None) -> bool:
+        if battler is None:
+            return True
+        gen = self.ruleset.number
+        if gen >= 3 and battler.effective_ability() == "run-away":
+            return True
+        if gen >= 2 and battler.effective_item() == "Smoke Ball":
+            return True
+        if gen >= 6 and "Ghost" in battler.effective_types():
+            return True
+        return not (any(getattr(v, "traps_switching", False) for v in battler.effects()) or id(battler) in self._ability_trapped)
+
+    async def refresh_trapping(self) -> None:
+        battle_ctx = self._battle_ctx()
+        trapped: set[int] = set()
+        for side in self.sides:
+            foes = [f for s in self.sides if s is not side for f in s.active if f is not None and not f.fainted]
+            for b in side.active:
+                if b is None or b.fainted:
+                    continue
+                for foe in foes:
+                    if await foe.consult_first("on_check_trapped", battle_ctx, b):
+                        trapped.add(id(b))
+                        break
+        self._ability_trapped = trapped
 
     async def submit_action(self, side: Side, action: BattleAction) -> None:
         if isinstance(action, MoveAction) and action.mega:
@@ -236,6 +280,14 @@ class BattleEngine:
         return trainer_id if isinstance(trainer_id, str) else default
 
     async def start(self) -> None:
+        await self._start()
+        await self.refresh_trapping()
+
+    async def resolve_turn(self) -> None:
+        await self._resolve_turn()
+        await self.refresh_trapping()
+
+    async def _start(self) -> None:
         if self._battle_started:
             return
         self._battle_started = True
@@ -249,14 +301,14 @@ class BattleEngine:
                 if b is not None:
                     await b.consult("on_switch_in", battle_ctx)
 
-    async def resolve_turn(self) -> None:
+    async def _resolve_turn(self) -> None:
         self.log_start = len(self.log)
         if not self._awaiting_replacement:
             self.turn_log_start = self.log_start
         battle_ctx = self._battle_ctx()
 
         if not self._battle_started:
-            await self.start()
+            await self._start()
 
         actions = dict(self._pending)
         self._pending.clear()
@@ -517,6 +569,9 @@ class BattleEngine:
 
         if user.has(Flinch):
             self.log.append(f"**{user.name}** flinched and couldn't move!")
+            await user.consult("on_flinched", ctx)  # Steadfast
+            self.log.extend(ctx.result.messages)
+            ctx.result.messages.clear()
             return False
 
         disable = user.get(Disable)
@@ -613,8 +668,21 @@ class BattleEngine:
         if charging is None and locked is None and not already_biding and slot is not None and slot.pp > 0:
             slot.pp -= 1
             slot.used = True
+            ctx.pp_slot = slot  # Pressure's surcharge is applied once the targets are known
 
         await self._resolve_move(ctx, move, user, action.move_slug, list(action.targets))
+
+    async def _apply_pressure(self, ctx: MoveContext, user: Battler, targets: list[Battler]) -> None:
+        """Each opposing target with Pressure costs the move one extra PP (``on_modify_pp_cost``)."""
+        slot = ctx.__dict__.pop("pp_slot", None)
+        if slot is None:
+            return
+        user_side = self.field.side_of(user)
+        extra = 0
+        for t in targets:
+            if t is not user and not t.fainted and self.field.side_of(t) is not user_side:
+                extra = int(await t.consult_reduce("on_modify_pp_cost", ctx, extra))
+        slot.pp = max(0, slot.pp - extra)
 
     def _abort_move(self, user: Battler) -> None:
         """A move that's stopped before it happens (full paralysis, flinch, sleep...) loses its in-progress state, so a
@@ -672,6 +740,7 @@ class BattleEngine:
         if len(targets) == 1 and move.spec.target in (MoveTarget.SELECTED_POKEMON, MoveTarget.RANDOM_OPPONENT):
             targets = [await self._redirect(ctx, move, user, targets[0])]
         ctx.targets = targets
+        await self._apply_pressure(ctx, user, targets)
         await move.on_move_start(ctx)
         await user.consult("on_prepare_hit", ctx)
         if not targets:

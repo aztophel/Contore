@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from pokemon.dex.moves_repo import get_move_text
 from pokemon.dex.gamedata import MOVES_PATH
 from pokemon.battle.move_spec import MoveCategory
 from pokemon.battle.registry import MoveRegistry
@@ -55,6 +56,17 @@ def move_summary(move_slug: str) -> dict:
             "display_name": move_display_name(move_slug), "type_name": None,
             "category": "status", "base_power": None, "pp": _FALLBACK_PP,
         }
+
+
+def move_description_lines(move_slug: str) -> list[str]:
+    """What the move does (Showdown's short description, else the in-game text) and whom it targets."""
+    text = get_move_text(move_slug)
+    lines = []
+    if text.description:
+        lines.append(f"*{text.description}*")
+    if text.targets:
+        lines.append(f"**Target:** {text.targets}")
+    return lines
 
 
 def is_damaging_move(move_slug: str) -> bool:

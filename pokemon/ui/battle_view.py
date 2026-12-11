@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 
 from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, NotFound, SelectOption
 from discord.ui import Button, Select, View
@@ -191,8 +192,10 @@ async def start_pvp_encounter(
         await populate_bags(side_a, side_b)
     await populate_mega_rings(side_a, side_b)
     await engine.start()
-    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items)
-    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items)
+    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id,
+                        allow_items=allow_items, private=private)
+    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot,
+                        guild_id=guild_id, allow_items=allow_items, private=private)
     view_a.sibling = view_b
 
     channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
@@ -246,10 +249,11 @@ class BattleView(View):
         ai_side: Side | None = None, sibling: BattleView | None = None,
         practice: bool = False, bot=None, guild_id: int | None = None, timeout: float = 180,
         allow_items: bool = True, spawn: dict | None = None, channel_id: int | None = None,
-        boss_name: str | None = None
+        boss_name: str | None = None, private: bool = False
     ):
         super().__init__(timeout=timeout)
         self.engine = engine
+        self.private = private
         self.allow_items = allow_items
         self.spawn = spawn
         self.channel_id = channel_id
@@ -411,23 +415,39 @@ class BattleView(View):
             return
         await self.submit_and_advance(interaction, SwitchAction(user=self._vacated_battler(uid), replacement=replacement))
 
-    async def render_and_show(self, interaction: Interaction, *, rebuild_image: bool = True) -> None:
-        await edit_message(interaction, **await self.render_kwargs(rebuild_image=rebuild_image), view=self)
+    async def render_and_show(self, interaction: Interaction | None, *, rebuild_image: bool = True) -> None:
+        kwargs = await self.render_kwargs(rebuild_image=rebuild_image)
+        if interaction is None:
+            await self.edit_own_message(**kwargs, view=self)
+        else:
+            await edit_message(interaction, **kwargs, view=self)
+
+    def _is_private_panel(self, interaction: Interaction | None) -> bool:
+        message = getattr(interaction, "message", None)
+        return self.private and message is not None and self.message is not None and message.id != self.message.id
+
+    async def _open_child(self, interaction: Interaction, view: _ChildBattleView, prompt: str) -> None:
+        if self.private:
+            view.ephemeral = True
+            await interaction.response.send_message(prompt, view=view, ephemeral=True)
+        else:
+            await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
     async def _on_fight(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
         if active is None:
             return
-        moves = self.engine.legal_moves(active)
+        moves = [replace(m, type_name=await self.engine.effective_move_type(active, m.slug))
+                 for m in self.engine.legal_moves(active)]
         view = MoveSelectView(self, active, moves)
-        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
+        await self._open_child(interaction, view, f"What will **{active.name}** do?")
 
     async def _on_bag(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
         if active is None:
             return
         view = BagSelectView(self, active, interaction.user.id)
-        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
+        await self._open_child(interaction, view, "Choose an item.")
 
     async def _on_switch(self, interaction: Interaction) -> None:
         uid = interaction.user.id
@@ -437,17 +457,22 @@ class BattleView(View):
         taken = self.engine.chosen_replacements(self.my_side)
         options = [b for b in self.engine.legal_switches(self.my_side) if b not in taken and self._owns(b, uid)]
         view = SwitchSelectView(self, active, options)
-        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
+        await self._open_child(interaction, view, f"Switch **{active.name}** out for...")
 
     def _opponent_needs_run_confirmation(self) -> bool:
         encounter = self.opp_side.wild_encounter
         return self.is_wild and encounter is not None and encounter.species.rarity in _CONFIRM_RUN_RARITIES
 
     async def _on_exit(self, interaction: Interaction) -> None:
+        if self.is_wild:
+            stuck = next((b for b in self.my_side.active if b is not None and not b.fainted and not self.engine.can_escape(b)), None)
+            if stuck is not None:
+                await interaction.response.send_message(f"**{stuck.name}** can't escape!", ephemeral=True)
+                return
         if self._opponent_needs_run_confirmation():
             kwargs = await self.render_kwargs(rebuild_image=False)
             rarity = self.opp_side.wild_encounter.species.rarity
-            warning = f"⚠️ **Run away from a {rarity} Pokémon?** It won't wait around for you to come back."
+            warning = f"⚠️ **Are you sure you want to run away from a {rarity} Pokémon?**"
             kwargs["embed"].description = f"{warning}\n\n{kwargs['embed'].description}" if kwargs["embed"].description else warning
             await interaction.response.edit_message(**kwargs, view=RunConfirmView(self))
             return
@@ -569,7 +594,11 @@ class BattleView(View):
         if self.engine._awaiting_replacement and not self.engine.is_awaiting_replacement(self.my_side):
             await interaction.response.send_message(f"Waiting for **{self.opponent_name()}** to send out their next Pokémon.", ephemeral=True)
             return
-        if not interaction.response.is_done():
+        if self._is_private_panel(interaction):
+            if not interaction.response.is_done():
+                await interaction.response.edit_message(content="✅ Choice locked in.", embed=None, view=None)
+            interaction = None
+        elif not interaction.response.is_done():
             await interaction.response.defer()
         await self.engine.submit_action(self.my_side, action)
         await self._ai_submit_if_needed()
@@ -604,7 +633,10 @@ class BattleView(View):
             embed = kwargs["embed"]
             waiting = self._waiting_line()
             embed.description = f"{waiting}\n\n{embed.description}" if embed.description else waiting
-            await edit_message(interaction, **kwargs, view=self)
+            if interaction is None:
+                await self.edit_own_message(**kwargs, view=self)
+            else:
+                await edit_message(interaction, **kwargs, view=self)
         else:
             self._build_menu()
             await self.render_and_show(interaction, rebuild_image=False)
@@ -836,6 +868,7 @@ class _ChildBattleView(View):
     def __init__(self, parent: BattleView, timeout: float = 180):
         super().__init__(timeout=timeout)
         self.parent = parent
+        self.ephemeral = False
         parent.current_child = self
 
     async def interaction_check(self, interaction: Interaction) -> bool:
@@ -847,17 +880,22 @@ class _ChildBattleView(View):
     async def on_error(self, interaction: Interaction, error: Exception, item) -> None:
         await self.parent.on_error(interaction, error, item)
 
-    async def on_timeout(self) -> None:
-        await self.parent.restore_after_child_timeout(self)
-
     def _add_back(self) -> None:
         back = _back_button()
         back.callback = self._on_back
         self.add_item(back)
 
     async def _on_back(self, interaction: Interaction) -> None:
+        if self.ephemeral or self.parent._is_private_panel(interaction):
+            await interaction.response.edit_message(content="Cancelled.", embed=None, view=None)
+            return
         self.parent._build_menu()
         await self.parent.render_and_show(interaction, rebuild_image=False)
+
+    async def on_timeout(self) -> None:
+        if self.ephemeral:
+            return
+        await self.parent.restore_after_child_timeout(self)
 
 
 class RunConfirmView(_ChildBattleView):

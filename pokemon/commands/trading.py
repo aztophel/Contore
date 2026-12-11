@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from discord import AllowedMentions, Embed, Interaction, User, app_commands
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from core.views import Yes
+
 from pokemon.commands import repository, transfer
 from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.evolution import maybe_trigger_trade_evolution

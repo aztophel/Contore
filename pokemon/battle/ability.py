@@ -5,9 +5,6 @@ from .battler import Battler
 from .context import Context, BattleContext, MoveContext
 
 
-# TODO: make sure the `ctx` type for each of these hooks is as accurate as possible
-#       if a hook only accepts BattleContexts (doesn't need MoveContext fields), it should use BattleContext. If it only accepts MoveContexts, it should be MoveContext
-#       and if accepts either, it should use the generic Context 
 class Ability(Effect):
     slug: str = ""
     display_name: str = ""
@@ -30,10 +27,10 @@ class Ability(Effect):
     async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         pass
 
-    async def on_status_immunity(self, ctx: BattleContext, owner: Battler, status: str) -> bool | None:
+    async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         pass
 
-    async def on_stat_drop_immunity(self, ctx: BattleContext, owner: Battler, stat: str) -> bool | None:
+    async def on_stat_drop_immunity(self, ctx: Context, owner: Battler, stat: str) -> bool | None:
         pass
 
     async def on_modify_stat_change(self, ctx: Context, owner: Battler, stat: str, delta: int) -> int | None:
@@ -45,11 +42,13 @@ class Ability(Effect):
     async def on_afflicted_with_status(self, ctx: Context, owner: Battler, status: str) -> None:
         pass
 
-    async def on_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
+    async def on_ability_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
-    # TODO: this is current not called? some implementations also require `ctx` to be a `MoveContext`, not a `BattleContext`
     async def on_check_trapped(self, ctx: BattleContext, owner: Battler, fleeing: Battler) -> bool | None:
+        pass
+
+    async def on_drag_out(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
@@ -76,7 +75,7 @@ class Ability(Effect):
     async def on_modify_spd(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         pass
 
-    async def on_modify_spe(self, ctx: BattleContext, owner: Battler, value: int) -> int | None:
+    async def on_modify_spe(self, ctx: Context, owner: Battler, value: int) -> int | None:
         pass
 
     async def on_modify_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
@@ -127,7 +126,7 @@ class Ability(Effect):
     async def on_check_flinch_immune(self, ctx: MoveContext, owner: Battler) -> bool | None:
         pass
 
-    async def on_modify_weight(self, ctx: Context, owner: Battler, weight_kg: float) -> float | None:
+    async def on_modify_weight(self, ctx: MoveContext, owner: Battler, weight_kg: float) -> float | None:
         pass
 
     async def on_flinched(self, ctx: MoveContext, owner: Battler) -> None:
@@ -146,4 +145,49 @@ class Ability(Effect):
         pass
 
     async def on_ally_block(self, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
+        pass
+
+    async def on_before_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        pass
+
+    async def on_early_residual(self, ctx: BattleContext, owner: Battler) -> None:
+        pass
+
+    async def on_prepare_hit(self, ctx: MoveContext, owner: Battler) -> None:
+        pass
+
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
+        pass
+
+    async def on_set_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
+        pass
+
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, modifier: int) -> int | None:
+        pass
+
+    async def on_ignore_accuracy_boost(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        pass
+
+    async def on_ignore_evasion(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        pass
+
+    async def on_ignore_type_immunity(self, ctx: MoveContext, owner: Battler, move_type: str) -> bool | None:
+        pass
+
+    async def on_ignore_offensive_boosts(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        pass
+
+    async def on_ignore_defensive_boosts(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        pass
+
+    async def on_modify_stab(self, ctx: MoveContext, owner: Battler, stab: float) -> float | None:
+        pass
+
+    async def on_source_base_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
+        pass
+
+    async def on_source_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
+        pass
+
+    async def on_source_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         pass

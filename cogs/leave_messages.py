@@ -9,11 +9,12 @@ from discord.ext import commands
 from discord.utils import format_dt
 
 import core.db as db
-from config import OWNER_ID
 from core.attachments import persist_attachment
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.emoji import descape
-from core.mentions import cmd_mention
+from core.text import cmd_mention
+
+from config import OWNER_ID
 
 
 def format_message(template: str, member, inviter=None, invite=None) -> str:

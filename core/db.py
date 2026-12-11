@@ -121,7 +121,6 @@ async def db_init() -> None:
         icon           TEXT   NOT NULL DEFAULT '🏆',
         points         INTEGER NOT NULL DEFAULT 10,
         rarity         TEXT   NOT NULL DEFAULT 'COMMON',
-        type           TEXT   NOT NULL DEFAULT 'manual',
         secret         INTEGER NOT NULL DEFAULT 0,
         trigger_data   TEXT,
         created_at     TEXT,
@@ -235,7 +234,7 @@ async def db_init() -> None:
     CREATE INDEX IF NOT EXISTS idx_roles_on_messages_guild ON roles_on_messages(guild_id);
     CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC);
     CREATE INDEX IF NOT EXISTS idx_quotes_user ON quotes(user_id);
-    """)
+""")
 
 
 async def db_close() -> None:
@@ -604,21 +603,20 @@ async def db_add_achievement_def(guild_id: int, ach: dict):
             "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM achievement_defs WHERE guild_id=$1", guild_id)
     await get_pool().execute(
         "INSERT INTO achievement_defs(guild_id, achievement_id, name, description, icon, points, "
-        "rarity, type, secret, trigger_data, created_at, xp_reward, role_rewards, sort_order) "
-        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
+        "rarity, secret, trigger_data, created_at, xp_reward, role_rewards, sort_order) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         guild_id, ach["achievement_id"], ach["name"], ach.get("description"), ach.get("icon", "🏆"),
-        ach.get("points", 10), ach.get("rarity", "COMMON"), "automated" if trigger else "manual",
+        ach.get("points", 10), ach.get("rarity", "COMMON"),
         int(ach.get("secret", False)), json.dumps(trigger) if trigger else None,
         ach.get("created_at"), ach.get("xp_reward", 0),
         json.dumps(role_rewards) if role_rewards else None, sort_order
     )
-    # TODO: remove type column entirely
     _ach_def_cache.pop(guild_id, None)
 
 
 async def db_update_achievement_def(guild_id: int, achievement_id: str, **kwargs):
     col_map = {"name": "name", "description": "description", "icon": "icon", "points": "points",
-               "rarity": "rarity", "type": "type", "secret": "secret", "xp_reward": "xp_reward",
+               "rarity": "rarity", "secret": "secret", "xp_reward": "xp_reward",
                "trigger": "trigger_data", "role_rewards": "role_rewards", "sort_order": "sort_order"}
     sets, vals = [], []
     for k, v in kwargs.items():

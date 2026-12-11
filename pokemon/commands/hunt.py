@@ -7,7 +7,7 @@ from random import betavariate, choice, randint
 from discord import Interaction, app_commands
 from discord.app_commands import Choice
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from pokemon.commands import repository
 from pokemon.commands.collection import notify_hunt_ready
 from pokemon.commands.groups import pokemon_group

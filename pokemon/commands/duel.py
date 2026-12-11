@@ -7,7 +7,7 @@ from typing import Literal
 from discord import AllowedMentions, ButtonStyle, Interaction, User, app_commands
 from discord.ui import Button, View
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from pokemon.commands import repository
 from pokemon.commands.boss import get_boss_team, is_boss, start_boss_battle
 from pokemon.commands.groups import pokemon_group
@@ -236,7 +236,7 @@ async def _handle_boss_duel(
     your_partner="Your tag partner (required for Doubles 2v2)",
     opponent_partner="Your opponent's tag partner (required for Doubles 2v2)",
     practice="Disables HP and PP loss during the duel",
-    private="Hide your move/item/switch choices from your opponent (not yet supported -- see module docs)",
+    private="Pick moves, items and switches in panels only you can see, so your opponent can't read them",
     allow_items="Allow using Bag items during the duel",
     normalize_levels="Practice only: sets every Pokémon's level to 50",
     normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon"
@@ -246,8 +246,8 @@ async def pokemon_duel(
     ctx: Interaction, opponent: User,
     format: Literal["Singles", "Doubles", "Doubles 2v2"] = "Singles",
     your_partner: User | None = None, opponent_partner: User | None = None,
-    practice: bool = False, private: bool = False, allow_items: bool = True, # TODO: private needs per-player ephemeral control panels; the flag is accepted but ignored
-    normalize_levels: bool = False, normalize_condition: bool = False,
+    practice: bool = False, private: bool = False, allow_items: bool = True,
+    normalize_levels: bool = False, normalize_condition: bool = False
 ):
     if opponent.id == ctx.user.id:
         await ctx.response.send_message("Pick a real opponent.", ephemeral=True)

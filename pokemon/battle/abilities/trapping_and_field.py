@@ -10,7 +10,7 @@ SELF_DESTRUCT_MOVES = frozenset({"self-destruct", "explosion", "mind-blown", "mi
 @register_ability("shadow-tag")
 class ShadowTag(Ability):
     async def on_check_trapped(self, ctx, owner, fleeing) -> bool | None:
-        if fleeing.identity.ability_slug == "shadow-tag":
+        if ctx.ruleset.number >= 4 and fleeing.effective_ability() == "shadow-tag":
             return None
         return True
 
@@ -26,7 +26,7 @@ class ArenaTrap(Ability):
 @register_ability("magnet-pull")
 class MagnetPull(Ability):
     async def on_check_trapped(self, ctx, owner, fleeing) -> bool | None:
-        if "Steel" not in fleeing.identity.types:
+        if "Steel" not in fleeing.effective_types():
             return None
         return True
 

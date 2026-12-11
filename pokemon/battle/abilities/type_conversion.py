@@ -9,7 +9,7 @@ from ..registry import register_ability
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import Context, BattleContext, MoveContext
+    from ..context import Context, MoveContext
 
 
 NORMAL_CONVERT_ABILITY = { "aerilate": "Flying", "pixilate": "Fairy", "refrigerate": "Ice" }
@@ -18,20 +18,29 @@ _ATE_SKIPS = frozenset({ "judgment", "multi-attack", "natural-gift", "revelation
 _NORMALIZE_SKIPS = _ATE_SKIPS | { "hidden-power", "struggle" }
 
 
+def converted_move_type(ability: str | None, move_slug: str, spec_type: str) -> str | None:
+    if ability == "normalize":
+        return None if move_slug in _NORMALIZE_SKIPS else "Normal"
+    new_type = NORMAL_CONVERT_ABILITY.get(ability or "")
+    if new_type is not None and spec_type == "Normal" and move_slug not in _ATE_SKIPS:
+        return new_type
+    return None
+
+
 def _type_boost(gen: int) -> int:
     return 5325 if gen <= 6 else 4915
 
 
-def _type_convert(slug: str, new_type: str, display: str):
+def _type_convert(slug: str, display: str):
     @register_ability(slug)
     class _TypeConvert(Ability):
         def _converts(self, ctx: MoveContext) -> bool:
-            return ctx.move.spec.type_name == "Normal" and ctx.move.slug not in _ATE_SKIPS
+            return converted_move_type(slug, ctx.move.slug, ctx.move.spec.type_name) is not None
 
         async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
-            if owner is not ctx.user or not self._converts(ctx):
+            if owner is not ctx.user:
                 return None
-            return new_type
+            return converted_move_type(slug, ctx.move.slug, ctx.move.spec.type_name)
 
         async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
             if owner is not ctx.user or not self._converts(ctx):
@@ -41,17 +50,17 @@ def _type_convert(slug: str, new_type: str, display: str):
     return _TypeConvert
 
 
-Aerilate = _type_convert("aerilate", "Flying", "Aerilate")
-Pixilate = _type_convert("pixilate", "Fairy", "Pixilate")
-Refrigerate = _type_convert("refrigerate", "Ice", "Refrigerate")
+Aerilate = _type_convert("aerilate", "Aerilate")
+Pixilate = _type_convert("pixilate", "Pixilate")
+Refrigerate = _type_convert("refrigerate", "Refrigerate")
 
 
 @register_ability("normalize")
 class Normalize(Ability):
     async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
-        if owner is not ctx.user or ctx.move.slug in _NORMALIZE_SKIPS:
+        if owner is not ctx.user:
             return None
-        return "Normal"
+        return converted_move_type("normalize", ctx.move.slug, ctx.move.spec.type_name)
 
     async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or ctx.move.slug in _NORMALIZE_SKIPS or ctx.ruleset.number < 7:
@@ -61,17 +70,8 @@ class Normalize(Ability):
 
 @register_ability("suction-cups")
 class SuctionCups(Ability):
-    async def on_drag_out(self, ctx: BattleContext, owner: Battler) -> bool | None:
+    async def on_drag_out(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner is not ctx.drag_target or attacker_breaks_mold(ctx):
-            return None
-        ctx.log(f"**{owner.name}**'s Suction Cups held it in place!")
-        return True
-
-    async def on_check_trapped(self, ctx, owner: Battler, fleeing: bool) -> bool | None:
-        if fleeing is not owner or attacker_breaks_mold(ctx):
-            return None
-        # TODO: this needs a `MoveContext`, but `on_check_trapped` is defined as taking a `BattleContext`
-        if getattr(ctx.move, "slug", None) not in ("roar", "whirlwind"):
             return None
         ctx.log(f"**{owner.name}**'s Suction Cups held it in place!")
         return True

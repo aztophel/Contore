@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import re
 from json import dumps, loads
 
 from discord import Embed, Interaction, User, app_commands
 from discord.app_commands import Choice
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from core.permissions import is_owner
 
 from pokemon.battle.ai.profile import PRESETS, TRAIT_HELP, TRAITS, parse_personality
@@ -117,9 +118,36 @@ _AI_DESCRIBE = dict(
 )
 
 
+async def personality_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
+    head, tail = _PERSONALITY_TOKEN.match(current).groups()
+    head = head or ""
+    if "=" in tail:
+        return [Choice(name=current[:100], value=current[:100])] if current else []
+    tail = tail.lower()
+    traits = [f"{head}{t}=" for t in TRAITS if t.startswith(tail)]
+    if head:
+        return [Choice(name=o[:100], value=o[:100]) for o in traits[:25]]
+    presets = [o for o in (*PRESETS, "random", *(f"random:{p}" for p in PRESETS)) if tail in o]
+    return ([Choice(name=f"{o} — {_preset_blurb(o)}"[:100], value=o) for o in presets]
+            + [Choice(name=o, value=o) for o in traits])[:25]
+
+
+_PERSONALITY_TOKEN = re.compile(r"^(.*[\s,;])?([^\s,;]*)$", re.DOTALL)
+
+
+def _preset_blurb(option: str) -> str:
+    if option == "random":
+        return "rolled fresh every fight"
+    if option.startswith("random:"):
+        return f"a random variation on {option.split(':', 1)[1]}"
+    traits = PRESETS[option]
+    top = sorted(TRAITS, key=lambda t: getattr(traits, t), reverse=True)[:3]
+    return ", ".join(f"{t} {getattr(traits, t):.1f}" for t in top)
+
+
 @boss_admin_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
 @app_commands.describe(**_AI_DESCRIBE)
-# TODO: add personality choices as an actual Choice thing
+@app_commands.autocomplete(personality=personality_autocomplete)
 @is_owner()
 async def boss_set(
     ctx: Interaction, user: User, display_name: str,
@@ -144,6 +172,7 @@ async def boss_set(
 
 @boss_admin_group.command(name="ai", description="[Owner] Show or change a boss's AI goodness and personality")
 @app_commands.describe(user="The boss", **_AI_DESCRIBE)
+@app_commands.autocomplete(personality=personality_autocomplete)
 @is_owner()
 async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[float, 0.0, 1.0] | None = None, personality: str | None = None):
     try:

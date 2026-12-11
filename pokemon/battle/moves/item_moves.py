@@ -7,7 +7,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..status import inflict_status
-from ..volatile import Flinch
+from ..volatile import try_flinch
 
 
 def _failed(ctx) -> None:
@@ -126,7 +126,7 @@ class FlingMove(BasicMove):
             await inflict_status(ctx, target, {"psn": "poison", "tox": "bad_poison", "brn": "burn", "par": "paralysis", "slp": "sleep", "frz": "freeze"}[data["status"]])
         elif data.get("volatile") == "flinch":
             if not target.acted_this_turn:
-                target.add(Flinch(), ctx.engine.events)
+                await try_flinch(ctx, target)
 
 
 @register_move("natural-gift")

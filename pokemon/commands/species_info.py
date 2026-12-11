@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
 
+from pokemon.battle.abilities.type_conversion import converted_move_type
 from pokemon.commands import repository
 from pokemon.commands.breeding import egg_hatch_hours
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
@@ -30,7 +31,7 @@ from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURE_MODS
-from pokemon.dex.species import Species
+from pokemon.dex.species import Species, egg_group_name
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
 from pokemon.dex.stat_keys import STAT_KEYS
@@ -38,7 +39,6 @@ from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER, type_effectiveness
 from pokemon.ui.assets import MEGA_BADGE
 
 _GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI" }
-_EGG_GROUP_LABELS: dict[str, str] = { "water-1": "Water 1", "water-2": "Water 2", "water-3": "Water 3" }
 _STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 
@@ -131,12 +131,6 @@ def apply_ability(ability: str | None, attacking_type: str, base_multiplier: flo
     if ability in SUPER_EFFECTIVE_REDUCERS:
         return base_multiplier * 0.75 if base_multiplier > 1 else base_multiplier
     return base_multiplier * ABILITY_TYPE_MODS.get(ability, {}).get(attacking_type, 1.0)
-
-
-def _humanize_egg_group(g: str) -> str:
-    if g == "no-eggs":
-        return "Undiscovered"
-    return _EGG_GROUP_LABELS.get(g, g.replace("-", " ").title())
 
 
 def visual_rarity(species: Species) -> str:
@@ -654,10 +648,17 @@ class SpeciesButtons(ui.ActionRow):
         )
 
 
+async def _server_generation(ctx: Interaction) -> int | None:
+    if not ctx.guild_id:
+        return None
+    return (await repository.get_pokemon_config(ctx.guild_id)).get("generation")
+
+
 class SpeciesLayout(ui.LayoutView):
-    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None):
         super().__init__(timeout=None)
         self.user_id, self.species, self.shiny = user_id, species, shiny
+        self.generation = generation
         self.ability: str | None = ability
         self._bst_file: File | None = None
 
@@ -681,7 +682,7 @@ class SpeciesLayout(ui.LayoutView):
         if flavor:
             header.append(f"*{flavor}*")
         catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
-        egg_grps = ", ".join(_humanize_egg_group(g) for g in species.egg_groups) or "Unknown"
+        egg_grps = ", ".join(egg_group_name(g, self.generation) for g in species.egg_groups) or "Unknown"
         facts = [
             f"**Height** {species.height_m:,.1f} m \u200b · \u200b **Weight** {species.weight_kg:,.1f} kg",
             f"**Catch Rate** {species.catch_rate}/255 (`{catch_pct:.1f}%` Poké Ball, full HP)",
@@ -740,7 +741,7 @@ class SpeciesLinkButtons(ui.ActionRow):
 
     @ui.button(label="Species Info", emoji="📖", style=ButtonStyle.blurple)
     async def _view_species(self, ctx: Interaction, _: Button):
-        layout = SpeciesLayout(ctx.user.id, self.species, self.shiny, ability=self.ability)
+        layout = SpeciesLayout(ctx.user.id, self.species, self.shiny, ability=self.ability, generation=await _server_generation(ctx))
         files = await layout.build()
         await ctx.response.send_message(view=layout, files=files, ephemeral=True)
 
@@ -760,7 +761,7 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
         )
         return
 
-    layout = SpeciesLayout(ctx.user.id, species, shiny=random.randint(1, 4096) == 1)
+    layout = SpeciesLayout(ctx.user.id, species, shiny=random.randint(1, 4096) == 1, generation=await _server_generation(ctx))
     files = await layout.build()
     await ctx.response.send_message(view=layout, files=files, ephemeral=ephemeral)
 
@@ -825,7 +826,8 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
         for mv in moves_raw:
             summary = move_summary(mv["name"])
             power = summary["base_power"] if summary["base_power"] else "—"
-            typ = TYPE_EMOJI.get(summary["type_name"], "❔")
+            move_type = converted_move_type(ability, mv["name"], summary["type_name"]) or summary["type_name"]
+            typ = TYPE_EMOJI.get(move_type, "❔")
             cat_emoji = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
             move_lines.append(
                 f"{typ} **{move_display_name(mv['name'])}** ({cat_emoji}) \u200b · \u200b {power} BP\n"

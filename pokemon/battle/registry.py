@@ -45,11 +45,11 @@ def _apply_stat_overrides(spec: MoveSpec, ov: dict) -> MoveSpec:
         changes["pp"] = ov["pp"]
     if "target" in ov:
         changes["target"] = MoveTarget(ov["target"])
-    for k in ("ailment", "ailment_chance", "flinch_chance", "stat_chance"):
+    for k in ("ailment", "ailment_chance", "flinch_chance", "stat_chance", "crit_rate_stage", "drain", "healing", "min_hits", "max_hits", "is_ohko"):
         if k in ov:
             changes[k] = ov[k]
-    if "flags_xor" in ov:
-        changes["flags"] = spec.flags ^ MoveFlag(ov["flags_xor"])
+    if "flags" in ov:
+        changes["flags"] = MoveFlag(ov["flags"])
     if "stat_changes" in ov:
         changes["stat_changes"] = tuple(StatChange(sc["stat"], sc["change"]) for sc in ov["stat_changes"])
     return dataclasses.replace(spec, **changes)

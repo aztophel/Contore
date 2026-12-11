@@ -11,12 +11,10 @@ from pokemon.dex.species import get_default_repository as get_species_repo
 
 _FUZZY_CUTOFF = 0.6
 
-# Autocomplete labels look like "#700 Sylveon", but people also type "#700", "700" or "700 sylveon".
 _DEX_LABEL = re.compile(r"^#?\s*(\d+)(?!\w)\s*(.*)$")
 
 
 def parse_dex_query(query: str) -> tuple[str | None, str]:
-    """Split a species query into (dex-number digits or None, remaining name text)."""
     text = query.strip()
     m = _DEX_LABEL.match(text)
     if m is None:
@@ -29,12 +27,6 @@ def _squash(text: str) -> str:
 
 
 def resolve_species(query: str, *, fuzzy: bool = False) -> Species | None:
-    """Find a species from a dex number, an autocomplete label, or a name.
-
-    Order: dex number (an id wins over any name that follows it, so "#700 Sylveon" is #700), exact name, name
-    containing the text, then ignoring punctuation. With ``fuzzy=True`` it finally falls back to the closest name,
-    which is only for lookups where a wrong guess is harmless (it is off for things that create or change data).
-    """
     repo = get_species_repo()
     digits, name = parse_dex_query(query)
     if digits is not None:

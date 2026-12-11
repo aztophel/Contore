@@ -183,7 +183,7 @@ SPECS: tuple[TableSpec, ...] = (
     TableSpec("achievement_channels", "Achievement announcement channel", ("channel_id",),
               transform="_t_achievement_channels"),
     TableSpec("achievement_defs", "Achievements",
-              ("achievement_id", "name", "description", "icon", "points", "rarity", "type", "secret",
+              ("achievement_id", "name", "description", "icon", "points", "rarity", "secret",
                "trigger_data", "created_at", "xp_reward", "role_rewards", "sort_order"),
               key=("guild_id", "achievement_id"), transform="_t_achievement_defs"),
     TableSpec("achievements_earned", "Earned achievements", ("user_id", "achievement_id", "timestamp"),

@@ -76,6 +76,8 @@ def _target_weight_move(slug: str):
     @register_move(slug)
     class _TargetWeightMove(BasicMove):
         async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+            if ctx.ruleset.number <= 2 and self.spec.base_power:
+                return None
             weight = await target.effective_weight(ctx)
             for threshold, bp in _WEIGHT_BREAKPOINTS:
                 if weight >= threshold:

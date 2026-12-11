@@ -8,7 +8,7 @@ from discord.app_commands import allowed_contexts
 from discord.ext import commands
 from discord.ui import Button, Select, View
 
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 
 
 def _paginate_help_sections(category_title: str, category_summary: str, sections: list[tuple[str, str]]) -> list[Embed]:

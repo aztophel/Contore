@@ -10,7 +10,7 @@ from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokedisplay_naked, pokemon_display_name, species_emoji
 from pokemon.commands.milestones import check_and_notify_milestones
-from pokemon.commands.moveset import MoveSlot, move_display_name, move_summary, roll_initial_moveset
+from pokemon.commands.moveset import MoveSlot, move_description_lines, move_display_name, move_summary, roll_initial_moveset
 from pokemon.commands.relearn import MoveLearningView, sync_keldeo_form
 from pokemon.commands.spawning import pick_ability
 from pokemon.commands.stats import pokemon_max_hp, pokemon_stats
@@ -305,12 +305,12 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
                 f"**{summary['display_name']}** — {TYPE_EMOJI.get(summary['type_name'], '❔')} {summary['type_name']}"
                 f"{_MOVE_SEP}{summary['category'].title()}{_MOVE_SEP}{summary['base_power'] or '—'} BP"
                 f"{_MOVE_SEP}{summary['pp']} PP\n"
-                f"\nBut **{name}** already knows 4 moves. Which one should be forgotten?\n"
+                + "".join(f"{line}\n" for line in move_description_lines(move_name))
+                + f"\nBut **{name}** already knows 4 moves. Which one should be forgotten?\n"
                 + "\n".join(f"`{i + 1}.` {move_display_name(m['name'])} ({m['pp']}/{m['max_pp']} PP)"
                             for i, m in enumerate(moves))),
             color=0xF52754
         )
-        # TODO: use `data/move_descs.json` to add back the move description line(s) from the monolith
         await user.send(embed=embed, view=view)
         await view.wait()
         return view.learned

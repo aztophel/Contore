@@ -76,7 +76,8 @@ async def pokemon_move(ctx: Interaction, move: str, ephemeral: bool = True):
     except KeyError:
         await ctx.response.send_message(
             f"Found **{move_display_name(slug)}**, but its full move data (power/accuracy/effects) hasn't been "
-            "loaded yet on this bot.", ephemeral=True)
+            "loaded yet on this bot.", ephemeral=True
+        )
         return
 
     cat = spec.category.value

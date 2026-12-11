@@ -13,7 +13,7 @@ from pokemon.commands.display import item_display, item_display_plural, pokedisp
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
 from pokemon.commands.groups import item_group
 from pokemon.commands.moveset import move_display_name, move_pp
-from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond
+from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond, strip_item_label
 from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.commands.spawning import NATURES
@@ -434,6 +434,7 @@ async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[
         TRADE_EVOLUTION_ITEMS, FORM_ITEMS,
     )
     names = {n for cat in usable_catalogs for n in cat} | {"DNA Splicers", "PP Up", "PP Max"}
+    current = strip_item_label(current)
     options = []
     for name in sorted(names):
         qty = qties.get(name, 0)
@@ -501,7 +502,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
     mx = pokemon_max_hp(p, species)
 
-    item_clean = item.strip()
+    item_clean = strip_item_label(item)
     all_named = (
         list(BATTLE_ITEMS) + list(EV_VITAMINS) + list(EV_BERRIES) + list(CUSTOM_TRAINING_ITEMS)
         + list(EVOLUTION_ITEMS) + list(TRADE_EVOLUTION_ITEMS) + list(FORM_ITEMS) + ["DNA Splicers"]
@@ -509,6 +510,10 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
     matched = next((n for n in all_named if n.lower() == item_clean.lower()), None)
     if not matched and item_clean.startswith("TM: "):
         matched = item_clean
+    if not matched:
+        qties = await repository.get_item_qties(ctx.user.id)
+        matched = next((n for n, q in qties.items()
+                        if q > 0 and n.startswith("TM: ") and move_display_name(n[4:]).lower() == item_clean.lower()), None)
     if not matched:
         await respond(ctx, "That isn't a usable item.", ephemeral=True)
         return

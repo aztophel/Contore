@@ -10,7 +10,7 @@ from discord.app_commands import Choice
 from discord.utils import MISSING
 
 from core.imaging import generate_generic_leaderboard_card
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from core.views import SimplePageView, Yes
 
 from pokemon.commands import repository, transfer
@@ -23,7 +23,7 @@ from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.spawning import NATURES
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
-from pokemon.dex.species import Species, get_default_repository as get_species_repo
+from pokemon.dex.species import EGG_GROUP_NAMES, Species, egg_group_names, get_default_repository as get_species_repo
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 COLLECTION_COLOR = 0xF52754
@@ -32,12 +32,6 @@ POKEMON_TYPES = ("Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fightin
                  "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy")
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical")
 
-EGG_GROUP_NAMES = {
-    "monster": "Monster", "water1": "Water 1", "water2": "Water 2", "water3": "Water 3", "bug": "Bug", "flying": "Flying",
-    # TODO: Field should be Ground egg group prior to gen 4
-    "ground": "Field", "fairy": "Fairy", "plant": "Grass", "humanshape": "Human-Like", "mineral": "Mineral",
-    "indeterminate": "Amorphous", "ditto": "Ditto", "dragon": "Dragon", "no-eggs": "Undiscovered"
-}
 _EGG_GROUP_ALIASES = { "field": "ground", "grass": "plant", "humanlike": "humanshape", "amorphous": "indeterminate", "undiscovered": "no-eggs", "noeggs": "no-eggs" }
 
 
@@ -67,7 +61,7 @@ def _all_ability_names() -> list[str]:
 
 def apply_filters(
     pokemon: list[dict], *, generation: int | None, types: str | None, ability: str | None,
-    egg_groups: str | None, rarity: str | None
+    egg_groups: str | None, rarity: str | None, server_generation: int | None = None
 ) -> tuple[list[dict], str | None]:
     wanted_types: list[str] = []
     if types:
@@ -84,7 +78,7 @@ def apply_filters(
         for part in _split(egg_groups):
             key = _egg_group_key(part)
             if key is None:
-                return [], f"`{part}` isn't an egg group. They are: {', '.join(EGG_GROUP_NAMES.values())}."
+                return [], f"`{part}` isn't an egg group. They are: {', '.join(egg_group_names(server_generation))}."
             wanted_groups.append(key)
         if len(wanted_groups) > 2:
             return [], "Pokémon only have up to two egg groups."
@@ -131,7 +125,16 @@ def _csv_autocomplete(options: list[str]):
 
 
 type_autocomplete = _csv_autocomplete(list(POKEMON_TYPES))
-egg_group_autocomplete = _csv_autocomplete(sorted(EGG_GROUP_NAMES.values()))
+
+
+async def _server_generation(ctx: Interaction) -> int:
+    cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
+    return cfg.get("generation", 6)
+
+
+async def egg_group_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
+    names = sorted(egg_group_names(await _server_generation(ctx)))
+    return await _csv_autocomplete(names)(ctx, current)
 
 
 async def ability_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
@@ -275,7 +278,8 @@ async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, bree
     await ctx.response.send_message(
         f"🎣 Hunt cooldown DMs: **{'On' if prefs['notify_hunt'] else 'Off'}**\n"
         f"💞 Breed cooldown DMs: **{'On' if prefs['notify_breed'] else 'Off'}**",
-        ephemeral=True)
+        ephemeral=True
+    )
 
 
 @pokemon_group.command(name="list", description="View your (or someone else's) Pokémon collection")
@@ -338,7 +342,8 @@ async def pokemon_boxes(
     if favorite_only:
         filtered = [p for p in filtered if p["favorite"]]
     if any(v is not None for v in (generation, type, ability, egg_groups, rarity)):
-        filtered, problem = apply_filters(filtered, generation=generation, types=type, ability=ability, egg_groups=egg_groups, rarity=rarity)
+        filtered, problem = apply_filters(filtered, generation=generation, types=type, ability=ability, egg_groups=egg_groups,
+                                          rarity=rarity, server_generation=await _server_generation(ctx))
         if problem:
             await ctx.followup.send(problem, ephemeral=True)
             return

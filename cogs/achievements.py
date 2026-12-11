@@ -19,7 +19,7 @@ from config import OWNER_ID, PERMS
 from core.discord_utils import GUILD, GUILD_INSTALL, VALID_SLASH_COMMAND_NAME, get_highest_role
 from core.emoji import custom_hash
 from core.imaging import generate_generic_leaderboard_card
-from core.mentions import cmd_mention
+from core.text import cmd_mention
 from core.permissions import is_owner
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
