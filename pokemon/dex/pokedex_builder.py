@@ -8,7 +8,7 @@ import json
 import re
 import sys
 import urllib.request
-from json import dump, load
+from json import load
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,8 @@ from aiohttp import ClientSession
 
 from config import DATA_DIR
 from pokemon.battle.move_spec import MoveSpec
-from pokemon.dex.items_repo import ALL_CATALOG_TABLES, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.gamedata import ABILITIES_PATH, ITEMS_PATH, MOVES_PATH, read_data_json, write_data_json
+from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
 from pokemon.dex.species import SPRITE_KEYS
 from pokemon.dex.stat_keys import SHORT_TO_LONG
@@ -348,33 +349,57 @@ def _time_of_day_from_condition(condition: str | None) -> str | None:
     return None
 
 
-def build_items_meta_from_showdown(showdown_dir: Path) -> dict[str, dict]:
-    items = _load_showdown_json(showdown_dir, "Items")
-    by_slug = {_slugify(v.get("name", k)): v for k, v in items.items()}
+def build_items_from_showdown(showdown_dir: Path) -> dict[str, dict]:
+    """Latest-generation Fling / Natural Gift data for every item Showdown knows, merged into ``data/items.json``.
 
-    _FLING_STATUS_MAP = {
-        "brn": "burn", "par": "paralysis", "psn": "poison", "tox": "bad_poison",
-        "slp": "sleep", "frz": "freeze",
-    }
+    Existing per-generation ``"gens"`` overrides, and Fling powers for items Showdown doesn't model (medicine,
+    vitamins...: PokeAPI-sourced), are kept as they are.
+    """
+    raw = _load_showdown_json(showdown_dir, "Items")
+    out: dict[str, dict] = {name: dict(entry) for name, entry in read_data_json(ITEMS_PATH).items()}
+    for entry in raw.values():
+        name = entry.get("name")
+        if not name or entry.get("isNonstandard") in ("CAP", "Custom"):
+            continue
+        item = out.setdefault(name, {})
+        fling = entry.get("fling")
+        if fling and fling.get("basePower"):
+            data: dict[str, Any] = {"bp": fling["basePower"]}
+            if fling.get("status"):
+                data["status"] = fling["status"]
+            if fling.get("volatileStatus"):
+                data["volatile"] = fling["volatileStatus"]
+            if entry.get("isBerry"):
+                data["berry"] = True
+            elif fling.get("effect") is not None:      # stripped by JSON.stringify, but keep the shape if present
+                data["effect"] = True
+            item["fling"] = data
+        gift = entry.get("naturalGift")
+        if gift:
+            item["natural_gift"] = {"bp": gift["basePower"], "type": gift["type"]}
+    return {k: out[k] for k in sorted(out) if out[k]}
 
+
+def build_abilities_from_showdown(showdown_dir: Path) -> dict[str, dict]:
+    """Every Showdown ability, with the flags the battle engine checks, merged into ``data/abilities.json``."""
+    raw = _load_showdown_json(showdown_dir, "Abilities")
+    existing = read_data_json(ABILITIES_PATH)
     out: dict[str, dict] = {}
-    for table in ALL_CATALOG_TABLES:
-        for display_name in table:
-            slug = _slugify(display_name)
-            raw = by_slug.get(slug)
-            if not raw:
-                continue
-            fling = raw.get("fling") or {}
-            effect = None
-            if fling.get("status") in _FLING_STATUS_MAP:
-                effect = _FLING_STATUS_MAP[fling["status"]]
-            elif fling.get("volatileStatus") == "flinch":
-                effect = "flinch"
-            out[display_name] = {
-                "fling_power": fling.get("basePower"),
-                "fling_effect": effect,
-            }
-    return out
+    for key, entry in raw.items():
+        if entry.get("isNonstandard") in ("CAP", "Custom") or key == "noability":
+            continue
+        slug = _slugify(entry.get("name", key))
+        item = dict(existing.get(slug, {}))
+        flags = [f for f, on in (entry.get("flags") or {}).items() if on and f in _ENGINE_ABILITY_FLAGS]
+        if flags:
+            item["flags"] = flags
+        else:
+            item.pop("flags", None)
+        out[slug] = item
+    return {k: out[k] for k in sorted(out)}
+
+
+_ENGINE_ABILITY_FLAGS = frozenset({"cantsuppress", "failroleplay", "failskillswap", "noentrain", "noreceiver", "notrace"})
 
 
 _LEVEL_CODE_RE = re.compile(r"^([1-9])L(\d+)$")
@@ -449,7 +474,7 @@ def _load_cache_json(cache_dir: Path, filename: str, *, required: bool = True) -
         raise FileNotFoundError(
             f"{path} not found -- --pokeapi-cache must point at a directory "
             "containing the original bot's pokedex_cache.json, moves_cache.json, "
-            "evolution_cache.json, items_cache.json, and move_descs.json."
+            "evolution_cache.json, and optionally move_descs.json / ability_cache.json."
         )
     with path.open(encoding="utf-8") as fh:
         return load(fh)
@@ -617,6 +642,52 @@ def build_move_flavor_text_from_pokeapi_cache(cache_dir: Path) -> dict[str, str]
     return {slug: d["description"] for slug, d in raw.items() if d.get("description")}
 
 
+def merge_moves(specs: dict[str, dict] | None = None, *, flavor: dict[str, str] | None = None,
+                descs: dict[str, dict] | None = None, gen_overrides: dict[str, dict[str, dict]] | None = None) -> dict[str, dict]:
+    """Fold freshly built pieces into ``data/moves.json``, keeping whatever isn't being rebuilt.
+
+    ``specs``: slug -> MoveSpec dict (battle stats). ``flavor``: slug -> in-game text. ``descs``: Showdown-style
+    descriptions keyed by *display name* (the old ``move_descs.json`` shape). ``gen_overrides``: slug -> {gen: fields}.
+    """
+    existing = read_data_json(MOVES_PATH)
+    desc_by_slug = {_slugify(name.replace("'", "")): d for name, d in (descs or {}).items()}
+    out: dict[str, dict] = {}
+    for slug in dict.fromkeys([*(specs or {}), *existing]):
+        old = existing.get(slug, {})
+        if specs and slug in specs:
+            entry = dict(specs[slug])
+        else:
+            entry = {k: v for k, v in old.items() if k not in ("text", "gens")}
+        if "slug" not in entry:
+            continue                                   # text with no battle data: nothing can use it
+        text = dict(old.get("text", {}))
+        if flavor and flavor.get(slug):
+            text["flavor"] = flavor[slug]
+        d = desc_by_slug.get(slug)
+        if d:
+            for src, dst in (("description", "short"), ("targets", "targets"), ("flags", "notes")):
+                if d.get(src):
+                    text[dst] = d[src]
+        if text:
+            entry["text"] = text
+        gens = old.get("gens") if gen_overrides is None else gen_overrides.get(slug)
+        if gens:
+            entry["gens"] = gens
+        out[slug] = entry
+    return out
+
+
+def merge_ability_descriptions(descriptions: dict[str, str], slugs: list[str] | None = None) -> dict[str, dict]:
+    existing = read_data_json(ABILITIES_PATH)
+    out = {}
+    for slug in sorted(set(slugs or ()) | set(existing)):
+        entry = dict(existing.get(slug, {}))
+        if descriptions.get(slug):
+            entry["description"] = descriptions[slug]
+        out[slug] = entry
+    return out
+
+
 def build_learnsets_from_pokeapi_cache(cache_dir: Path, species_records: list[dict]) -> dict[str, dict]:
     raw = _load_cache_json(cache_dir, "pokedex_cache.json")
     valid_ids = {rec["id"] for rec in species_records}
@@ -657,25 +728,22 @@ def run_pokeapi_cache_pass(cache_dir: Path) -> None:
     print(f"[pokedex_builder]   {len(species_records)} species (#1-{NATIONAL_DEX_MAX})")
 
     evolutions = build_evolution_chains_from_pokeapi_cache(cache_dir, species_records)
-    moves_data = build_moves_data_from_pokeapi_cache(cache_dir)
-    print(f"[pokedex_builder]   {len(moves_data)} moves")
-    move_flavor = build_move_flavor_text_from_pokeapi_cache(cache_dir)
+    moves = merge_moves(build_moves_data_from_pokeapi_cache(cache_dir),
+                        flavor=build_move_flavor_text_from_pokeapi_cache(cache_dir),
+                        descs=_load_cache_json(cache_dir, "move_descs.json", required=False))
+    print(f"[pokedex_builder]   {len(moves)} moves")
     learnsets = build_learnsets_from_pokeapi_cache(cache_dir, species_records)
     print(f"[pokedex_builder]   learnsets built for {len(learnsets)} species "
           f"({sum(1 for v in learnsets.values() if not v['egg_moves'])} with no egg moves recorded)")
-    ability_slugs = build_abilities_slugs_from_pokeapi_cache(species_records)
-    items_meta = _load_cache_json(cache_dir, "items_cache.json")
-    move_descs = _load_cache_json(cache_dir, "move_descs.json", required=False)
+    abilities = merge_ability_descriptions(
+        _load_cache_json(cache_dir, "ability_cache.json", required=False) or {},
+        build_abilities_slugs_from_pokeapi_cache(species_records))
 
     _write_json(DATA_DIR / "pokedex.json", species_records)
     _write_json(DATA_DIR / "evolution_chains.json", evolutions)
-    _write_json(DATA_DIR / "moves_data.json", moves_data)
-    _write_json(DATA_DIR / "move_flavor_text.json", move_flavor)
+    _write_json(MOVES_PATH, moves)
     _write_json(DATA_DIR / "learnsets.json", learnsets)
-    _write_json(DATA_DIR / "abilities.json", ability_slugs)
-    _write_json(DATA_DIR / "items_meta.json", items_meta)
-    if move_descs is not None:
-        _write_json(DATA_DIR / "move_descs.json", move_descs)
+    _write_json(ABILITIES_PATH, abilities)
     print("[pokedex_builder] PokeAPI cache pass complete.")
     return species_records
 
@@ -699,19 +767,18 @@ def run_showdown_pass(showdown_dir: Path) -> None:
           f"{len(availability['abilities'])} abilities dated")
 
     evolutions = build_evolution_chains(showdown_dir, species_records)
-    items_meta = build_items_meta_from_showdown(showdown_dir)
+    items = build_items_from_showdown(showdown_dir)
     learnsets = build_learnsets_from_showdown(showdown_dir, species_records)
     print(f"[pokedex_builder]   learnsets built for {len(learnsets)} species "
           f"({sum(1 for v in learnsets.values() if not v['level_moves'])} with no gen<=6 level-up moves found)")
 
-    abilities_raw = _load_showdown_json(showdown_dir, "Abilities")
-    ability_slugs = sorted({_slugify(v.get("name", k)) for k, v in abilities_raw.items()})
+    abilities = build_abilities_from_showdown(showdown_dir)
 
     _write_json(DATA_DIR / "pokedex.json", species_records)
     _write_json(DATA_DIR / "generation_availability.json", availability)
     _write_json(DATA_DIR / "evolution_chains.json", evolutions)
-    _write_json(DATA_DIR / "items_meta.json", items_meta)
-    _write_json(DATA_DIR / "abilities.json", ability_slugs)
+    _write_json(ITEMS_PATH, items)
+    _write_json(ABILITIES_PATH, abilities)
     _write_json(DATA_DIR / "learnsets.json", learnsets)
     print("[pokedex_builder] Showdown pass complete.")
 
@@ -734,9 +801,7 @@ def run_sprite_ids_pass() -> None:
 
 
 def _write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+    write_data_json(path, data)
     print(f"[pokedex_builder]   wrote {path.relative_to(DATA_DIR.parent)} ({path.stat().st_size:,} bytes)")
 
 
@@ -851,16 +916,18 @@ def _pick_move_flavor_text(entries: list[dict]) -> str | None:
     return None
 
 
-async def fetch_all_moves(move_names: set[str]) -> dict[str, dict]:
-    out: dict[str, dict] = {}
+async def fetch_all_moves(move_names: set[str]) -> tuple[dict[str, dict], dict[str, str]]:
+    specs: dict[str, dict] = {}
+    flavor: dict[str, str] = {}
     async with ClientSession() as session:
         for i, name in enumerate(sorted(move_names), 1):
             raw = await _fetch_move_from_api(session, name)
-            spec = MoveSpec.from_pokeapi_response(raw)
-            out[name] = spec.to_dict()
+            specs[name] = MoveSpec.from_pokeapi_response(raw).to_dict()
+            if raw.get("description"):
+                flavor[name] = raw["description"]
             if i % 50 == 0:
                 print(f"[pokedex_builder]   moves {i}/{len(move_names)}")
-    return out
+    return specs, flavor
 
 
 async def fetch_all_ability_flavor_text(ability_slugs: list[str]) -> dict[str, str]:
@@ -915,26 +982,18 @@ async def run_pokeapi_pass() -> None:
         for _, name in (rec.get("level_moves") or []):
             move_names.add(name)
     if not move_names:
-        moves_data_path = DATA_DIR / "moves_data.json"
-        if moves_data_path.exists():
-            with moves_data_path.open(encoding="utf-8") as fh:
-                move_names = set(load(fh).keys())
+        move_names = set(read_data_json(MOVES_PATH))
 
     if move_names:
         print(f"[pokedex_builder] Fetching {len(move_names)} moves from PokeAPI...")
-        moves_data = await fetch_all_moves(move_names)
-        _write_json(DATA_DIR / "moves_data.json", moves_data)
+        specs, flavor = await fetch_all_moves(move_names)
+        _write_json(MOVES_PATH, merge_moves(specs, flavor=flavor))
 
-        flavor = {slug: d["description"] for slug, d in moves_data.items() if d.get("description")}
-        _write_json(DATA_DIR / "move_flavor_text.json", flavor)
-
-    abilities_path = DATA_DIR / "abilities.json"
-    if abilities_path.exists():
-        with abilities_path.open(encoding="utf-8") as fh:
-            ability_slugs = load(fh)
+    ability_slugs = sorted(read_data_json(ABILITIES_PATH))
+    if ability_slugs:
         print(f"[pokedex_builder] Fetching flavor text for {len(ability_slugs)} abilities...")
         ability_flavor = await fetch_all_ability_flavor_text(ability_slugs)
-        _write_json(DATA_DIR / "ability_flavor_text.json", ability_flavor)
+        _write_json(ABILITIES_PATH, merge_ability_descriptions(ability_flavor))
 
     print("[pokedex_builder] PokeAPI pass complete.")
 
@@ -943,8 +1002,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pokeapi-cache", type=Path, default=None,
                          help="Directory containing the original bot's pokedex_cache.json / "
-                              "moves_cache.json / evolution_cache.json / items_cache.json / "
-                              "move_descs.json. Preferred pipeline -- see module docstring.")
+                              "moves_cache.json / evolution_cache.json (and optionally move_descs.json / "
+                              "ability_cache.json). These are build inputs: keep them out of data/.")
     parser.add_argument("--showdown-json", type=Path, default=None,
                          help="Directory of JSON produced by tools/showdown_extract.js. Only "
                               "needed for generation_availability.json (cross-gen data) if "

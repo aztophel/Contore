@@ -12,7 +12,7 @@ from discord.ext import tasks
 from core.views import Yes
 from pokemon.commands import repository
 from pokemon.commands.collection import notify_breed_ready
-from pokemon.commands.display import pokedisplay, species_emoji
+from pokemon.commands.display import HOLDING_ITEM, pokedisplay, species_emoji
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import MoveSlot, move_pp
@@ -310,11 +310,9 @@ def breed_cost_for_species(species_id: int, *, different_ot: bool = False) -> in
 
 def _with_held_item(p: dict) -> str:
     shown = pokedisplay(p)
-    item = p.get("held_item")
-    if not item:
-        return shown
-    info = find_item(item)
-    return f"{shown} {info.emoji if info else '🎁'}"
+    if p.get("held_item"):
+        return f"{shown} {HOLDING_ITEM}"
+    return shown
 
 
 def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_ts: float) -> None:

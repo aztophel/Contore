@@ -5,7 +5,10 @@ from json import dumps, loads
 from discord import Embed, Interaction, User, app_commands
 from discord.app_commands import Choice
 
+from core.mentions import cmd_mention
 from core.permissions import is_owner
+
+from pokemon.battle.ai.profile import PRESETS, TRAIT_HELP, TRAITS, parse_personality
 from pokemon.commands import repository
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
@@ -62,7 +65,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "gender": row.get("gender", "genderless"),
         "level": row["level"],
         "xp": float(total_xp_for_level(row["level"], growth_rate)),
-        "current_hp": None,
+        "current_hp": pokemon_max_hp(p, species) if species else 1,
         "fainted_at": None,
         "hurt_at": None,
         "pp_reset_at": None,
@@ -81,9 +84,8 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "friendship": 255,
         "status_cond": None,
         "favorite": 0,
-        "team_left_at": None,
+        "team_left_at": None
     }
-    p["current_hp"] = pokemon_max_hp(p, species) if species else 1
     return p
 
 
@@ -94,29 +96,75 @@ async def get_boss_team(user_id: int) -> list[dict]:
 
 async def start_boss_battle(
     bot, challengers: list[User], boss_user_id: int, boss_team: list[dict], *,
-    format: str, allow_items: bool, channel_id: int, guild_id: int | None,
+    format: str, allow_items: bool, channel_id: int, guild_id: int | None
 ):
     return await start_boss_encounter(
         bot, challengers, boss_user_id, boss_team, format=format, allow_items=allow_items,
         channel_id=channel_id, guild_id=guild_id)
 
 
+def _validated_personality(text: str | None) -> str | None:
+    if text is not None:
+        parse_personality(text)
+    return text
+
+
+_AI_DESCRIBE = dict(
+    goodness="How well the boss plays: 1.0 = always its best move, 0.5 = random, 0.0 = always its worst move",
+    personality="Preset (" + ", ".join(PRESETS) + "), 'random', or traits like 'aggression=0.8,caution=0.2'"
+)
+
+
 @boss_admin_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
+@app_commands.describe(**_AI_DESCRIBE)
+# TODO: add personality choices
 @is_owner()
 async def boss_set(
     ctx: Interaction, user: User, display_name: str,
-    accept_label: str = "FIGHT", decline_label: str = "BACK DOWN", challenge_line: str = "You will fail.",
+    accept_label: str = "CHALLENGE", decline_label: str = "BACK DOWN", challenge_line: str = "You will fail.",
+    goodness: app_commands.Range[float, 0.0, 1.0] | None = None, personality: str | None = None
 ):
-    if user.bot and user.id != ctx.client.user.id:
-        await ctx.response.send_message("Other bots can't be configured as bosses.", ephemeral=True)
+    try:
+        personality = _validated_personality(personality)
+    except ValueError as ex:
+        await ctx.response.send_message(f"Bad personality: {ex}", ephemeral=True)
         return
     await repository.upsert_boss_config(
         user.id, display_name=display_name, accept_label=accept_label, decline_label=decline_label,
-        challenge_line=challenge_line, configured_by=ctx.user.id)
+        challenge_line=challenge_line, configured_by=ctx.user.id, ai_goodness=goodness, ai_personality=personality
+    )
     _invalidate_cache()
     await ctx.response.send_message(
-        f"{user.mention} is now a boss battle (**{display_name}**). Use `/boss addmon` to build "
-        "their team.", ephemeral=True)
+        f"{user.mention} is now a boss battle (**{display_name}**). Use {cmd_mention('boss addmon')} to build "
+        "their team.", ephemeral=True
+    )
+
+
+@boss_admin_group.command(name="ai", description="[Owner] Show or change a boss's AI goodness and personality")
+@app_commands.describe(user="The boss", **_AI_DESCRIBE)
+@is_owner()
+async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[float, 0.0, 1.0] | None = None, personality: str | None = None):
+    try:
+        personality = _validated_personality(personality)
+    except ValueError as ex:
+        await ctx.response.send_message(f"Bad personality: {ex}", ephemeral=True)
+        return
+    if goodness is not None or personality is not None:
+        if not await repository.set_boss_ai(user.id, goodness=goodness, personality=personality):
+            await ctx.response.send_message(f"{user.mention} isn't configured as a boss.", ephemeral=True)
+            return
+    cfg = await repository.get_boss_config(user.id)
+    if not cfg:
+        await ctx.response.send_message(f"{user.mention} isn't configured as a boss.", ephemeral=True)
+        return
+    shown = parse_personality(cfg.get("ai_personality") or "balanced")
+    traits = "\n".join(f"`{t:<16}` {getattr(shown, t):.2f}  - {TRAIT_HELP[t]}" for t in TRAITS)
+    note = "" if (cfg.get("ai_personality") or "").lower().find("random") < 0 else \
+        "\n*(personality is `random`: it is rolled fresh each fight; the traits below are one sample)*"
+    await ctx.response.send_message(
+        f"**{cfg['display_name']}** - goodness **{cfg.get('ai_goodness', 1.0):.2f}**, personality "
+        f"`{cfg.get('ai_personality') or 'balanced'}`{note}\n{traits}", ephemeral=True
+    )
 
 
 @boss_admin_group.command(name="unset", description="[Owner] Remove a user's boss-battle configuration")
@@ -144,7 +192,8 @@ async def boss_list(ctx: Interaction):
         lines.append(f"<@{uid}> - **{cfg['display_name']}** ({len(team)}/6 Pokémon)")
     await ctx.response.send_message(
         embed=Embed(title="Configured Boss Battles", description="\n".join(lines), color=0x3B0000),
-        ephemeral=True)
+        ephemeral=True
+    )
 
 
 @boss_admin_group.command(name="addmon", description="[Owner] Add a Pokémon to a boss's team")
@@ -152,8 +201,9 @@ async def boss_list(ctx: Interaction):
     species="Species name/dex number",
     moves="Up to 4 moves, comma-separated", nature="Nature",
     ability="Ability (defaults to the species' first standard ability)",
-    gender="Gender", evs="EVs as 'stat:value'",
-    ivs="IVs as 'stat:value' pairs"
+    gender="Gender", evs="EVs as 'stat:value' pairs",
+    ivs="IVs as 'stat:value' pairs",
+    force="Force a mon through, regardless of legality"
 )
 @app_commands.autocomplete(species=species_autocomplete)
 @app_commands.choices(
@@ -165,11 +215,11 @@ async def boss_addmon(
     ctx: Interaction, user: User, species: str, level: app_commands.Range[int, 1, 255], moves: str,
     nickname: str | None = None, held_item: str | None = None, nature: Choice[str] | None = None,
     ability: str | None = None, gender: Choice[str] | None = None, evs: str | None = None, ivs: str | None = None,
+    force: bool = False
 ):
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(
-            f"{user.mention} isn't set up as a boss yet. Use `/boss set` first.", ephemeral=True)
+        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('boss set')} first.", ephemeral=True)
         return
 
     sp = resolve_species(species)
@@ -179,12 +229,11 @@ async def boss_addmon(
 
     existing = await repository.get_boss_team_slots(user.id)
     if len(existing) >= 6:
-        await ctx.response.send_message(
-            f"**{cfg['display_name']}**'s team is already full (6/6). Remove one first.", ephemeral=True)
+        await ctx.response.send_message(f"**{cfg['display_name']}**'s team is already full (6/6).", ephemeral=True)
         return
 
     move_names = [m.strip() for m in moves.split(",") if m.strip()][:4]
-    if not move_names:
+    if not move_names and not force:
         await ctx.response.send_message("Give at least one move.", ephemeral=True)
         return
 
@@ -194,7 +243,7 @@ async def boss_addmon(
         if not slug:
             await ctx.response.send_message(f"Couldn't resolve move `{m}`.", ephemeral=True)
             return
-        resolved_moves.append({"name": slug, "pp": move_pp(slug), "max_pp": move_pp(slug)})
+        resolved_moves.append({ "name": slug, "pp": move_pp(slug), "max_pp": move_pp(slug) })
 
     def _parse_stat_pairs(text: str | None) -> dict[str, int]:
         out = {}
@@ -210,7 +259,7 @@ async def boss_addmon(
         return out
 
     ev_dict = _parse_stat_pairs(evs)
-    if sum(ev_dict.values()) > 510:
+    if sum(ev_dict.values()) > 510 and not force:
         await ctx.response.send_message("Total EVs can't exceed 510.", ephemeral=True)
         return
     iv_dict = {k: 31 for k in STAT_KEYS}
@@ -219,9 +268,8 @@ async def boss_addmon(
     ability_slug = None
     if ability:
         ability_slug = ability.strip().lower().replace(" ", "-")
-        if ability_slug not in {a.name for a in sp.abilities}:
-            await ctx.response.send_message(
-                f"**{sp.name}** doesn't have an ability called `{ability}`.", ephemeral=True)
+        if ability_slug not in { a.name for a in sp.abilities } and not force:
+            await ctx.response.send_message(f"**{sp.name}** doesn't have an ability called `{ability}`.", ephemeral=True)
             return
     elif sp.abilities:
         ability_slug = next((a.name for a in sp.abilities if not a.is_hidden), sp.abilities[0].name)
@@ -231,12 +279,14 @@ async def boss_addmon(
     slot = await repository.add_boss_team_slot(
         user.id, species_id=sp.id, level=level, nickname=nickname, gender=gender_key, moves=resolved_moves,
         held_item=held_item, nature=(nature.value if nature else "Hardy"), ability=ability_slug,
-        evs=ev_dict, ivs=iv_dict)
+        evs=ev_dict, ivs=iv_dict
+    )
 
     move_list = ", ".join(move_display_name(m["name"]) for m in resolved_moves)
     await ctx.response.send_message(
         f"Added **{nickname or sp.name}** (Lv.{level} {sp.name}) to **{cfg['display_name']}**'s team, "
-        f"slot {slot + 1}/6.\nMoves: {move_list}", ephemeral=True)
+        f"slot {slot + 1}/6.\nMoves: {move_list}", ephemeral=True
+    )
 
 
 @boss_admin_group.command(name="removemon", description="[Owner] Remove a Pokémon from a boss's team")
@@ -258,8 +308,7 @@ async def boss_team(ctx: Interaction, user: User):
         return
     team = await get_boss_team(user.id)
     if not team:
-        await ctx.response.send_message(f"**{cfg['display_name']}** doesn't have a team configured yet.",
-                                        ephemeral=True)
+        await ctx.response.send_message(f"**{cfg['display_name']}** doesn't have a team configured yet.", ephemeral=True)
         return
     lines = [
         f"{i + 1}. {species_emoji(p['species_id'], True)} **{pokedisplay_naked(p)}** · "
@@ -268,9 +317,9 @@ async def boss_team(ctx: Interaction, user: User):
         for i, p in enumerate(team)
     ]
     await ctx.response.send_message(
-        embed=Embed(title=f"{cfg['display_name']}'s Team ({len(team)}/6)", description="\n".join(lines),
-                    color=0x3B0000),
-        ephemeral=True)
+        embed=Embed(title=f"{cfg['display_name']}'s Team ({len(team)}/6)", description="\n".join(lines), color=0x3B0000),
+        ephemeral=True
+    )
 
 
 async def setup(bot) -> None:

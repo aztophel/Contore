@@ -1,3 +1,4 @@
+# TODO: move this into core.text
 from __future__ import annotations
 
 CMD_IDS: dict[str, int] = {}

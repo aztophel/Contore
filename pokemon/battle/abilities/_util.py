@@ -1,8 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from json import loads
-from pathlib import Path
 
+from ...dex.gamedata import ability_flag  # noqa: F401  (re-exported)
 from ..items import is_unstealable
 from ..volatile_base import GastroAcid
 
@@ -73,17 +72,6 @@ PER_STAT_DROP_IMMUNITY: dict[str, str] = {
     "def": "big-pecks",
     "acc": "keen-eye"
 }
-
-
-_ABILITY_FLAGS: dict[str, frozenset[str]] | None = None
-
-
-def ability_flag(slug: str | None, flag: str) -> bool:
-    global _ABILITY_FLAGS
-    if _ABILITY_FLAGS is None:
-        raw = loads((Path(__file__).resolve().parents[3] / "data" / "ability_flags.json").read_text(encoding="utf-8"))
-        _ABILITY_FLAGS = {k: frozenset(v) for k, v in raw.items()}
-    return bool(slug) and flag in _ABILITY_FLAGS.get(slug, ())
 
 
 def set_ability(ctx: Context, owner: Battler, new_slug: str) -> None:

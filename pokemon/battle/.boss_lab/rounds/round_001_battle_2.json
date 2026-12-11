@@ -1,0 +1,3796 @@
+{
+ "round": 1,
+ "number": 2,
+ "pair": {
+  "seed": "boss-lab:1-939060:1~0",
+  "ai_archetype": "setup",
+  "player_archetype": "weather",
+  "ai_team": [
+   {
+    "species": "Aerodactyl",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "unnerve",
+    "item": "Focus Sash",
+    "moves": [
+     "stealth-rock",
+     "taunt",
+     "earthquake",
+     "rock-slide"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "hazard",
+     "lead",
+     "revenge"
+    ]
+   },
+   {
+    "species": "Rhyperior",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "solid-rock",
+    "item": "Life Orb",
+    "moves": [
+     "earthquake",
+     "stone-edge",
+     "megahorn",
+     "rock-polish"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Tyranitar",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "sand-stream",
+    "item": "Leftovers",
+    "moves": [
+     "crunch",
+     "stone-edge",
+     "earthquake",
+     "dragon-dance"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper",
+     "weather"
+    ]
+   },
+   {
+    "species": "Heracross",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "guts",
+    "item": "Flame Orb",
+    "moves": [
+     "close-combat",
+     "megahorn",
+     "knock-off",
+     "facade"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Chansey",
+    "level": 100,
+    "nature": "Bold",
+    "ability": "natural-cure",
+    "item": "Eviolite",
+    "moves": [
+     "soft-boiled",
+     "seismic-toss",
+     "toxic",
+     "heal-bell"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "stall",
+     "swall",
+     "wall"
+    ]
+   },
+   {
+    "species": "Azumarill",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "huge-power",
+    "item": "Sitrus Berry",
+    "moves": [
+     "aqua-jet",
+     "play-rough",
+     "waterfall",
+     "belly-drum"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "revenge",
+     "setup",
+     "sweeper"
+    ]
+   }
+  ],
+  "player_team": [
+   {
+    "species": "Politoed",
+    "level": 100,
+    "nature": "Calm",
+    "ability": "drizzle",
+    "item": "Leftovers",
+    "moves": [
+     "scald",
+     "ice-beam",
+     "encore",
+     "toxic"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "utility",
+     "wall",
+     "weather"
+    ]
+   },
+   {
+    "species": "Breloom",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "technician",
+    "item": "Life Orb",
+    "moves": [
+     "spore",
+     "mach-punch",
+     "bullet-seed",
+     "swords-dance"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "revenge",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Entei",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "pressure",
+    "item": "Choice Band",
+    "moves": [
+     "flare-blitz",
+     "extreme-speed",
+     "stone-edge",
+     "sacred-fire"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "revenge"
+    ]
+   },
+   {
+    "species": "Magnezone",
+    "level": 100,
+    "nature": "Modest",
+    "ability": "magnet-pull",
+    "item": "Leftovers",
+    "moves": [
+     "thunderbolt",
+     "flash-cannon",
+     "substitute",
+     "volt-switch"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "pivot",
+     "utility"
+    ]
+   },
+   {
+    "species": "Gliscor",
+    "level": 100,
+    "nature": "Impish",
+    "ability": "poison-heal",
+    "item": "Toxic Orb",
+    "moves": [
+     "earthquake",
+     "roost",
+     "protect",
+     "substitute"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "pwall",
+     "stall",
+     "utility",
+     "wall"
+    ]
+   },
+   {
+    "species": "Cloyster",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "skill-link",
+    "item": "Focus Sash",
+    "moves": [
+     "shell-smash",
+     "icicle-spear",
+     "rock-blast",
+     "hydro-pump"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "lead",
+     "setup",
+     "sweeper"
+    ]
+   }
+  ],
+  "ai_bst": 3020,
+  "player_bst": 3110,
+  "fairness": "AI-team won 1/2 mirror games (turns 34/42)",
+  "tries": 1
+ },
+ "profile": {
+  "goodness": 1.0,
+  "personality": "aggression=0.31,caution=0.33,switchiness=0.77,setup=0.69,status=0.38,hazards=0.49,risk=0.77,unpredictability=0.77,foresight=0.73,read=0.22",
+  "seed": 9390602
+ },
+ "seed": 93906002,
+ "log": [
+  [
+   "a",
+   "move",
+   "scald"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "toxic"
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "b",
+   "move",
+   "close-combat"
+  ],
+  [
+   "a",
+   "move",
+   "sacred-fire"
+  ],
+  [
+   "b",
+   "switch",
+   1
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "scald"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "move",
+   "sacred-fire"
+  ],
+  [
+   "b",
+   "switch",
+   1
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "toxic"
+  ],
+  [
+   "b",
+   "move",
+   "belly-drum"
+  ],
+  [
+   "a",
+   "switch",
+   3
+  ],
+  [
+   "b",
+   "move",
+   "waterfall"
+  ],
+  [
+   "a",
+   "switch",
+   1
+  ],
+  [
+   "a",
+   "move",
+   "spore"
+  ],
+  [
+   "b",
+   "move",
+   "aqua-jet"
+  ],
+  [
+   "a",
+   "move",
+   "bullet-seed"
+  ],
+  [
+   "b",
+   "move",
+   "aqua-jet"
+  ],
+  [
+   "a",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "shell-smash"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "icicle-spear"
+  ],
+  [
+   "b",
+   "move",
+   "stone-edge"
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "scald"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "b",
+   "move",
+   "seismic-toss"
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "toxic"
+  ],
+  [
+   "b",
+   "move",
+   "soft-boiled"
+  ],
+  [
+   "a",
+   "move",
+   "encore"
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "b",
+   "move",
+   "close-combat"
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "stealth-rock"
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "stealth-rock"
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "b",
+   "move",
+   "close-combat"
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "switch",
+   0
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   1
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "taunt"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "move",
+   "taunt"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "substitute"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "taunt"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "taunt"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "switch",
+   0
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "taunt"
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "rock-slide"
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "move",
+   "struggle"
+  ],
+  [
+   "b",
+   "move",
+   "knock-off"
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "aqua-jet"
+  ],
+  [
+   "a",
+   "move",
+   "roost"
+  ],
+  [
+   "b",
+   "move",
+   "aqua-jet"
+  ]
+ ],
+ "ai_notes": [
+  {
+   "n": 2,
+   "kind": "move",
+   "chosen": "switch:Chansey",
+   "depth": 2,
+   "value": -0.041,
+   "nodes": 14643,
+   "secs": 0.7,
+   "options": [
+    [
+     "move:stealth-rock",
+     -0.089
+    ],
+    [
+     "move:taunt",
+     -0.176
+    ],
+    [
+     "move:earthquake",
+     -0.128
+    ],
+    [
+     "move:rock-slide",
+     -0.121
+    ],
+    [
+     "switch:Rhyperior",
+     -0.228
+    ],
+    [
+     "switch:Tyranitar",
+     -0.03
+    ],
+    [
+     "switch:Heracross",
+     -0.029
+    ],
+    [
+     "switch:Chansey",
+     -0.009
+    ],
+    [
+     "switch:Azumarill",
+     -0.018
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "move",
+   "chosen": "switch:Heracross",
+   "depth": 2,
+   "value": -0.115,
+   "nodes": 14611,
+   "secs": 0.62,
+   "options": [
+    [
+     "move:soft-boiled",
+     -0.13
+    ],
+    [
+     "move:seismic-toss",
+     -0.099
+    ],
+    [
+     "move:toxic",
+     -0.097
+    ],
+    [
+     "move:heal-bell",
+     -0.166
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.216
+    ],
+    [
+     "switch:Rhyperior",
+     -0.259
+    ],
+    [
+     "switch:Tyranitar",
+     -0.141
+    ],
+    [
+     "switch:Heracross",
+     -0.094
+    ],
+    [
+     "switch:Azumarill",
+     -0.141
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "move",
+   "chosen": "move:close-combat",
+   "depth": 2,
+   "value": -0.017,
+   "nodes": 14321,
+   "secs": 0.67,
+   "options": [
+    [
+     "move:close-combat",
+     0.0
+    ],
+    [
+     "move:megahorn",
+     -0.008
+    ],
+    [
+     "move:knock-off",
+     -0.014
+    ],
+    [
+     "move:facade",
+     -0.028
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.251
+    ],
+    [
+     "switch:Rhyperior",
+     -0.275
+    ],
+    [
+     "switch:Tyranitar",
+     -0.15
+    ],
+    [
+     "switch:Chansey",
+     -0.101
+    ],
+    [
+     "switch:Azumarill",
+     -0.096
+    ]
+   ]
+  },
+  {
+   "n": 8,
+   "kind": "move",
+   "chosen": "switch:Rhyperior",
+   "depth": 2,
+   "value": 0.055,
+   "nodes": 14723,
+   "secs": 0.66,
+   "options": [
+    [
+     "move:close-combat",
+     0.016
+    ],
+    [
+     "move:megahorn",
+     0.002
+    ],
+    [
+     "move:knock-off",
+     -0.012
+    ],
+    [
+     "move:facade",
+     0.004
+    ],
+    [
+     "switch:Aerodactyl",
+     0.03
+    ],
+    [
+     "switch:Rhyperior",
+     0.091
+    ],
+    [
+     "switch:Tyranitar",
+     0.076
+    ],
+    [
+     "switch:Chansey",
+     0.033
+    ],
+    [
+     "switch:Azumarill",
+     0.082
+    ]
+   ]
+  },
+  {
+   "n": 10,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 2,
+   "value": 0.138,
+   "nodes": 14221,
+   "secs": 0.68,
+   "options": [
+    [
+     "move:earthquake",
+     0.148
+    ],
+    [
+     "move:stone-edge",
+     0.131
+    ],
+    [
+     "move:megahorn",
+     0.137
+    ],
+    [
+     "move:rock-polish",
+     0.07
+    ],
+    [
+     "switch:Aerodactyl",
+     0.03
+    ],
+    [
+     "switch:Tyranitar",
+     0.041
+    ],
+    [
+     "switch:Heracross",
+     0.026
+    ],
+    [
+     "switch:Chansey",
+     0.008
+    ],
+    [
+     "switch:Azumarill",
+     0.051
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "kind": "move",
+   "chosen": "switch:Chansey",
+   "depth": 2,
+   "value": 0.187,
+   "nodes": 14659,
+   "secs": 0.63,
+   "options": [
+    [
+     "move:earthquake",
+     0.077
+    ],
+    [
+     "move:stone-edge",
+     0.084
+    ],
+    [
+     "move:megahorn",
+     0.071
+    ],
+    [
+     "move:rock-polish",
+     0.061
+    ],
+    [
+     "switch:Aerodactyl",
+     0.098
+    ],
+    [
+     "switch:Tyranitar",
+     0.202
+    ],
+    [
+     "switch:Heracross",
+     0.203
+    ],
+    [
+     "switch:Chansey",
+     0.208
+    ],
+    [
+     "switch:Azumarill",
+     0.197
+    ]
+   ]
+  },
+  {
+   "n": 14,
+   "kind": "move",
+   "chosen": "switch:Heracross",
+   "depth": 2,
+   "value": 0.127,
+   "nodes": 14177,
+   "secs": 0.63,
+   "options": [
+    [
+     "move:soft-boiled",
+     0.132
+    ],
+    [
+     "move:seismic-toss",
+     0.131
+    ],
+    [
+     "move:toxic",
+     0.114
+    ],
+    [
+     "move:heal-bell",
+     0.059
+    ],
+    [
+     "switch:Aerodactyl",
+     0.032
+    ],
+    [
+     "switch:Rhyperior",
+     0.004
+    ],
+    [
+     "switch:Tyranitar",
+     0.118
+    ],
+    [
+     "switch:Heracross",
+     0.143
+    ],
+    [
+     "switch:Azumarill",
+     0.11
+    ]
+   ]
+  },
+  {
+   "n": 16,
+   "kind": "move",
+   "chosen": "switch:Rhyperior",
+   "depth": 2,
+   "value": -0.032,
+   "nodes": 14707,
+   "secs": 0.67,
+   "options": [
+    [
+     "move:close-combat",
+     -0.141
+    ],
+    [
+     "move:megahorn",
+     -0.145
+    ],
+    [
+     "move:knock-off",
+     -0.146
+    ],
+    [
+     "move:facade",
+     -0.143
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.054
+    ],
+    [
+     "switch:Rhyperior",
+     0.018
+    ],
+    [
+     "switch:Tyranitar",
+     -0.028
+    ],
+    [
+     "switch:Chansey",
+     -0.15
+    ],
+    [
+     "switch:Azumarill",
+     -0.004
+    ]
+   ]
+  },
+  {
+   "n": 18,
+   "kind": "move",
+   "chosen": "switch:Azumarill",
+   "depth": 2,
+   "value": -0.182,
+   "nodes": 14109,
+   "secs": 0.66,
+   "options": [
+    [
+     "move:earthquake",
+     -0.187
+    ],
+    [
+     "move:stone-edge",
+     -0.179
+    ],
+    [
+     "move:megahorn",
+     -0.181
+    ],
+    [
+     "move:rock-polish",
+     -0.173
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.193
+    ],
+    [
+     "switch:Tyranitar",
+     -0.171
+    ],
+    [
+     "switch:Heracross",
+     -0.222
+    ],
+    [
+     "switch:Chansey",
+     -0.268
+    ],
+    [
+     "switch:Azumarill",
+     -0.167
+    ]
+   ]
+  },
+  {
+   "n": 20,
+   "kind": "move",
+   "chosen": "move:belly-drum",
+   "depth": 2,
+   "value": 0.091,
+   "nodes": 14595,
+   "secs": 0.7,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.048
+    ],
+    [
+     "move:play-rough",
+     0.098
+    ],
+    [
+     "move:waterfall",
+     0.078
+    ],
+    [
+     "move:belly-drum",
+     0.12
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.118
+    ],
+    [
+     "switch:Rhyperior",
+     -0.029
+    ],
+    [
+     "switch:Tyranitar",
+     0.022
+    ],
+    [
+     "switch:Heracross",
+     0.012
+    ],
+    [
+     "switch:Chansey",
+     0.045
+    ]
+   ]
+  },
+  {
+   "n": 22,
+   "kind": "move",
+   "chosen": "move:waterfall",
+   "depth": 2,
+   "value": -0.04,
+   "nodes": 14257,
+   "secs": 0.68,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.002
+    ],
+    [
+     "move:play-rough",
+     -0.007
+    ],
+    [
+     "move:waterfall",
+     0.011
+    ],
+    [
+     "move:belly-drum",
+     -0.17
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.21
+    ],
+    [
+     "switch:Rhyperior",
+     -0.261
+    ],
+    [
+     "switch:Tyranitar",
+     -0.207
+    ],
+    [
+     "switch:Heracross",
+     -0.223
+    ],
+    [
+     "switch:Chansey",
+     -0.199
+    ]
+   ]
+  },
+  {
+   "n": 25,
+   "kind": "move",
+   "chosen": "move:aqua-jet",
+   "depth": 2,
+   "value": 0.223,
+   "nodes": 13983,
+   "secs": 0.66,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.237
+    ],
+    [
+     "move:play-rough",
+     0.217
+    ],
+    [
+     "move:waterfall",
+     0.227
+    ],
+    [
+     "move:belly-drum",
+     0.131
+    ],
+    [
+     "switch:Aerodactyl",
+     -0.011
+    ],
+    [
+     "switch:Rhyperior",
+     0.168
+    ],
+    [
+     "switch:Tyranitar",
+     0.022
+    ],
+    [
+     "switch:Heracross",
+     0.115
+    ],
+    [
+     "switch:Chansey",
+     0.074
+    ]
+   ]
+  },
+  {
+   "n": 27,
+   "kind": "move",
+   "chosen": "move:aqua-jet",
+   "depth": 2,
+   "value": 0.151,
+   "nodes": 13983,
+   "secs": 0.66,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.222
+    ],
+    [
+     "move:play-rough",
+     0.149
+    ],
+    [
+     "move:waterfall",
+     0.156
+    ],
+    [
+     "move:belly-drum",
+     0.09
+    ],
+    [
+     "switch:Aerodactyl",
+     0.068
+    ],
+    [
+     "switch:Rhyperior",
+     0.102
+    ],
+    [
+     "switch:Tyranitar",
+     -0.049
+    ],
+    [
+     "switch:Heracross",
+     0.122
+    ],
+    [
+     "switch:Chansey",
+     0.018
+    ]
+   ]
+  },
+  {
+   "n": 30,
+   "kind": "move",
+   "chosen": "switch:Tyranitar",
+   "depth": 2,
+   "value": 0.425,
+   "nodes": 14271,
+   "secs": 0.71,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.433
+    ],
+    [
+     "move:play-rough",
+     0.427
+    ],
+    [
+     "move:waterfall",
+     0.433
+    ],
+    [
+     "move:belly-drum",
+     0.377
+    ],
+    [
+     "switch:Aerodactyl",
+     0.417
+    ],
+    [
+     "switch:Rhyperior",
+     0.384
+    ],
+    [
+     "switch:Tyranitar",
+     0.46
+    ],
+    [
+     "switch:Heracross",
+     0.408
+    ],
+    [
+     "switch:Chansey",
+     0.399
+    ]
+   ]
+  },
+  {
+   "n": 32,
+   "kind": "move",
+   "chosen": "move:stone-edge",
+   "depth": 2,
+   "value": 0.433,
+   "nodes": 14319,
+   "secs": 0.7,
+   "options": [
+    [
+     "move:crunch",
+     0.113
+    ],
+    [
+     "move:stone-edge",
+     0.443
+    ],
+    [
+     "move:earthquake",
+     0.091
+    ],
+    [
+     "move:dragon-dance",
+     -0.018
+    ],
+    [
+     "switch:Aerodactyl",
+     0.037
+    ],
+    [
+     "switch:Rhyperior",
+     0.239
+    ],
+    [
+     "switch:Heracross",
+     0.178
+    ],
+    [
+     "switch:Chansey",
+     0.153
+    ],
+    [
+     "switch:Azumarill",
+     0.266
+    ]
+   ]
+  },
+  {
+   "n": 35,
+   "kind": "move",
+   "chosen": "switch:Chansey",
+   "depth": 2,
+   "value": 0.512,
+   "nodes": 13997,
+   "secs": 0.58,
+   "options": [
+    [
+     "move:crunch",
+     0.48
+    ],
+    [
+     "move:stone-edge",
+     0.49
+    ],
+    [
+     "move:earthquake",
+     0.473
+    ],
+    [
+     "move:dragon-dance",
+     0.497
+    ],
+    [
+     "switch:Aerodactyl",
+     0.397
+    ],
+    [
+     "switch:Rhyperior",
+     0.457
+    ],
+    [
+     "switch:Heracross",
+     0.48
+    ],
+    [
+     "switch:Chansey",
+     0.536
+    ],
+    [
+     "switch:Azumarill",
+     0.481
+    ]
+   ]
+  },
+  {
+   "n": 37,
+   "kind": "move",
+   "chosen": "move:seismic-toss",
+   "depth": 2,
+   "value": 0.519,
+   "nodes": 14013,
+   "secs": 0.57,
+   "options": [
+    [
+     "move:soft-boiled",
+     0.518
+    ],
+    [
+     "move:seismic-toss",
+     0.526
+    ],
+    [
+     "move:toxic",
+     0.518
+    ],
+    [
+     "move:heal-bell",
+     0.481
+    ],
+    [
+     "switch:Aerodactyl",
+     0.344
+    ],
+    [
+     "switch:Rhyperior",
+     0.376
+    ],
+    [
+     "switch:Tyranitar",
+     0.419
+    ],
+    [
+     "switch:Heracross",
+     0.473
+    ],
+    [
+     "switch:Azumarill",
+     0.418
+    ]
+   ]
+  },
+  {
+   "n": 40,
+   "kind": "move",
+   "chosen": "move:soft-boiled",
+   "depth": 3,
+   "value": 0.659,
+   "nodes": 13763,
+   "secs": 0.57,
+   "options": [
+    [
+     "move:soft-boiled",
+     0.663
+    ],
+    [
+     "move:seismic-toss",
+     0.64
+    ],
+    [
+     "move:toxic",
+     0.659
+    ],
+    [
+     "move:heal-bell",
+     0.608
+    ],
+    [
+     "switch:Aerodactyl",
+     0.561
+    ],
+    [
+     "switch:Rhyperior",
+     0.584
+    ],
+    [
+     "switch:Tyranitar",
+     0.594
+    ],
+    [
+     "switch:Heracross",
+     0.648
+    ],
+    [
+     "switch:Azumarill",
+     0.598
+    ]
+   ]
+  },
+  {
+   "n": 42,
+   "kind": "move",
+   "chosen": "switch:Heracross",
+   "depth": 3,
+   "value": 0.644,
+   "nodes": 9018,
+   "secs": 0.38,
+   "options": [
+    [
+     "move:soft-boiled",
+     0.642
+    ],
+    [
+     "move:seismic-toss",
+     0.635
+    ],
+    [
+     "move:toxic",
+     0.644
+    ],
+    [
+     "move:heal-bell",
+     0.626
+    ],
+    [
+     "switch:Aerodactyl",
+     0.594
+    ],
+    [
+     "switch:Rhyperior",
+     0.625
+    ],
+    [
+     "switch:Tyranitar",
+     0.646
+    ],
+    [
+     "switch:Heracross",
+     0.659
+    ],
+    [
+     "switch:Azumarill",
+     0.636
+    ]
+   ]
+  },
+  {
+   "n": 44,
+   "kind": "move",
+   "chosen": "move:close-combat",
+   "depth": 3,
+   "value": 0.68,
+   "nodes": 9666,
+   "secs": 0.4,
+   "options": [
+    [
+     "move:close-combat",
+     0.695
+    ],
+    [
+     "move:megahorn",
+     0.693
+    ],
+    [
+     "move:knock-off",
+     0.671
+    ],
+    [
+     "move:facade",
+     0.692
+    ],
+    [
+     "switch:Aerodactyl",
+     0.626
+    ],
+    [
+     "switch:Rhyperior",
+     0.636
+    ],
+    [
+     "switch:Tyranitar",
+     0.664
+    ],
+    [
+     "switch:Chansey",
+     0.675
+    ],
+    [
+     "switch:Azumarill",
+     0.643
+    ]
+   ]
+  },
+  {
+   "n": 46,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.656,
+   "nodes": 9620,
+   "secs": 0.4,
+   "options": [
+    [
+     "move:close-combat",
+     0.626
+    ],
+    [
+     "move:megahorn",
+     0.624
+    ],
+    [
+     "move:knock-off",
+     0.627
+    ],
+    [
+     "move:facade",
+     0.634
+    ],
+    [
+     "switch:Aerodactyl",
+     0.677
+    ],
+    [
+     "switch:Rhyperior",
+     0.628
+    ],
+    [
+     "switch:Tyranitar",
+     0.648
+    ],
+    [
+     "switch:Chansey",
+     0.636
+    ],
+    [
+     "switch:Azumarill",
+     0.638
+    ]
+   ]
+  },
+  {
+   "n": 48,
+   "kind": "move",
+   "chosen": "move:stealth-rock",
+   "depth": 3,
+   "value": 0.695,
+   "nodes": 7315,
+   "secs": 0.31,
+   "options": [
+    [
+     "move:stealth-rock",
+     0.697
+    ],
+    [
+     "move:taunt",
+     0.665
+    ],
+    [
+     "move:earthquake",
+     0.691
+    ],
+    [
+     "move:rock-slide",
+     0.692
+    ],
+    [
+     "switch:Rhyperior",
+     0.663
+    ],
+    [
+     "switch:Tyranitar",
+     0.684
+    ],
+    [
+     "switch:Heracross",
+     0.676
+    ],
+    [
+     "switch:Chansey",
+     0.693
+    ],
+    [
+     "switch:Azumarill",
+     0.665
+    ]
+   ]
+  },
+  {
+   "n": 50,
+   "kind": "move",
+   "chosen": "move:stealth-rock",
+   "depth": 3,
+   "value": 0.655,
+   "nodes": 5507,
+   "secs": 0.25,
+   "options": [
+    [
+     "move:stealth-rock",
+     0.659
+    ],
+    [
+     "move:taunt",
+     0.623
+    ],
+    [
+     "move:earthquake",
+     0.652
+    ],
+    [
+     "move:rock-slide",
+     0.652
+    ],
+    [
+     "switch:Rhyperior",
+     0.619
+    ],
+    [
+     "switch:Tyranitar",
+     0.642
+    ],
+    [
+     "switch:Heracross",
+     0.641
+    ],
+    [
+     "switch:Chansey",
+     0.653
+    ],
+    [
+     "switch:Azumarill",
+     0.621
+    ]
+   ]
+  },
+  {
+   "n": 52,
+   "kind": "move",
+   "chosen": "switch:Heracross",
+   "depth": 3,
+   "value": 0.642,
+   "nodes": 4546,
+   "secs": 0.21,
+   "options": [
+    [
+     "move:taunt",
+     0.612
+    ],
+    [
+     "move:earthquake",
+     0.645
+    ],
+    [
+     "move:rock-slide",
+     0.645
+    ],
+    [
+     "switch:Rhyperior",
+     0.604
+    ],
+    [
+     "switch:Tyranitar",
+     0.626
+    ],
+    [
+     "switch:Heracross",
+     0.658
+    ],
+    [
+     "switch:Chansey",
+     0.64
+    ],
+    [
+     "switch:Azumarill",
+     0.608
+    ]
+   ]
+  },
+  {
+   "n": 54,
+   "kind": "move",
+   "chosen": "move:close-combat",
+   "depth": 3,
+   "value": 0.672,
+   "nodes": 10318,
+   "secs": 0.42,
+   "options": [
+    [
+     "move:close-combat",
+     0.697
+    ],
+    [
+     "move:megahorn",
+     0.683
+    ],
+    [
+     "move:knock-off",
+     0.665
+    ],
+    [
+     "move:facade",
+     0.692
+    ],
+    [
+     "switch:Aerodactyl",
+     0.633
+    ],
+    [
+     "switch:Rhyperior",
+     0.615
+    ],
+    [
+     "switch:Tyranitar",
+     0.644
+    ],
+    [
+     "switch:Chansey",
+     0.652
+    ],
+    [
+     "switch:Azumarill",
+     0.627
+    ]
+   ]
+  },
+  {
+   "n": 56,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.673,
+   "nodes": 9035,
+   "secs": 0.35,
+   "options": [
+    [
+     "move:close-combat",
+     0.663
+    ],
+    [
+     "move:megahorn",
+     0.656
+    ],
+    [
+     "move:knock-off",
+     0.651
+    ],
+    [
+     "move:facade",
+     0.663
+    ],
+    [
+     "switch:Aerodactyl",
+     0.692
+    ],
+    [
+     "switch:Rhyperior",
+     0.629
+    ],
+    [
+     "switch:Tyranitar",
+     0.624
+    ],
+    [
+     "switch:Chansey",
+     0.642
+    ],
+    [
+     "switch:Azumarill",
+     0.648
+    ]
+   ]
+  },
+  {
+   "n": 58,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.71,
+   "nodes": 6539,
+   "secs": 0.27,
+   "options": [
+    [
+     "move:taunt",
+     0.711
+    ],
+    [
+     "move:earthquake",
+     0.718
+    ],
+    [
+     "move:rock-slide",
+     0.722
+    ],
+    [
+     "switch:Rhyperior",
+     0.702
+    ],
+    [
+     "switch:Tyranitar",
+     0.716
+    ],
+    [
+     "switch:Heracross",
+     0.709
+    ],
+    [
+     "switch:Chansey",
+     0.721
+    ],
+    [
+     "switch:Azumarill",
+     0.705
+    ]
+   ]
+  },
+  {
+   "n": 60,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.706,
+   "nodes": 4606,
+   "secs": 0.21,
+   "options": [
+    [
+     "move:taunt",
+     0.691
+    ],
+    [
+     "move:earthquake",
+     0.702
+    ],
+    [
+     "move:rock-slide",
+     0.711
+    ],
+    [
+     "switch:Rhyperior",
+     0.656
+    ],
+    [
+     "switch:Tyranitar",
+     0.683
+    ],
+    [
+     "switch:Heracross",
+     0.683
+    ],
+    [
+     "switch:Chansey",
+     0.678
+    ],
+    [
+     "switch:Azumarill",
+     0.66
+    ]
+   ]
+  },
+  {
+   "n": 62,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.672,
+   "nodes": 3662,
+   "secs": 0.17,
+   "options": [
+    [
+     "move:taunt",
+     0.655
+    ],
+    [
+     "move:earthquake",
+     0.666
+    ],
+    [
+     "move:rock-slide",
+     0.676
+    ],
+    [
+     "switch:Rhyperior",
+     0.589
+    ],
+    [
+     "switch:Tyranitar",
+     0.588
+    ],
+    [
+     "switch:Heracross",
+     0.604
+    ],
+    [
+     "switch:Chansey",
+     0.578
+    ],
+    [
+     "switch:Azumarill",
+     0.616
+    ]
+   ]
+  },
+  {
+   "n": 64,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.727,
+   "nodes": 4590,
+   "secs": 0.21,
+   "options": [
+    [
+     "move:taunt",
+     0.712
+    ],
+    [
+     "move:earthquake",
+     0.721
+    ],
+    [
+     "move:rock-slide",
+     0.729
+    ],
+    [
+     "switch:Rhyperior",
+     0.658
+    ],
+    [
+     "switch:Tyranitar",
+     0.66
+    ],
+    [
+     "switch:Heracross",
+     0.672
+    ],
+    [
+     "switch:Chansey",
+     0.652
+    ],
+    [
+     "switch:Azumarill",
+     0.681
+    ]
+   ]
+  },
+  {
+   "n": 66,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.667,
+   "nodes": 6685,
+   "secs": 0.28,
+   "options": [
+    [
+     "move:taunt",
+     0.652
+    ],
+    [
+     "move:earthquake",
+     0.661
+    ],
+    [
+     "move:rock-slide",
+     0.671
+    ],
+    [
+     "switch:Rhyperior",
+     0.629
+    ],
+    [
+     "switch:Tyranitar",
+     0.656
+    ],
+    [
+     "switch:Heracross",
+     0.654
+    ],
+    [
+     "switch:Chansey",
+     0.65
+    ],
+    [
+     "switch:Azumarill",
+     0.633
+    ]
+   ]
+  },
+  {
+   "n": 68,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.761,
+   "nodes": 12802,
+   "secs": 0.51,
+   "options": [
+    [
+     "move:taunt",
+     0.715
+    ],
+    [
+     "move:earthquake",
+     0.759
+    ],
+    [
+     "move:rock-slide",
+     0.766
+    ],
+    [
+     "switch:Rhyperior",
+     0.723
+    ],
+    [
+     "switch:Tyranitar",
+     0.744
+    ],
+    [
+     "switch:Heracross",
+     0.723
+    ],
+    [
+     "switch:Chansey",
+     0.749
+    ],
+    [
+     "switch:Azumarill",
+     0.729
+    ]
+   ]
+  },
+  {
+   "n": 70,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.779,
+   "nodes": 8035,
+   "secs": 0.3,
+   "options": [
+    [
+     "move:taunt",
+     0.782
+    ],
+    [
+     "move:earthquake",
+     0.788
+    ],
+    [
+     "move:rock-slide",
+     0.787
+    ],
+    [
+     "switch:Rhyperior",
+     0.762
+    ],
+    [
+     "switch:Tyranitar",
+     0.778
+    ],
+    [
+     "switch:Heracross",
+     0.768
+    ],
+    [
+     "switch:Chansey",
+     0.782
+    ],
+    [
+     "switch:Azumarill",
+     0.769
+    ]
+   ]
+  },
+  {
+   "n": 72,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.764,
+   "nodes": 6447,
+   "secs": 0.24,
+   "options": [
+    [
+     "move:taunt",
+     0.767
+    ],
+    [
+     "move:earthquake",
+     0.771
+    ],
+    [
+     "move:rock-slide",
+     0.77
+    ],
+    [
+     "switch:Rhyperior",
+     0.747
+    ],
+    [
+     "switch:Tyranitar",
+     0.762
+    ],
+    [
+     "switch:Heracross",
+     0.755
+    ],
+    [
+     "switch:Chansey",
+     0.769
+    ],
+    [
+     "switch:Azumarill",
+     0.755
+    ]
+   ]
+  },
+  {
+   "n": 75,
+   "kind": "move",
+   "chosen": "switch:Tyranitar",
+   "depth": 3,
+   "value": 0.801,
+   "nodes": 3949,
+   "secs": 0.15,
+   "options": [
+    [
+     "move:taunt",
+     0.803
+    ],
+    [
+     "move:earthquake",
+     0.798
+    ],
+    [
+     "move:rock-slide",
+     0.798
+    ],
+    [
+     "switch:Rhyperior",
+     0.794
+    ],
+    [
+     "switch:Tyranitar",
+     0.809
+    ],
+    [
+     "switch:Heracross",
+     0.794
+    ],
+    [
+     "switch:Chansey",
+     0.805
+    ],
+    [
+     "switch:Azumarill",
+     0.796
+    ]
+   ]
+  },
+  {
+   "n": 77,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.778,
+   "nodes": 4395,
+   "secs": 0.16,
+   "options": [
+    [
+     "move:crunch",
+     0.757
+    ],
+    [
+     "move:stone-edge",
+     0.756
+    ],
+    [
+     "move:earthquake",
+     0.756
+    ],
+    [
+     "move:dragon-dance",
+     0.756
+    ],
+    [
+     "switch:Aerodactyl",
+     0.796
+    ],
+    [
+     "switch:Rhyperior",
+     0.766
+    ],
+    [
+     "switch:Heracross",
+     0.763
+    ],
+    [
+     "switch:Chansey",
+     0.774
+    ],
+    [
+     "switch:Azumarill",
+     0.749
+    ]
+   ]
+  },
+  {
+   "n": 79,
+   "kind": "move",
+   "chosen": "switch:Tyranitar",
+   "depth": 3,
+   "value": 0.812,
+   "nodes": 2666,
+   "secs": 0.11,
+   "options": [
+    [
+     "move:taunt",
+     0.813
+    ],
+    [
+     "move:earthquake",
+     0.811
+    ],
+    [
+     "move:rock-slide",
+     0.811
+    ],
+    [
+     "switch:Rhyperior",
+     0.813
+    ],
+    [
+     "switch:Tyranitar",
+     0.826
+    ],
+    [
+     "switch:Heracross",
+     0.809
+    ],
+    [
+     "switch:Chansey",
+     0.821
+    ],
+    [
+     "switch:Azumarill",
+     0.786
+    ]
+   ]
+  },
+  {
+   "n": 81,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.807,
+   "nodes": 1564,
+   "secs": 0.07,
+   "options": [
+    [
+     "move:crunch",
+     0.723
+    ],
+    [
+     "move:stone-edge",
+     0.723
+    ],
+    [
+     "move:earthquake",
+     0.723
+    ],
+    [
+     "move:dragon-dance",
+     0.723
+    ],
+    [
+     "switch:Aerodactyl",
+     0.82
+    ],
+    [
+     "switch:Rhyperior",
+     0.754
+    ],
+    [
+     "switch:Heracross",
+     0.753
+    ],
+    [
+     "switch:Chansey",
+     0.769
+    ],
+    [
+     "switch:Azumarill",
+     0.777
+    ]
+   ]
+  },
+  {
+   "n": 83,
+   "kind": "move",
+   "chosen": "switch:Tyranitar",
+   "depth": 3,
+   "value": 0.808,
+   "nodes": 850,
+   "secs": 0.05,
+   "options": [
+    [
+     "move:taunt",
+     0.808
+    ],
+    [
+     "move:earthquake",
+     0.808
+    ],
+    [
+     "move:rock-slide",
+     0.808
+    ],
+    [
+     "switch:Rhyperior",
+     0.809
+    ],
+    [
+     "switch:Tyranitar",
+     0.819
+    ],
+    [
+     "switch:Heracross",
+     0.805
+    ],
+    [
+     "switch:Chansey",
+     0.814
+    ],
+    [
+     "switch:Azumarill",
+     0.781
+    ]
+   ]
+  },
+  {
+   "n": 84,
+   "kind": "replacement",
+   "chosen": "Azumarill",
+   "depth": 2,
+   "value": 0.74,
+   "nodes": 238,
+   "secs": 0.01,
+   "options": [
+    [
+     "Aerodactyl",
+     0.74
+    ],
+    [
+     "Rhyperior",
+     0.74
+    ],
+    [
+     "Heracross",
+     0.74
+    ],
+    [
+     "Chansey",
+     0.74
+    ],
+    [
+     "Azumarill",
+     0.74
+    ]
+   ]
+  },
+  {
+   "n": 86,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.752,
+   "nodes": 847,
+   "secs": 0.04,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.7
+    ],
+    [
+     "move:play-rough",
+     0.695
+    ],
+    [
+     "move:waterfall",
+     0.695
+    ],
+    [
+     "move:belly-drum",
+     0.695
+    ],
+    [
+     "switch:Aerodactyl",
+     0.769
+    ],
+    [
+     "switch:Rhyperior",
+     0.683
+    ],
+    [
+     "switch:Heracross",
+     0.681
+    ],
+    [
+     "switch:Chansey",
+     0.71
+    ]
+   ]
+  },
+  {
+   "n": 88,
+   "kind": "move",
+   "chosen": "switch:Chansey",
+   "depth": 3,
+   "value": 0.739,
+   "nodes": 751,
+   "secs": 0.04,
+   "options": [
+    [
+     "move:taunt",
+     0.739
+    ],
+    [
+     "move:earthquake",
+     0.739
+    ],
+    [
+     "move:rock-slide",
+     0.74
+    ],
+    [
+     "switch:Rhyperior",
+     0.739
+    ],
+    [
+     "switch:Heracross",
+     0.739
+    ],
+    [
+     "switch:Chansey",
+     0.752
+    ],
+    [
+     "switch:Azumarill",
+     0.742
+    ]
+   ]
+  },
+  {
+   "n": 90,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.692,
+   "nodes": 681,
+   "secs": 0.04,
+   "options": [
+    [
+     "move:soft-boiled",
+     0.561
+    ],
+    [
+     "move:seismic-toss",
+     0.561
+    ],
+    [
+     "move:heal-bell",
+     0.561
+    ],
+    [
+     "switch:Aerodactyl",
+     0.711
+    ],
+    [
+     "switch:Rhyperior",
+     0.61
+    ],
+    [
+     "switch:Heracross",
+     0.608
+    ],
+    [
+     "switch:Azumarill",
+     0.644
+    ]
+   ]
+  },
+  {
+   "n": 92,
+   "kind": "move",
+   "chosen": "switch:Chansey",
+   "depth": 3,
+   "value": 0.677,
+   "nodes": 755,
+   "secs": 0.04,
+   "options": [
+    [
+     "move:taunt",
+     0.677
+    ],
+    [
+     "move:earthquake",
+     0.677
+    ],
+    [
+     "move:rock-slide",
+     0.677
+    ],
+    [
+     "switch:Rhyperior",
+     0.67
+    ],
+    [
+     "switch:Heracross",
+     0.67
+    ],
+    [
+     "switch:Chansey",
+     0.68
+    ],
+    [
+     "switch:Azumarill",
+     0.673
+    ]
+   ]
+  },
+  {
+   "n": 93,
+   "kind": "replacement",
+   "chosen": "Aerodactyl",
+   "depth": 2,
+   "value": 0.503,
+   "nodes": 192,
+   "secs": 0.01,
+   "options": [
+    [
+     "Aerodactyl",
+     0.503
+    ],
+    [
+     "Rhyperior",
+     0.503
+    ],
+    [
+     "Heracross",
+     0.503
+    ],
+    [
+     "Azumarill",
+     0.503
+    ]
+   ]
+  },
+  {
+   "n": 95,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.561,
+   "nodes": 548,
+   "secs": 0.03,
+   "options": [
+    [
+     "move:taunt",
+     0.561
+    ],
+    [
+     "move:earthquake",
+     0.561
+    ],
+    [
+     "move:rock-slide",
+     0.562
+    ],
+    [
+     "switch:Rhyperior",
+     0.544
+    ],
+    [
+     "switch:Heracross",
+     0.544
+    ],
+    [
+     "switch:Azumarill",
+     0.549
+    ]
+   ]
+  },
+  {
+   "n": 97,
+   "kind": "move",
+   "chosen": "switch:Azumarill",
+   "depth": 3,
+   "value": 0.503,
+   "nodes": 314,
+   "secs": 0.03,
+   "options": [
+    [
+     "move:taunt",
+     0.495
+    ],
+    [
+     "move:earthquake",
+     0.495
+    ],
+    [
+     "move:rock-slide",
+     0.495
+    ],
+    [
+     "switch:Rhyperior",
+     0.508
+    ],
+    [
+     "switch:Heracross",
+     0.507
+    ],
+    [
+     "switch:Azumarill",
+     0.528
+    ]
+   ]
+  },
+  {
+   "n": 99,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.518,
+   "nodes": 375,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:aqua-jet",
+     0.43
+    ],
+    [
+     "move:play-rough",
+     0.442
+    ],
+    [
+     "move:waterfall",
+     0.442
+    ],
+    [
+     "move:belly-drum",
+     0.442
+    ],
+    [
+     "switch:Aerodactyl",
+     0.533
+    ],
+    [
+     "switch:Rhyperior",
+     0.406
+    ],
+    [
+     "switch:Heracross",
+     0.404
+    ]
+   ]
+  },
+  {
+   "n": 101,
+   "kind": "move",
+   "chosen": "switch:Rhyperior",
+   "depth": 3,
+   "value": 0.492,
+   "nodes": 314,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:taunt",
+     0.488
+    ],
+    [
+     "move:earthquake",
+     0.488
+    ],
+    [
+     "move:rock-slide",
+     0.488
+    ],
+    [
+     "switch:Rhyperior",
+     0.517
+    ],
+    [
+     "switch:Heracross",
+     0.516
+    ],
+    [
+     "switch:Azumarill",
+     0.494
+    ]
+   ]
+  },
+  {
+   "n": 102,
+   "kind": "replacement",
+   "chosen": "Aerodactyl",
+   "depth": 2,
+   "value": 0.415,
+   "nodes": 45,
+   "secs": 0.0,
+   "options": [
+    [
+     "Aerodactyl",
+     0.415
+    ],
+    [
+     "Heracross",
+     0.415
+    ],
+    [
+     "Azumarill",
+     0.415
+    ]
+   ]
+  },
+  {
+   "n": 104,
+   "kind": "move",
+   "chosen": "move:taunt",
+   "depth": 3,
+   "value": 0.41,
+   "nodes": 122,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.41
+    ],
+    [
+     "move:earthquake",
+     0.41
+    ],
+    [
+     "move:rock-slide",
+     0.41
+    ],
+    [
+     "switch:Heracross",
+     0.403
+    ],
+    [
+     "switch:Azumarill",
+     0.354
+    ]
+   ]
+  },
+  {
+   "n": 106,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.416,
+   "nodes": 156,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.416
+    ],
+    [
+     "move:earthquake",
+     0.416
+    ],
+    [
+     "move:rock-slide",
+     0.406
+    ],
+    [
+     "switch:Heracross",
+     0.411
+    ],
+    [
+     "switch:Azumarill",
+     0.344
+    ]
+   ]
+  },
+  {
+   "n": 108,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.392,
+   "nodes": 114,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.392
+    ],
+    [
+     "move:earthquake",
+     0.392
+    ],
+    [
+     "move:rock-slide",
+     0.392
+    ],
+    [
+     "switch:Heracross",
+     0.39
+    ],
+    [
+     "switch:Azumarill",
+     0.372
+    ]
+   ]
+  },
+  {
+   "n": 110,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.392,
+   "nodes": 133,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:taunt",
+     0.392
+    ],
+    [
+     "move:earthquake",
+     0.392
+    ],
+    [
+     "move:rock-slide",
+     0.382
+    ],
+    [
+     "switch:Heracross",
+     0.385
+    ],
+    [
+     "switch:Azumarill",
+     0.367
+    ]
+   ]
+  },
+  {
+   "n": 112,
+   "kind": "move",
+   "chosen": "move:taunt",
+   "depth": 3,
+   "value": 0.429,
+   "nodes": 133,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.429
+    ],
+    [
+     "move:earthquake",
+     0.429
+    ],
+    [
+     "move:rock-slide",
+     0.419
+    ],
+    [
+     "switch:Heracross",
+     0.421
+    ],
+    [
+     "switch:Azumarill",
+     0.399
+    ]
+   ]
+  },
+  {
+   "n": 114,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.462,
+   "nodes": 122,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:earthquake",
+     0.462
+    ],
+    [
+     "move:rock-slide",
+     0.456
+    ],
+    [
+     "switch:Heracross",
+     0.412
+    ],
+    [
+     "switch:Azumarill",
+     0.39
+    ]
+   ]
+  },
+  {
+   "n": 116,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.399,
+   "nodes": 111,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:earthquake",
+     0.399
+    ],
+    [
+     "move:rock-slide",
+     0.388
+    ],
+    [
+     "switch:Heracross",
+     0.39
+    ],
+    [
+     "switch:Azumarill",
+     0.366
+    ]
+   ]
+  },
+  {
+   "n": 118,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.347,
+   "nodes": 133,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.347
+    ],
+    [
+     "move:earthquake",
+     0.347
+    ],
+    [
+     "move:rock-slide",
+     0.336
+    ],
+    [
+     "switch:Heracross",
+     0.343
+    ],
+    [
+     "switch:Azumarill",
+     0.32
+    ]
+   ]
+  },
+  {
+   "n": 120,
+   "kind": "move",
+   "chosen": "move:taunt",
+   "depth": 3,
+   "value": 0.337,
+   "nodes": 133,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:taunt",
+     0.337
+    ],
+    [
+     "move:earthquake",
+     0.337
+    ],
+    [
+     "move:rock-slide",
+     0.325
+    ],
+    [
+     "switch:Heracross",
+     0.329
+    ],
+    [
+     "switch:Azumarill",
+     0.307
+    ]
+   ]
+  },
+  {
+   "n": 122,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.384,
+   "nodes": 122,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:earthquake",
+     0.384
+    ],
+    [
+     "move:rock-slide",
+     0.377
+    ],
+    [
+     "switch:Heracross",
+     0.33
+    ],
+    [
+     "switch:Azumarill",
+     0.308
+    ]
+   ]
+  },
+  {
+   "n": 124,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 3,
+   "value": 0.291,
+   "nodes": 107,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:earthquake",
+     0.291
+    ],
+    [
+     "move:rock-slide",
+     0.279
+    ],
+    [
+     "switch:Heracross",
+     0.284
+    ],
+    [
+     "switch:Azumarill",
+     0.209
+    ]
+   ]
+  },
+  {
+   "n": 126,
+   "kind": "move",
+   "chosen": "move:taunt",
+   "depth": 3,
+   "value": 0.231,
+   "nodes": 105,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.231
+    ],
+    [
+     "move:rock-slide",
+     0.219
+    ],
+    [
+     "switch:Heracross",
+     0.227
+    ],
+    [
+     "switch:Azumarill",
+     0.152
+    ]
+   ]
+  },
+  {
+   "n": 128,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.275,
+   "nodes": 90,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:rock-slide",
+     0.275
+    ],
+    [
+     "switch:Heracross",
+     0.23
+    ],
+    [
+     "switch:Azumarill",
+     0.153
+    ]
+   ]
+  },
+  {
+   "n": 130,
+   "kind": "move",
+   "chosen": "switch:Heracross",
+   "depth": 3,
+   "value": 0.189,
+   "nodes": 83,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:rock-slide",
+     0.189
+    ],
+    [
+     "switch:Heracross",
+     0.195
+    ],
+    [
+     "switch:Azumarill",
+     0.118
+    ]
+   ]
+  },
+  {
+   "n": 132,
+   "kind": "move",
+   "chosen": "switch:Aerodactyl",
+   "depth": 3,
+   "value": 0.148,
+   "nodes": 154,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:close-combat",
+     0.102
+    ],
+    [
+     "move:megahorn",
+     0.106
+    ],
+    [
+     "move:knock-off",
+     0.102
+    ],
+    [
+     "move:facade",
+     0.102
+    ],
+    [
+     "switch:Aerodactyl",
+     0.163
+    ],
+    [
+     "switch:Azumarill",
+     0.067
+    ]
+   ]
+  },
+  {
+   "n": 134,
+   "kind": "move",
+   "chosen": "move:taunt",
+   "depth": 3,
+   "value": 0.147,
+   "nodes": 105,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:taunt",
+     0.147
+    ],
+    [
+     "move:rock-slide",
+     0.127
+    ],
+    [
+     "switch:Heracross",
+     0.139
+    ],
+    [
+     "switch:Azumarill",
+     0.063
+    ]
+   ]
+  },
+  {
+   "n": 136,
+   "kind": "move",
+   "chosen": "move:rock-slide",
+   "depth": 3,
+   "value": 0.146,
+   "nodes": 86,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:rock-slide",
+     0.146
+    ],
+    [
+     "switch:Heracross",
+     0.143
+    ],
+    [
+     "switch:Azumarill",
+     0.065
+    ]
+   ]
+  },
+  {
+   "n": 137,
+   "kind": "replacement",
+   "chosen": "Heracross",
+   "depth": 2,
+   "value": 0.003,
+   "nodes": 46,
+   "secs": 0.0,
+   "options": [
+    [
+     "Heracross",
+     0.003
+    ],
+    [
+     "Azumarill",
+     0.003
+    ]
+   ]
+  },
+  {
+   "n": 139,
+   "kind": "move",
+   "chosen": "move:knock-off",
+   "depth": 3,
+   "value": -0.022,
+   "nodes": 289,
+   "secs": 0.02,
+   "options": [
+    [
+     "move:close-combat",
+     -0.022
+    ],
+    [
+     "move:megahorn",
+     -0.026
+    ],
+    [
+     "move:knock-off",
+     -0.022
+    ],
+    [
+     "move:facade",
+     -0.022
+    ],
+    [
+     "switch:Azumarill",
+     -0.949
+    ]
+   ]
+  },
+  {
+   "n": 140,
+   "kind": "replacement",
+   "chosen": "Azumarill",
+   "depth": 2,
+   "value": -0.967,
+   "nodes": 6,
+   "secs": 0.0,
+   "options": [
+    [
+     "Azumarill",
+     -0.967
+    ]
+   ]
+  },
+  {
+   "n": 142,
+   "kind": "move",
+   "chosen": "move:aqua-jet",
+   "depth": 3,
+   "value": -0.967,
+   "nodes": 108,
+   "secs": 0.01,
+   "options": [
+    [
+     "move:aqua-jet",
+     -0.966
+    ],
+    [
+     "move:play-rough",
+     -0.966
+    ],
+    [
+     "move:waterfall",
+     -0.966
+    ],
+    [
+     "move:belly-drum",
+     -0.966
+    ]
+   ]
+  },
+  {
+   "n": 144,
+   "kind": "move",
+   "chosen": "move:aqua-jet",
+   "depth": 3,
+   "value": -0.967,
+   "nodes": 12,
+   "secs": 0.0,
+   "options": [
+    [
+     "move:aqua-jet",
+     -0.967
+    ],
+    [
+     "move:play-rough",
+     -0.967
+    ],
+    [
+     "move:waterfall",
+     -0.967
+    ],
+    [
+     "move:belly-drum",
+     -0.967
+    ]
+   ]
+  }
+ ],
+ "finished": true,
+ "winner": "player"
+}

@@ -200,7 +200,7 @@ def evo_condition_desc(e: EvolutionCondition) -> str:
     elif e.item:
         parts.append(e.item.replace("-", " ").title())
     if e.min_happiness:
-        parts.append(f"Bond >={e.min_happiness}")
+        parts.append(f"Bond ≥{e.min_happiness}")
     if e.time_of_day:
         parts.append(e.time_of_day.title())
     if e.known_move:
@@ -708,13 +708,13 @@ class SpeciesLayout(ui.LayoutView):
             container.add_item(ui.TextDisplay(f"**Mega Evolution{'s' if len(species.mega_forms) > 1 else ''}**\n{stone_str or names}"))
         container.add_item(ui.Separator())
         if chart_ability:
-            container.add_item(ui.TextDisplay(f"**Type Chart** (**{move_display_name(chart_ability)}**: *({_ability_effect_summary(chart_ability)}*)"))
+            container.add_item(ui.TextDisplay(f"**Type Chart** (**{move_display_name(chart_ability)}**: *{_ability_effect_summary(chart_ability)}*)"))
         else:
             container.add_item(ui.TextDisplay("**Type Chart**"))
         container.add_item(_gallery(chart_file))
-        container.add_item(ui.TextDisplay(f"-# **#{species.id:03d} {species.name} \u200b · \u200b pika pika**"))
+        container.add_item(ui.TextDisplay(f"-# **`#{species.id:03d}` {species.name} \u200b · \u200b pika pika**"))
 
-        if len(abilities) >= 2:
+        if len(abilities) >= 2 and any(affects_type_chart(a.name) for a in abilities):
             options = [
                 SelectOption(label=move_display_name(a.name) + (" (Hidden)" if a.is_hidden else ""), value=a.name,
                              description=_ability_effect_summary(a.name)[:100] if affects_type_chart(a.name) else "No effect", default=a.name == self.ability)
@@ -877,7 +877,7 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
 
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
-    container.add_item(ui.TextDisplay(f"-# **Caught {caught_str} \u200b · \u200b ID #{p['id']}**"))
+    container.add_item(ui.TextDisplay(f"-# **Caught {caught_str} \u200b · \u200b ID `#{p['id']}`**"))
     container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
 
     layout = ui.LayoutView(timeout=300)

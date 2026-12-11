@@ -474,6 +474,7 @@ async def change_status_periodically(bot: commands.Bot, statuses: list[str], sta
 
 
 _STATUSES: list[str] = [
+    # alfred
     "children are either angels or the spawn of satan",
     "i thought i was biting his ass",
     "omg a snack 🐀",
@@ -511,8 +512,8 @@ _STATUSES: list[str] = [
     "thas 𝓯𝓻𝓮𝓪𝓴𝔂",
     "scrub me daddy",
     "the aliussy",
-    "ich bin 𝓰𝓮𝓲𝓵",
 
+    # takito
     "my dad just farted in the shower",
     "Thats a huge cock",
     "Im gonna perk my tits up and spray my milk all over yall",
@@ -545,6 +546,7 @@ _STATUSES: list[str] = [
     "My asshole burns. *insert trap music here*",
     "She be gettin sum robo BUSSY",
 
+    # pepsito
     "Chat my mum keeps hitting me and thinks its funny ✌️ 🥹",
     "I AINT FROM ALABAMA",
     "Me gusta muchaches grande",

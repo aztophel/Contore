@@ -923,8 +923,7 @@ class AchievementsCog(commands.Cog):
 
     @achievement_group.command(name="schema", description="Reference for the achievement condition JSON schema")
     async def achievement_schema(self, ctx: Interaction):
-        embed = Embed(title="Achievement Condition Schema", color=0x5865F2,
-                       description="Used by `/achievement setcondition`. Combine leaves with a `gate` node.")
+        embed = Embed(title="Achievement Condition Schema", color=0x5865F2, description=f"Used by {cmd_mention('achievement setcondition')}. Combine leaves with a `gate` node.")
         embed.add_field(name="Leaf types", value=(
             "`messages` {\"type\":\"messages\",\"count\":N}\n"
             "`reactions` {\"type\":\"reactions\",\"count\":N}\n"
@@ -934,10 +933,13 @@ class AchievementsCog(commands.Cog):
             "`xp` {\"type\":\"xp\",\"xp\":N}\n"
             "`custom` {\"type\":\"custom\",\"metric\":\"name\",\"count\":N}\n"
             "`achievement` {\"type\":\"achievement\",\"achievement_id\":\"name\"}\n"
-            "`message` / `command`: see `/achievement setautomation`"), inline=False)
+            f"`message` / `command`: see {cmd_mention('achievement setautomation')}"),
+            inline=False
+        )
         embed.add_field(name="Gates", value=(
             "{\"type\":\"gate\",\"gate\":\"AND|OR|XOR|XAND|NOT\",\"conditions\":[...]}\n"
-            "NOT takes exactly one child."), inline=False)
+            "NOT takes exactly one child."), inline=False
+        )
         embed.set_footer(text="Prefer /achievement addcondition for quick one-off additions without writing JSON.")
         await ctx.response.send_message(embed=embed, ephemeral=True)
 

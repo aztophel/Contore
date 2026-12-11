@@ -142,7 +142,9 @@ CREATE TABLE IF NOT EXISTS pokemon_boss_configs (
     challenge_line TEXT NOT NULL DEFAULT 'You will fail.',
     first_win_role_message TEXT,
     configured_by BIGINT NOT NULL,
-    configured_at TEXT NOT NULL
+    configured_at TEXT NOT NULL,
+    ai_goodness DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+    ai_personality TEXT NOT NULL DEFAULT 'balanced'
 );
 CREATE TABLE IF NOT EXISTS pokemon_boss_team_slots (
     boss_user_id BIGINT  NOT NULL REFERENCES pokemon_boss_configs(user_id) ON DELETE CASCADE,

@@ -1,0 +1,1502 @@
+{
+ "round": 1,
+ "number": 3,
+ "pair": {
+  "seed": "boss-lab:1-939060:2~2",
+  "ai_archetype": "bulky-offense",
+  "player_archetype": "bulky-offense",
+  "ai_team": [
+   {
+    "species": "Dugtrio",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "arena-trap",
+    "item": "Focus Sash",
+    "moves": [
+     "earthquake",
+     "stone-edge",
+     "sucker-punch",
+     "stealth-rock"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "hazard",
+     "lead",
+     "revenge"
+    ]
+   },
+   {
+    "species": "Togekiss",
+    "level": 100,
+    "nature": "Timid",
+    "ability": "serene-grace",
+    "item": "Leftovers",
+    "moves": [
+     "air-slash",
+     "roost",
+     "nasty-plot",
+     "thunder-wave"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper",
+     "wall"
+    ]
+   },
+   {
+    "species": "Garchomp",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "rough-skin",
+    "item": "Life Orb",
+    "moves": [
+     "earthquake",
+     "outrage",
+     "stone-edge",
+     "swords-dance"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Conkeldurr",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "guts",
+    "item": "Flame Orb",
+    "moves": [
+     "drain-punch",
+     "mach-punch",
+     "knock-off",
+     "bulk-up"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Scizor",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "technician",
+    "item": "Choice Band",
+    "moves": [
+     "bullet-punch",
+     "u-turn",
+     "knock-off",
+     "superpower"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "pivot",
+     "revenge"
+    ]
+   },
+   {
+    "species": "Crobat",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "infiltrator",
+    "item": "Life Orb",
+    "moves": [
+     "brave-bird",
+     "u-turn",
+     "roost",
+     "taunt"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "pivot",
+     "utility"
+    ]
+   }
+  ],
+  "player_team": [
+   {
+    "species": "Swampert",
+    "level": 100,
+    "nature": "Relaxed",
+    "ability": "torrent",
+    "item": "Leftovers",
+    "moves": [
+     "waterfall",
+     "earthquake",
+     "ice-punch",
+     "stealth-rock"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "hazard",
+     "lead",
+     "wall"
+    ]
+   },
+   {
+    "species": "Amoonguss",
+    "level": 100,
+    "nature": "Calm",
+    "ability": "regenerator",
+    "item": "Black Sludge",
+    "moves": [
+     "spore",
+     "giga-drain",
+     "sludge-bomb",
+     "protect"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "stall",
+     "utility",
+     "wall"
+    ]
+   },
+   {
+    "species": "Gyarados",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "intimidate",
+    "item": "Lum Berry",
+    "moves": [
+     "dragon-dance",
+     "waterfall",
+     "earthquake",
+     "stone-edge"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Machamp",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "no-guard",
+    "item": "Life Orb",
+    "moves": [
+     "close-combat",
+     "stone-edge",
+     "bullet-punch",
+     "knock-off"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker"
+    ]
+   },
+   {
+    "species": "Azumarill",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "huge-power",
+    "item": "Sitrus Berry",
+    "moves": [
+     "aqua-jet",
+     "play-rough",
+     "waterfall",
+     "belly-drum"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "revenge",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Celebi",
+    "level": 100,
+    "nature": "Calm",
+    "ability": "natural-cure",
+    "item": "Leftovers",
+    "moves": [
+     "leaf-storm",
+     "psychic",
+     "recover",
+     "u-turn"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "pivot",
+     "utility"
+    ]
+   }
+  ],
+  "ai_bst": 3110,
+  "player_bst": 3064,
+  "fairness": "AI-team won 1/2 mirror games (turns 15/15)",
+  "tries": 3
+ },
+ "profile": {
+  "goodness": 1.0,
+  "personality": "aggression=0.62,caution=0.73,switchiness=0.28,setup=0.80,status=0.78,hazards=0.47,risk=0.77,unpredictability=0.40,foresight=0.61,read=0.76",
+  "seed": 9390603
+ },
+ "seed": 93906003,
+ "log": [
+  [
+   "a",
+   "move",
+   "stealth-rock"
+  ],
+  [
+   "b",
+   "switch",
+   1
+  ],
+  [
+   "a",
+   "move",
+   "ice-punch"
+  ],
+  [
+   "b",
+   "move",
+   "nasty-plot"
+  ],
+  [
+   "a",
+   "move",
+   "ice-punch"
+  ],
+  [
+   "b",
+   "move",
+   "air-slash"
+  ],
+  [
+   "a",
+   "move",
+   "ice-punch"
+  ],
+  [
+   "b",
+   "move",
+   "air-slash"
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "stone-edge"
+  ],
+  [
+   "b",
+   "move",
+   "roost"
+  ],
+  [
+   "a",
+   "move",
+   "stone-edge"
+  ],
+  [
+   "b",
+   "move",
+   "air-slash"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "switch",
+   3
+  ],
+  [
+   "b",
+   "move",
+   "swords-dance"
+  ],
+  [
+   "a",
+   "move",
+   "close-combat"
+  ],
+  [
+   "b",
+   "move",
+   "outrage"
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "belly-drum"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "a",
+   "move",
+   "play-rough"
+  ],
+  [
+   "b",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "b",
+   "move",
+   "u-turn"
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "switch",
+   1
+  ],
+  [
+   "b",
+   "move",
+   "brave-bird"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "brave-bird"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "brave-bird"
+  ],
+  [
+   "a",
+   "move",
+   "protect"
+  ],
+  [
+   "b",
+   "move",
+   "brave-bird"
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "aqua-jet"
+  ],
+  [
+   "b",
+   "move",
+   "brave-bird"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "belly-drum"
+  ],
+  [
+   "b",
+   "move",
+   "bullet-punch"
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "bullet-punch"
+  ],
+  [
+   "a",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "psychic"
+  ],
+  [
+   "b",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "move",
+   "psychic"
+  ],
+  [
+   "b",
+   "move",
+   "mach-punch"
+  ],
+  [
+   "b",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "psychic"
+  ],
+  [
+   "b",
+   "move",
+   "u-turn"
+  ]
+ ],
+ "ai_notes": [
+  {
+   "n": 2,
+   "kind": "move",
+   "chosen": "switch:Togekiss",
+   "depth": 2,
+   "value": 0.045,
+   "nodes": 12787,
+   "secs": 0.58,
+   "options": [
+    [
+     "move:earthquake",
+     -0.122
+    ],
+    [
+     "move:stone-edge",
+     -0.166
+    ],
+    [
+     "move:sucker-punch",
+     -0.165
+    ],
+    [
+     "move:stealth-rock",
+     -0.044
+    ],
+    [
+     "switch:Togekiss",
+     0.058
+    ],
+    [
+     "switch:Garchomp",
+     -0.054
+    ],
+    [
+     "switch:Conkeldurr",
+     0.021
+    ],
+    [
+     "switch:Scizor",
+     0.014
+    ],
+    [
+     "switch:Crobat",
+     -0.066
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "move",
+   "chosen": "move:nasty-plot",
+   "depth": 2,
+   "value": -0.034,
+   "nodes": 12177,
+   "secs": 0.62,
+   "options": [
+    [
+     "move:air-slash",
+     -0.088
+    ],
+    [
+     "move:nasty-plot",
+     -0.001
+    ],
+    [
+     "switch:Dugtrio",
+     -0.484
+    ],
+    [
+     "switch:Garchomp",
+     -0.304
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.167
+    ],
+    [
+     "switch:Scizor",
+     -0.173
+    ],
+    [
+     "switch:Crobat",
+     -0.292
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "move",
+   "chosen": "move:air-slash",
+   "depth": 2,
+   "value": 0.154,
+   "nodes": 12353,
+   "secs": 0.62,
+   "options": [
+    [
+     "move:air-slash",
+     0.172
+    ],
+    [
+     "move:roost",
+     -0.045
+    ],
+    [
+     "move:nasty-plot",
+     -0.018
+    ],
+    [
+     "switch:Dugtrio",
+     -0.572
+    ],
+    [
+     "switch:Garchomp",
+     -0.42
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.309
+    ],
+    [
+     "switch:Scizor",
+     -0.305
+    ],
+    [
+     "switch:Crobat",
+     -0.418
+    ]
+   ]
+  },
+  {
+   "n": 8,
+   "kind": "move",
+   "chosen": "move:air-slash",
+   "depth": 2,
+   "value": 0.356,
+   "nodes": 12353,
+   "secs": 0.62,
+   "options": [
+    [
+     "move:air-slash",
+     0.371
+    ],
+    [
+     "move:roost",
+     0.279
+    ],
+    [
+     "move:nasty-plot",
+     -0.051
+    ],
+    [
+     "switch:Dugtrio",
+     -0.298
+    ],
+    [
+     "switch:Garchomp",
+     -0.04
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.102
+    ],
+    [
+     "switch:Scizor",
+     -0.189
+    ],
+    [
+     "switch:Crobat",
+     -0.174
+    ]
+   ]
+  },
+  {
+   "n": 11,
+   "kind": "move",
+   "chosen": "move:roost",
+   "depth": 2,
+   "value": 0.138,
+   "nodes": 12657,
+   "secs": 0.61,
+   "options": [
+    [
+     "move:air-slash",
+     0.2
+    ],
+    [
+     "move:roost",
+     0.206
+    ],
+    [
+     "move:nasty-plot",
+     0.02
+    ],
+    [
+     "move:thunder-wave",
+     0.014
+    ],
+    [
+     "switch:Dugtrio",
+     -0.118
+    ],
+    [
+     "switch:Garchomp",
+     0.135
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.025
+    ],
+    [
+     "switch:Scizor",
+     -0.108
+    ],
+    [
+     "switch:Crobat",
+     -0.101
+    ]
+   ]
+  },
+  {
+   "n": 13,
+   "kind": "move",
+   "chosen": "move:air-slash",
+   "depth": 2,
+   "value": 0.178,
+   "nodes": 12673,
+   "secs": 0.62,
+   "options": [
+    [
+     "move:air-slash",
+     0.267
+    ],
+    [
+     "move:roost",
+     0.236
+    ],
+    [
+     "move:nasty-plot",
+     0.09
+    ],
+    [
+     "move:thunder-wave",
+     0.091
+    ],
+    [
+     "switch:Dugtrio",
+     -0.071
+    ],
+    [
+     "switch:Garchomp",
+     0.181
+    ],
+    [
+     "switch:Conkeldurr",
+     0.02
+    ],
+    [
+     "switch:Scizor",
+     -0.058
+    ],
+    [
+     "switch:Crobat",
+     -0.058
+    ]
+   ]
+  },
+  {
+   "n": 14,
+   "kind": "replacement",
+   "chosen": "Garchomp",
+   "depth": 2,
+   "value": 0.292,
+   "nodes": 925,
+   "secs": 0.06,
+   "options": [
+    [
+     "Dugtrio",
+     0.213
+    ],
+    [
+     "Garchomp",
+     0.292
+    ],
+    [
+     "Conkeldurr",
+     0.098
+    ],
+    [
+     "Scizor",
+     0.189
+    ],
+    [
+     "Crobat",
+     0.284
+    ]
+   ]
+  },
+  {
+   "n": 16,
+   "kind": "move",
+   "chosen": "move:swords-dance",
+   "depth": 2,
+   "value": 0.345,
+   "nodes": 12433,
+   "secs": 0.6,
+   "options": [
+    [
+     "move:earthquake",
+     0.266
+    ],
+    [
+     "move:outrage",
+     0.279
+    ],
+    [
+     "move:stone-edge",
+     0.297
+    ],
+    [
+     "move:swords-dance",
+     0.417
+    ],
+    [
+     "switch:Dugtrio",
+     0.07
+    ],
+    [
+     "switch:Conkeldurr",
+     0.028
+    ],
+    [
+     "switch:Scizor",
+     -0.097
+    ],
+    [
+     "switch:Crobat",
+     0.148
+    ]
+   ]
+  },
+  {
+   "n": 18,
+   "kind": "move",
+   "chosen": "move:outrage",
+   "depth": 2,
+   "value": 0.635,
+   "nodes": 12273,
+   "secs": 0.63,
+   "options": [
+    [
+     "move:earthquake",
+     0.652
+    ],
+    [
+     "move:outrage",
+     0.66
+    ],
+    [
+     "move:stone-edge",
+     0.419
+    ],
+    [
+     "move:swords-dance",
+     0.595
+    ],
+    [
+     "switch:Dugtrio",
+     0.001
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.01
+    ],
+    [
+     "switch:Scizor",
+     0.056
+    ],
+    [
+     "switch:Crobat",
+     0.06
+    ]
+   ]
+  },
+  {
+   "n": 21,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 2,
+   "value": 0.695,
+   "nodes": 12369,
+   "secs": 0.59,
+   "options": [
+    [
+     "move:earthquake",
+     0.76
+    ],
+    [
+     "move:outrage",
+     0.57
+    ],
+    [
+     "move:stone-edge",
+     0.613
+    ],
+    [
+     "move:swords-dance",
+     0.573
+    ],
+    [
+     "switch:Dugtrio",
+     0.308
+    ],
+    [
+     "switch:Conkeldurr",
+     0.293
+    ],
+    [
+     "switch:Scizor",
+     0.44
+    ],
+    [
+     "switch:Crobat",
+     0.434
+    ]
+   ]
+  },
+  {
+   "n": 23,
+   "kind": "move",
+   "chosen": "move:earthquake",
+   "depth": 2,
+   "value": 0.44,
+   "nodes": 12817,
+   "secs": 0.69,
+   "options": [
+    [
+     "move:earthquake",
+     0.482
+    ],
+    [
+     "move:outrage",
+     -0.188
+    ],
+    [
+     "move:stone-edge",
+     0.348
+    ],
+    [
+     "move:swords-dance",
+     -0.191
+    ],
+    [
+     "switch:Dugtrio",
+     -0.054
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.044
+    ],
+    [
+     "switch:Scizor",
+     -0.021
+    ],
+    [
+     "switch:Crobat",
+     -0.031
+    ]
+   ]
+  },
+  {
+   "n": 24,
+   "kind": "replacement",
+   "chosen": "Scizor",
+   "depth": 2,
+   "value": -0.101,
+   "nodes": 868,
+   "secs": 0.05,
+   "options": [
+    [
+     "Dugtrio",
+     -0.562
+    ],
+    [
+     "Conkeldurr",
+     -0.564
+    ],
+    [
+     "Scizor",
+     -0.101
+    ],
+    [
+     "Crobat",
+     -0.482
+    ]
+   ]
+  },
+  {
+   "n": 26,
+   "kind": "move",
+   "chosen": "move:u-turn",
+   "depth": 2,
+   "value": -0.379,
+   "nodes": 12147,
+   "secs": 0.57,
+   "options": [
+    [
+     "move:bullet-punch",
+     -0.4
+    ],
+    [
+     "move:u-turn",
+     -0.266
+    ],
+    [
+     "move:knock-off",
+     -0.506
+    ],
+    [
+     "move:superpower",
+     -0.497
+    ],
+    [
+     "switch:Dugtrio",
+     -0.648
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.59
+    ],
+    [
+     "switch:Crobat",
+     -0.508
+    ]
+   ]
+  },
+  {
+   "n": 27,
+   "kind": "replacement",
+   "chosen": "Crobat",
+   "depth": 2,
+   "value": 0.354,
+   "nodes": 539,
+   "secs": 0.04,
+   "options": [
+    [
+     "Dugtrio",
+     0.237
+    ],
+    [
+     "Conkeldurr",
+     0.157
+    ],
+    [
+     "Crobat",
+     0.354
+    ]
+   ]
+  },
+  {
+   "n": 29,
+   "kind": "move",
+   "chosen": "move:brave-bird",
+   "depth": 3,
+   "value": 0.344,
+   "nodes": 10941,
+   "secs": 0.51,
+   "options": [
+    [
+     "move:brave-bird",
+     0.361
+    ],
+    [
+     "move:u-turn",
+     0.154
+    ],
+    [
+     "move:roost",
+     0.196
+    ],
+    [
+     "move:taunt",
+     0.123
+    ],
+    [
+     "switch:Dugtrio",
+     -0.004
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.002
+    ],
+    [
+     "switch:Scizor",
+     0.075
+    ]
+   ]
+  },
+  {
+   "n": 31,
+   "kind": "move",
+   "chosen": "move:brave-bird",
+   "depth": 3,
+   "value": 0.294,
+   "nodes": 9759,
+   "secs": 0.49,
+   "options": [
+    [
+     "move:brave-bird",
+     0.359
+    ],
+    [
+     "move:u-turn",
+     0.257
+    ],
+    [
+     "move:roost",
+     0.345
+    ],
+    [
+     "move:taunt",
+     0.142
+    ],
+    [
+     "switch:Dugtrio",
+     -0.057
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.068
+    ],
+    [
+     "switch:Scizor",
+     0.122
+    ]
+   ]
+  },
+  {
+   "n": 33,
+   "kind": "move",
+   "chosen": "move:brave-bird",
+   "depth": 3,
+   "value": 0.288,
+   "nodes": 8583,
+   "secs": 0.44,
+   "options": [
+    [
+     "move:brave-bird",
+     0.362
+    ],
+    [
+     "move:u-turn",
+     0.262
+    ],
+    [
+     "move:roost",
+     0.341
+    ],
+    [
+     "move:taunt",
+     0.146
+    ],
+    [
+     "switch:Dugtrio",
+     -0.06
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.065
+    ],
+    [
+     "switch:Scizor",
+     0.12
+    ]
+   ]
+  },
+  {
+   "n": 35,
+   "kind": "move",
+   "chosen": "move:brave-bird",
+   "depth": 3,
+   "value": 0.304,
+   "nodes": 8619,
+   "secs": 0.44,
+   "options": [
+    [
+     "move:brave-bird",
+     0.375
+    ],
+    [
+     "move:u-turn",
+     0.275
+    ],
+    [
+     "move:roost",
+     0.354
+    ],
+    [
+     "move:taunt",
+     0.158
+    ],
+    [
+     "switch:Dugtrio",
+     -0.058
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.056
+    ],
+    [
+     "switch:Scizor",
+     0.128
+    ]
+   ]
+  },
+  {
+   "n": 38,
+   "kind": "move",
+   "chosen": "move:brave-bird",
+   "depth": 3,
+   "value": 0.301,
+   "nodes": 9362,
+   "secs": 0.47,
+   "options": [
+    [
+     "move:brave-bird",
+     0.347
+    ],
+    [
+     "move:u-turn",
+     0.273
+    ],
+    [
+     "move:roost",
+     0.329
+    ],
+    [
+     "move:taunt",
+     0.3
+    ],
+    [
+     "switch:Dugtrio",
+     0.029
+    ],
+    [
+     "switch:Conkeldurr",
+     0.013
+    ],
+    [
+     "switch:Scizor",
+     0.126
+    ]
+   ]
+  },
+  {
+   "n": 39,
+   "kind": "replacement",
+   "chosen": "Scizor",
+   "depth": 2,
+   "value": 0.296,
+   "nodes": 591,
+   "secs": 0.04,
+   "options": [
+    [
+     "Dugtrio",
+     -0.028
+    ],
+    [
+     "Conkeldurr",
+     -0.014
+    ],
+    [
+     "Scizor",
+     0.296
+    ]
+   ]
+  },
+  {
+   "n": 41,
+   "kind": "move",
+   "chosen": "move:bullet-punch",
+   "depth": 3,
+   "value": 0.193,
+   "nodes": 8383,
+   "secs": 0.44,
+   "options": [
+    [
+     "move:bullet-punch",
+     0.24
+    ],
+    [
+     "move:u-turn",
+     0.078
+    ],
+    [
+     "move:knock-off",
+     -0.08
+    ],
+    [
+     "move:superpower",
+     -0.163
+    ],
+    [
+     "switch:Dugtrio",
+     -0.058
+    ],
+    [
+     "switch:Conkeldurr",
+     -0.065
+    ]
+   ]
+  },
+  {
+   "n": 44,
+   "kind": "move",
+   "chosen": "move:bullet-punch",
+   "depth": 3,
+   "value": 0.452,
+   "nodes": 3042,
+   "secs": 0.17,
+   "options": [
+    [
+     "move:bullet-punch",
+     0.494
+    ],
+    [
+     "switch:Dugtrio",
+     0.321
+    ],
+    [
+     "switch:Conkeldurr",
+     0.354
+    ]
+   ]
+  },
+  {
+   "n": 47,
+   "kind": "move",
+   "chosen": "switch:Conkeldurr",
+   "depth": 3,
+   "value": 0.99,
+   "nodes": 2102,
+   "secs": 0.14,
+   "options": [
+    [
+     "move:bullet-punch",
+     0.561
+    ],
+    [
+     "switch:Dugtrio",
+     0.976
+    ],
+    [
+     "switch:Conkeldurr",
+     0.976
+    ]
+   ]
+  },
+  {
+   "n": 49,
+   "kind": "move",
+   "chosen": "move:mach-punch",
+   "depth": 3,
+   "value": 0.99,
+   "nodes": 3390,
+   "secs": 0.19,
+   "options": [
+    [
+     "move:drain-punch",
+     0.989
+    ],
+    [
+     "move:mach-punch",
+     0.989
+    ],
+    [
+     "move:knock-off",
+     0.989
+    ],
+    [
+     "move:bulk-up",
+     0.989
+    ],
+    [
+     "switch:Dugtrio",
+     0.976
+    ],
+    [
+     "switch:Scizor",
+     0.976
+    ]
+   ]
+  },
+  {
+   "n": 50,
+   "kind": "replacement",
+   "chosen": "Scizor",
+   "depth": 2,
+   "value": 0.99,
+   "nodes": 322,
+   "secs": 0.02,
+   "options": [
+    [
+     "Dugtrio",
+     0.989
+    ],
+    [
+     "Scizor",
+     0.99
+    ]
+   ]
+  },
+  {
+   "n": 52,
+   "kind": "move",
+   "chosen": "move:u-turn",
+   "depth": 3,
+   "value": 0.99,
+   "nodes": 2229,
+   "secs": 0.15,
+   "options": [
+    [
+     "move:bullet-punch",
+     0.304
+    ],
+    [
+     "move:u-turn",
+     0.99
+    ],
+    [
+     "move:knock-off",
+     0.565
+    ],
+    [
+     "move:superpower",
+     0.07
+    ],
+    [
+     "switch:Dugtrio",
+     0.977
+    ]
+   ]
+  }
+ ],
+ "finished": true,
+ "winner": "boss"
+}

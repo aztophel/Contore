@@ -25,7 +25,7 @@ POKEMON_ACHIEVEMENT_PACK: list[dict] = [
     {"achievement_id": "my_radiant_collection", "name": "My Radiant Collection",
      "description": "*Catch 50 shiny Pokémon*", "icon": "💫", "points": 150, "rarity": "MYTHIC",
      "trigger": {"type": "custom", "metric": "shinies_caught", "count": 50}},
-    {"achievement_id": "legendary_encounter", "name": "Legendary Catch",
+    {"achievement_id": "legendary_catch", "name": "Legendary Catch",
      "description": "*Catch a Legendary Pokémon*", "icon": "🔱", "points": 50, "rarity": "EPIC",
      "trigger": {"type": "custom", "metric": "legendaries_caught", "count": 1}},
     {"achievement_id": "legend_collector", "name": "Legend Collector",

@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from json import loads
 from typing import TYPE_CHECKING
 
-from config import DATA_DIR
-
+from ..dex.gamedata import ability_flag  # noqa: F401  (re-exported)
 from .battler import Battler
 from .context import MoveContext
 from .items import is_unstealable
@@ -70,9 +68,6 @@ PER_STAT_DROP_IMMUNITY: dict[str, str] = {
     "acc": "keen-eye"
 }
 
-_ABILITY_FLAGS: dict[str, frozenset[str]] | None = None
-
-
 def attacker_breaks_mold(ctx: MoveContext) -> bool:
     user = ctx.user
     if user is None:
@@ -93,14 +88,6 @@ def weather_suppressed(field: Field) -> bool:
         b.identity.ability_slug in WEATHER_SUPPRESSING_SLUGS
         for b in field.all_battlers()
     )
-
-
-def ability_flag(slug: str | None, flag: str) -> bool:
-    global _ABILITY_FLAGS
-    if _ABILITY_FLAGS is None:
-        raw = loads((DATA_DIR / "ability_flags.json").read_text(encoding="utf-8"))
-        _ABILITY_FLAGS = {k: frozenset(v) for k, v in raw.items()}
-    return bool(slug) and flag in _ABILITY_FLAGS.get(slug, ())
 
 
 def set_ability(ctx: MoveContext, owner: Battler, new_slug: str) -> None:

@@ -27,17 +27,17 @@ def _read_json(path: Path) -> object | None:
 
 def load_registries(data_dir: Path) -> BattleRegistries:
     moves = MoveRegistry()
-    moves_path = data_dir / "moves_data.json"
+    moves_path = data_dir / "moves.json"
     if moves_path.exists():
         moves.load(moves_path)
 
     abilities = AbilityRegistry()
-    ability_slugs = _read_json(data_dir / "abilities.json")
-    if isinstance(ability_slugs, list):
-        abilities.load(ability_slugs)
+    ability_data = _read_json(data_dir / "abilities.json")
+    if isinstance(ability_data, dict):
+        abilities.load(sorted(ability_data))
 
     items = ItemRegistry()
-    item_names = _read_json(data_dir / "items_meta.json")
+    item_names = _read_json(data_dir / "items.json")
     known_item_slugs: set[str] = set(item_names.keys()) if isinstance(item_names, dict) else set()
     known_item_slugs |= registered_item_slugs()
     if known_item_slugs:

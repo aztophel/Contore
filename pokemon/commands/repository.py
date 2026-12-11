@@ -925,18 +925,30 @@ async def get_all_boss_user_ids() -> list[int]:
 
 async def upsert_boss_config(
     user_id: int, *, display_name: str, accept_label: str, decline_label: str, challenge_line: str,
-    configured_by: int,
+    configured_by: int, ai_goodness: float | None = None, ai_personality: str | None = None
 ) -> None:
     p = await pool()
     await p.execute(
         "INSERT INTO pokemon_boss_configs"
-        "(user_id, display_name, accept_label, decline_label, challenge_line, configured_by, configured_at) "
-        "VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (user_id) DO UPDATE SET "
+        "(user_id, display_name, accept_label, decline_label, challenge_line, configured_by, configured_at, ai_goodness, ai_personality) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8::double precision, 1.0),COALESCE($9::text, 'balanced')) "
+        "ON CONFLICT (user_id) DO UPDATE SET "
         "display_name=excluded.display_name, accept_label=excluded.accept_label, "
-        "decline_label=excluded.decline_label, challenge_line=excluded.challenge_line",
+        "decline_label=excluded.decline_label, challenge_line=excluded.challenge_line, "
+        "ai_goodness=COALESCE($8::double precision, pokemon_boss_configs.ai_goodness), "
+        "ai_personality=COALESCE($9::text, pokemon_boss_configs.ai_personality)",
         user_id, display_name, accept_label, decline_label, challenge_line, configured_by,
-        datetime.now().isoformat()
+        datetime.now().isoformat(), ai_goodness, ai_personality
     )
+
+
+async def set_boss_ai(user_id: int, *, goodness: float | None, personality: str | None) -> bool:
+    p = await pool()
+    status = await p.execute(
+        "UPDATE pokemon_boss_configs SET ai_goodness=COALESCE($2::double precision, ai_goodness), "
+        "ai_personality=COALESCE($3::text, ai_personality) WHERE user_id=$1", user_id, goodness, personality
+    )
+    return affected(status) > 0
 
 
 async def delete_boss_config(user_id: int) -> bool:

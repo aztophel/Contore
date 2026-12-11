@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import json
-
-from config import DATA_DIR
-
+from ...dex.gamedata import item_move_data
 from ..ability_util import attacker_breaks_mold, lose_held_item
 from ..basic_move import BasicMove
 from ..context import MoveContext
@@ -95,14 +92,6 @@ class CovetMove(_Stealer):
     pass
 
 
-_ITEM_MOVE_DATA: dict | None = None
-
-
-def _item_move_data(gen: int) -> dict:
-    global _ITEM_MOVE_DATA
-    if _ITEM_MOVE_DATA is None:
-        _ITEM_MOVE_DATA = json.loads((DATA_DIR / "item_move_data.json").read_text(encoding="utf-8"))
-    return _ITEM_MOVE_DATA[str(max(4, min(9, gen)))]
 
 
 @register_move("fling")
@@ -110,7 +99,7 @@ class FlingMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext):
         user = ctx.user
         item = user.identity.held_item
-        data = _item_move_data(ctx.ruleset.number)["fling"].get(item) if item and user.effective_item() else None
+        data = item_move_data(item, "fling", ctx.ruleset.number) if item and user.effective_item() else None
         if not data or not can_take_item(ctx, user, user):
             return "But it failed!"
         ctx.fling = (item, data)
@@ -145,7 +134,7 @@ class NaturalGiftMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext):
         user = ctx.user
         item = user.identity.held_item
-        data = _item_move_data(ctx.ruleset.number)["natural_gift"].get(item) if item and user.effective_item() else None
+        data = item_move_data(item, "natural_gift", ctx.ruleset.number) if item and user.effective_item() else None
         if not data:
             return "But it failed!"
         ctx.natural_gift = data

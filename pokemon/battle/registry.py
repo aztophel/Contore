@@ -94,10 +94,8 @@ class MoveRegistry:
             self._specs[slug] = spec
             cls = _move_classes.get(slug, BasicMove)
             self._instances[slug] = cls(spec)
-        ov_path = Path(data_path).with_name("move_gen_overrides.json")
-        if ov_path.exists():
-            with open(ov_path, encoding="utf-8") as f:
-                self._gen_overrides = {int(g): m for g, m in json.load(f).items() if g.isdigit()}
+            for gen, ov in entry.get("gens", {}).items():
+                self._gen_overrides.setdefault(int(gen), {})[slug] = ov
 
     def for_generation(self, generation: int) -> MoveRegistry | _GenerationMoves:
         view = self._gen_views.get(generation)
@@ -113,7 +111,7 @@ class MoveRegistry:
         except KeyError:
             raise KeyError(
                 f"Move '{slug}' isn't in the loaded registry -- was load() "
-                f"called, and does data/moves_data.json contain it?"
+                f"called, and does data/moves.json contain it?"
             ) from None
 
     def spec(self, slug: str) -> MoveSpec:

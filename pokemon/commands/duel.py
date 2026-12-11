@@ -260,7 +260,7 @@ async def pokemon_duel(
     if opponent.bot:
         await ctx.response.send_message(
             "Challenging a bot account isn't available unless it's set up as a boss battle "
-            "(see `/boss set`).", ephemeral=True)
+            f"(see {cmd_mention('boss set')}).", ephemeral=True)
         return
     if (normalize_levels or normalize_condition) and not practice:
         await ctx.response.send_message(

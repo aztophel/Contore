@@ -270,6 +270,13 @@ class BattleEngine:
                         await self._do_switch_in(battle_ctx, side, slot, action.replacement)
                 if not slots:
                     del self._awaiting_replacement[id(side)]
+            if not self.is_over:
+                for side in self.sides:
+                    if id(side) in self._awaiting_replacement:
+                        continue
+                    again = [i for i, b in enumerate(side.active) if b is not None and b.fainted]
+                    if again and side.alive_bench():
+                        self._awaiting_replacement[id(side)] = again[:len(side.alive_bench())]
             if self._pending_pivot is not None and not self._awaiting_replacement and self._begin_pivot([], was_fainted, resume=False):
                 return
             if self._mid_turn is not None and not self._awaiting_replacement:

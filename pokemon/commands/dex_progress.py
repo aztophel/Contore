@@ -15,7 +15,7 @@ from core.views import SimplePageView
 
 from pokemon.commands import repository
 from pokemon.commands.display import species_emoji
-from pokemon.commands.groups import profile_group
+from pokemon.commands.groups import profile_group, top_level_command
 from pokemon.commands.milestones import milestone_display_lines
 from pokemon.dex.pokedex_builder import NATIONAL_DEX_MAX
 from pokemon.dex.species import get_default_repository as get_species_repo
@@ -47,13 +47,16 @@ def _build_pokedex_embeds(target_name: str, seen: set[int]) -> list[Embed]:
     return embeds
 
 
-@profile_group.command(name="dex", description="View your Pokédex, including completion milestones")
-async def pokemon_dex_progress(ctx: Interaction, user: User = None):
+@top_level_command(name="pokedex", description="View your Pokédex, including completion milestones")
+async def pokedex(ctx: Interaction, user: User = None):
     target = user or ctx.user
     seen = await repository.get_pokedex_seen(target.id)
     embeds = _build_pokedex_embeds(target.display_name, seen)
     await ctx.response.send_message(
-        embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING)
+        embed=embeds[0],
+        view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
+        ephemeral=user is None
+    )
 
 
 async def _generate_trainer_card(user: User, stats: dict) -> File:

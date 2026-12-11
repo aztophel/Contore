@@ -1,0 +1,1273 @@
+{
+ "round": 1,
+ "number": 1,
+ "pair": {
+  "seed": "boss-lab:1-939060:0~0",
+  "ai_archetype": "setup",
+  "player_archetype": "stall",
+  "ai_team": [
+   {
+    "species": "Ferrothorn",
+    "level": 100,
+    "nature": "Relaxed",
+    "ability": "iron-barbs",
+    "item": "Leftovers",
+    "moves": [
+     "thunder-wave",
+     "spikes",
+     "power-whip",
+     "gyro-ball"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "hazard",
+     "lead",
+     "stall",
+     "wall"
+    ]
+   },
+   {
+    "species": "Keldeo",
+    "level": 100,
+    "nature": "Timid",
+    "ability": "justified",
+    "item": "Life Orb",
+    "moves": [
+     "hydro-pump",
+     "scald",
+     "icy-wind",
+     "calm-mind"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Cloyster",
+    "level": 100,
+    "nature": "Jolly",
+    "ability": "skill-link",
+    "item": "Focus Sash",
+    "moves": [
+     "shell-smash",
+     "icicle-spear",
+     "rock-blast",
+     "hydro-pump"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "lead",
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Gyarados",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "intimidate",
+    "item": "Lum Berry",
+    "moves": [
+     "dragon-dance",
+     "waterfall",
+     "earthquake",
+     "stone-edge"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper"
+    ]
+   },
+   {
+    "species": "Quagsire",
+    "level": 100,
+    "nature": "Relaxed",
+    "ability": "unaware",
+    "item": "Chesto Berry",
+    "moves": [
+     "rest",
+     "earthquake",
+     "toxic",
+     "scald"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "pwall",
+     "stall",
+     "wall"
+    ]
+   },
+   {
+    "species": "Entei",
+    "level": 100,
+    "nature": "Adamant",
+    "ability": "pressure",
+    "item": "Choice Band",
+    "moves": [
+     "flare-blitz",
+     "extreme-speed",
+     "stone-edge",
+     "sacred-fire"
+    ],
+    "evs": {
+     "hp": 4,
+     "attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "revenge"
+    ]
+   }
+  ],
+  "player_team": [
+   {
+    "species": "Hippowdon",
+    "level": 100,
+    "nature": "Impish",
+    "ability": "sand-stream",
+    "item": "Leftovers",
+    "moves": [
+     "earthquake",
+     "slack-off",
+     "stealth-rock",
+     "toxic"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "hazard",
+     "lead",
+     "pwall",
+     "wall",
+     "weather"
+    ]
+   },
+   {
+    "species": "Gliscor",
+    "level": 100,
+    "nature": "Impish",
+    "ability": "poison-heal",
+    "item": "Toxic Orb",
+    "moves": [
+     "earthquake",
+     "roost",
+     "protect",
+     "substitute"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "pwall",
+     "stall",
+     "utility",
+     "wall"
+    ]
+   },
+   {
+    "species": "Porygon2",
+    "level": 100,
+    "nature": "Bold",
+    "ability": "trace",
+    "item": "Eviolite",
+    "moves": [
+     "recover",
+     "ice-beam",
+     "thunderbolt",
+     "toxic"
+    ],
+    "evs": {
+     "hp": 252,
+     "defense": 128,
+     "special-defense": 128
+    },
+    "roles": [
+     "swall",
+     "wall"
+    ]
+   },
+   {
+    "species": "Reuniclus",
+    "level": 100,
+    "nature": "Quiet",
+    "ability": "magic-guard",
+    "item": "Life Orb",
+    "moves": [
+     "calm-mind",
+     "psychic",
+     "focus-blast",
+     "recover"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "setup",
+     "sweeper",
+     "wall"
+    ]
+   },
+   {
+    "species": "Lapras",
+    "level": 100,
+    "nature": "Modest",
+    "ability": "water-absorb",
+    "item": "Leftovers",
+    "moves": [
+     "freeze-dry",
+     "surf",
+     "thunderbolt",
+     "heal-bell"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "breaker",
+     "cleric"
+    ]
+   },
+   {
+    "species": "Gengar",
+    "level": 100,
+    "nature": "Timid",
+    "ability": "cursed-body",
+    "item": "Focus Sash",
+    "moves": [
+     "shadow-ball",
+     "sludge-bomb",
+     "will-o-wisp",
+     "destiny-bond"
+    ],
+    "evs": {
+     "hp": 4,
+     "special-attack": 252,
+     "speed": 252
+    },
+    "roles": [
+     "lead",
+     "utility"
+    ]
+   }
+  ],
+  "ai_bst": 3144,
+  "player_bst": 3075,
+  "fairness": "AI-team won 1/2 mirror games (turns 41/20)",
+  "tries": 1
+ },
+ "profile": {
+  "goodness": 1.0,
+  "personality": "aggression=0.26,caution=0.76,switchiness=0.34,setup=0.72,status=0.23,hazards=0.78,risk=0.16,unpredictability=0.63,foresight=0.45,read=0.54",
+  "seed": 9390601
+ },
+ "seed": 93906001,
+ "log": [
+  [
+   "a",
+   "move",
+   "stealth-rock"
+  ],
+  [
+   "b",
+   "move",
+   "spikes"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "power-whip"
+  ],
+  [
+   "a",
+   "move",
+   "slack-off"
+  ],
+  [
+   "b",
+   "move",
+   "spikes"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "power-whip"
+  ],
+  [
+   "a",
+   "move",
+   "slack-off"
+  ],
+  [
+   "b",
+   "move",
+   "spikes"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "power-whip"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "power-whip"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "power-whip"
+  ],
+  [
+   "b",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "slack-off"
+  ],
+  [
+   "b",
+   "move",
+   "shell-smash"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "rock-blast"
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "icicle-spear"
+  ],
+  [
+   "a",
+   "switch",
+   3
+  ],
+  [
+   "a",
+   "move",
+   "focus-blast"
+  ],
+  [
+   "b",
+   "move",
+   "icicle-spear"
+  ],
+  [
+   "a",
+   "switch",
+   4
+  ],
+  [
+   "a",
+   "move",
+   "thunderbolt"
+  ],
+  [
+   "b",
+   "move",
+   "rock-blast"
+  ],
+  [
+   "a",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "sludge-bomb"
+  ],
+  [
+   "b",
+   "move",
+   "icicle-spear"
+  ],
+  [
+   "a",
+   "switch",
+   1
+  ],
+  [
+   "a",
+   "move",
+   "earthquake"
+  ],
+  [
+   "b",
+   "move",
+   "hydro-pump"
+  ],
+  [
+   "a",
+   "switch",
+   2
+  ],
+  [
+   "a",
+   "move",
+   "thunderbolt"
+  ],
+  [
+   "b",
+   "move",
+   "rock-blast"
+  ],
+  [
+   "b",
+   "switch",
+   5
+  ],
+  [
+   "a",
+   "move",
+   "recover"
+  ],
+  [
+   "b",
+   "move",
+   "flare-blitz"
+  ]
+ ],
+ "ai_notes": [
+  {
+   "n": 2,
+   "kind": "move",
+   "chosen": "move:spikes",
+   "depth": 2,
+   "value": 0.712,
+   "nodes": 9921,
+   "secs": 0.56,
+   "options": [
+    [
+     "move:spikes",
+     0.714
+    ],
+    [
+     "move:power-whip",
+     0.707
+    ],
+    [
+     "move:gyro-ball",
+     0.676
+    ],
+    [
+     "switch:Keldeo",
+     0.583
+    ],
+    [
+     "switch:Cloyster",
+     0.673
+    ],
+    [
+     "switch:Gyarados",
+     0.601
+    ],
+    [
+     "switch:Quagsire",
+     0.628
+    ],
+    [
+     "switch:Entei",
+     0.568
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "move",
+   "chosen": "move:power-whip",
+   "depth": 2,
+   "value": 0.575,
+   "nodes": 9777,
+   "secs": 0.54,
+   "options": [
+    [
+     "move:spikes",
+     0.571
+    ],
+    [
+     "move:power-whip",
+     0.586
+    ],
+    [
+     "move:gyro-ball",
+     0.54
+    ],
+    [
+     "switch:Keldeo",
+     0.348
+    ],
+    [
+     "switch:Cloyster",
+     0.313
+    ],
+    [
+     "switch:Gyarados",
+     0.279
+    ],
+    [
+     "switch:Quagsire",
+     0.443
+    ],
+    [
+     "switch:Entei",
+     0.306
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "move",
+   "chosen": "move:spikes",
+   "depth": 2,
+   "value": 0.649,
+   "nodes": 9937,
+   "secs": 0.57,
+   "options": [
+    [
+     "move:spikes",
+     0.661
+    ],
+    [
+     "move:power-whip",
+     0.65
+    ],
+    [
+     "move:gyro-ball",
+     0.637
+    ],
+    [
+     "switch:Keldeo",
+     0.498
+    ],
+    [
+     "switch:Cloyster",
+     0.471
+    ],
+    [
+     "switch:Gyarados",
+     0.432
+    ],
+    [
+     "switch:Quagsire",
+     0.582
+    ],
+    [
+     "switch:Entei",
+     0.483
+    ]
+   ]
+  },
+  {
+   "n": 8,
+   "kind": "move",
+   "chosen": "move:power-whip",
+   "depth": 2,
+   "value": 0.653,
+   "nodes": 9953,
+   "secs": 0.52,
+   "options": [
+    [
+     "move:spikes",
+     0.645
+    ],
+    [
+     "move:power-whip",
+     0.66
+    ],
+    [
+     "move:gyro-ball",
+     0.621
+    ],
+    [
+     "switch:Keldeo",
+     0.432
+    ],
+    [
+     "switch:Cloyster",
+     0.392
+    ],
+    [
+     "switch:Gyarados",
+     0.364
+    ],
+    [
+     "switch:Quagsire",
+     0.523
+    ],
+    [
+     "switch:Entei",
+     0.414
+    ]
+   ]
+  },
+  {
+   "n": 10,
+   "kind": "move",
+   "chosen": "move:spikes",
+   "depth": 2,
+   "value": 0.583,
+   "nodes": 9953,
+   "secs": 0.52,
+   "options": [
+    [
+     "move:spikes",
+     0.604
+    ],
+    [
+     "move:power-whip",
+     0.587
+    ],
+    [
+     "move:gyro-ball",
+     0.552
+    ],
+    [
+     "switch:Keldeo",
+     0.488
+    ],
+    [
+     "switch:Cloyster",
+     0.445
+    ],
+    [
+     "switch:Gyarados",
+     0.407
+    ],
+    [
+     "switch:Quagsire",
+     0.559
+    ],
+    [
+     "switch:Entei",
+     0.483
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "kind": "move",
+   "chosen": "move:power-whip",
+   "depth": 2,
+   "value": 0.605,
+   "nodes": 9827,
+   "secs": 0.48,
+   "options": [
+    [
+     "move:power-whip",
+     0.619
+    ],
+    [
+     "move:gyro-ball",
+     0.552
+    ],
+    [
+     "switch:Keldeo",
+     0.489
+    ],
+    [
+     "switch:Cloyster",
+     0.403
+    ],
+    [
+     "switch:Gyarados",
+     0.409
+    ],
+    [
+     "switch:Quagsire",
+     0.525
+    ],
+    [
+     "switch:Entei",
+     0.416
+    ]
+   ]
+  },
+  {
+   "n": 14,
+   "kind": "move",
+   "chosen": "move:power-whip",
+   "depth": 2,
+   "value": 0.498,
+   "nodes": 9685,
+   "secs": 0.49,
+   "options": [
+    [
+     "move:power-whip",
+     0.513
+    ],
+    [
+     "move:gyro-ball",
+     0.447
+    ],
+    [
+     "switch:Keldeo",
+     0.364
+    ],
+    [
+     "switch:Cloyster",
+     0.281
+    ],
+    [
+     "switch:Gyarados",
+     0.285
+    ],
+    [
+     "switch:Quagsire",
+     0.406
+    ],
+    [
+     "switch:Entei",
+     0.294
+    ]
+   ]
+  },
+  {
+   "n": 16,
+   "kind": "move",
+   "chosen": "move:power-whip",
+   "depth": 2,
+   "value": 0.623,
+   "nodes": 9875,
+   "secs": 0.46,
+   "options": [
+    [
+     "move:power-whip",
+     0.636
+    ],
+    [
+     "move:gyro-ball",
+     0.592
+    ],
+    [
+     "switch:Keldeo",
+     0.511
+    ],
+    [
+     "switch:Cloyster",
+     0.44
+    ],
+    [
+     "switch:Gyarados",
+     0.436
+    ],
+    [
+     "switch:Quagsire",
+     0.553
+    ],
+    [
+     "switch:Entei",
+     0.435
+    ]
+   ]
+  },
+  {
+   "n": 17,
+   "kind": "replacement",
+   "chosen": "Cloyster",
+   "depth": 2,
+   "value": 0.454,
+   "nodes": 1373,
+   "secs": 0.08,
+   "options": [
+    [
+     "Keldeo",
+     0.444
+    ],
+    [
+     "Cloyster",
+     0.454
+    ],
+    [
+     "Gyarados",
+     0.428
+    ],
+    [
+     "Quagsire",
+     0.436
+    ],
+    [
+     "Entei",
+     0.408
+    ]
+   ]
+  },
+  {
+   "n": 19,
+   "kind": "move",
+   "chosen": "move:shell-smash",
+   "depth": 2,
+   "value": 0.433,
+   "nodes": 10465,
+   "secs": 0.49,
+   "options": [
+    [
+     "move:shell-smash",
+     0.484
+    ],
+    [
+     "move:icicle-spear",
+     0.452
+    ],
+    [
+     "move:rock-blast",
+     0.367
+    ],
+    [
+     "move:hydro-pump",
+     0.365
+    ],
+    [
+     "switch:Keldeo",
+     0.336
+    ],
+    [
+     "switch:Gyarados",
+     0.229
+    ],
+    [
+     "switch:Quagsire",
+     0.35
+    ],
+    [
+     "switch:Entei",
+     0.276
+    ]
+   ]
+  },
+  {
+   "n": 21,
+   "kind": "move",
+   "chosen": "move:rock-blast",
+   "depth": 2,
+   "value": 0.648,
+   "nodes": 10177,
+   "secs": 0.48,
+   "options": [
+    [
+     "move:shell-smash",
+     0.643
+    ],
+    [
+     "move:icicle-spear",
+     0.611
+    ],
+    [
+     "move:rock-blast",
+     0.644
+    ],
+    [
+     "move:hydro-pump",
+     0.618
+    ],
+    [
+     "switch:Keldeo",
+     0.228
+    ],
+    [
+     "switch:Gyarados",
+     0.26
+    ],
+    [
+     "switch:Quagsire",
+     0.256
+    ],
+    [
+     "switch:Entei",
+     0.07
+    ]
+   ]
+  },
+  {
+   "n": 23,
+   "kind": "move",
+   "chosen": "move:icicle-spear",
+   "depth": 2,
+   "value": 0.543,
+   "nodes": 10353,
+   "secs": 0.5,
+   "options": [
+    [
+     "move:shell-smash",
+     0.001
+    ],
+    [
+     "move:icicle-spear",
+     0.544
+    ],
+    [
+     "move:rock-blast",
+     0.031
+    ],
+    [
+     "move:hydro-pump",
+     0.434
+    ],
+    [
+     "switch:Keldeo",
+     -0.016
+    ],
+    [
+     "switch:Gyarados",
+     0.065
+    ],
+    [
+     "switch:Quagsire",
+     0.01
+    ],
+    [
+     "switch:Entei",
+     -0.22
+    ]
+   ]
+  },
+  {
+   "n": 26,
+   "kind": "move",
+   "chosen": "move:icicle-spear",
+   "depth": 2,
+   "value": 0.649,
+   "nodes": 10225,
+   "secs": 0.53,
+   "options": [
+    [
+     "move:shell-smash",
+     0.157
+    ],
+    [
+     "move:icicle-spear",
+     0.657
+    ],
+    [
+     "move:rock-blast",
+     0.501
+    ],
+    [
+     "move:hydro-pump",
+     0.444
+    ],
+    [
+     "switch:Keldeo",
+     -0.08
+    ],
+    [
+     "switch:Gyarados",
+     0.057
+    ],
+    [
+     "switch:Quagsire",
+     0.128
+    ],
+    [
+     "switch:Entei",
+     0.233
+    ]
+   ]
+  },
+  {
+   "n": 29,
+   "kind": "move",
+   "chosen": "move:rock-blast",
+   "depth": 2,
+   "value": 0.823,
+   "nodes": 9985,
+   "secs": 0.47,
+   "options": [
+    [
+     "move:shell-smash",
+     0.594
+    ],
+    [
+     "move:icicle-spear",
+     0.656
+    ],
+    [
+     "move:rock-blast",
+     0.826
+    ],
+    [
+     "move:hydro-pump",
+     0.592
+    ],
+    [
+     "switch:Keldeo",
+     0.58
+    ],
+    [
+     "switch:Gyarados",
+     0.542
+    ],
+    [
+     "switch:Quagsire",
+     0.621
+    ],
+    [
+     "switch:Entei",
+     0.568
+    ]
+   ]
+  },
+  {
+   "n": 32,
+   "kind": "move",
+   "chosen": "move:icicle-spear",
+   "depth": 2,
+   "value": 0.904,
+   "nodes": 10017,
+   "secs": 0.48,
+   "options": [
+    [
+     "move:shell-smash",
+     0.764
+    ],
+    [
+     "move:icicle-spear",
+     0.904
+    ],
+    [
+     "move:rock-blast",
+     0.89
+    ],
+    [
+     "move:hydro-pump",
+     0.876
+    ],
+    [
+     "switch:Keldeo",
+     0.695
+    ],
+    [
+     "switch:Gyarados",
+     0.637
+    ],
+    [
+     "switch:Quagsire",
+     0.755
+    ],
+    [
+     "switch:Entei",
+     0.617
+    ]
+   ]
+  },
+  {
+   "n": 35,
+   "kind": "move",
+   "chosen": "move:hydro-pump",
+   "depth": 3,
+   "value": 0.932,
+   "nodes": 7307,
+   "secs": 0.32,
+   "options": [
+    [
+     "move:shell-smash",
+     0.858
+    ],
+    [
+     "move:rock-blast",
+     0.872
+    ],
+    [
+     "move:hydro-pump",
+     0.936
+    ],
+    [
+     "switch:Keldeo",
+     0.851
+    ],
+    [
+     "switch:Gyarados",
+     0.789
+    ],
+    [
+     "switch:Quagsire",
+     0.831
+    ],
+    [
+     "switch:Entei",
+     0.796
+    ]
+   ]
+  },
+  {
+   "n": 38,
+   "kind": "move",
+   "chosen": "move:rock-blast",
+   "depth": 2,
+   "value": 0.93,
+   "nodes": 9513,
+   "secs": 0.5,
+   "options": [
+    [
+     "move:shell-smash",
+     0.907
+    ],
+    [
+     "move:rock-blast",
+     0.942
+    ],
+    [
+     "move:hydro-pump",
+     0.938
+    ],
+    [
+     "switch:Keldeo",
+     0.89
+    ],
+    [
+     "switch:Gyarados",
+     0.838
+    ],
+    [
+     "switch:Quagsire",
+     0.903
+    ],
+    [
+     "switch:Entei",
+     0.885
+    ]
+   ]
+  },
+  {
+   "n": 39,
+   "kind": "replacement",
+   "chosen": "Entei",
+   "depth": 2,
+   "value": 0.992,
+   "nodes": 780,
+   "secs": 0.04,
+   "options": [
+    [
+     "Keldeo",
+     0.971
+    ],
+    [
+     "Gyarados",
+     0.87
+    ],
+    [
+     "Quagsire",
+     0.901
+    ],
+    [
+     "Entei",
+     0.992
+    ]
+   ]
+  },
+  {
+   "n": 41,
+   "kind": "move",
+   "chosen": "move:flare-blitz",
+   "depth": 3,
+   "value": 0.992,
+   "nodes": 7519,
+   "secs": 0.35,
+   "options": [
+    [
+     "move:flare-blitz",
+     0.992
+    ],
+    [
+     "move:extreme-speed",
+     0.868
+    ],
+    [
+     "move:stone-edge",
+     0.864
+    ],
+    [
+     "move:sacred-fire",
+     0.987
+    ],
+    [
+     "switch:Keldeo",
+     0.869
+    ],
+    [
+     "switch:Gyarados",
+     0.748
+    ],
+    [
+     "switch:Quagsire",
+     0.841
+    ]
+   ]
+  }
+ ],
+ "finished": true,
+ "winner": "boss"
+}

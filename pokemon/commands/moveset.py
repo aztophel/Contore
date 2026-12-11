@@ -2,13 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from config import DATA_DIR
+from pokemon.dex.gamedata import MOVES_PATH
 from pokemon.battle.move_spec import MoveCategory
 from pokemon.battle.registry import MoveRegistry
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.moves_repo import display_name
-
-DATA_DIR = DATA_DIR
 
 _FALLBACK_PP = 35
 
@@ -22,7 +20,7 @@ def get_move_registry() -> MoveRegistry:
         _registry = MoveRegistry()
     if not _registry_load_attempted:
         _registry_load_attempted = True
-        data_path = DATA_DIR / "moves_data.json"
+        data_path = MOVES_PATH
         if data_path.exists():
             _registry.load(data_path)
     return _registry

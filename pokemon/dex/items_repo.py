@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from json import load
 from typing import Any
 
 from discord import PartialEmoji
 
-from config import DATA_DIR
 
 from pokemon.generations.ruleset import GenerationRuleset
 
@@ -358,7 +356,7 @@ def find_item(name: str) -> ItemInfo | None:
     ):
         entry = table.get(name)
         if entry is not None:
-            fling = _fling_data.get(name, {})
+            fling = get_fling_data(name)
             return ItemInfo(
                 name=name, table=table_name, price=entry.get("price"),
                 emoji=entry.get("emoji", "🎁"), description=entry.get("desc", ""),
@@ -372,21 +370,13 @@ def available_in(table: ItemTable, ruleset: GenerationRuleset) -> dict[str, dict
     return {name: entry for name, entry in table.items() if entry.get("gen", 1) <= ruleset.number}
 
 
-_FLING_DATA_PATH = DATA_DIR / "items_meta.json"
-_fling_data: dict[str, dict] = {}
-
-
-def _load_fling_data() -> None:
-    global _fling_data
-    if _FLING_DATA_PATH.exists():
-        with _FLING_DATA_PATH.open(encoding="utf-8") as fh:
-            _fling_data = load(fh)
-
-
-_load_fling_data()
+_FLING_EFFECTS = {"brn": "burn", "par": "paralysis", "psn": "poison", "tox": "bad_poison", "slp": "sleep", "frz": "freeze"}
 
 
 def get_fling_data(item_name: str | None) -> dict:
-    if not item_name:
+    from pokemon.dex.gamedata import items_data
+    fling = (items_data().get(item_name or "") or {}).get("fling")
+    if not fling:
         return {"fling_power": None, "fling_effect": None}
-    return _fling_data.get(item_name, {"fling_power": None, "fling_effect": None})
+    effect = _FLING_EFFECTS.get(fling.get("status")) or ("flinch" if fling.get("volatile") == "flinch" else None)
+    return {"fling_power": fling["bp"], "fling_effect": effect}

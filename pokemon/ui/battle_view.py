@@ -7,6 +7,8 @@ from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, N
 from discord.ui import Button, Select, View
 
 from pokemon.battle import ai as battle_ai
+from pokemon.battle.ai import legacy as legacy_ai
+from pokemon.battle.ai.profile import AIProfile
 from pokemon.commands import repository
 from pokemon.commands.battle_bridge import (
     award_duel_win_rewards,
@@ -182,6 +184,15 @@ async def start_pvp_encounter(
     return embed_a, file_a, view_a
 
 
+def _boss_ai_profile(boss_cfg: dict | None) -> AIProfile:
+    cfg = boss_cfg or {}
+    try:
+        return AIProfile.build(float(cfg.get("ai_goodness", 1.0)), cfg.get("ai_personality") or "balanced")
+    except Exception:
+        logging.getLogger(__name__).exception("invalid boss AI settings %r; using defaults", cfg)
+        return AIProfile.build()
+
+
 async def start_boss_encounter(
     bot, challengers: list, boss_user_id: int, boss_team: list[dict], *,
     format: str, allow_items: bool, channel_id: int, guild_id: int | None,
@@ -197,6 +208,7 @@ async def start_boss_encounter(
         await populate_bags(challenger_side)
     await populate_mega_rings(challenger_side)
     await engine.start()
+    engine.ai_profile = _boss_ai_profile(boss_cfg)
     view = BattleView(
         engine, challenger_side, boss_side, is_wild=False, ai_side=boss_side, bot=bot,
         guild_id=guild_id, allow_items=allow_items,
@@ -510,7 +522,11 @@ class BattleView(View):
             return
         if eng._awaiting_replacement and not eng.is_awaiting_replacement(self.ai_side):
             return
-        for action in battle_ai.choose_next_actions(eng, self.ai_side, self.my_side):
+        if self.is_wild:
+            actions = legacy_ai.choose_next_actions(eng, self.ai_side, self.my_side)
+        else:
+            actions = await asyncio.to_thread(battle_ai.choose_next_actions, eng, self.ai_side, self.my_side)
+        for action in actions:
             await eng.submit_action(self.ai_side, action)
 
     async def _resolve_and_settle(self) -> None:
