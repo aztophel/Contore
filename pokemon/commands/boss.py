@@ -520,20 +520,6 @@ async def reward_markclaimed(ctx: Interaction, user: User, rule_id: str, trainer
     await ctx.response.send_message(f"Recorded a claim of `{rule_id}` by {trainer.mention}.", ephemeral=True, allowed_mentions=AllowedMentions.none())
 
 
-@boss_reward_group.command(name="legacy", description="[Owner] Import the old 'first to beat Contore' winner as a claim of a rule")
-@app_commands.describe(rule_id="The first-win rule to mark as already claimed")
-@app_commands.autocomplete(rule_id=_rule_autocomplete)
-@is_owner()
-async def reward_legacy(ctx: Interaction, user: User, rule_id: str):
-    winner = await repository.get_contore_first_winner()
-    if winner is None:
-        await ctx.response.send_message("Nobody has the old first-win flag, so there's nothing to import.", ephemeral=True)
-        return
-
-    await repository.claim_boss_reward(user.id, rule_id, winner, scope="trainer", max_claims=None, per_days=None)
-    await ctx.response.send_message(f"Marked `{rule_id}` as claimed by <@{winner}>.", ephemeral=True, allowed_mentions=AllowedMentions.none())
-
-
 @boss_group.command(name="claim", description="Re-send any boss prize you haven't picked up yet")
 async def boss_claim(ctx: Interaction):
     rows = [r for r in await repository.get_pending_boss_rewards() if r["trainer_id"] == ctx.user.id]
