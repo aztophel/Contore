@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..dex.gamedata import moves_data
-from .moves.gimmick_moves import make_max_move, make_z_move
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
-from .volatile import DynamaxState, Substitute, Torment
+from .z_crystals import SIGNATURE_Z, Z_CRYSTAL_TYPES
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -29,19 +28,6 @@ Z_MOVES: dict[str, tuple[str, str]] = {
     "Electric": ("gigavolt-havoc", "Gigavolt Havoc"), "Psychic": ("shattered-psyche", "Shattered Psyche"),
     "Ice": ("subzero-slammer", "Subzero Slammer"), "Dragon": ("devastating-drake", "Devastating Drake"),
     "Dark": ("black-hole-eclipse", "Black Hole Eclipse"), "Fairy": ("twinkle-tackle", "Twinkle Tackle")
-}
-
-Z_CRYSTAL_TYPES = {
-    "Normalium Z": "Normal", "Fightinium Z": "Fighting", "Flyinium Z": "Flying", "Poisonium Z": "Poison",
-    "Groundium Z": "Ground", "Rockium Z": "Rock", "Buginium Z": "Bug", "Ghostium Z": "Ghost", "Steelium Z": "Steel",
-    "Firium Z": "Fire", "Waterium Z": "Water", "Grassium Z": "Grass", "Electrium Z": "Electric",
-    "Psychium Z": "Psychic", "Icium Z": "Ice", "Dragonium Z": "Dragon", "Darkinium Z": "Dark", "Fairium Z": "Fairy"
-}
-SIGNATURE_Z = {
-    "Pikanium Z": dict(species_id=25, base="volt-tackle", slug="catastropika", name="Catastropika", type="Electric", category=MoveCategory.PHYSICAL, power=210, contact=True),
-    "Snorlium Z": dict(species_id=143, base="giga-impact", slug="pulverizing-pancake", name="Pulverizing Pancake", type="Normal", category=MoveCategory.PHYSICAL, power=210, contact=True),
-    "Mewnium Z": dict(species_id=151, base="psychic", slug="genesis-supernova", name="Genesis Supernova", type="Psychic", category=MoveCategory.SPECIAL, power=185, terrain="psychic"),
-    "Eevium Z": dict(species_id=133, base="last-resort", slug="extreme-evoboost", name="Extreme Evoboost", type="Normal", category=MoveCategory.STATUS, power=None, boost={ "atk": 2, "def": 2, "spa": 2, "spd": 2, "spe": 2 })
 }
 
 MAX_MOVES: dict[str, tuple[str, str, tuple]] = {
@@ -155,6 +141,8 @@ def max_move_info(engine: BattleEngine, base_slug: str) -> tuple[str, str, str, 
 
 
 def powered_move(engine: BattleEngine, user: Battler, move: Move, gimmick: str | None) -> tuple[Move, bool]:
+    from .moves.gimmick_moves import make_max_move, make_z_move
+
     slug = move.slug
     if slug == "struggle":
         return move, False
@@ -171,6 +159,8 @@ def powered_move(engine: BattleEngine, user: Battler, move: Move, gimmick: str |
 
 
 async def perform_dynamax(engine: BattleEngine, battle_ctx: BattleContext, user: Battler) -> None:
+    from .volatile import DynamaxState, Substitute, Torment
+
     side, owner = user.side, gimmick_owner(user)
     side.gear_used.setdefault("dynamax", set()).add(owner)
     user.remove(Substitute, engine.events)
@@ -185,6 +175,8 @@ async def perform_dynamax(engine: BattleEngine, battle_ctx: BattleContext, user:
 
 
 def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
+    from .volatile import DynamaxState
+
     if user.undynamaxed_max_hp is None:
         return
 

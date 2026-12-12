@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from ..ecs.component import Effect
-from .battler import Battler
 from .context import Context, BattleContext, MoveContext
+
+if TYPE_CHECKING:
+    from .battler import Battler
 
 
 class HeldItem(Effect):

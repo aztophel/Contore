@@ -6,7 +6,7 @@ from typing import Any
 from discord import PartialEmoji
 
 
-from pokemon.battle.gimmicks import SIGNATURE_Z, Z_CRYSTAL_TYPES
+from pokemon.battle.z_crystals import SIGNATURE_Z, Z_CRYSTAL_TYPES
 from pokemon.generations.ruleset import GenerationRuleset
 
 ItemTable = dict[str, dict[str, Any]]
