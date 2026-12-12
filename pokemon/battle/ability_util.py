@@ -2,16 +2,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..dex.gamedata import ability_flag  # noqa: F401  (re-exported)
-from .battler import Battler
+from ..dex.gamedata import ability_flag
 from .context import MoveContext
 from .items import is_unstealable
 from .move_spec import MoveFlag
 from .volatile_base import GastroAcid
 
 if TYPE_CHECKING:
-    from .field import Field
+    from .battler import Battler
     from .context import Context
+    from .field import Field
 
 MOLD_BREAKER_SLUGS: frozenset[str] = frozenset({
     "mold-breaker", "teravolt", "turboblaze"
