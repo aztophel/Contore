@@ -269,3 +269,4 @@ async def use_bag_item(engine: BattleEngine, ctx: BattleContext, action: ItemAct
     if await item.use(engine, ctx, side, action) and bag is not None:
         bag[item.name] -= 1
         side.bag_used[(tid, item.name)] = side.bag_used.get((tid, item.name), 0) + 1
+        side.items_used_total += 1

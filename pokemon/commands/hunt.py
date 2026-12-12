@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import time
 from random import betavariate, choice, randint
 
@@ -9,8 +8,8 @@ from discord.app_commands import Choice
 
 from core.text import cmd_mention
 from pokemon.commands import repository
-from pokemon.commands.collection import notify_hunt_ready
 from pokemon.commands.groups import pokemon_group
+from pokemon.commands.reminders import schedule_hunt_notification
 from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY_RARITY, NATURES, WildEncounter, roll_form, roll_gender, roll_ivs, roll_wild_held_item, roll_wild_species
 from pokemon.commands.team import get_battle_team
 from pokemon.dex.species import Species
@@ -33,9 +32,6 @@ HUNT_AREAS: dict[str, list[str]] = {
     "sky": ["Flying", "Dragon", "Psychic"],
     "ruins": ["Psychic", "Ghost", "Rock", "Steel", "Fairy"]
 }
-
-_hunt_notify_tasks: dict[int, asyncio.Task] = {}
-
 
 def _server_ruleset(cfg: dict):
     return ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
@@ -124,11 +120,7 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     hunt_ready_at = now + HUNT_COOLDOWN_SECONDS
     await repository.set_hunt_cooldown(ctx.user.id, hunt_ready_at)
     if ctx.client:
-        old = _hunt_notify_tasks.get(ctx.user.id)
-        if old and not old.done():
-            old.cancel()
-        _hunt_notify_tasks[ctx.user.id] = asyncio.create_task(
-            notify_hunt_ready(ctx.client, ctx.user.id, HUNT_COOLDOWN_SECONDS))
+        schedule_hunt_notification(ctx.client, ctx.user.id, hunt_ready_at)
 
     type_hints = HUNT_AREAS.get(area.value if area else "", [])
     cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
@@ -137,7 +129,9 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
 
     area_label = f" in the **{area.name}**" if area else ""
     embed, file, view = await start_wild_encounter(
-        ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id)
+        ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id,
+        hunt_trainer_id=ctx.user.id
+    )
     if view is None:
         embed.title = f"⚔️ Wild Encounter{area_label}"
         message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)

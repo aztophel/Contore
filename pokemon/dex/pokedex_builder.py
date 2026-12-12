@@ -648,7 +648,8 @@ def merge_moves(specs: dict[str, dict] | None = None, *, flavor: dict[str, str] 
         if specs and slug in specs:
             entry = dict(specs[slug])
         else:
-            entry = {k: v for k, v in old.items() if k not in ("text", "gens")}
+            entry = { k: v for k, v in old.items() if k not in ("text", "gens", "gimmick") }
+
         if "slug" not in entry:
             continue
         text = dict(old.get("text", {}))
@@ -661,6 +662,9 @@ def merge_moves(specs: dict[str, dict] | None = None, *, flavor: dict[str, str] 
                     text[dst] = d[src]
         if text:
             entry["text"] = text
+        if old.get("gimmick"):
+            entry["gimmick"] = old["gimmick"]
+
         gens = old.get("gens") if gen_overrides is None else gen_overrides.get(slug)
         if gens:
             entry["gens"] = gens
@@ -681,7 +685,7 @@ _PS_FLAG_BITS = {
     "contact": MoveFlag.CONTACT, "sound": MoveFlag.SOUND, "bullet": MoveFlag.BULLET, "punch": MoveFlag.PUNCH,
     "bite": MoveFlag.BITE, "pulse": MoveFlag.PULSE, "powder": MoveFlag.POWDER, "dance": MoveFlag.DANCE,
     "recharge": MoveFlag.RECHARGE, "slicing": MoveFlag.SLICING, "wind": MoveFlag.WIND,
-    "bypasssub": MoveFlag.SUBSTITUTE_BYPASS
+    "bypasssub": MoveFlag.SUBSTITUTE_BYPASS, "defrost": MoveFlag.DEFROST
 }
 
 _GEN_DATA_SKIP = frozenset({ "hidden-power", "beat-up", "struggle"})
@@ -696,6 +700,8 @@ def _ps_flags(m: dict) -> int:
     bits = MoveFlag.NONE
     for f in m["flags"]:
         bits |= _PS_FLAG_BITS.get(f, MoveFlag.NONE)
+    if m.get("thawsTarget"):
+        bits |= MoveFlag.THAWS_TARGET
     if "protect" not in m["flags"] and m["target"] not in _OWN_SIDE_PS_TARGETS:
         bits |= MoveFlag.PROTECT_BYPASS
     return bits.value
@@ -796,6 +802,31 @@ def build_move_generations(gen_moves: dict[str, dict[str, dict]]) -> tuple[dict[
     return {"flags": base_flags, "fixes": base_fixes}, overrides, notes
 
 
+# TODO: this can probably be removed and replaced with dictionaries found in some other file
+_PS_BOOST_KEYS = {
+    "atk": "atk", "def": "def", "spa": "spa", "spd": "spd", "spe": "spe", "accuracy": "acc", "evasion": "eva"
+}
+
+
+def build_move_gimmick_data(gen_moves: dict[str, dict[str, dict]]) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for gen, key in (("7", "zMove"), ("8", "maxMove")):
+        for name, m in gen_moves.get(gen, {}).items():
+            data = m.get(key)
+            if not data:
+                continue
+            slug = _slugify(name.replace("'", ""))
+            if key == "maxMove":
+                out.setdefault(slug, {})["max"] = data["basePower"]
+            elif data.get("basePower"):
+                out.setdefault(slug, {})["z"] = {"bp": data["basePower"]}
+            elif data.get("effect"):
+                out.setdefault(slug, {})["z"] = {"effect": data["effect"]}
+            elif data.get("boost"):
+                out.setdefault(slug, {})["z"] = {"boost": {_PS_BOOST_KEYS[k]: v for k, v in data["boost"].items()}}
+    return out
+
+
 def _corrections(entry: dict, ref: dict) -> dict:
     fixes = {}
     for k in ("min_hits", "max_hits", "pp"):
@@ -811,7 +842,9 @@ def _corrections(entry: dict, ref: dict) -> dict:
 def apply_showdown_move_generations(showdown_dir: Path) -> dict[str, dict]:
     tool = Path(__file__).parent / "tools" / "showdown_gen_moves.js"
     raw = subprocess.run(["node", str(tool), str(showdown_dir)], check=True, capture_output=True, text=True).stdout
-    base, overrides, notes = build_move_generations(json.loads(raw))
+    parsed = json.loads(raw)
+    base, overrides, notes = build_move_generations(parsed)
+    gimmicks = build_move_gimmick_data(parsed)
     for note in notes:
         print(f"[pokedex_builder]   note: {note}")
     moves = merge_moves(gen_overrides=overrides)
@@ -820,6 +853,10 @@ def apply_showdown_move_generations(showdown_dir: Path) -> dict[str, dict]:
             moves[slug]["flags"] = flags
     for slug, fixes in base["fixes"].items():
         moves[slug].update(fixes)
+    for slug, entry in moves.items():
+        entry.pop("gimmick", None)
+        if slug in gimmicks:
+            entry["gimmick"] = gimmicks[slug]
     return moves
 
 

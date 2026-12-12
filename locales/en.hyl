@@ -44,6 +44,218 @@ levelling: {
         level_down: Level down!
         leaderboard: Server Activity Leaderboard
     }
+
+    disabled: Levelling is not enabled on this server.
+    rank_failed: Failed to generate rank card.
+    none: None
+    roles_none: none
+
+    leaderboard: {
+        empty: No users have earned XP yet.
+        failed: Failed to generate leaderboard.
+    }
+
+    enable: {
+        on: Levelling **enabled**.
+        off: Levelling **disabled**.
+    }
+
+    levelup: {
+        title: Level-up Announcements
+        enabled: Enabled
+        channel: Channel
+        same_as_trigger: same as trigger
+        dm: DM
+        image: Image
+        message: Message
+    }
+
+    firstplace: {
+        set: First-place role set to {role}.
+        disabled: First-place role disabled.
+    }
+
+    -- {state} is a check or cross mark
+    dashboard: {
+        title: ⚙️ Levelling Dashboard ​ · ​ {guild}
+        system: System
+        system_on: ✅ Enabled
+        system_off: ❌ Disabled
+        message_title: Message XP
+        message_xp: {state} XP: **{min:,} – {max:,}** per message
+        effort: Effort XP: {state} +{bonus:,}% if ≥{words:,} words
+        cooldown: Cooldown: **{cooldown:,}s** | Min length: **{min_length:,}**
+        multipliers: Multipliers: **{count:,}**
+        voice_title: Voice XP
+        voice: {state} **{xp:,}** XP/min · Muted: **{muted:,}x** · Deaf: **{deaf:,}x**
+        reaction_title: Reaction XP
+        reaction: {state} **{xp:,}** XP/reaction | Cooldown: **{cooldown:,}s**
+        levelup_title: 🎉 Level-up
+        same_channel: same channel
+        levelup: {state} ch:{channel} | dm:{dm} | img:{image}
+        `{message}`
+        roles_title: 🏆 Roles
+        roles: First place: {role}
+        {rewards}
+        reward: LV. **{level:,}** ​ · ​ {role} ({state})
+        reward_group: LV. **{level:,}** ​ · ​ {role} ({state}) · group `{group}`
+        tracked: {
+            one: {count} user tracked
+            other: {count} users tracked
+        }
+    }
+
+    -- {state} in the reward lines is one of these
+    keep: {
+        kept: kept
+        temp: temp
+        temporary: temporary
+        removed_at_next: removed at next milestone
+    }
+
+    reward: {
+        exists: This exact reward already exists.
+        added: {role} granted at level **{level:,}** ({state})
+        added_group: Exclusive group: `{group}`.
+        none_at_level: No rewards at level {level:,}.
+        pick: **{count:,} rewards** at level {level:,}. Use `role` to pick one:
+        pick_entry: • {role}
+        pick_entry_group: • {role} (group `{group}`)
+        removed: {
+            one: Removed {count} reward at level {level:,}.
+            other: Removed {count} rewards at level {level:,}.
+        }
+        no_match: No matching reward found.
+        list_none: No level rewards configured.
+        list_title: Level Rewards
+        list_entry: Level **{level:,}**: {role} ({state})
+        list_entry_group: Level **{level:,}**: {role} ({state}) · group `{group}`
+    }
+
+    admin: {
+        swapped: ✅ Swapped XP: {user1} → Level **{level1:,}** ({xp1:,} XP), {user2} → Level **{level2:,}** ({xp2:,} XP).
+        set_xp: Set {user}'s XP to **{xp:,}** (Level **{level:,}**).
+        added_xp: Added **{xp:,} XP** to {user}. Now Level **{level:,}** with **{total:,}** total XP.
+        reset_xp: Reset {user}'s XP.
+        reset_all: {
+            one: Reset all XP/level data for this server. Deleted {count:,} user's levels.
+            other: Reset all XP/level data for this server. Deleted {count:,} users' levels.
+        }
+    }
+
+    arcane: {
+        no_token: No ARCANE_MIGRATION_TOKEN configured -- set it in the environment to use this command.
+        page_failed: Page {page}: failed.
+        errors: **Errors:**
+        synced: {
+            one: ✅ Synced **{count}** user from Arcane.
+            other: ✅ Synced **{count}** users from Arcane.
+        }
+        achievement_xp: {
+            one: Granted achievement XP to **{count}** user (**{xp:,}** total XP added).
+            other: Granted achievement XP to **{count}** users (**{xp:,}** total XP added).
+        }
+    }
+
+    formula: {
+        length: Formula must be non-empty and under 200 characters.
+        syntax: Syntax error: {error}
+        operator: Operator `{op}` isn't allowed.
+        unary: Unary operator not allowed.
+        functions: Only these functions are allowed: {functions}
+        keywords: Keyword arguments aren't allowed.
+        unknown_name: Unknown name `{name}`. Only `level` is available as a variable.
+        constants: Only numeric constants are allowed.
+        comparison: Comparison operator not allowed.
+        expression: Expression type `{kind}` isn't allowed.
+        invalid_value: Formula produced an invalid value at level {level}.
+        not_positive: Formula must always return a positive number (got {value} at level {level}).
+        zero_division: Formula divides by zero for a level in the 0-100 range.
+        failed: Formula failed to evaluate: {error}
+        reset: Reset the level formula to the default: `{formula}`
+        invalid: ❌ Invalid formula: {error}
+        current_title: Current Level Formula
+        updated_title: Level Formula Updated
+        field: Formula
+        preview: Preview
+        preview_line: Lv.{level}→{next}: **{xp} XP** ​ · ​ total to reach: **{total}**
+        updated_footer: {mode} · Existing users' total XP is unchanged; only how it maps to a level/progress bar changes.
+
+        -- how the total XP for a level is worked out; shown in the footer
+        mode: {
+            closed_form: Exact closed-form (instant at any level, including extreme ones)
+            term_by_term: Exact term-by-term (no closed form exists; fine up to a few million levels)
+            vectorized: Exact vectorized (no closed form exists; fine up to several million levels)
+        }
+    }
+    -- /xp config
+    xp: {
+        enabled: Enabled
+        cooldown: Cooldown
+        seconds: {seconds}s
+        no_change: No change recorded.
+        bots_on: Bots **can now earn XP and level up**.
+        bots_off: Bots **can no longer earn XP or level up.**
+        webhooks_on: Webhook messages **can now earn XP and level up**.
+        webhooks_off: Webhook messages **can no longer earn XP or level up.**
+        specify_channel_or_role: Specify a channel or role.
+        list_added: Added to **{list}**.
+        list_removed: Removed from **{list}**.
+        prefix_added: Messages starting with `{prefix}` won't earn XP.
+        prefix_removed: Prefix `{prefix}` removed.
+        voice_blacklisted: {channel} will no longer grant voice XP.
+        voice_allowed: {channel} will now grant voice XP.
+
+        message: {
+            title: Message XP
+            range: XP Range
+            min_length: Min Length
+        }
+
+        effort: {
+            title: Effort XP
+            bonus: Bonus
+            min_words: Min Words
+            effect_title: Effect
+            effect: Messages with ≥{words:,} words earn {percent:,}% extra XP
+        }
+
+        voice: {
+            title: Voice XP
+            per_minute: XP/min
+            require_others: Require others
+            muted: Muted ×
+            deafened: Deafened ×
+            no_afk: No AFK XP
+        }
+
+        reaction: {
+            title: Reaction XP
+            per_reaction: XP/reaction
+        }
+
+        -- names of the three lists, shown in "Added to **{list}**."
+        lists: {
+            blacklisted_channels: blacklisted channels
+            whitelisted_channels: whitelisted channels
+            blacklisted_roles: blacklisted roles
+        }
+    }
+
+    mult: {
+        specify_channel: Specify a channel.
+        specify_role: Specify a role.
+        specify_times: Specify time_start and time_end.
+        added: Added **{multiplier:,}×** `{type}` multiplier.
+        invalid_index: Invalid index (1–{count}).
+        removed: Removed multiplier #{index:,} ({type}, {multiplier:,}×).
+        none: No multipliers configured.
+        list_title: XP Multipliers
+        list_global: **{index}.** Global ​ · ​ **{multiplier}×**
+        list_channel: **{index}.** Channel <#{id}> ​ · ​ **{multiplier}×**
+        list_role: **{index}.** Role <@&{id}> ​ · ​ **{multiplier}×**
+        list_time: **{index}.** Time {start}–{end} ​ · ​ **{multiplier:,}×** (PST)
+    }
 }
 
 fake_nitro: {
@@ -694,5 +906,125 @@ family: {
     hide: {
         shown: {user} will appear in your tree again.
         hidden: {user} (and descendants) hidden from your tree.
+    }
+}
+
+-- /migrate. The `where` lines say what a missing role or channel affects; they are joined with commas after "Affects:"
+migrate: {
+    need_admin: You need to be an administrator of this server to do that.
+    source_not_found: I couldn't find a server with that ID that you're an administrator of. Contore needs to still be in the old server, and you need to be an administrator there as well as here.
+    same_server: That's this server! Run this in the **new** server and pick the old one as the source.
+    already_running: A migration involving one of those servers is already running. Give it a minute.
+    more: …and {count} more
+    nothing_migrated: Nothing from **{source}** could be migrated:
+    no_data: I couldn't find any Contore data for **{source}** to migrate.
+    running: ⏳ Migrating from **{source}**…
+
+    failed: {
+        title: Migration failed
+        description: `{error}`
+
+        The whole migration runs in a single transaction, so **nothing was changed**.
+    }
+
+    done: {
+        title: ✅ Migration complete
+        description: Copied Contore's data from **{source}** into **{dest}**.
+        copied: Copied
+        notes: Notes
+    }
+
+    confirm: {
+        title: ⚠️ Some data can't be carried over exactly
+        intro: Migrating **{source}** → **{dest}**.
+        question: **Continue anyway?** Nothing has been changed yet.
+        copied: What will be copied
+        cancelled: Migration cancelled. Nothing was changed.
+        timeout: Timed out waiting for an answer. Nothing was changed.
+    }
+
+    note: {
+        roles: Level and achievement reward **roles** aren't handed out retroactively. Members get them the next time they level up or earn the achievement.
+        untouched: Nothing in **{source}** was changed or removed.
+        absent_members: {
+            one: **{absent:,}** of the {total:,} members with XP or achievement data isn't in this server (yet). Their data is kept and applies as soon as they join.
+            other: **{absent:,}** of the {total:,} members with XP or achievement data aren't in this server (yet). Their data is kept and applies as soon as they join.
+        }
+    }
+
+    entries: {
+        one: {count:,} entry
+        other: {count:,} entries
+    }
+
+    summary: {
+        line: **{label}**: {count:,}
+        skipped: **{label}**: {count:,} ({skipped:,} skipped)
+    }
+
+    warn: {
+        deleted_role: A deleted role (`{id}`) no longer exists in the old server. Affects: {uses}.
+        deleted_channel: A deleted channel (`{id}`) no longer exists in the old server. Affects: {uses}.
+        no_match_role: Role **{name}** has no role with the same name in this server. Affects: {uses}.
+        no_match_channel: Channel **{name}** has no channel with the same name in this server. Affects: {uses}.
+        thread: Channel **{name}** is a thread, and threads can't be recreated in another server. Affects: {uses}.
+        ambiguous_role: Role **{name}**: {count} roles here share that name, so the highest one was used. Affects: {uses}.
+        ambiguous_channel: Channel **{name}**: {count} channels here share that name, so the first one was used. Affects: {uses}.
+        unearnable: These achievements have a role condition with no match here, so they can't be earned until you edit them: {names}.
+        polls: {
+            one: **{count:,}** active poll can't be moved, because a poll is tied to a message in the old server. It'll keep running there but won't exist here.
+            other: **{count:,}** active polls can't be moved, because a poll is tied to a message in the old server. They'll keep running there but won't exist here.
+        }
+        replaced: This server already has **{label}** ({n}); they'll be **deleted and replaced** by the ones from {source}.
+        overwritten: Existing **{label}** here will be **overwritten** by the matching ones from {source} ({n}).
+        whitelist_partial: Only {kept} of {total} channels in the **XP whitelist** have a match here, so XP will only be earned in those.
+        whitelist_empty: None of the channels in the **XP whitelist** have a match here, so the whitelist ends up empty and XP will be earned in **every** channel.
+        tag_trigger: Tag **{name}** was copied without its trigger phrase, because the tag **{other}** here already uses it.
+    }
+
+    -- names of the settings that get copied, used in the summary and in the overwrite warnings
+    label: {
+        auto_roles: Auto-roles
+        birthday_data: Birthday settings
+        leave_msgs: Leave message
+        achievement_channels: Achievement announcement channel
+        achievements_earned: Earned achievements
+        achievement_progress: Achievement progress counters
+        levelling_config: Levelling configuration
+        haiku_config: Haiku detection setting
+        nitro_config: Fake Nitro setting
+        tag_config: Tag settings
+        uwu: UwU filter settings
+        roles_on_messages: Message-triggered role rules
+        scheduled_roles: Scheduled roles
+        achievement_defs: Achievements
+        levelling_users: XP / level records
+        tags: Tags
+        pokemon_config: Pokémon spawn settings
+        submissions: Server-specific Truth/Dare/WYR questions
+    }
+
+    where: {
+        auto_roles: auto-roles (skipped)
+        role_rules: message-triggered role rules (skipped)
+        scheduled_roles: scheduled roles (skipped)
+        birthday_role: birthday role (cleared)
+        birthday_channel: birthday announcement channel (cleared)
+        leave_mentions: mentions in the leave message (shown as plain text)
+        leave_channel: leave-message channel (cleared)
+        achievement_channel: achievement announcement channel (skipped)
+        achievement_rewards: achievement role rewards (removed)
+        achievement_conditions: achievement role conditions (won't match)
+        xp_channel_blacklist: XP channel blacklist (entries removed)
+        xp_channel_whitelist: XP channel whitelist (entries removed)
+        xp_role_blacklist: XP role blacklist (entries removed)
+        xp_multipliers: XP multipliers (removed)
+        voice_xp_blacklist: voice XP channel blacklist (entries removed)
+        levelup_channel: level-up announcement channel (cleared)
+        levelup_mentions: mentions in the level-up message (shown as plain text)
+        first_place_role: first-place role (cleared)
+        level_rewards: level reward roles (removed)
+        tag_mentions: mentions in tags (shown as plain text)
+        pokemon_channel: Pokémon spawn channel (cleared; spawns will appear where people chat)
     }
 }

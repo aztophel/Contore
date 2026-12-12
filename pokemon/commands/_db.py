@@ -47,8 +47,10 @@ CREATE TABLE IF NOT EXISTS pokemon_owned (
     friendship          INTEGER DEFAULT 70,
     status_cond         TEXT,
     favorite            INTEGER NOT NULL DEFAULT 0,
-    team_left_at        TEXT
+    team_left_at        TEXT,
+    tera_type TEXT
 );
+
 CREATE TABLE IF NOT EXISTS pokemon_trainer (
     user_id         BIGINT PRIMARY KEY,
     dex_seen        TEXT NOT NULL DEFAULT '[]',
@@ -137,14 +139,15 @@ CREATE TABLE IF NOT EXISTS pokemon_fused (
 CREATE TABLE IF NOT EXISTS pokemon_boss_configs (
     user_id       BIGINT PRIMARY KEY,
     display_name  TEXT NOT NULL,
-    accept_label  TEXT NOT NULL DEFAULT 'DEFY',
+    accept_label  TEXT NOT NULL DEFAULT 'CHALLENGE',
     decline_label TEXT NOT NULL DEFAULT 'BACK DOWN',
-    challenge_line TEXT NOT NULL DEFAULT 'You will fail.',
+    challenge_line TEXT NOT NULL DEFAULT 'Are you sure you wish to challenge this boss?',
     first_win_role_message TEXT,
     configured_by BIGINT NOT NULL,
     configured_at TEXT NOT NULL,
     ai_goodness DOUBLE PRECISION NOT NULL DEFAULT 1.0,
-    ai_personality TEXT NOT NULL DEFAULT 'balanced'
+    ai_personality TEXT NOT NULL DEFAULT 'balanced',
+    rewards TEXT NOT NULL DEFAULT '{"rules": []}'
 );
 CREATE TABLE IF NOT EXISTS pokemon_boss_team_slots (
     boss_user_id BIGINT  NOT NULL REFERENCES pokemon_boss_configs(user_id) ON DELETE CASCADE,
@@ -161,6 +164,35 @@ CREATE TABLE IF NOT EXISTS pokemon_boss_team_slots (
     ivs          TEXT NOT NULL DEFAULT '{}',
     shiny        BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (boss_user_id, slot)
+);
+
+CREATE TABLE IF NOT EXISTS pokemon_boss_reward_claims (
+    boss_user_id BIGINT  NOT NULL,
+    rule_id      TEXT    NOT NULL,
+    claimer_id   BIGINT  NOT NULL,
+    claims       INTEGER NOT NULL DEFAULT 1,
+    first_claimed_at TEXT NOT NULL,
+    last_claimed_at  TEXT NOT NULL,
+    PRIMARY KEY (boss_user_id, rule_id, claimer_id)
+);
+CREATE TABLE IF NOT EXISTS pokemon_boss_results (
+    id           BIGSERIAL PRIMARY KEY,
+    boss_user_id BIGINT  NOT NULL,
+    trainer_id   BIGINT  NOT NULL,
+    outcome      TEXT    NOT NULL,
+    turns        INTEGER NOT NULL DEFAULT 0,
+    fought_at    TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_boss_results_boss ON pokemon_boss_results(boss_user_id, outcome);
+CREATE INDEX IF NOT EXISTS idx_boss_results_trainer ON pokemon_boss_results(boss_user_id, trainer_id, outcome);
+CREATE TABLE IF NOT EXISTS pokemon_boss_pending_rewards (
+    id           BIGSERIAL PRIMARY KEY,
+    boss_user_id BIGINT NOT NULL,
+    trainer_id   BIGINT NOT NULL,
+    rule_id      TEXT   NOT NULL,
+    channel_id   BIGINT,
+    spec         TEXT   NOT NULL,
+    created_at   TEXT   NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_contore_first_winner

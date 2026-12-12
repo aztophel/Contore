@@ -25,6 +25,7 @@ class MoveAction:
     move_slug: str
     targets: tuple[Battler, ...] = ()
     mega: bool = False
+    gimmick: str | None = None
 
 
 @dataclass(frozen=True)
@@ -46,4 +47,14 @@ class ForfeitAction:
     user: Battler
 
 
-BattleAction = MoveAction | SwitchAction | ItemAction | ForfeitAction
+@dataclass(frozen=True)
+class RunAction:
+    user: Battler
+
+
+@dataclass(frozen=True)
+class PassAction:
+    user: Battler
+
+
+BattleAction = MoveAction | SwitchAction | ItemAction | ForfeitAction | RunAction | PassAction

@@ -4,6 +4,7 @@ import random
 from dataclasses import dataclass
 
 from .ability_util import makes_contact, set_ability
+from .gimmicks import DYNAMAX_IMMUNE_TO, MAX_GUARD_BYPASS
 from .battler import Battler, MoveSlot
 from .context import Context, BattleContext, MoveContext
 from .move_spec import MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
@@ -84,8 +85,21 @@ class Flinch(Volatile):
     slug: str = "flinch"
 
 
+@dataclass
+class DynamaxState(Volatile):
+    slug: str = "dynamax"
+
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if ctx.user is owner:
+            return None
+        if ctx.move.slug in DYNAMAX_IMMUNE_TO or ctx.move.spec.is_ohko:
+            ctx.log(f"**{owner.name}** is Dynamaxed and was unaffected!")
+            return True
+        return None
+
+
 async def try_flinch(ctx: MoveContext, target: Battler) -> bool:
-    if await target.consult_first("on_check_flinch_immune", ctx):
+    if target.dynamax_turns or await target.consult_first("on_check_flinch_immune", ctx):
         return False
     target.add(Flinch(), ctx.engine.events)
     return True
@@ -110,12 +124,23 @@ class ProtectionActive(Volatile):
         move = ctx.move
         if ctx.ruleset.number < _BREAKS_PROTECT.get(move.slug, 99) and move.has_flag(MoveFlag.PROTECT_BYPASS):
             return None
+
         if ctx.ruleset.number >= _BREAKS_PROTECT.get(move.slug, 99):
             owner.remove(ProtectionActive, ctx.engine.events)
             if ctx.ruleset.number >= 6 and hasattr(owner, "protect_consecutive_uses"):
                 owner.protect_consecutive_uses = 0
             ctx.log(f"**{owner.name if hasattr(owner, 'name') else 'The team'}** fell for the {move.spec.display_name}!")
             return None
+
+        if self.kind == "max_guard" and move.slug in MAX_GUARD_BYPASS:
+            return None
+
+        powered = getattr(move, "powered", None)
+        if powered and self.kind != "max_guard" and move.category is not MoveCategory.STATUS:
+            ctx.log(f"**{owner.name if hasattr(owner, 'name') else 'The team'}** couldn't fully protect itself and got hurt!")
+            ctx.__dict__["protect_broken"] = True
+            return None
+
         if self.kind in ("king_shield", "obstruct", "silk_trap", "mat_block") and move.category is MoveCategory.STATUS:
             return None
         if self.kind == "wide_guard" and ctx.ruleset.number <= 6 and move.category is MoveCategory.STATUS:
@@ -126,6 +151,7 @@ class ProtectionActive(Volatile):
             return None
         if self.kind == "crafty_shield" and move.category is not MoveCategory.STATUS:
             return None
+
         display_name = owner.name if hasattr(owner, "name") else str(owner.trainer_id)
         ctx.log(f"**{display_name}** protected itself!" if self.kind == "protect"
                  else f"**{display_name}** protected against the attack using {self.kind.replace('_', ' ').title()}!")
@@ -141,6 +167,7 @@ class ProtectionActive(Volatile):
                 await apply_stat_change(ctx, user, "attack", -2 if ctx.ruleset.number <= 7 else -1)
             elif self.kind == "baneful_bunker":
                 await inflict_status(ctx, user, "poison")
+
         return True
 
 
@@ -202,27 +229,25 @@ class FocusEnergy(Volatile):
 
     async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
         if ctx.user is owner:
-            return stage + 2
+            return stage + (1 if ctx.ruleset.number == 2 else 2)
         return None
 
 
 _INVULNERABILITY_BYPASS: dict[str, frozenset[str]] = {
-    "fly": frozenset({"gust", "twister", "sky-uppercut", "thunder", "hurricane",
-                       "smack-down", "thousand-arrows"}),
-    "bounce": frozenset({"gust", "twister", "sky-uppercut", "thunder", "hurricane",
-                          "smack-down", "thousand-arrows"}),
-    "dig": frozenset({"earthquake", "magnitude"}),
-    "dive": frozenset({"surf", "whirlpool"}),
+    "fly": frozenset({ "gust", "twister", "sky-uppercut", "thunder", "hurricane", "smack-down", "thousand-arrows" }),
+    "bounce": frozenset({ "gust", "twister", "sky-uppercut", "thunder", "hurricane", "smack-down", "thousand-arrows" }),
+    "dig": frozenset({ "earthquake", "magnitude" }),
+    "dive": frozenset({ "surf", "whirlpool"}),
     "phantom-force": frozenset(),
     "shadow-force": frozenset()
 }
 
 
 _SEMI_INVULNERABLE_DOUBLED: dict[str, frozenset[str]] = {
-    "fly": frozenset({"gust", "twister"}),
-    "bounce": frozenset({"gust", "twister"}),
-    "dig": frozenset({"earthquake", "magnitude"}),
-    "dive": frozenset({"surf", "whirlpool"})
+    "fly": frozenset({ "gust", "twister" }),
+    "bounce": frozenset({ "gust", "twister" }),
+    "dig": frozenset({ "earthquake", "magnitude" }),
+    "dive": frozenset({ "surf", "whirlpool" })
 }
 
 

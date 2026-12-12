@@ -32,9 +32,9 @@ async def _make_silhouette(url: str):
         return None, url
 
 
-def _notify_channel_battles(channel_id: int, author_id: int) -> None:
+def _notify_channel_battles(channel_id: int, author_id: int, message_id: int | None = None) -> None:
     for bv in list(CHANNEL_BATTLES.get(channel_id, ())):
-        bv.on_channel_message(author_id)
+        bv.on_channel_message(author_id, message_id)
 
 
 class WildSpawnView(View):
@@ -153,7 +153,7 @@ async def handle_pokemon_spawn(message: Message) -> None:
     if not message.guild or message.author.bot:
         return
 
-    _notify_channel_battles(message.channel.id, message.author.id)
+    _notify_channel_battles(message.channel.id, message.author.id, message.id)
 
     cfg = await repository.get_pokemon_config(message.guild.id)
     if not cfg["enabled"]:

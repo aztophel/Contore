@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import replace
+from time import monotonic
 
 from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, NotFound, SelectOption
 from discord.ui import Button, Select, View
@@ -13,6 +14,7 @@ from pokemon.battle.ai.profile import AIProfile
 from pokemon.commands import repository
 from pokemon.commands.battle_bridge import (
     award_duel_win_rewards,
+    award_trainer_battle_xp,
     award_wild_defeat_rewards,
     build_boss_battle_engine,
     build_pvp_battle_engine,
@@ -21,8 +23,9 @@ from pokemon.commands.battle_bridge import (
     flush_bag_usage,
     persist_battle_result,
     populate_bags,
-    populate_mega_rings
+    populate_battle_gear
 )
+from pokemon.commands.boss_rewards import run_boss_rewards, summarize_battle
 from pokemon.commands.display import TYPE_EMOJI, species_emoji
 from pokemon.commands.spawn_state import update_wild_spawn_embed
 from pokemon.commands.team import get_battle_team
@@ -30,14 +33,16 @@ from pokemon.dex.items_repo import BATTLE_ITEMS, MEGA_STONES, POKEBALL_DATA, POK
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
 from pokemon.ui.assets import MEGA_BADGE
+from pokemon.battle.gimmicks import gimmick_status, max_move_info, z_option
 from pokemon.ui.battle_registry import ACTIVE_BATTLES, CHANNEL_BATTLES
 
 from ..battle.bag import resolve_bag_item
 from ..battle.battler import Battler
+from ..battle.context import BattleContext
 from ..battle.field import Side
 from ..battle.targeting import target_choices
 from ..battle.volatile import Encore, Substitute, Torment
-from .actions import ForfeitAction, ItemAction, MoveAction, SwitchAction
+from .actions import ForfeitAction, ItemAction, MoveAction, PassAction, RunAction, SwitchAction
 from .battle_render import render_battle_png
 
 
@@ -47,6 +52,9 @@ _BATTLE_COLOR = 0xF52754
 _SHINY_COLOR = 0xFFD700
 _CONFIRM_RUN_RARITIES = {"legendary", "mythical"}
 MAX_TURN_FAILURES = 3
+BATTLE_TIMEOUT_QUIET = 12 * 60 * 60
+BATTLE_TIMEOUT_BUSY = 5 * 60
+BATTLE_BUSY_THRESHOLD = 5
 log = logging.getLogger(__name__)
 _WIN_COLOR = 0xF7B71E
 _BOSS_WIN_COLOR = 0x880000
@@ -66,7 +74,7 @@ def _battler_to_slot_data(battler: Battler | None) -> dict | None:
         "status": battler.vitals.status,
         "gender": shown_id.gender,
         "species_id": shown.render_species_id or shown_id.species_id,
-        "form": shown.render_form or shown_id.form_slug,
+        "form": (shown.render_form if shown.render_form is not None else shown_id.form_slug) or None,
         "shiny": shown_id.shiny,
         "mega_evolved": shown.mega_evolved,
         "substitute_active": battler.has(Substitute),
@@ -162,7 +170,7 @@ async def edit_message(interaction: Interaction, **kwargs) -> None:
 
 async def start_wild_encounter(
     bot, user, team: list[dict], encounter, *, channel_id: int, guild_id: int | None,
-    spawn: dict | None = None
+    spawn: dict | None = None, hunt_trainer_id: int | None = None
 ):
     cfg = await repository.get_pokemon_config(guild_id) if guild_id else {}
     ruleset = ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
@@ -170,9 +178,9 @@ async def start_wild_encounter(
     engine, my_side, opp_side = build_wild_battle_engine(bot, user, team, encounter, ruleset)
     engine.trainer_names[user.id] = user.display_name
     await populate_bags(my_side)
-    await populate_mega_rings(my_side)
+    await populate_battle_gear(my_side)
     await engine.start()
-    view = BattleView(engine, my_side, opp_side, is_wild=True, ai_side=opp_side, bot=bot, guild_id=guild_id, spawn=spawn, channel_id=channel_id)
+    view = BattleView(engine, my_side, opp_side, is_wild=True, ai_side=opp_side, bot=bot, guild_id=guild_id, spawn=spawn, channel_id=channel_id, hunt_trainer_id=hunt_trainer_id)
     embed, file = await view.render()
     return embed, file, view
 
@@ -190,12 +198,10 @@ async def start_pvp_encounter(
 
     if allow_items:
         await populate_bags(side_a, side_b)
-    await populate_mega_rings(side_a, side_b)
+    await populate_battle_gear(side_a, side_b)
     await engine.start()
-    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id,
-                        allow_items=allow_items, private=private)
-    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot,
-                        guild_id=guild_id, allow_items=allow_items, private=private)
+    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, private=private, channel_id=channel_id)
+    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, private=private, channel_id=channel_id)
     view_a.sibling = view_b
 
     channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
@@ -231,13 +237,14 @@ async def start_boss_encounter(
     engine.trainer_names[boss_user_id] = boss_name
     if allow_items:
         await populate_bags(challenger_side)
-    await populate_mega_rings(challenger_side)
+    await populate_battle_gear(challenger_side)
     await engine.start()
     engine.ai_profile = _boss_ai_profile(boss_cfg)
     view = BattleView(
         engine, challenger_side, boss_side, is_wild=False, ai_side=boss_side, bot=bot,
-        guild_id=guild_id, allow_items=allow_items,
-        boss_name=boss_name
+        guild_id=guild_id, allow_items=allow_items, channel_id=channel_id,
+        boss_name=boss_name,
+        boss_user_id=boss_user_id, boss_team=boss_team, boss_format=format
     )
     embed, file = await view.render()
     return embed, file, view
@@ -247,11 +254,12 @@ class BattleView(View):
     def __init__(
         self, engine, my_side: Side, opp_side: Side, *, is_wild: bool,
         ai_side: Side | None = None, sibling: BattleView | None = None,
-        practice: bool = False, bot=None, guild_id: int | None = None, timeout: float = 180,
+        practice: bool = False, bot=None, guild_id: int | None = None,
         allow_items: bool = True, spawn: dict | None = None, channel_id: int | None = None,
-        boss_name: str | None = None, private: bool = False
+        boss_name: str | None = None, private: bool = False, boss_user_id: int | None = None,
+        boss_team: list[dict] | None = None, boss_format: str = "Singles", hunt_trainer_id: int | None = None
     ):
-        super().__init__(timeout=timeout)
+        super().__init__(timeout=None)
         self.engine = engine
         self.private = private
         self.allow_items = allow_items
@@ -266,6 +274,10 @@ class BattleView(View):
         self.ai_side = ai_side
         self.sibling = sibling
         self.boss_name = boss_name
+        self.boss_user_id = boss_user_id
+        self.boss_team = boss_team or []
+        self.boss_format = boss_format
+        self.hunt_trainer_id = hunt_trainer_id
         self.title = battle_title(is_wild=is_wild, boss_name=boss_name)
         self._message = None
         self.current_child: _ChildBattleView | None = None
@@ -317,6 +329,7 @@ class BattleView(View):
         ACTIVE_BATTLES.update(self._participants())
         if self.channel_id is not None:
             CHANNEL_BATTLES[self.channel_id].add(self)
+        self._bump_idle()
 
     def _release(self) -> None:
         ACTIVE_BATTLES.difference_update(self._participants())
@@ -327,19 +340,105 @@ class BattleView(View):
 
     def stop(self) -> None:
         self._release()
+        task = self.engine.idle_task
+        if self.engine.is_over and task is not None and task is not asyncio.current_task():
+            task.cancel()
         super().stop()
 
-    def on_channel_message(self, author_id: int) -> None:
-        if author_id in self._participants():
-            self._refresh_timeout()
+    def _bump_idle(self) -> None:
+        eng = self.engine
+        eng.idle_deadline = monotonic() + (eng.idle_seconds or BATTLE_TIMEOUT_QUIET)
+        if (eng.idle_task is None or eng.idle_task.done()) and not eng.is_over:
+            eng.idle_task = asyncio.create_task(self._idle_watch())
 
-    async def on_timeout(self) -> None:
-        if self.engine.is_over:
+    def on_channel_message(self, author_id: int, message_id: int | None = None) -> None:
+        eng = self.engine
+        if author_id in self._participants():
+            self._bump_idle()
+        if message_id is not None and eng.last_busy_message_id == message_id:
             return
-        self.engine.conclude(None, "timeout")
+
+        eng.last_busy_message_id = message_id
+        eng.busy_messages += 1
+        if eng.busy_messages >= BATTLE_BUSY_THRESHOLD and (eng.idle_seconds or BATTLE_TIMEOUT_QUIET) > BATTLE_TIMEOUT_BUSY:
+            eng.idle_seconds = BATTLE_TIMEOUT_BUSY
+            self._bump_idle()
+
+    async def _idle_watch(self) -> None:
+        eng = self.engine
+        try:
+            while not eng.is_over:
+                delay = eng.idle_deadline - monotonic()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                    continue
+                await self._handle_idle()
+                if not eng.is_over and eng.idle_deadline - monotonic() <= 0:
+                    eng.idle_deadline = monotonic() + (eng.idle_seconds or BATTLE_TIMEOUT_QUIET)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("idle handling failed; ending the battle")
+            if not eng.is_over:
+                eng.conclude(None, "error")
+                await self._show_battle_end(None)
+                if self.sibling is not None:
+                    await self.sibling._show_battle_end(None)
+
+    def _side_owes(self, side: Side) -> bool:
+        eng = self.engine
+        if side is self.ai_side or not side.has_any_left():
+            return False
+        slots = eng._awaiting_replacement.get(id(side))
+        if slots:
+            return sum(1 for k in eng._pending if k[0] == id(side)) < len(slots)
+        if eng._awaiting_replacement:
+            return False
+        return not eng._side_ready(side)
+
+    async def _handle_idle(self) -> None:
+        eng = self.engine
+        if eng.is_over:
+            return
+        if self.is_wild:
+            await self._idle_wild()
+            return
+
+        owing = [side for side in eng.sides if self._side_owes(side)]
+        winner = next(s for s in eng.sides if s is not owing[0]) if len(owing) == 1 else None
+        eng.conclude(winner, "timeout")
         await self._show_battle_end(None)
         if self.sibling is not None and self.sibling.message is not None:
             await self.sibling._show_battle_end(None)
+
+    async def _idle_wild(self) -> None:
+        eng = self.engine
+        if eng.is_awaiting_replacement(self.my_side):
+            options = self._forced_switch_options()
+            if options:
+                await eng.submit_action(self.my_side, SwitchAction(user=self._vacated_battler(), replacement=options[0]))
+        else:
+            mine = self._my_active_battler()
+            if await eng.attempt_escape(BattleContext(eng, eng.field), mine):
+                eng.conclude(None, "timeout")
+                await self._show_battle_end(None)
+                return
+            await eng.submit_action(self.my_side, PassAction(user=mine))
+
+        await self._ai_submit_if_needed()
+        if eng.ready_to_resolve:
+            try:
+                await self._resolve_and_settle()
+            except Exception:
+                log.exception("idle turn resolution failed")
+                eng._pending.clear()
+                return
+            await self._flush_bags()
+        if eng.is_over:
+            await self._show_battle_end(None)
+            return
+        self._build_menu()
+        await self._redraw()
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         allowed = {self.my_side.trainer_id, *(b.owner_id for b in self.my_side.roster)}
@@ -347,6 +446,7 @@ class BattleView(View):
         if interaction.user.id not in allowed:
             await interaction.response.send_message("This isn't for you!", ephemeral=True)
             return False
+        self._bump_idle()
         return True
 
     def _forced_switch_options(self) -> list[Battler]:
@@ -479,6 +579,9 @@ class BattleView(View):
         await self.run_away(interaction)
 
     async def run_away(self, interaction: Interaction) -> None:
+        if self.is_wild:
+            await self.submit_and_advance(interaction, RunAction(user=self._my_active_battler()))
+            return
         living = [b for b in self.my_side.active if b is not None and not b.fainted] or [self._my_active_battler()]
         if not self.engine._awaiting_replacement:
             for b in living[1:]:
@@ -490,14 +593,6 @@ class BattleView(View):
         self.engine.retract_actions(self.my_side, [b for b in self.my_side.active if b is not None and self._owns(b, uid)])
         self._build_menu()
         await self.render_and_show(interaction, rebuild_image=False)
-
-    async def on_timeout(self) -> None:
-        if self.engine.is_over:
-            return
-        self.engine.conclude(None, "timeout")
-        await self._show_battle_end(None)
-        if self.sibling is not None and self.sibling.message is not None:
-            await self.sibling._show_battle_end(None)
 
     def _my_active_battler(self) -> Battler:
         return (next((b for b in self.my_side.active if b is not None and not b.fainted), None)
@@ -790,23 +885,23 @@ class BattleView(View):
                 elif self.is_wild and winner is self.my_side and conclusion is None:
                     wild = next((b for b in self.opp_side.active if b is not None), None) or self.opp_side.roster[0]
                     species = get_species_repo().get(wild.identity.species_id)
-                    my_active = next((b for b in self.my_side.active if b is not None), None)
                     if species and self.my_side.trainer_id is not None:
                         eng.end_reward_lines = await award_wild_defeat_rewards(
-                            bot, self.my_side.trainer_id,
-                            int(my_active.id.split(":", 1)[1]) if my_active else None,
-                            species, wild.identity.level,
-                            my_active.identity.level if my_active else wild.identity.level,
-                            shiny=bool(getattr(self.opp_side.wild_encounter, "shiny", False))
+                            bot, eng, self.my_side, wild, species,
+                            shiny=bool(getattr(self.opp_side.wild_encounter, "shiny", False)),
+                            hunt_trainer_id=self.hunt_trainer_id
                         )
                     if self.spawn is not None:
                         await update_wild_spawn_embed(self.channel_id, self.spawn.get("message_id"), self.spawn, "This Pokémon was slain!")
+                elif self.boss_user_id is not None and winner is not None and not getattr(eng, "_boss_rewards_done", False):
+                    eng._boss_rewards_done = True
+                    eng.end_reward_lines = await self._boss_rewards(bot, won=winner is self.my_side)
                 elif (not self.is_wild and self.ai_side is None and winner is not None
                       and not getattr(eng, "_duel_rewards_done", False)):
                     eng._duel_rewards_done = True
                     loser_side = next(s for s in eng.sides if s is not winner)
                     if loser_side.trainer_id is not None:
-                        eng.end_reward_lines = await award_duel_win_rewards(bot, winner, loser_side.trainer_id)
+                        eng.end_reward_lines = await award_duel_win_rewards(bot, eng, winner, loser_side.trainer_id)
                         await repository.record_duel_win(winner.trainer_id)
                         await repository.record_duel_loss(loser_side.trainer_id)
             except Exception:
@@ -850,14 +945,20 @@ class BattleView(View):
                 suffix = " (ran out of time)"
             else:
                 suffix = ""
-            embed.description = (f"{prefix}**{self.boss_name}** defeated **{self._side_mentions(self.my_side)}**{suffix}. Train harder and try again!")
+            text = f"{prefix}**{self.boss_name}** defeated **{self._side_mentions(self.my_side)}**{suffix}. Train harder and try again!"
+            embed.description = "\n".join(x for x in (text, *reward_lines) if x)
         else:
             embed.color = _WIN_COLOR
             winners = self._side_mentions(winner)
             if self.boss_name:
                 text = f"{prefix}🏆 **{winners}** defeated **{self.boss_name}**!"
             else:
-                suffix = f" ({forfeiter.mention} forfeited)" if forfeiter is not None else ""
+                if forfeiter is not None:
+                    suffix = f" ({forfeiter.mention} forfeited)"
+                elif conclusion == "timeout":
+                    suffix = f" ({self._side_mentions(next(x for x in eng.sides if x is not winner))} ran out of time)"
+                else:
+                    suffix = ""
                 text = f"{prefix}🏆 **{winners}** wins!{suffix}"
             embed.description = "\n".join(x for x in (text, *reward_lines) if x)
 
@@ -876,6 +977,24 @@ class BattleView(View):
             log.exception("could not show the end of the battle")
         finally:
             self.stop()
+
+    async def _boss_rewards(self, bot, *, won: bool) -> list[str]:
+        eng = self.engine
+        lines = await award_trainer_battle_xp(bot, eng)
+        challengers: list[int] = []
+        for uid in (self.my_side.trainer_id, *(b.owner_id for b in self.my_side.roster)):
+            if isinstance(uid, int) and uid > 0 and uid not in challengers:
+                challengers.append(uid)
+
+        summary = summarize_battle(
+            eng, self.my_side, self.opp_side, outcome="win" if won else "loss", challenger_ids=challengers,
+            format=self.boss_format
+        )
+        lines += await run_boss_rewards(
+            bot, boss_user_id=self.boss_user_id, boss_name=self.boss_name or "the boss", summary=summary,
+            boss_team=self.boss_team, channel_id=self.channel_id
+        )
+        return lines
 
 
 def _bench_option(i: int, b: Battler) -> SelectOption:
@@ -898,7 +1017,7 @@ class _ChildBattleView(View):
     async def interaction_check(self, interaction: Interaction) -> bool:
         allowed = await self.parent.interaction_check(interaction)
         if allowed:
-            self.parent._refresh_timeout()
+            self.parent._bump_idle()
         return allowed
 
     async def on_error(self, interaction: Interaction, error: Exception, item) -> None:
@@ -936,6 +1055,10 @@ class RunConfirmView(_ChildBattleView):
         await self.parent.run_away(interaction)
 
 
+# TODO: add proper emojis for this stuff
+_GIMMICKS = { "z": ("Z-Move", "💎"), "dynamax": ("Dynamax", "🔴"), "tera": ("Terastallize", "🔮") }
+
+
 class MoveSelectView(_ChildBattleView):
     def __init__(self, parent: BattleView, user: Battler, moves: list, timeout: float = 180):
         super().__init__(parent, timeout=timeout)
@@ -943,10 +1066,45 @@ class MoveSelectView(_ChildBattleView):
         self.moves = moves
         self.mega_status = parent.engine.mega_status(user)
         self.mega_pending = False
+        self.gimmick_status = { k: gimmick_status(parent.engine, user, k) for k in _GIMMICKS }
+        self.gimmick_pending: str | None = None
         self._build()
 
     def _action(self, slug: str, targets: tuple = ()) -> MoveAction:
-        return MoveAction(user=self.user, move_slug=slug, targets=targets, mega=self.mega_pending)
+        return MoveAction(user=self.user, move_slug=slug, targets=targets, mega=self.mega_pending, gimmick=self.gimmick_pending)
+
+    def _add_gimmick_buttons(self) -> None:
+        for kind, (label, emoji) in _GIMMICKS.items():
+            state = self.gimmick_status.get(kind)
+            if state is None:
+                continue
+            if self.gimmick_pending == kind:
+                btn = Button(label=f"{label}!", emoji=emoji, style=ButtonStyle.green, custom_id=f"bv:{kind}")
+            elif state == "ready":
+                btn = Button(label=label, emoji=emoji, style=ButtonStyle.blurple, custom_id=f"bv:{kind}")
+            else:
+                btn = Button(label=f"{label} (already used)", emoji=emoji, style=ButtonStyle.grey, disabled=True,
+                             custom_id=f"bv:{kind}")
+            btn.callback = self._make_gimmick_callback(kind)
+            self.add_item(btn)
+
+    def _make_gimmick_callback(self, kind: str):
+        async def callback(interaction: Interaction) -> None:
+            self.gimmick_pending = None if self.gimmick_pending == kind else kind
+            self._build()
+            await interaction.response.edit_message(view=self)
+        return callback
+
+    def _powered(self, m) -> tuple[str, str, str] | None:
+        engine = self.parent.engine
+        if self.user.dynamax_turns or self.gimmick_pending == "dynamax":
+            slug, name, type_name, _cat, power, _fx = max_move_info(engine, m.slug)
+            return name, type_name, str(power or "—")
+        if self.gimmick_pending == "z":
+            option = z_option(engine, self.user, m.slug)
+            if option is not None:
+                return option.name, option.type_name, str(option.power or "—")
+        return None
 
     def _add_mega_button(self) -> None:
         if self.mega_status is None:
@@ -969,10 +1127,14 @@ class MoveSelectView(_ChildBattleView):
 
     def _option(self, m, *, prefix: str = "", description: str | None = None, emoji=...) -> SelectOption:
         power = self.parent.engine.moves.spec(m.slug).base_power or "—"
+        name, type_name = m.display_name, m.type_name
+        powered = self._powered(m)
+        if powered is not None:
+            (name, type_name, power), prefix = powered, prefix # + emoji here?
         description = description or _SEP.join(
-            (m.type_name, m.category.value.title(), f"{power} BP", f"PP {m.pp_current}/{m.pp_max}"))
-        kwargs = {"emoji": TYPE_EMOJI.get(m.type_name, TYPE_EMOJI["Normal"])} if emoji is ... else ({"emoji": emoji} if emoji else {})
-        return SelectOption(label=f"{prefix}{m.display_name}"[:25], value=m.slug, description=description[:100], **kwargs)
+            (type_name, m.category.value.title(), f"{power} BP", f"PP {m.pp_current}/{m.pp_max}"))
+        kwargs = { "emoji": TYPE_EMOJI.get(type_name, TYPE_EMOJI["Normal"]) } if emoji is ... else ({ "emoji": emoji } if emoji else {})
+        return SelectOption(label=f"{prefix}{name}"[:25], value=m.slug, description=description[:100], **kwargs)
 
     def _fallback_option(self) -> SelectOption:
         return SelectOption(label="Struggle", value="struggle", description="No PP left!", emoji=TYPE_EMOJI["Typeless"])
@@ -997,11 +1159,14 @@ class MoveSelectView(_ChildBattleView):
         else:
             if self.user.has(Torment) and len(usable) > 1:
                 usable = [m for m in usable if m.slug != self.user.last_move_slug] or usable
+            if self.gimmick_pending == "z":
+                usable = [m for m in usable if z_option(self.parent.engine, self.user, m.slug) is not None] or usable
             options = [self._option(m) for m in usable] or [self._fallback_option()]
         select = Select(placeholder=placeholder, options=options[:25], custom_id="bv:fight:sel")
         select.callback = self._on_pick
         self.add_item(select)
         self._add_mega_button()
+        self._add_gimmick_buttons()
         self._add_back()
 
     async def _on_pick(self, interaction: Interaction) -> None:
@@ -1019,7 +1184,7 @@ class MoveSelectView(_ChildBattleView):
             if len(targets) > 1:
                 await interaction.response.edit_message(
                     **await parent.render_kwargs(rebuild_image=False),
-                    view=TargetSelectView(parent, self.user, chosen.slug, targets, mega=self.mega_pending))
+                    view=TargetSelectView(parent, self.user, chosen.slug, targets, mega=self.mega_pending, gimmick=self.gimmick_pending))
                 return
             await parent.submit_and_advance(interaction, self._action(chosen.slug, tuple(targets)))
             return
@@ -1028,12 +1193,13 @@ class MoveSelectView(_ChildBattleView):
 
 class TargetSelectView(_ChildBattleView):
     def __init__(self, parent: BattleView, user: Battler, move_slug: str, targets: list[Battler], timeout: float = 180,
-                 mega: bool = False):
+                 mega: bool = False, gimmick: str | None = None):
         super().__init__(parent, timeout=timeout)
-        self.user, self.move_slug, self.targets, self.mega = user, move_slug, targets, mega
+        self.user, self.move_slug, self.targets, self.mega, self.gimmick = user, move_slug, targets, mega, gimmick
         select = Select(
             placeholder="Choose a target...", custom_id="bv:target:sel",
-            options=[SelectOption(label=t.identity.name[:25], emoji=_emoji_for(t), value=str(i)) for i, t in enumerate(targets[:25])])
+            options=[SelectOption(label=t.identity.name[:25], emoji=_emoji_for(t), value=str(i)) for i, t in enumerate(targets[:25])]
+        )
         select.callback = self._on_pick
         self.add_item(select)
         self._add_back()
@@ -1041,7 +1207,7 @@ class TargetSelectView(_ChildBattleView):
     async def _on_pick(self, interaction: Interaction) -> None:
         target = self.targets[int(interaction.data["values"][0])]
         await self.parent.submit_and_advance(
-            interaction, MoveAction(user=self.user, move_slug=self.move_slug, targets=(target,), mega=self.mega))
+            interaction, MoveAction(user=self.user, move_slug=self.move_slug, targets=(target,), mega=self.mega, gimmick=self.gimmick))
 
 
 class SwitchSelectView(_ChildBattleView):
@@ -1090,10 +1256,8 @@ class BagSelectView(_ChildBattleView):
             if item is None:
                 continue
             emoji = POKEBALL_EMOJI.get(name, "🔴") if name in POKEBALL_DATA else item.data.get("emoji", "🎒")
-            options.append(SelectOption(label=name[:25], value=name, emoji=emoji,
-                                        description=f"{item.data.get('desc', '')} ×{qty}"[:100]))
-        select = Select(placeholder="Use an item...", custom_id="bv:bag:sel",
-                        options=options[:25] or [SelectOption(label="No items!", value="__none__")])
+            options.append(SelectOption(label=name[:25], value=name, emoji=emoji, description=f"{item.data.get('desc', '')} ×{qty}"[:100]))
+        select = Select(placeholder="Use an item...", custom_id="bv:bag:sel", options=options[:25] or [SelectOption(label="No items!", value="__none__")])
         select.callback = self._on_pick
         self.add_item(select)
         self._add_back()
@@ -1118,14 +1282,19 @@ class ItemTargetSelectView(_ChildBattleView):
         self.user, self.item, self.uid = user, item, uid
         side = parent.my_side
         queued = {id(a.target) for a in _queued_items(parent, uid) if a.item_name == item.name}
-        self.candidates = [b for b in side.roster
-                           if b.owner_id == uid and id(b) not in queued
-                           and item.blocked_reason(parent.engine, side, b) is None][:25]
-        options = [SelectOption(label=b.identity.name[:25], emoji=_emoji_for(b), value=str(i),
-                                description=("Fainted" if b.fainted else f"{b.vitals.hp}/{b.vitals.max_hp} HP")[:100])
-                   for i, b in enumerate(self.candidates)]
-        select = Select(placeholder=f"Use {item.name} on...", custom_id="bv:item:target",
-                        options=options or [SelectOption(label="Nothing to use it on", value="__none__")])
+        self.candidates = [
+            b for b in side.roster
+            if b.owner_id == uid and id(b) not in queued
+            and item.blocked_reason(parent.engine, side, b) is None
+        ][:25]
+        options = [
+            SelectOption(label=b.identity.name[:25], emoji=_emoji_for(b), value=str(i), description=("Fainted" if b.fainted else f"{b.vitals.hp}/{b.vitals.max_hp} HP")[:100])
+            for i, b in enumerate(self.candidates)
+        ]
+        select = Select(
+            placeholder=f"Use {item.name} on...", custom_id="bv:item:target",
+            options=options or [SelectOption(label="Nothing to use it on", value="__none__")]
+        )
         select.callback = self._on_pick
         self.add_item(select)
         back = _back_button()

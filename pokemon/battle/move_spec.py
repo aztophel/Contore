@@ -53,6 +53,8 @@ class MoveFlag(Flag):
     PROTECT_BYPASS = auto()
     SLICING = auto()
     WIND = auto()
+    DEFROST = auto()
+    THAWS_TARGET = auto()
 
 
 @dataclass

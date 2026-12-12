@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import random
 
-from discord import Interaction, Message
+from discord import Embed, Interaction, Message, User
 from discord.app_commands import ContextMenu
 from discord.ext import commands
 
 from core import i18n
 from core.discord_utils import ALL
+from core.emoji import custom_hash
 from core.nlp import classify, exp_falloff_choice
 from core.permissions import OWNER_ID
 from core.text import _TAG_STRIP_RE
@@ -19,7 +20,8 @@ class ContextMenusCog(commands.Cog):
         self.bot = bot
         self.menus = [
             ContextMenu(name="Translate", callback=self.translate, allowed_contexts=ALL),
-            ContextMenu(name="Sentiment Analysis", callback=self.sentiment_analysis, allowed_contexts=ALL)
+            ContextMenu(name="Sentiment Analysis", callback=self.sentiment_analysis, allowed_contexts=ALL),
+            ContextMenu(name="Get Avatar", callback=self.get_avatar, allowed_contexts=ALL)
         ]
         for menu in self.menus:
             self.bot.tree.add_command(menu)
@@ -61,6 +63,14 @@ class ContextMenusCog(commands.Cog):
         await ctx.followup.send(
             f"`{exp_falloff_choice(sorted(result, key=lambda x: x['score']))['label'].capitalize()}` "
             f"({(result[0]['score'] + random.uniform(-0.05, 0.05)) * 100:.2f}%)")
+
+    async def get_avatar(self, ctx: Interaction, user: User):
+        embed = Embed(title=f"{user.display_name}'s Avatar", color=custom_hash(user.id))
+        embed.set_image(url=user.display_avatar.with_size(1024).url)
+        if getattr(user, "guild_avatar", None):
+            embed.set_thumbnail(url=user.avatar.with_size(1024).url if user.avatar else user.default_avatar.url)
+            embed.set_footer(text="Thumbnail = global avatar  ·  Large image = server avatar")
+        await ctx.response.send_message(embed=embed, ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

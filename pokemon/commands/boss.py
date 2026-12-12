@@ -1,19 +1,20 @@
 from __future__ import annotations
 
 import re
+from io import BytesIO
 from json import dumps, loads
 
-from discord import Embed, Interaction, User, app_commands
+from discord import AllowedMentions, Attachment, Embed, File, Interaction, User, app_commands
 from discord.app_commands import Choice
 
 from core.text import cmd_mention
 from core.permissions import is_owner
 
 from pokemon.battle.ai.profile import PRESETS, TRAIT_HELP, TRAITS, parse_personality
-from pokemon.commands import repository
+from pokemon.commands import boss_rewards, repository
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
-from pokemon.commands.groups import boss_admin_group, pokemon_group
+from pokemon.commands.groups import boss_admin_group, boss_reward_group, pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
@@ -57,6 +58,10 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
     ivs.update(stored_ivs or {})
     evs = loads(row["evs"]) if isinstance(row["evs"], str) else (row["evs"] or {})
 
+    # TODO: allow modifying a boss pokemon's tera type
+    #       also allow changing the boss's team per server generation,
+    #       so servers with the generation limit set to e.g. 1 dont have to fight
+    #       generation 6, 7, 8, 9, etc mons with just generation 1 mons
     p = {
         "id": _BOSS_PID_START - slot_index,
         "owner_id": row["boss_user_id"],
@@ -351,6 +356,198 @@ async def boss_team(ctx: Interaction, user: User):
         embed=Embed(title=f"{cfg['display_name']}'s Team ({len(team)}/6)", description="\n".join(lines), color=0x3B0000),
         ephemeral=True
     )
+
+
+_TEMPLATE = {
+    "rules": [
+        { "id": "payout", "description": "50k-100k every time it's beaten", "on": "win", "rewards": [{"type": "money", "min": 50000, "max": 100000}] },
+        { "id": "first-clear", "description": "the first trainer ever to win picks one of the boss's Pokémon at Lv.125", "on": "win", "recipients": "first", "limit": { "scope": "boss", "max": 1 }, "rewards": [{ "type": "boss_pokemon", "mode": "choose", "count": 1, "level": 125 }] },
+        { "id": "flawless", "description": "no Pokémon fainted and no items: a Rare-ish prize, once per trainer per week", "on": "win", "when": { "all": [{ "fact": "fainted", "op": "==", "value": 0 }, { "fact": "items_used", "op": "==", "value": 0 }]}, "limit": { "scope": "trainer", "per_days": 7 }, "rewards": [{ "type": "item", "item": "Max Revive", "qty": 2 }] }
+    ]
+}
+
+
+async def _require_boss(ctx: Interaction, user: User) -> dict | None:
+    cfg = await repository.get_boss_config(user.id)
+    if not cfg:
+        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('pokeboss set')} first.", ephemeral=True)
+    return cfg
+
+
+def _error_text(errors: list[str]) -> str:
+    shown = "\n".join(f"• {e}" for e in errors[:12])
+    more = f"\n...and {len(errors) - 12} more." if len(errors) > 12 else ""
+    return f"That reward document has problems:\n{shown}{more}"[:1900]
+
+
+async def _rule_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
+    user = getattr(ctx.namespace, "user", None)
+    if user is None:
+        return []
+
+    rules, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
+    return [Choice(name=r["id"][:100], value=r["id"]) for r in rules
+            if isinstance(r, dict) and current.lower() in str(r.get("id", "")).lower()][:25]
+
+
+@boss_reward_group.command(name="show", description="[Owner] Show a boss's reward rules")
+@is_owner()
+async def reward_show(ctx: Interaction, user: User):
+    if not await _require_boss(ctx, user):
+        return
+
+    doc = await repository.get_boss_rewards_doc(user.id)
+    pretty = dumps(loads(doc), indent=2, ensure_ascii=False)
+    if len(pretty) < 1800:
+        await ctx.response.send_message(f"```json\n{pretty}\n```", ephemeral=True)
+    else:
+        await ctx.response.send_message(file=File(BytesIO(pretty.encode()), "rewards.json"), ephemeral=True)
+
+
+@boss_reward_group.command(name="set", description="[Owner] Replace a boss's reward rules with a JSON document")
+@app_commands.describe(user="The boss", file="A .json file with the reward document", json="...or paste the JSON here")
+@is_owner()
+async def reward_set(ctx: Interaction, user: User, file: Attachment | None = None, json: str | None = None):
+    if not await _require_boss(ctx, user):
+        return
+    if (file is None) == (json is None):
+        await ctx.response.send_message(f"Give exactly one of `file` or `json`. See {cmd_mention('pokeboss reward template')}.", ephemeral=True)
+        return
+
+    text = json if json is not None else (await file.read()).decode("utf-8", "replace")
+    rules, errors = boss_rewards.parse_document(text)
+    if errors:
+        await ctx.response.send_message(_error_text(errors), ephemeral=True)
+        return
+
+    await repository.set_boss_rewards_doc(user.id, dumps({"rules": rules}))
+    await ctx.response.send_message(f"Saved **{len(rules)}** reward rule{'s' if len(rules) != 1 else ''} for {user.mention}.", ephemeral=True)
+
+
+@boss_reward_group.command(name="add", description="[Owner] Add (or replace, by id) a single reward rule")
+@app_commands.describe(user="The boss", rule="One rule as a JSON object")
+@is_owner()
+async def reward_add(ctx: Interaction, user: User, rule: str):
+    if not await _require_boss(ctx, user):
+        return
+
+    try:
+        new_rule = loads(rule)
+    except ValueError as e:
+        await ctx.response.send_message(f"Not valid JSON: {e}", ephemeral=True)
+        return
+
+    existing, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
+    replaced = isinstance(new_rule, dict) and any(r.get("id") == new_rule.get("id") for r in existing)
+    merged = [r for r in existing if not (isinstance(new_rule, dict) and r.get("id") == new_rule.get("id"))] + [new_rule]
+    rules, errors = boss_rewards.parse_document({"rules": merged})
+    if errors:
+        await ctx.response.send_message(_error_text(errors), ephemeral=True)
+        return
+
+    await repository.set_boss_rewards_doc(user.id, dumps({"rules": rules}))
+    await ctx.response.send_message(f"{'Replaced' if replaced else 'Added'} rule **{new_rule['id']}** ({len(rules)} total).", ephemeral=True)
+
+
+@boss_reward_group.command(name="remove", description="[Owner] Remove one reward rule")
+@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@is_owner()
+async def reward_remove(ctx: Interaction, user: User, rule_id: str):
+    if not await _require_boss(ctx, user):
+        return
+
+    rules, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
+    kept = [r for r in rules if r.get("id") != rule_id]
+    if len(kept) == len(rules):
+        await ctx.response.send_message(f"No rule called `{rule_id}`.", ephemeral=True)
+        return
+
+    await repository.set_boss_rewards_doc(user.id, dumps({ "rules": kept }))
+    await ctx.response.send_message(f"Removed rule `{rule_id}`.", ephemeral=True)
+
+
+@boss_reward_group.command(name="clear", description="[Owner] Remove every reward rule from a boss")
+@is_owner()
+async def reward_clear(ctx: Interaction, user: User):
+    if not await _require_boss(ctx, user):
+        return
+
+    await repository.set_boss_rewards_doc(user.id, dumps({ "rules": [] }))
+    await ctx.response.send_message(f"{user.mention} no longer grants any rewards.", ephemeral=True)
+
+
+@boss_reward_group.command(name="template", description="[Owner] Get an example reward document and a list of the facts you can test")
+@is_owner()
+async def reward_template(ctx: Interaction):
+    facts = "\n".join(f"`{name}` ({kind}): {text}" for name, (kind, text) in boss_rewards.FACTS.items())
+    embed = Embed(title="Boss reward documents", color=0x3B0000, description=(
+        "Attach the example below to `/pokeboss reward set` after editing it. Rules run in order for each challenger; "
+        "`on` is win/loss/any, `when` is a condition, `limit` caps how often it pays, `recipients` is each/first.\n\n"
+        "**Reward types:** `money`, `item`, `boss_pokemon` (mode `choose`/`random`/`all`), `pokemon`, `message`.\n"
+        "**Condition ops:** `== != < <= > >= in not_in contains not_contains`, combined with `all`/`any`/`not`, "
+        "or `{\"chance\": 0.25}`.\n\n**Facts**\n" + facts)[:4000]
+    )
+    await ctx.response.send_message(embed=embed, file=File(BytesIO(dumps(_TEMPLATE, indent=2).encode()), "boss-rewards-example.json"), ephemeral=True)
+
+
+@boss_reward_group.command(name="claims", description="[Owner] See who has already claimed a boss's limited rewards")
+@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@is_owner()
+async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None):
+    rows = await repository.list_boss_claims(user.id, rule_id)
+    if not rows:
+        await ctx.response.send_message("No claims recorded.", ephemeral=True)
+        return
+
+    lines = [f"`{r['rule_id']}` · <@{r['claimer_id']}> · ×{r['claims']} · last {r['last_claimed_at'][:10]}" for r in rows]
+    await ctx.response.send_message("\n".join(lines)[:1900], ephemeral=True, allowed_mentions=AllowedMentions.none())
+
+
+@boss_reward_group.command(name="resetclaims", description="[Owner] Let a limited reward be earned again")
+@app_commands.describe(trainer="Only reset this trainer's claim (default: everyone's)")
+@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@is_owner()
+async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer: User | None = None):
+    n = await repository.reset_boss_claims(user.id, rule_id, trainer.id if trainer else None)
+    await ctx.response.send_message(f"Cleared {n} claim record{'s' if n != 1 else ''} for `{rule_id}`.", ephemeral=True)
+
+
+@boss_reward_group.command(name="markclaimed", description="[Owner] Record that someone already claimed a limited reward")
+@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@is_owner()
+async def reward_markclaimed(ctx: Interaction, user: User, rule_id: str, trainer: User):
+    await repository.claim_boss_reward(user.id, rule_id, trainer.id, scope="trainer", max_claims=None, per_days=None)
+    await ctx.response.send_message(f"Recorded a claim of `{rule_id}` by {trainer.mention}.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+
+
+@boss_reward_group.command(name="legacy", description="[Owner] Import the old 'first to beat Contore' winner as a claim of a rule")
+@app_commands.describe(rule_id="The first-win rule to mark as already claimed")
+@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@is_owner()
+async def reward_legacy(ctx: Interaction, user: User, rule_id: str):
+    winner = await repository.get_contore_first_winner()
+    if winner is None:
+        await ctx.response.send_message("Nobody has the old first-win flag, so there's nothing to import.", ephemeral=True)
+        return
+
+    await repository.claim_boss_reward(user.id, rule_id, winner, scope="trainer", max_claims=None, per_days=None)
+    await ctx.response.send_message(f"Marked `{rule_id}` as claimed by <@{winner}>.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+
+
+@boss_group.command(name="claim", description="Re-send any boss prize you haven't picked up yet")
+async def boss_claim(ctx: Interaction):
+    rows = [r for r in await repository.get_pending_boss_rewards() if r["trainer_id"] == ctx.user.id]
+    if not rows:
+        await ctx.response.send_message("You have no unclaimed boss prizes.", ephemeral=True)
+        return
+
+    await ctx.response.send_message(f"You have **{len(rows)}** unclaimed prize{'s' if len(rows) != 1 else ''}:", ephemeral=True)
+    for row in rows[:5]:
+        view = boss_rewards.view_for_pending(row)
+        if view is not None:
+            cfg = await repository.get_boss_config(row["boss_user_id"])
+            name = (cfg or {}).get("display_name", "a boss")
+            await ctx.followup.send(f"🏆 Prize from **{name}**:", view=view, ephemeral=True)
 
 
 async def setup(bot) -> None:

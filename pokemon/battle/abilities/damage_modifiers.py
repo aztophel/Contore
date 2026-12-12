@@ -11,7 +11,7 @@ from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..volatile import Confusion
 
-PINCH_ABILITY_TYPE = {"blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug"}
+PINCH_ABILITY_TYPE = { "blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug" }
 
 
 @register_ability("adaptability")
@@ -19,7 +19,7 @@ class Adaptability(Ability):
     async def on_modify_stab(self, ctx, owner, stab: float) -> float | None:
         if owner is not ctx.user or stab <= 1.0:
             return None
-        return 2.0
+        return 2.25 if stab >= 2.0 else 2.0
 
 
 @register_ability("sharpness")

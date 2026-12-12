@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import random
+
 from datetime import datetime
 from json import loads
 from random import randint, uniform
@@ -9,16 +11,21 @@ from pokemon.battle.bag import usable_bag_names
 from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot, Vitals
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
+from pokemon.battle.gimmicks import GEAR
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
 from pokemon.commands.display import pokedisplay, species_emoji
 from pokemon.commands.evolution import handle_level_up
 from pokemon.commands.milestones import check_and_notify_milestones
+from pokemon.commands.pickup import try_pickup
+from pokemon.commands.reminders import schedule_hunt_notification
 from pokemon.commands.repository import (
     add_item,
     add_pokedollars,
     add_pokemon,
+    adjust_friendship,
     award_pokemon_xp,
+    get_hunt_cooldown,
     get_item_qties,
     get_pokedex_seen,
     get_pokedollars,
@@ -31,6 +38,8 @@ from pokemon.commands.repository import (
     set_pokemon_battle_state,
     set_pokemon_current_hp,
     set_pokemon_hp_status,
+    set_hunt_cooldown,
+    set_pokemon_evs,
     set_pokemon_moves,
     set_pp_reset,
     set_trainer_flag
@@ -40,6 +49,7 @@ from pokemon.commands.spawning import WildEncounter
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.species import Species
+from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset
 
@@ -61,6 +71,12 @@ def _moveslots_from_stored(raw_moves: list[dict] | str | None) -> list[MoveSlot]
 
 def _moveslots_from_rolled(rolled: list[moveset_mod.MoveSlot]) -> list[MoveSlot]:
     return [MoveSlot(move_slug=m.name, pp=m.pp, max_pp=m.max_pp) for m in rolled]
+
+
+# TODO: remove this and grant a tera type to every pokemon currently logged in the database
+#       and also add some item that allows you to change a pokemon's tera type to something other than Stellar
+def default_tera_type(types: list[str], seed: int) -> str | None:
+    return list(types)[seed % len(types)] if types else None
 
 
 def battler_from_owned(battler_id: str, p: dict, species: Species | None = None) -> Battler:
@@ -86,6 +102,7 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     vitals = Vitals(hp=current_hp, max_hp=max_hp, status=p.get("status_cond"))
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
     battler.origin_ball = p.get("ball_type")
+    battler.tera_type = p.get("tera_type") or default_tera_type(species.types, p.get("id", 0))
     return battler
 
 
@@ -109,7 +126,9 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Ba
     )
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
     rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level)
-    return Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
+    battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
+    battler.tera_type = random.choice(list(species.types)) if species.types else None
+    return battler
 
 
 def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncounter, ruleset: GenerationRuleset):
@@ -195,8 +214,10 @@ def _owned_pokemon_id(battler: Battler) -> int | None:
 
 
 async def persist_battle_result(*sides) -> None:
+    from pokemon.battle.gimmicks import end_dynamax
     for side in sides:
         for b in side.roster:
+            end_dynamax(None, b)   # a Pokemon still Dynamaxed at the end goes home at its normal HP
             pid = _owned_pokemon_id(b)
             if pid is None:
                 continue
@@ -230,11 +251,17 @@ async def populate_bags(*sides) -> None:
                 side.dex_seen = await get_pokedex_seen(uid)
 
 
-async def populate_mega_rings(*sides) -> None:
+async def populate_battle_gear(*sides) -> None:
     for side in sides:
         for uid in {side.trainer_id, *(b.owner_id for b in side.roster)} - {None}:
-            if isinstance(uid, int) and (await get_item_qties(uid)).get("Mega Ring", 0) > 0:
+            if not isinstance(uid, int):
+                continue
+            qties = await get_item_qties(uid)
+            if qties.get("Mega Ring", 0) > 0:
                 side.mega_rings.add(uid)
+            for kind, item in GEAR.items():
+                if qties.get(item, 0) > 0:
+                    side.gear.setdefault(kind, set()).add(uid)
 
 
 async def flush_bag_usage(*sides) -> None:
@@ -266,11 +293,14 @@ def calc_wild_reward(species: Species, level: int, my_level: int, *, defeated: b
     return max(1, int(reward))
 
 
-async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str]) -> None:
+async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friendship: int = 0) -> None:
     old_level, new_level = await award_pokemon_xp(pid, amount)
     p = await get_pokemon(pid)
     if p is None:
         return
+    if friendship:
+        await adjust_friendship(pid, friendship * (2 if p.get("ball_type") == "Luxury Ball" else 1))
+
     engine_log.append(f"{pokedisplay(p)} gained **{amount:,}** Exp. Point{'s' if abs(amount) != 1 else ''}!")
     if new_level > old_level:
         engine_log.append(f"{pokedisplay(p)} grew to Lv. {new_level}!")
@@ -283,17 +313,127 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str]) -> None:
             await set_pokemon_current_hp(pid, min(new_max, p["current_hp"] + gained))
 
 
-async def award_wild_defeat_rewards(bot, winner_uid: int, winner_pid: int | None, species: Species,
-                                     wild_level: int, my_level: int, shiny: bool) -> list[str]:
+def _xp_pool(fainted: Battler, *, trainer_battle: bool) -> int:
+    level = fainted.identity.level
+    species = get_species_repo().get(fainted.identity.species_id)
+    base_exp = (species.base_experience if species else None) or max(5, level * 4)
+    return max(1, int(base_exp * level * (1.5 if trainer_battle else 1.0) / 7))
+
+
+class XpLedger:
+    def __init__(self) -> None:
+        self.xp: dict[Battler, int] = {}
+        self.friendship: dict[Battler, int] = {}
+
+    def add(self, battler: Battler, xp: int, friendship: int) -> None:
+        self.xp[battler] = self.xp.get(battler, 0) + xp
+        self.friendship[battler] = self.friendship.get(battler, 0) + friendship
+
+    async def pay(self, bot, log: list[str]) -> None:
+        for battler, xp in self.xp.items():
+            await _grant_xp(bot, _owned_pokemon_id(battler), xp, log, friendship=self.friendship.get(battler, 0))
+
+
+def collect_xp_for_record(
+    ledger: XpLedger, my_side, record, *, trainer_battle: bool, friendship_gain: int
+) -> list[Battler]:
+    fighters = [b for b in record.recipients if b in my_side.roster and _owned_pokemon_id(b) is not None]
+    if not fighters:
+        fighters = [b for b in my_side.active if b is not None and not b.fainted and _owned_pokemon_id(b) is not None]
+    holders = [b for b in record.exp_share_holders if b in my_side.roster and _owned_pokemon_id(b) is not None]
+    holders = [b for b in holders if b not in fighters]
+    if not fighters and not holders:
+        return []
+
+    total = _xp_pool(record.fainted, trainer_battle=trainer_battle)
+    fainted_level = record.fainted.identity.level
+    if holders and fighters:
+        fighter_share = max(1, int((total / 2.0) // len(fighters)))
+        holder_share = max(1, int((total / 2.0) // len(holders)))
+    else:
+        fighter_share = max(1, total // max(1, len(fighters)))
+        holder_share = max(1, total // max(1, len(holders)))
+
+    for group, share in ((fighters, fighter_share), (holders, holder_share)):
+        for b in group:
+            scale = ((2 * fainted_level + 10) / (fainted_level + b.identity.level + 10)) ** 2.5
+            ledger.add(b, max(1, int(round(share * scale))), friendship_gain)
+    return fighters
+
+
+async def award_trainer_battle_xp(bot, engine) -> list[str]:
+    ledger, log = XpLedger(), []
+    for side in engine.sides:
+        if side.wild_encounter is not None:
+            continue
+        for record in engine.faint_records:
+            if record.fainted.side is not side and record.fainted.side.wild_encounter is None:
+                collect_xp_for_record(ledger, side, record, trainer_battle=True, friendship_gain=2)
+
+    await ledger.pay(bot, log)
+    return log
+
+
+async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multiplier: float = 1.0) -> None:
+    p = await get_pokemon(pokemon_id)
+    if not p:
+        return
+
+    evs = parse_evs(p.get("evs"))
+    total = sum(evs.values())
+    if total >= 510:
+        return
+
+    for raw_stat, amount in effort_yield.items():
+        key = CANONICAL_STAT.get(raw_stat, raw_stat)
+        gain = int(amount * multiplier)
+        if key not in STAT_KEYS or gain <= 0:
+            continue
+        actual = max(0, min(gain, 255 - evs.get(key, 0), 510 - total))
+        if actual <= 0:
+            continue
+
+        evs[key] = evs.get(key, 0) + actual
+        total += actual
+        if total >= 510:
+            break
+    await set_pokemon_evs(pokemon_id, evs)
+
+
+async def reduce_hunt_cooldown(bot, trainer_id: int, moves_used: int) -> list[str]:
+    reduction = 20 * 60 if moves_used <= 1 else 10 * 60 if moves_used == 2 else 0
+    if not reduction:
+        return []
+    ready_at = await get_hunt_cooldown(trainer_id)
+    if not ready_at:
+        return []
+
+    new_ready = ready_at - reduction
+    await set_hunt_cooldown(trainer_id, new_ready)
+    schedule_hunt_notification(bot, trainer_id, new_ready)
+    return []
+
+
+async def award_wild_defeat_rewards(bot, engine, my_side, wild: Battler, species: Species, *, shiny: bool, hunt_trainer_id: int | None = None) -> list[str]:
     log: list[str] = []
-    gain = calc_wild_reward(species, wild_level, my_level, defeated=True, shiny=shiny)
-    await add_pokedollars(winner_uid, gain)
+    mine = next((b for b in my_side.active if b is not None), None)
+    my_level = mine.identity.level if mine else wild.identity.level
+    gain = calc_wild_reward(species, wild.identity.level, my_level, defeated=True, shiny=shiny)
+    await add_pokedollars(my_side.trainer_id, gain)
     log.append(f"Received **₽{gain:,}**!")
 
-    if winner_pid is not None:
-        base_exp = species.base_experience or max(5, wild_level * 4)
-        total_xp = max(1, int(base_exp * wild_level / 7))
-        await _grant_xp(bot, winner_pid, total_xp, log)
+    record = next((r for r in engine.faint_records if r.fainted is wild), None) or engine.make_faint_record(wild)
+    ledger = XpLedger()
+    fighters = collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=3)
+    await ledger.pay(bot, log)
+    if not fighters and mine is not None and _owned_pokemon_id(mine) is not None:
+        fighters = [mine]
+    for b in fighters:
+        await award_pokemon_evs(_owned_pokemon_id(b), species.effort_yield)
+    log.extend(await try_pickup(my_side))
+
+    if hunt_trainer_id is not None:
+        await reduce_hunt_cooldown(bot, hunt_trainer_id, my_side.moves_used)
     return log
 
 
@@ -336,10 +476,11 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     gain = calc_wild_reward(species, enc.level, my_level, defeated=True, shiny=enc.shiny)
     await add_pokedollars(uid, gain)
     log.append(f"Received **₽{gain:,}**!")
-    owned_id = _owned_pokemon_id(my_active) if my_active else None
-    if owned_id is not None:
-        total_xp = max(1, int((species.base_experience or max(5, enc.level * 4)) * enc.level / 7))
-        await _grant_xp(bot, owned_id, total_xp, log)
+    record = engine.make_faint_record(wild)
+    if record is not None:
+        ledger = XpLedger()
+        collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=2)
+        await ledger.pay(bot, log)
 
     if guild_id:
         cfg = await get_pokemon_config(guild_id)
@@ -360,19 +501,13 @@ async def duel_win_reward(loser_uid: int) -> int:
     return min(max(int(wallet * uniform(lf, hf)), randint(int(lo), int(hi))), wallet)
 
 
-async def award_duel_win_rewards(bot, winner_side, loser_uid: int) -> list[str]:
+async def award_duel_win_rewards(bot, engine, winner_side, loser_uid: int) -> list[str]:
     log: list[str] = []
-    gain = await duel_win_reward(loser_uid)
     gain = await duel_win_reward(loser_uid)
     if winner_side.trainer_id is not None:
         await add_pokedollars(winner_side.trainer_id, gain)
         await add_pokedollars(loser_uid, -gain)
         each = " each" if sum(1 for b in winner_side.active if b is not None) > 1 else ""
         log.append(f"They win **₽{gain:,}**{each}.")
-
-    total_xp = 50
-    for b in winner_side.active:
-        pid = _owned_pokemon_id(b) if b else None
-        if pid is not None and b.vitals.hp > 0:
-            await _grant_xp(bot, pid, total_xp, log)
+    log.extend(await award_trainer_battle_xp(bot, engine))
     return log

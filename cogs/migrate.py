@@ -10,6 +10,7 @@ from discord.ext import commands
 
 import core.db as db
 from config import OWNER_ID
+from core import i18n
 from core.migration import MigrationPlan, apply_plan, build_plan
 from core.views import Yes
 
@@ -18,13 +19,13 @@ _GREEN, _ORANGE, _RED = 0x24AB38, 0xFFA500, 0xFF0000
 _ACTIVE: set[int] = set()
 
 
-def _bullets(lines: list[str], limit: int) -> str:
+def _bullets(lines: list[str], limit: int, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     out: list[str] = []
     used = 0
     for i, line in enumerate(lines):
         entry = f"• {line}"[:limit - 60]
         if used + len(entry) + 1 > limit - 40:
-            out.append(f"…and {len(lines) - i} more")
+            out.append(i18n.tr(lang, "migrate.more", count=len(lines) - i))
             break
         out.append(entry)
         used += len(entry) + 1
@@ -88,53 +89,51 @@ class MigrateCog(commands.Cog):
     @default_permissions(administrator=True)
     async def migrate(self, ctx: Interaction, source: str):
         dest = ctx.guild
+        lang = await i18n.get_user_language(ctx.user.id)
         if dest is None or not (ctx.permissions.administrator or ctx.user.id == OWNER_ID):
-            await ctx.response.send_message("You need to be an administrator of this server to do that.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "migrate.need_admin"), ephemeral=True)
             return
         await ctx.response.defer(ephemeral=True)
 
         digits = re.sub(r"\D", "", source)
         src = self.bot.get_guild(int(digits)) if digits else None
         if src is None or not await _is_admin_in(src, ctx.user.id):
-            await ctx.followup.send(
-                "I couldn't find a server with that ID that you're an administrator of. Contore needs to still "
-                "be in the old server, and you need to be an administrator there as well as here.")
+            await ctx.followup.send(i18n.tr(lang, "migrate.source_not_found"))
             return
         if src.id == dest.id:
-            await ctx.followup.send("That's this server! Run this in the **new** server and pick the old one as the source.")
+            await ctx.followup.send(i18n.tr(lang, "migrate.same_server"))
             return
         if src.id in _ACTIVE or dest.id in _ACTIVE:
-            await ctx.followup.send("A migration involving one of those servers is already running. Give it a minute.")
+            await ctx.followup.send(i18n.tr(lang, "migrate.already_running"))
             return
 
         _ACTIVE.update((src.id, dest.id))
         try:
-            await self._run(ctx, src, dest)
+            await self._run(ctx, src, dest, lang)
         except Exception as e:
             traceback.print_exception(type(e), e, e.__traceback__)
             await ctx.edit_original_response(
                 content=None, view=None, embed=Embed(
-                    colour=_RED, title="Migration failed",
-                    description=f"`{e.__class__.__name__}: {str(e)[:500]}`\n\nThe whole migration runs in a single "
-                                f"transaction, so **nothing was changed**."))
+                    colour=_RED, title=i18n.tr(lang, "migrate.failed.title"),
+                    description=i18n.tr(lang, "migrate.failed.description", error=f"{e.__class__.__name__}: {str(e)[:500]}")))
         finally:
             _ACTIVE.difference_update((src.id, dest.id))
 
-    async def _run(self, ctx: Interaction, src: Guild, dest: Guild):
-        plan = await build_plan(src, dest)
+    async def _run(self, ctx: Interaction, src: Guild, dest: Guild, lang: str):
+        plan = await build_plan(src, dest, lang)
         if plan.row_count == 0:
             if plan.warnings:
-                await ctx.followup.send(f"Nothing from **{src.name}** could be migrated:\n"
-                                        + _bullets(plan.warnings, 1800))
+                await ctx.followup.send(i18n.tr(lang, "migrate.nothing_migrated", source=src.name)
+                                        + "\n" + _bullets(plan.warnings, 1800, lang))
             else:
-                await ctx.followup.send(f"I couldn't find any Contore data for **{src.name}** to migrate.")
+                await ctx.followup.send(i18n.tr(lang, "migrate.no_data", source=src.name))
             return
 
         if plan.warnings:
-            if not await self._confirm(ctx, plan):
+            if not await self._confirm(ctx, plan, lang):
                 return
         else:
-            await ctx.followup.send(embed=Embed(colour=_ORANGE, description=f"⏳ Migrating from **{src.name}**…"))
+            await ctx.followup.send(embed=Embed(colour=_ORANGE, description=i18n.tr(lang, "migrate.running", source=src.name)))
 
         await apply_plan(plan)
         _refresh_caches(dest.id)
@@ -143,36 +142,35 @@ class MigrateCog(commands.Cog):
 
         notes = list(plan.notes)
         if plan.has("levelling_users") or plan.has("achievements_earned"):
-            notes.append("Level and achievement reward **roles** aren't handed out retroactively. Members get them "
-                         "the next time they level up or earn the achievement.")
-        notes.append(f"Nothing in **{src.name}** was changed or removed.")
+            notes.append(i18n.tr(lang, "migrate.note.roles"))
+        notes.append(i18n.tr(lang, "migrate.note.untouched", source=src.name))
 
-        embed = Embed(colour=_GREEN, title="✅ Migration complete",
-                      description=f"Copied Contore's data from **{src.name}** into **{dest.name}**.")
-        embed.add_field(name="Copied", value=_bullets(plan.summary_lines(), 1000), inline=False)
-        embed.add_field(name="Notes", value=_bullets(notes, 1000), inline=False)
+        embed = Embed(colour=_GREEN, title=i18n.tr(lang, "migrate.done.title"),
+                      description=i18n.tr(lang, "migrate.done.description", source=src.name, dest=dest.name))
+        embed.add_field(name=i18n.tr(lang, "migrate.done.copied"), value=_bullets(plan.summary_lines(lang), 1000, lang), inline=False)
+        embed.add_field(name=i18n.tr(lang, "migrate.done.notes"), value=_bullets(notes, 1000, lang), inline=False)
         await ctx.edit_original_response(content=None, embed=embed, view=None)
 
-    async def _confirm(self, ctx: Interaction, plan: MigrationPlan) -> bool:
+    async def _confirm(self, ctx: Interaction, plan: MigrationPlan, lang: str) -> bool:
         embed = Embed(
-            colour=_ORANGE, title="⚠️ Some data can't be carried over exactly",
-            description=(f"Migrating **{plan.source_name}** → **{plan.dest_name}**.\n\n"
-                         + _bullets(plan.warnings, 3300)
-                         + "\n\n**Continue anyway?** Nothing has been changed yet."))
-        embed.add_field(name="What will be copied", value=_bullets(plan.summary_lines(), 1000), inline=False)
+            colour=_ORANGE, title=i18n.tr(lang, "migrate.confirm.title"),
+            description=(i18n.tr(lang, "migrate.confirm.intro", source=plan.source_name, dest=plan.dest_name)
+                         + "\n\n" + _bullets(plan.warnings, 3300, lang)
+                         + "\n\n" + i18n.tr(lang, "migrate.confirm.question")))
+        embed.add_field(name=i18n.tr(lang, "migrate.confirm.copied"), value=_bullets(plan.summary_lines(lang), 1000, lang), inline=False)
         if plan.notes:
-            embed.add_field(name="Notes", value=_bullets(plan.notes, 600), inline=False)
+            embed.add_field(name=i18n.tr(lang, "migrate.done.notes"), value=_bullets(plan.notes, 600, lang), inline=False)
 
-        view = Yes(users=[ctx.user.id],
-                   confirm={"embed": Embed(colour=_ORANGE, description=f"⏳ Migrating from **{plan.source_name}**…")},
-                   deny={"embed": Embed(colour=_RED, description="Migration cancelled. Nothing was changed.")},
+        view = Yes(users=[ctx.user.id], lang=lang,
+                   confirm={"embed": Embed(colour=_ORANGE, description=i18n.tr(lang, "migrate.running", source=plan.source_name))},
+                   deny={"embed": Embed(colour=_RED, description=i18n.tr(lang, "migrate.confirm.cancelled"))},
                    timeout=300)
         await ctx.followup.send(embed=embed, view=view)
         await view.wait()
         if view.value is None:
             await ctx.edit_original_response(
                 content=None, view=None,
-                embed=Embed(colour=_RED, description="Timed out waiting for an answer. Nothing was changed."))
+                embed=Embed(colour=_RED, description=i18n.tr(lang, "migrate.confirm.timeout")))
         return bool(view.value)
 
 

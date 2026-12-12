@@ -659,3 +659,5 @@ FodyWeavers.xsd
 *.vsix
 
 .git-credentials
+
+docs/

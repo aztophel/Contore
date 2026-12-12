@@ -16,13 +16,18 @@ class MechanicsFlags:
     has_held_items: bool = True
     has_fairy_type: bool = False
     has_mega_evolution: bool = False
+    has_z_moves: bool = False
+    has_dynamax: bool = False
+    has_terastallization: bool = False
 
     paralysis_speed_mult: float = 0.25
     confusion_self_hit_chance: float = 0.50
     crit_stage_denominators: tuple[int, ...] = (16, 8, 2, 1)
     full_paralysis_chance: float = 0.25
     freeze_thaw_chance: float = 0.20
+    freeze_residual_thaw_chance: float = 0.0
     sleep_turns_range: tuple[int, int] = (1, 3)
+    wake_turn_lost: bool = False
     burn_damage_fraction: float = 1 / 8
 
 
@@ -59,17 +64,17 @@ _GEN1_CHART = {
 
 GEN_1 = GenerationRuleset(
     number=1, display_name="Generation I (Kanto)", max_dex_number=151,
-    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_held_items=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, burn_damage_fraction=1/16),
+    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_held_items=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, sleep_turns_range=(1, 7), wake_turn_lost=True, burn_damage_fraction=1/16),
     type_chart_overrides=_GEN1_CHART
 )
 GEN_2 = GenerationRuleset(
     number=2, display_name="Generation II (Johto)", max_dex_number=251,
-    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=25/256),
+    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, freeze_residual_thaw_chance=25/256, sleep_turns_range=(1, 6)),
     type_chart_overrides=_GEN2_TO_5_CHART
 )
 GEN_3 = GenerationRuleset(
     number=3, display_name="Generation III (Hoenn)", max_dex_number=386,
-    mechanics=MechanicsFlags(physical_special_split=False, has_fairy_type=False, crit_stage_denominators=(16, 8, 4, 3, 2), freeze_thaw_chance=0.0, sleep_turns_range=(1, 4)),
+    mechanics=MechanicsFlags(physical_special_split=False, has_fairy_type=False, crit_stage_denominators=(16, 8, 4, 3, 2), sleep_turns_range=(1, 4)),
     type_chart_overrides=_GEN2_TO_5_CHART
 )
 GEN_4 = GenerationRuleset(
@@ -88,15 +93,15 @@ GEN_6 = GenerationRuleset(
 )
 GEN_7 = GenerationRuleset(
     number=7, display_name="Generation VII (Alola)", max_dex_number=809,
-    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=True, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16),
+    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=True, has_z_moves=True, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16),
 )
 GEN_8 = GenerationRuleset(
     number=8, display_name="Generation VIII (Galar)", max_dex_number=898,
-    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=False, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16),
+    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=False, has_dynamax=True, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16),
 )
 GEN_9 = GenerationRuleset(
     number=9, display_name="Generation IX (Paldea)", max_dex_number=1025,
-    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=False, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16)
+    mechanics=MechanicsFlags(has_fairy_type=True, has_mega_evolution=False, has_terastallization=True, paralysis_speed_mult=0.5, confusion_self_hit_chance=1/3, crit_stage_denominators=(24, 8, 2, 1), burn_damage_fraction=1/16)
 )
 
 ALL_GENERATIONS: dict[int, GenerationRuleset] = {

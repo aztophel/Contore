@@ -358,17 +358,19 @@ def level_from_xp(formula: str, total_xp: float) -> tuple[int, float, float]:
     return level, remaining, needed
 
 
-def _formula_computation_mode(formula: str) -> str:
+def _formula_computation_mode(formula: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     poly = _formula_polynomial(formula)
     if poly is not None:
-        return "exact closed-form (instant at any level, including extreme ones)"
+        return i18n.tr(lang, "levelling.formula.mode.closed_form")
     if _nonpoly_formula_has_branching(formula):
-        return "exact term-by-term (no closed form exists; fine up to a few million levels)"
-    return "exact vectorized (no closed form exists; fine up to several million levels)"
+        return i18n.tr(lang, "levelling.formula.mode.term_by_term")
+    return i18n.tr(lang, "levelling.formula.mode.vectorized")
 
 
 class FormulaError(Exception):
-    pass
+    def __init__(self, key: str, **fmt):
+        super().__init__(key)
+        self.key, self.fmt = key, fmt
 
 _FORMULA_ALLOWED_FUNCS = {
     "abs": abs, "min": min, "max": max, "round": round, "pow": pow,
@@ -382,31 +384,31 @@ def _validate_formula_ast(node):
         _validate_formula_ast(node.body)
     elif isinstance(node, ast.BinOp):
         if not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.FloorDiv)):
-            raise FormulaError(f"Operator `{type(node.op).__name__}` isn't allowed.")
+            raise FormulaError("levelling.formula.operator", op=type(node.op).__name__)
         _validate_formula_ast(node.left)
         _validate_formula_ast(node.right)
     elif isinstance(node, ast.UnaryOp):
         if not isinstance(node.op, (ast.UAdd, ast.USub)):
-            raise FormulaError("Unary operator not allowed.")
+            raise FormulaError("levelling.formula.unary")
         _validate_formula_ast(node.operand)
     elif isinstance(node, ast.Call):
         if not isinstance(node.func, ast.Name) or node.func.id not in _FORMULA_ALLOWED_FUNCS:
-            raise FormulaError("Only these functions are allowed: " + ", ".join(_FORMULA_ALLOWED_FUNCS))
+            raise FormulaError("levelling.formula.functions", functions=", ".join(_FORMULA_ALLOWED_FUNCS))
         for arg in node.args:
             _validate_formula_ast(arg)
         if node.keywords:
-            raise FormulaError("Keyword arguments aren't allowed.")
+            raise FormulaError("levelling.formula.keywords")
     elif isinstance(node, ast.Name):
         if node.id != "level" and node.id not in _FORMULA_ALLOWED_FUNCS and node.id not in _FORMULA_ALLOWED_CONSTS:
-            raise FormulaError(f"Unknown name `{node.id}`. Only `level` is available as a variable.")
+            raise FormulaError("levelling.formula.unknown_name", name=node.id)
     elif isinstance(node, ast.Constant):
         if not isinstance(node.value, (int, float)) or isinstance(node.value, bool):
-            raise FormulaError("Only numeric constants are allowed.")
+            raise FormulaError("levelling.formula.constants")
     elif isinstance(node, ast.Compare):
         _validate_formula_ast(node.left)
         for op in node.ops:
             if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq)):
-                raise FormulaError("Comparison operator not allowed.")
+                raise FormulaError("levelling.formula.comparison")
         for c in node.comparators:
             _validate_formula_ast(c)
     elif isinstance(node, ast.IfExp):
@@ -414,7 +416,7 @@ def _validate_formula_ast(node):
         _validate_formula_ast(node.body)
         _validate_formula_ast(node.orelse)
     else:
-        raise FormulaError(f"Expression type `{type(node).__name__}` isn't allowed.")
+        raise FormulaError("levelling.formula.expression", kind=type(node).__name__)
 
 _compiled_formula_cache: dict[str, Any] = {}
 
@@ -434,17 +436,17 @@ def _eval_level_formula(formula: str, level: int) -> float:
     env["level"] = level
     return eval(code, {"__builtins__": {}}, env)
 
-def validate_level_formula(formula: str) -> tuple[bool, str]:
+def validate_level_formula(formula: str, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[bool, str]:
     formula = formula.strip()
     if not formula or len(formula) > 200:
-        return False, "Formula must be non-empty and under 200 characters."
+        return False, i18n.tr(lang, "levelling.formula.length")
     try:
         tree = ast.parse(formula, mode="eval")
         _validate_formula_ast(tree)
     except FormulaError as e:
-        return False, str(e)
+        return False, i18n.tr(lang, e.key, **e.fmt)
     except SyntaxError as e:
-        return False, f"Syntax error: {e}"
+        return False, i18n.tr(lang, "levelling.formula.syntax", error=e)
     _compiled_formula_cache.pop(formula, None)
     _formula_poly_cache.pop(formula, None)
     _nonpoly_branch_cache.pop(formula, None)
@@ -453,13 +455,13 @@ def validate_level_formula(formula: str) -> tuple[bool, str]:
         for test_level in (0, 1, 2, 5, 10, 25, 50, 100):
             val = _eval_level_formula(formula, test_level)
             if not isinstance(val, (int, float)) or val != val or val in (inf, -inf):
-                return False, f"Formula produced an invalid value at level {test_level}."
+                return False, i18n.tr(lang, "levelling.formula.invalid_value", level=test_level)
             if val <= 0:
-                return False, f"Formula must always return a positive number (got {val:g} at level {test_level})."
+                return False, i18n.tr(lang, "levelling.formula.not_positive", value=f"{val:g}", level=test_level)
     except ZeroDivisionError:
-        return False, "Formula divides by zero for a level in the 0-100 range."
+        return False, i18n.tr(lang, "levelling.formula.zero_division")
     except Exception as e:
-        return False, f"Formula failed to evaluate: {e}"
+        return False, i18n.tr(lang, "levelling.formula.failed", error=e)
 
     poly = _formula_polynomial(formula)
     if poly is not None:
@@ -805,7 +807,7 @@ async def _handle_level_up(gid: int, uid: int, new_level: int, old_level: int, c
     formula = cfg["xp_config"]["level_formula"]
 
     rg_mentions = " ".join(r.mention for r in roles_gained) if roles_gained else ""
-    rg_names = ", ".join(r.name for r in roles_gained) if roles_gained else "none"
+    rg_names = ", ".join(r.name for r in roles_gained) if roles_gained else await i18n.t_guild(gid, "levelling.roles_none")
 
     text = cfg["levelup"]["message"]
     text = text.replace("${user_mention}", member.mention if member else f"<@{uid}>")
@@ -1038,7 +1040,7 @@ async def clear_voice_tracking(bot: commands.Bot):
                 await grant_voice_stuff(bot, member.voice, guild_id, user_id, member)
 
 
-async def sync_arcane_leaderboard(gid: int, pages: int = 1):
+async def sync_arcane_leaderboard(gid: int, pages: int = 1, lang: str = i18n.DEFAULT_LANGUAGE):
 
     await db.db_ensure_levelling(gid)
     cfg = await db.db_get_levelling_config(gid)
@@ -1049,7 +1051,7 @@ async def sync_arcane_leaderboard(gid: int, pages: int = 1):
     errors = []
 
     if not ARCANE_MIGRATION_TOKEN:
-        return synced, synced_uids, ["No ARCANE_MIGRATION_TOKEN configured -- set it in the environment to use this command."]
+        return synced, synced_uids, [i18n.tr(lang, "levelling.arcane.no_token")]
 
     url = f"https://arcane.bot/api/guilds/{gid}/levels/leaderboard"
     headers = {
@@ -1084,19 +1086,20 @@ async def sync_arcane_leaderboard(gid: int, pages: int = 1):
                         synced += 1
                         synced_uids.append(uid)
             except Exception:
-                errors.append(f"Page {page}: failed.")
+                errors.append(i18n.tr(lang, "levelling.arcane.page_failed", page=page))
                 break
 
     return synced, synced_uids, errors
 
 async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
     target = user or ctx.user
+    lang = await i18n.get_user_language(ctx.user.id)
 
     await db.db_ensure_level_user(ctx.guild_id, target.id)
     cfg = await db.db_get_levelling_config(ctx.guild_id)
 
     if not cfg["enabled"]:
-        await ctx.response.send_message("Levelling is not enabled on this server.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "levelling.disabled"), ephemeral=True)
         return
 
     if ctx.user.id == target.id:
@@ -1122,11 +1125,11 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
         lv, xp_in, xp_need = await asyncio.to_thread(level_from_xp, formula, total_xp)
         rank = await db.db_rank_in_guild(ctx.guild, target.id)
 
-        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, total_xp, await i18n.get_user_language(ctx.user.id))
+        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, total_xp, lang)
         await ctx.followup.send(file=f)
     except Exception:
         print_exc()
-        await ctx.followup.send("Failed to generate rank card.")
+        await ctx.followup.send(i18n.tr(lang, "levelling.rank_failed"))
 
 
 class LevellingCog(commands.Cog):
@@ -1162,10 +1165,11 @@ class LevellingCog(commands.Cog):
     @describe(top="Number of users to show (min 3)")
     @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def level_leaderboard(self, ctx: Interaction, top: int = 10):
+        lang = await i18n.get_user_language(ctx.user.id)
         await db.db_ensure_levelling(ctx.guild_id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         if not cfg["enabled"]:
-            await ctx.response.send_message("Levelling is not enabled.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.disabled"), ephemeral=True)
             return
 
         await ctx.response.defer()
@@ -1175,15 +1179,15 @@ class LevellingCog(commands.Cog):
         valid = [(uid, ud) for uid, ud in ranked if ctx.guild.get_member(uid)][:top]
 
         if not valid:
-            await ctx.followup.send("No users have earned XP yet.")
+            await ctx.followup.send(i18n.tr(lang, "levelling.leaderboard.empty"))
             return
         formula = cfg["xp_config"]["level_formula"]
         try:
-            f = await _generate_leaderboard_card(ctx.guild, valid, formula, await i18n.get_user_language(ctx.user.id))
+            f = await _generate_leaderboard_card(ctx.guild, valid, formula, lang)
             await ctx.followup.send(file=f)
         except Exception as e:
             print(f"[Levelling] leaderboard card error: {e}")
-            await ctx.followup.send("Failed to generate leaderboard.")
+            await ctx.followup.send(i18n.tr(lang, "levelling.leaderboard.failed"))
 
     @level_config_group.command(name="enable", description="Enable or disable the levelling system")
     @default_permissions(manage_guild=True)
@@ -1195,7 +1199,7 @@ class LevellingCog(commands.Cog):
         cfg["enabled"] = enabled
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(f"Levelling **{'enabled' if enabled else 'disabled'}**.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.enable.on" if enabled else "levelling.enable.off"), ephemeral=True)
 
     @level_config_group.command(name="levelup", description="Configure level-up announcements")
     @default_permissions(manage_guild=True)
@@ -1230,12 +1234,13 @@ class LevellingCog(commands.Cog):
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        embed = Embed(title="Level-up Announcements", color=0xF52754)
-        embed.add_field(name="Enabled", value=str(lu["enabled"]), inline=True)
-        embed.add_field(name="Channel", value=f"<#{lu['channel']}>" if lu.get("channel") else "same as trigger", inline=True)
-        embed.add_field(name="DM", value=str(lu["dm"]), inline=True)
-        embed.add_field(name="Image", value=str(lu["image"]), inline=True)
-        embed.add_field(name="Message", value=f"```{lu['message']}```", inline=False)
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "levelling.levelup.title"), color=0xF52754)
+        embed.add_field(name=i18n.tr(lang, "levelling.levelup.enabled"), value=str(lu["enabled"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.levelup.channel"), value=f"<#{lu['channel']}>" if lu.get("channel") else i18n.tr(lang, "levelling.levelup.same_as_trigger"), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.levelup.dm"), value=str(lu["dm"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.levelup.image"), value=str(lu["image"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.levelup.message"), value=f"```{lu['message']}```", inline=False)
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
     @level_config_group.command(name="firstplace", description="Set a role for the #1 leaderboard user")
@@ -1250,7 +1255,7 @@ class LevellingCog(commands.Cog):
         await db.db_save_levelling_config(ctx.guild_id, cfg)
         await _update_first_place_role(ctx.guild_id)
         await ctx.response.send_message(
-            f"First-place role set to {role.mention}." if role else "First-place role disabled.",
+            await i18n.t(ctx.user.id, "levelling.firstplace.set", role=role.mention) if role else await i18n.t(ctx.user.id, "levelling.firstplace.disabled"),
             ephemeral=True, allowed_mentions=AllowedMentions.none())
 
     @level_config_group.command(name="dashboard", description="View the full levelling configuration")
@@ -1267,38 +1272,44 @@ class LevellingCog(commands.Cog):
         lu = cfg["levelup"]
         ro = cfg["roles"]
 
-        embed = Embed(title=f"⚙️ Levelling Dashboard ​ · ​ {ctx.guild.name}", color=0x9B59B6)
-        embed.add_field(name="System", value="✅ Enabled" if cfg["enabled"] else "❌ Disabled", inline=False)
+        lang = await i18n.get_user_language(ctx.user.id)
+        tr = lambda key, **fmt: i18n.tr(lang, key, **fmt)
+        tick = lambda on: "✅" if on else "❌"
+
+        embed = Embed(title=tr("levelling.dashboard.title", guild=ctx.guild.name), color=0x9B59B6)
+        embed.add_field(name=tr("levelling.dashboard.system"), value=tr("levelling.dashboard.system_on" if cfg["enabled"] else "levelling.dashboard.system_off"), inline=False)
 
         effort = mc.get("effort_xp", {})
         msg_lines = [
-            f"{'✅' if mc['enabled'] else '❌'} XP: **{mc.get('min_xp', 15):,} – {mc.get('max_xp', 40):,}** per message",
-            f"Effort XP: {'✅' if effort.get('enabled', True) else '❌'} +{effort.get('bonus_percent', 10):,}% if ≥{effort.get('min_words', 25):,} words",
-            f"Cooldown: **{mc['cooldown']:,}s** | Min length: **{mc['min_length']:,}**",
-            f"Multipliers: **{len(mc['multipliers']):,}**"
+            tr("levelling.dashboard.message_xp", state=tick(mc["enabled"]), min=mc.get("min_xp", 15), max=mc.get("max_xp", 40)),
+            tr("levelling.dashboard.effort", state=tick(effort.get("enabled", True)), bonus=effort.get("bonus_percent", 10), words=effort.get("min_words", 25)),
+            tr("levelling.dashboard.cooldown", cooldown=mc["cooldown"], min_length=mc["min_length"]),
+            tr("levelling.dashboard.multipliers", count=len(mc["multipliers"]))
         ]
 
-        embed.add_field(name="Message XP", value="\n".join(msg_lines), inline=False)
-        embed.add_field(name="Voice XP", value=f"{'✅' if vc['enabled'] else '❌'} **{vc['xp_per_minute']:,}** XP/min · Muted: **{vc['muted_multiplier']:,}x** · Deaf: **{vc['deafened_multiplier']:,}x**", inline=False)
-        embed.add_field(name="Reaction XP", value=f"{'✅' if rc['enabled'] else '❌'} **{rc['xp_per_reaction']:,}** XP/reaction | Cooldown: **{rc['cooldown']:,}s**", inline=False)
+        embed.add_field(name=tr("levelling.dashboard.message_title"), value="\n".join(msg_lines), inline=False)
+        embed.add_field(name=tr("levelling.dashboard.voice_title"), value=tr("levelling.dashboard.voice", state=tick(vc["enabled"]), xp=vc["xp_per_minute"], muted=vc["muted_multiplier"], deaf=vc["deafened_multiplier"]), inline=False)
+        embed.add_field(name=tr("levelling.dashboard.reaction_title"), value=tr("levelling.dashboard.reaction", state=tick(rc["enabled"]), xp=rc["xp_per_reaction"], cooldown=rc["cooldown"]), inline=False)
 
-        lu_ch = f"<#{lu['channel']}>" if lu.get('channel') else 'same channel'
-        lu_enabled = '✅' if lu['enabled'] else '❌'
+        lu_ch = f"<#{lu['channel']}>" if lu.get('channel') else tr("levelling.dashboard.same_channel")
         lu_msg = lu['message'][:80] + ('...' if len(lu['message']) > 80 else '')
 
         embed.add_field(
-            name="🎉 Level-up",
-            value=f"{lu_enabled} ch:{lu_ch} | dm:{lu['dm']} | img:{lu['image']}\n`{lu_msg}`",
+            name=tr("levelling.dashboard.levelup_title"),
+            value=tr("levelling.dashboard.levelup", state=tick(lu['enabled']), channel=lu_ch, dm=lu['dm'], image=lu['image'], message=lu_msg),
             inline=False
         )
 
         fp = ro["first_place"]
         rewards = ro["rewards"]
-        rwd = "\n".join(f"LV. **{r['level']:,}** ​ · ​ <@&{r['role_id']}> ({'kept' if r.get('keep', True) else 'temp'})" + (f" · group `{r['exclusive_group']}`" if r.get('exclusive_group') else "") for r in rewards) or "None"
+        rwd = "\n".join(
+            tr("levelling.dashboard.reward_group" if r.get("exclusive_group") else "levelling.dashboard.reward",
+               level=r["level"], role=f"<@&{r['role_id']}>", state=tr("levelling.keep.kept" if r.get("keep", True) else "levelling.keep.temp"),
+               group=r.get("exclusive_group")) for r in rewards) or tr("levelling.none")
 
-        embed.add_field(name="🏆 Roles", value=f"First place: {f'<@&{fp}>' if fp else 'None'}\n{rwd}", inline=False)
+        embed.add_field(name=tr("levelling.dashboard.roles_title"), value=tr("levelling.dashboard.roles", role=f"<@&{fp}>" if fp else tr("levelling.none"), rewards=rwd), inline=False)
         lb = await db.db_get_leaderboard(ctx.guild_id)
-        embed.set_footer(text=f"{len(lb)} users tracked")
+        embed.set_footer(text=tr("levelling.dashboard.tracked.one" if len(lb) == 1 else "levelling.dashboard.tracked.other", count=len(lb)))
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
@@ -1310,11 +1321,12 @@ class LevellingCog(commands.Cog):
     async def level_reward_add(self, ctx: Interaction, level: int, role: Role, keep: bool = True, exclusive_group: str = None):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         rewards = cfg["roles"]["rewards"]
 
         if any(r["level"] == level and r["role_id"] == role.id for r in rewards):
-            await ctx.response.send_message("This exact reward already exists.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.reward.exists"), ephemeral=True)
             return
 
         entry = {"level": level, "role_id": role.id, "keep": keep}
@@ -1326,10 +1338,11 @@ class LevellingCog(commands.Cog):
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        msg = f"{role.mention} granted at level **{level:,}** ({'kept' if keep else 'removed at next milestone'})"
+        msg = i18n.tr(lang, "levelling.reward.added", role=role.mention, level=level,
+                      state=i18n.tr(lang, "levelling.keep.kept" if keep else "levelling.keep.removed_at_next"))
 
         if exclusive_group:
-            msg += f"\nExclusive group: `{exclusive_group.strip().lower()}`."
+            msg += "\n" + i18n.tr(lang, "levelling.reward.added_group", group=exclusive_group.strip().lower())
 
         await ctx.response.send_message(msg, ephemeral=True, allowed_mentions=AllowedMentions.none())
 
@@ -1339,17 +1352,20 @@ class LevellingCog(commands.Cog):
     async def level_reward_remove(self, ctx: Interaction, level: int, role: Role = None):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         rewards = cfg["roles"]["rewards"]
 
         at_level = [r for r in rewards if r["level"] == level]
         if not at_level:
-            await ctx.response.send_message(f"No rewards at level {level:,}.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.reward.none_at_level", level=level), ephemeral=True)
             return
 
         if len(at_level) > 1 and role is None:
-            roles_str = "\n".join(f"• <@&{r['role_id']}>" + (f" (group `{r['exclusive_group']}`)" if r.get("exclusive_group") else "") for r in at_level)
-            await ctx.response.send_message(f"**{len(at_level):,} rewards** at level {level:,}. Use `role` to pick one:\n{roles_str}", ephemeral=True, allowed_mentions=AllowedMentions.none())
+            roles_str = "\n".join(
+                i18n.tr(lang, "levelling.reward.pick_entry_group" if r.get("exclusive_group") else "levelling.reward.pick_entry",
+                        role=f"<@&{r['role_id']}>", group=r.get("exclusive_group")) for r in at_level)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.reward.pick", count=len(at_level), level=level) + "\n" + roles_str, ephemeral=True, allowed_mentions=AllowedMentions.none())
             return
 
         before = len(rewards)
@@ -1361,19 +1377,25 @@ class LevellingCog(commands.Cog):
         removed = before - len(cfg["roles"]["rewards"])
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(f"Removed {removed} reward(s) at level {level:,}." if removed else "No matching reward found.", ephemeral=True)
+        await ctx.response.send_message(
+            i18n.tr(lang, "levelling.reward.removed.one" if removed == 1 else "levelling.reward.removed.other", count=removed, level=level)
+            if removed else i18n.tr(lang, "levelling.reward.no_match"), ephemeral=True)
 
     @level_reward_group.command(name="list", description="List all level rewards")
     async def level_reward_list(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         rewards = cfg["roles"]["rewards"]
         if not rewards:
-            await ctx.response.send_message("No level rewards configured.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.reward.list_none"), ephemeral=True)
             return
 
-        desc = "\n".join(f"Level **{r['level']:,}**: <@&{r['role_id']}> ({'kept' if r.get('keep', True) else 'temporary'})" + (f" · group `{r['exclusive_group']}`" if r.get("exclusive_group") else "") for r in rewards)
+        desc = "\n".join(
+            i18n.tr(lang, "levelling.reward.list_entry_group" if r.get("exclusive_group") else "levelling.reward.list_entry",
+                    level=r["level"], role=f"<@&{r['role_id']}>", state=i18n.tr(lang, "levelling.keep.kept" if r.get("keep", True) else "levelling.keep.temporary"),
+                    group=r.get("exclusive_group")) for r in rewards)
 
-        await ctx.response.send_message(embed=Embed(title="Level Rewards", description=desc, color=0xF52754), allowed_mentions=AllowedMentions.none(), ephemeral=True)
+        await ctx.response.send_message(embed=Embed(title=i18n.tr(lang, "levelling.reward.list_title"), description=desc, color=0xF52754), allowed_mentions=AllowedMentions.none(), ephemeral=True)
 
     @level_admin_group.command(name="transferxp", description="Swap two users' XP and level data")
     @default_permissions(manage_guild=True)
@@ -1392,8 +1414,8 @@ class LevellingCog(commands.Cog):
         await db.db_update_level_user(ctx.guild_id, user2.id, u1["xp"], u1["level"], u1["total_xp"], ts2)
 
         await ctx.response.send_message(
-            f"✅ Swapped XP: {user1.mention} → Level **{u2['level']:,}** ({int(u2['total_xp']):,} XP), "
-            f"{user2.mention} → Level **{u1['level']:,}** ({int(u1['total_xp']):,} XP).", ephemeral=True)
+            await i18n.t(ctx.user.id, "levelling.admin.swapped", user1=user1.mention, level1=u2["level"], xp1=int(u2["total_xp"]),
+                         user2=user2.mention, level2=u1["level"], xp2=int(u1["total_xp"])), ephemeral=True)
 
     @level_admin_group.command(name="setxp", description="Set a user's total XP directly")
     @default_permissions(manage_guild=True)
@@ -1408,7 +1430,7 @@ class LevellingCog(commands.Cog):
         lv, xp_in, _ = level_from_xp(formula, txp)
         await db.db_update_level_user(ctx.guild_id, user.id, xp_in, lv, txp)
 
-        await ctx.response.send_message(f"Set {user.mention}'s XP to **{int(txp):,}** (Level **{lv:,}**).", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.admin.set_xp", user=user.mention, xp=int(txp), level=lv), ephemeral=True)
 
     @level_admin_group.command(name="addxp", description="Add XP to a user")
     @default_permissions(manage_guild=True)
@@ -1421,7 +1443,7 @@ class LevellingCog(commands.Cog):
 
         ud = await db.db_get_level_user(ctx.guild_id, user.id)
 
-        await ctx.response.send_message(f"Added **{xp:,} XP** to {user.mention}. Now Level **{ud['level']:,}** with **{int(ud['total_xp']):,}** total XP.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.admin.added_xp", user=user.mention, xp=xp, level=ud["level"], total=int(ud["total_xp"])), ephemeral=True)
 
     @level_admin_group.command(name="resetxp", description="Reset a user's XP to zero")
     @default_permissions(manage_guild=True)
@@ -1429,7 +1451,7 @@ class LevellingCog(commands.Cog):
         if not ctx.permissions.manage_guild:
             return
         await db.db_reset_level_user(ctx.guild_id, user.id)
-        await ctx.response.send_message(f"Reset {user.mention}'s XP.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.admin.reset_xp", user=user.mention), ephemeral=True)
 
     @level_admin_group.command(name="resetall", description="Reset all XP data for this server")
     @default_permissions(administrator=True)
@@ -1437,7 +1459,7 @@ class LevellingCog(commands.Cog):
         if not ctx.permissions.manage_guild:
             return
         count = await db.db_reset_all_level_users(ctx.guild_id)
-        await ctx.response.send_message(f"Reset all XP/level data for this server. Deleted {count:,} users' levels.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.admin.reset_all.one" if count == 1 else "levelling.admin.reset_all.other", count=count), ephemeral=True)
 
     @level_admin_group.command(name="arcanesync", description="Sync XP data from the Arcane bot's leaderboard")
     @default_permissions(manage_guild=True)
@@ -1447,10 +1469,11 @@ class LevellingCog(commands.Cog):
             return
         await ctx.response.defer(ephemeral=True)
         pages = min(max(1, pages), 10)
+        lang = await i18n.get_user_language(ctx.user.id)
 
-        synced, synced_uids, errors = await sync_arcane_leaderboard(ctx.guild_id, pages)
+        synced, synced_uids, errors = await sync_arcane_leaderboard(ctx.guild_id, pages, lang)
 
-        msg = f"✅ Synced **{synced}** user(s) from Arcane."
+        msg = i18n.tr(lang, "levelling.arcane.synced.one" if synced == 1 else "levelling.arcane.synced.other", count=synced)
 
         if grant_achievement_xp and synced_uids:
             ach_xp_total = 0
@@ -1475,10 +1498,11 @@ class LevellingCog(commands.Cog):
                 ach_xp_total += user_ach_xp
                 users_with_ach_xp += 1
 
-            msg += f"\nGranted achievement XP to **{users_with_ach_xp}** user(s) (**{ach_xp_total:,}** total XP added)."
+            msg += "\n" + i18n.tr(lang, "levelling.arcane.achievement_xp.one" if users_with_ach_xp == 1 else "levelling.arcane.achievement_xp.other",
+                                 count=users_with_ach_xp, xp=ach_xp_total)
 
         if errors:
-            msg += "\n\n**Errors:**\n" + "\n".join(f"· {e}" for e in errors)
+            msg += "\n\n" + i18n.tr(lang, "levelling.arcane.errors") + "\n" + "\n".join(f"· {e}" for e in errors)
 
         await ctx.followup.send(msg, ephemeral=True)
 
@@ -1592,11 +1616,12 @@ class XpConfigCog(commands.Cog):
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        embed = Embed(title="Message XP", color=0xF52754)
-        embed.add_field(name="Enabled", value=str(mc["enabled"]), inline=True)
-        embed.add_field(name="XP Range", value=f"{mc.get('min_xp', 15):,} – {mc.get('max_xp', 40):,}", inline=True)
-        embed.add_field(name="Cooldown", value=f"{mc['cooldown']:,}s", inline=True)
-        embed.add_field(name="Min Length", value=f"{mc['min_length']:,}", inline=True)
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "levelling.xp.message.title"), color=0xF52754)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.enabled"), value=str(mc["enabled"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.message.range"), value=f"{mc.get('min_xp', 15):,} – {mc.get('max_xp', 40):,}", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.cooldown"), value=i18n.tr(lang, "levelling.xp.seconds", seconds=f"{mc['cooldown']:,}"), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.message.min_length"), value=f"{mc['min_length']:,}", inline=True)
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
@@ -1620,11 +1645,12 @@ class XpConfigCog(commands.Cog):
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        embed = Embed(title="Effort XP", color=0xF52754)
-        embed.add_field(name="Enabled", value="✅" if effort["enabled"] else "❌", inline=True)
-        embed.add_field(name="Bonus", value=f"+{effort['bonus_percent']:,}%", inline=True)
-        embed.add_field(name="Min Words", value=f"{effort['min_words']:,}", inline=True)
-        embed.add_field(name="Effect", value=f"Messages with ≥{effort['min_words']:,} words earn {effort['bonus_percent']:,}% extra XP", inline=False)
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "levelling.xp.effort.title"), color=0xF52754)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.enabled"), value="✅" if effort["enabled"] else "❌", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.effort.bonus"), value=f"+{effort['bonus_percent']:,}%", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.effort.min_words"), value=f"{effort['min_words']:,}", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.effort.effect_title"), value=i18n.tr(lang, "levelling.xp.effort.effect", words=effort["min_words"], percent=effort["bonus_percent"]), inline=False)
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
@@ -1655,13 +1681,14 @@ class XpConfigCog(commands.Cog):
             vc["afk_no_xp"] = afk_no_xp
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        embed = Embed(title="Voice XP", color=0xF52754)
-        embed.add_field(name="Enabled", value=str(vc["enabled"]), inline=True)
-        embed.add_field(name="XP/min", value=f"{vc['xp_per_minute']:,}", inline=True)
-        embed.add_field(name="Require others", value=str(vc["require_others"]), inline=True)
-        embed.add_field(name="Muted ×", value=f"{vc['muted_multiplier']:,}", inline=True)
-        embed.add_field(name="Deafened ×", value=f"{vc['deafened_multiplier']:,}", inline=True)
-        embed.add_field(name="No AFK XP", value=str(vc["afk_no_xp"]), inline=True)
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "levelling.xp.voice.title"), color=0xF52754)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.enabled"), value=str(vc["enabled"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.voice.per_minute"), value=f"{vc['xp_per_minute']:,}", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.voice.require_others"), value=str(vc["require_others"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.voice.muted"), value=f"{vc['muted_multiplier']:,}", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.voice.deafened"), value=f"{vc['deafened_multiplier']:,}", inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.voice.no_afk"), value=str(vc["afk_no_xp"]), inline=True)
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
@@ -1684,10 +1711,11 @@ class XpConfigCog(commands.Cog):
             rc["cooldown"] = max(0, cooldown)
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        embed = Embed(title="Reaction XP", color=0xF52754)
-        embed.add_field(name="Enabled", value=str(rc["enabled"]), inline=True)
-        embed.add_field(name="XP/reaction", value=str(rc["xp_per_reaction"]), inline=True)
-        embed.add_field(name="Cooldown", value=f"{rc['cooldown']}s", inline=True)
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "levelling.xp.reaction.title"), color=0xF52754)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.enabled"), value=str(rc["enabled"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.reaction.per_reaction"), value=str(rc["xp_per_reaction"]), inline=True)
+        embed.add_field(name=i18n.tr(lang, "levelling.xp.cooldown"), value=i18n.tr(lang, "levelling.xp.seconds", seconds=rc["cooldown"]), inline=True)
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
@@ -1702,7 +1730,8 @@ class XpConfigCog(commands.Cog):
             cfg["xp_config"]["allow_bots"] = enabled
             await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(("Bots **can now earn XP and level up**." if enabled else "Bots **can no longer earn XP or level up.**") if old != enabled else "No change recorded.", ephemeral=True)
+        key = "levelling.xp.no_change" if old == enabled else "levelling.xp.bots_on" if enabled else "levelling.xp.bots_off"
+        await ctx.response.send_message(await i18n.t(ctx.user.id, key), ephemeral=True)
 
     @xp_config_group.command(name="allowwebhooks", description="Allows/denies webhook messages the ability to earn XP and level up")
     @default_permissions(manage_guild=True)
@@ -1715,10 +1744,8 @@ class XpConfigCog(commands.Cog):
             cfg["xp_config"]["allow_webhooks"] = enabled
             await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(
-            ("Webhook messages **can now earn XP and level up**." if enabled
-             else "Webhook messages **can no longer earn XP or level up.**")
-            if old != enabled else "No change recorded.", ephemeral=True)
+        key = "levelling.xp.no_change" if old == enabled else "levelling.xp.webhooks_on" if enabled else "levelling.xp.webhooks_off"
+        await ctx.response.send_message(await i18n.t(ctx.user.id, key), ephemeral=True)
 
     @xp_config_group.command(name="blacklist", description="Manage channel/role XP blacklists and whitelists")
     @default_permissions(manage_guild=True)
@@ -1728,9 +1755,10 @@ class XpConfigCog(commands.Cog):
                                    channel: Union[GuildChannel, Thread] = None, role: Role = None):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         tid = (channel.id if channel else None) or (role.id if role else None)
         if tid is None:
-            await ctx.response.send_message("Specify a channel or role.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.xp.specify_channel_or_role"), ephemeral=True)
             return
 
         cfg = await db.db_get_levelling_config(ctx.guild_id)
@@ -1739,11 +1767,11 @@ class XpConfigCog(commands.Cog):
         if action == "add":
             if tid not in lst:
                 lst.append(tid)
-            msg = f"Added to **{list_type.replace('_', ' ')}**."
+            msg = i18n.tr(lang, "levelling.xp.list_added", list=i18n.tr(lang, f"levelling.xp.lists.{list_type}"))
         else:
             if tid in lst:
                 lst.remove(tid)
-            msg = f"Removed from **{list_type.replace('_', ' ')}**."
+            msg = i18n.tr(lang, "levelling.xp.list_removed", list=i18n.tr(lang, f"levelling.xp.lists.{list_type}"))
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
         await ctx.response.send_message(msg, ephemeral=True)
@@ -1756,15 +1784,16 @@ class XpConfigCog(commands.Cog):
             return
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         lst = cfg["xp_config"]["message"]["no_xp_prefixes"]
+        lang = await i18n.get_user_language(ctx.user.id)
 
         if action == "add":
             if prefix not in lst:
                 lst.append(prefix)
-            msg = f"Messages starting with `{prefix}` won't earn XP."
+            msg = i18n.tr(lang, "levelling.xp.prefix_added", prefix=prefix)
         else:
             if prefix in lst:
                 lst.remove(prefix)
-            msg = f"Prefix `{prefix}` removed."
+            msg = i18n.tr(lang, "levelling.xp.prefix_removed", prefix=prefix)
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
         await ctx.response.send_message(msg, ephemeral=True)
@@ -1777,15 +1806,16 @@ class XpConfigCog(commands.Cog):
             return
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         lst = cfg["xp_config"]["voice"]["blacklisted_channels"]
+        lang = await i18n.get_user_language(ctx.user.id)
 
         if action == "add":
             if channel.id not in lst:
                 lst.append(channel.id)
-            msg = f"{channel.mention} will no longer grant voice XP."
+            msg = i18n.tr(lang, "levelling.xp.voice_blacklisted", channel=channel.mention)
         else:
             if channel.id in lst:
                 lst.remove(channel.id)
-            msg = f"{channel.mention} will now grant voice XP."
+            msg = i18n.tr(lang, "levelling.xp.voice_allowed", channel=channel.mention)
 
         await db.db_save_levelling_config(ctx.guild_id, cfg)
         await ctx.response.send_message(msg, ephemeral=True)
@@ -1798,6 +1828,7 @@ class XpConfigCog(commands.Cog):
     async def xp_config_formula(self, ctx: Interaction, formula: str = None, reset: bool = False):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         await db.db_ensure_levelling(ctx.guild_id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         current = cfg["xp_config"]["level_formula"]
@@ -1806,38 +1837,38 @@ class XpConfigCog(commands.Cog):
             cfg["xp_config"]["level_formula"] = _LVL_XP_CFG_DEFAULT["level_formula"]
             await db.db_save_levelling_config(ctx.guild_id, cfg)
             await ctx.response.send_message(
-                f"Reset the level formula to the default: `{_LVL_XP_CFG_DEFAULT['level_formula']}`", ephemeral=True)
+                i18n.tr(lang, "levelling.formula.reset", formula=_LVL_XP_CFG_DEFAULT["level_formula"]), ephemeral=True)
             return
 
         if formula is None:
             preview = "\n".join(
-                f"Lv.{lv}→{lv+1}: **{_eval_level_formula(current, lv):,.0f} XP** ​ · ​ total to reach: **{total_xp_for_level(current, lv+1):,.0f}**"
+                i18n.tr(lang, "levelling.formula.preview_line", level=lv, next=lv + 1, xp=f"{_eval_level_formula(current, lv):,.0f}", total=f"{total_xp_for_level(current, lv+1):,.0f}")
                 for lv in (0, 1, 4, 9, 24, 49, 99)
             )
-            embed = Embed(title="Current Level Formula", color=0x5865F2)
-            embed.add_field(name="Formula", value=f"```{current}```", inline=False)
-            embed.add_field(name="Preview", value=preview, inline=False)
-            embed.set_footer(text=_formula_computation_mode(current).capitalize())
+            embed = Embed(title=i18n.tr(lang, "levelling.formula.current_title"), color=0x5865F2)
+            embed.add_field(name=i18n.tr(lang, "levelling.formula.field"), value=f"```{current}```", inline=False)
+            embed.add_field(name=i18n.tr(lang, "levelling.formula.preview"), value=preview, inline=False)
+            embed.set_footer(text=_formula_computation_mode(current, lang))
             await ctx.response.send_message(embed=embed, ephemeral=True)
             return
 
         formula = formula.strip()
-        ok, err = validate_level_formula(formula)
+        ok, err = validate_level_formula(formula, lang)
         if not ok:
-            await ctx.response.send_message(f"❌ Invalid formula: {err}", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.formula.invalid", error=err), ephemeral=True)
             return
 
         cfg["xp_config"]["level_formula"] = formula
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
         preview = "\n".join(
-            f"Lv.{lv}→{lv+1}: **{_eval_level_formula(formula, lv):,.0f} XP** ​ · ​ total to reach: **{total_xp_for_level(formula, lv+1):,.0f}**"
+            i18n.tr(lang, "levelling.formula.preview_line", level=lv, next=lv + 1, xp=f"{_eval_level_formula(formula, lv):,.0f}", total=f"{total_xp_for_level(formula, lv+1):,.0f}")
             for lv in (0, 1, 4, 9, 24, 49, 99)
         )
-        embed = Embed(title="Level Formula Updated", color=0x2ECC71)
-        embed.add_field(name="Formula", value=f"```{formula}```", inline=False)
-        embed.add_field(name="Preview", value=preview, inline=False)
-        embed.set_footer(text=f"{_formula_computation_mode(formula).capitalize()} · Existing users' total XP is unchanged; only how it maps to a level/progress bar changes.")
+        embed = Embed(title=i18n.tr(lang, "levelling.formula.updated_title"), color=0x2ECC71)
+        embed.add_field(name=i18n.tr(lang, "levelling.formula.field"), value=f"```{formula}```", inline=False)
+        embed.add_field(name=i18n.tr(lang, "levelling.formula.preview"), value=preview, inline=False)
+        embed.set_footer(text=i18n.tr(lang, "levelling.formula.updated_footer", mode=_formula_computation_mode(formula, lang)))
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
     @xp_mult_group.command(name="add", description="Add an XP multiplier")
@@ -1849,22 +1880,23 @@ class XpConfigCog(commands.Cog):
                            channel: Union[GuildChannel, Thread] = None, role: Role = None, time_start: str = None, time_end: str = None):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
 
         entry = {"type": type, "multiplier": multiplier}
         if type == "channel":
             if not channel:
-                await ctx.response.send_message("Specify a channel.", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "levelling.mult.specify_channel"), ephemeral=True)
                 return
             entry["id"] = channel.id
         elif type == "role":
             if not role:
-                await ctx.response.send_message("Specify a role.", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "levelling.mult.specify_role"), ephemeral=True)
                 return
             entry["id"] = role.id
         elif type == "time":
             if not time_start or not time_end:
-                await ctx.response.send_message("Specify time_start and time_end.", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "levelling.mult.specify_times"), ephemeral=True)
                 return
             entry["start"] = time_start
             entry["end"] = time_end
@@ -1873,46 +1905,43 @@ class XpConfigCog(commands.Cog):
         mults.append(entry)
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(f"Added **{multiplier:,}×** `{type}` multiplier.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "levelling.mult.added", multiplier=multiplier, type=type), ephemeral=True)
 
     @xp_mult_group.command(name="remove", description="Remove an XP multiplier by index")
     @default_permissions(manage_guild=True)
     async def xp_mult_remove(self, ctx: Interaction, index: int):
         if not ctx.permissions.manage_guild:
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         mults = cfg["xp_config"]["message"]["multipliers"]
 
         if index < 1 or index > len(mults):
-            await ctx.response.send_message(f"Invalid index (1–{len(mults)}).", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.mult.invalid_index", count=len(mults)), ephemeral=True)
             return
 
         removed = mults.pop(index - 1)
         await db.db_save_levelling_config(ctx.guild_id, cfg)
 
-        await ctx.response.send_message(f"Removed multiplier #{index:,} ({removed['type']}, {removed['multiplier']:,}×).", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "levelling.mult.removed", index=index, type=removed["type"], multiplier=removed["multiplier"]), ephemeral=True)
 
     @xp_mult_group.command(name="list", description="List all active XP multipliers")
     async def xp_mult_list(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         mults = cfg["xp_config"]["message"]["multipliers"]
 
         if not mults:
-            await ctx.response.send_message("No multipliers configured.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "levelling.mult.none"), ephemeral=True)
             return
 
         lines = []
         for i, m in enumerate(mults, 1):
-            if m["type"] == "global":
-                lines.append(f"**{i}.** Global ​ · ​ **{m['multiplier']}×**")
-            elif m["type"] == "channel":
-                lines.append(f"**{i}.** Channel <#{m['id']}> ​ · ​ **{m['multiplier']}×**")
-            elif m["type"] == "role":
-                lines.append(f"**{i}.** Role <@&{m['id']}> ​ · ​ **{m['multiplier']}×**")
-            elif m["type"] == "time":
-                lines.append(f"**{i}.** Time {m['start']}–{m['end']} ​ · ​ **{m['multiplier']:,}×** (PST)")
+            if m["type"] in ("global", "channel", "role", "time"):
+                lines.append(i18n.tr(lang, f"levelling.mult.list_{m['type']}", index=i, multiplier=m["multiplier"],
+                                     id=m.get("id"), start=m.get("start"), end=m.get("end")))
 
-        await ctx.response.send_message(embed=Embed(title="XP Multipliers", description="\n".join(lines), color=0xF52754), ephemeral=True)
+        await ctx.response.send_message(embed=Embed(title=i18n.tr(lang, "levelling.mult.list_title"), description="\n".join(lines), color=0xF52754), ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

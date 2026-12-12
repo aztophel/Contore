@@ -1004,6 +1004,122 @@ async def clear_boss_team(user_id: int) -> None:
     await p.execute("DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
 
 
+async def get_boss_rewards_doc(boss_user_id: int) -> str:
+    p = await pool()
+    row = await p.fetchrow("SELECT rewards FROM pokemon_boss_configs WHERE user_id=$1", boss_user_id)
+    return row["rewards"] if row and row["rewards"] else '{"rules": []}'
+
+
+async def set_boss_rewards_doc(boss_user_id: int, doc: str) -> bool:
+    p = await pool()
+    status = await p.execute("UPDATE pokemon_boss_configs SET rewards=$1 WHERE user_id=$2", doc, boss_user_id)
+    return affected(status) > 0
+
+
+async def count_boss_results(boss_user_id: int, *, outcome: str | None = None, trainer_id: int | None = None) -> int:
+    p = await pool()
+    clauses, args = ["boss_user_id=$1"], [boss_user_id]
+    if outcome is not None:
+        args.append(outcome)
+        clauses.append(f"outcome=${len(args)}")
+    if trainer_id is not None:
+        args.append(trainer_id)
+        clauses.append(f"trainer_id=${len(args)}")
+    return await p.fetchval(f"SELECT COUNT(*) FROM pokemon_boss_results WHERE {' AND '.join(clauses)}", *args)
+
+
+async def record_boss_result(boss_user_id: int, trainer_id: int, outcome: str, turns: int) -> None:
+    p = await pool()
+    await p.execute(
+        "INSERT INTO pokemon_boss_results(boss_user_id, trainer_id, outcome, turns, fought_at) VALUES($1,$2,$3,$4,$5)",
+        boss_user_id, trainer_id, outcome, turns, datetime.now().isoformat()
+    )
+
+
+async def claim_boss_reward(
+    boss_user_id: int, rule_id: str, claimer_id: int, *, scope: str, max_claims: int | None, per_days: float | None
+) -> bool:
+    p = await pool()
+    now = datetime.now()
+    async with p.acquire() as conn, conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"bossclaim:{boss_user_id}:{rule_id}")
+        if scope == "trainer":
+            row = await conn.fetchrow(
+                "SELECT claims AS total, last_claimed_at AS last FROM pokemon_boss_reward_claims "
+                "WHERE boss_user_id=$1 AND rule_id=$2 AND claimer_id=$3", boss_user_id, rule_id, claimer_id
+            )
+        else:
+            row = await conn.fetchrow(
+                "SELECT COALESCE(SUM(claims), 0) AS total, MAX(last_claimed_at) AS last FROM pokemon_boss_reward_claims "
+                "WHERE boss_user_id=$1 AND rule_id=$2", boss_user_id, rule_id
+            )
+        total = int(row["total"]) if row and row["total"] else 0
+        last = row["last"] if row else None
+        if max_claims is not None and total >= max_claims:
+            return False
+        if per_days is not None and last and now - datetime.fromisoformat(last) < timedelta(days=per_days):
+            return False
+        await conn.execute(
+            "INSERT INTO pokemon_boss_reward_claims(boss_user_id, rule_id, claimer_id, claims, first_claimed_at, last_claimed_at) "
+            "VALUES($1,$2,$3,1,$4,$4) ON CONFLICT (boss_user_id, rule_id, claimer_id) "
+            "DO UPDATE SET claims = pokemon_boss_reward_claims.claims + 1, last_claimed_at = excluded.last_claimed_at",
+            boss_user_id, rule_id, claimer_id, now.isoformat()
+        )
+        return True
+
+
+async def release_boss_reward_claim(boss_user_id: int, rule_id: str, claimer_id: int) -> None:
+    p = await pool()
+    await p.execute(
+        "UPDATE pokemon_boss_reward_claims SET claims = GREATEST(0, claims - 1) "
+        "WHERE boss_user_id=$1 AND rule_id=$2 AND claimer_id=$3", boss_user_id, rule_id, claimer_id
+    )
+
+
+async def list_boss_claims(boss_user_id: int, rule_id: str | None = None) -> list[dict]:
+    p = await pool()
+    if rule_id is None:
+        rows = await p.fetch("SELECT * FROM pokemon_boss_reward_claims WHERE boss_user_id=$1 ORDER BY rule_id, first_claimed_at", boss_user_id)
+    else:
+        rows = await p.fetch(
+            "SELECT * FROM pokemon_boss_reward_claims WHERE boss_user_id=$1 AND rule_id=$2 ORDER BY first_claimed_at",
+            boss_user_id, rule_id
+        )
+    return [dict(r) for r in rows]
+
+
+async def reset_boss_claims(boss_user_id: int, rule_id: str, claimer_id: int | None = None) -> int:
+    p = await pool()
+    if claimer_id is None:
+        status = await p.execute("DELETE FROM pokemon_boss_reward_claims WHERE boss_user_id=$1 AND rule_id=$2", boss_user_id, rule_id)
+    else:
+        status = await p.execute(
+            "DELETE FROM pokemon_boss_reward_claims WHERE boss_user_id=$1 AND rule_id=$2 AND claimer_id=$3",
+            boss_user_id, rule_id, claimer_id
+        )
+    return affected(status)
+
+
+async def add_pending_boss_reward(boss_user_id: int, trainer_id: int, rule_id: str, channel_id: int | None, spec: dict) -> int:
+    p = await pool()
+    return await p.fetchval(
+        "INSERT INTO pokemon_boss_pending_rewards(boss_user_id, trainer_id, rule_id, channel_id, spec, created_at) "
+        "VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+        boss_user_id, trainer_id, rule_id, channel_id, dumps(spec), datetime.now().isoformat()
+    )
+
+
+async def get_pending_boss_rewards() -> list[dict]:
+    p = await pool()
+    return [dict(r) for r in await p.fetch("SELECT * FROM pokemon_boss_pending_rewards ORDER BY id")]
+
+
+async def take_pending_boss_reward(pending_id: int) -> dict | None:
+    p = await pool()
+    row = await p.fetchrow("DELETE FROM pokemon_boss_pending_rewards WHERE id=$1 RETURNING *", pending_id)
+    return dict(row) if row else None
+
+
 _EGG_EXPORT_FIELDS = ("id", "owner_id", "parent_a", "parent_b", "ball_type", "created_at", "hatch_at", "hatch_guild_id")
 
 

@@ -92,6 +92,6 @@ class RestMove(Move):
             if not ctx.result.messages:
                 ctx.log("But it failed!")
             return
-        user.vitals.status_turns = 3
+        user.vitals.status_turns = 2 if ctx.ruleset.mechanics.wake_turn_lost else 3
         user.heal(user.vitals.max_hp)
         ctx.log(f"**{user.name}** went to sleep and became healthy!")

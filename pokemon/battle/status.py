@@ -69,8 +69,9 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
 
     target.vitals.status = status
     if status == "sleep":
-        lo, hi = ctx.ruleset.mechanics.sleep_turns_range
-        target.vitals.status_turns = random.randint(lo, hi) + 1
+        mech = ctx.ruleset.mechanics
+        lo, hi = mech.sleep_turns_range
+        target.vitals.status_turns = random.randint(lo, hi) + (0 if mech.wake_turn_lost else 1)
     ctx.log(f"**{target.name}** was {_STATUS_DISPLAY.get(status, status)}!")
 
     await _try_immediate_cure_berry(ctx, target)

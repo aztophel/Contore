@@ -32,7 +32,7 @@ for (let gen = 1; gen <= 9; gen++) {
 			boosts: m.boosts, selfBoost: m.selfBoost && m.selfBoost.boosts, selfBoosts: m.self && m.self.boosts,
 			secondaries: secondaryOf(m), ohko: !!m.ohko, damage: m.damage,
 			flags: FLAGS.filter(f => m.flags[f]),
-			zMove: m.zMove, maxMove: m.maxMove,
+			zMove: m.zMove, maxMove: m.maxMove, thawsTarget: !!m.thawsTarget,
 		};
 	}
 	out[gen] = moves;

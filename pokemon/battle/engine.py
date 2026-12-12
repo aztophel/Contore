@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import random
 
@@ -10,8 +10,9 @@ from ..ecs.events import EventBus
 from ..generations.base_stats import apply_to_battler
 from ..generations.ruleset import GenerationRuleset
 from ..generations.species_types import apply_to_battler as apply_types
-from ..ui.actions import BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, SwitchAction
+from ..ui.actions import BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, RunAction, SwitchAction
 from . import damage as _damage_mod
+from . import forms
 from .ability import Ability
 from .ability_util import attacker_breaks_mold
 from .bag import use_bag_item
@@ -20,25 +21,32 @@ from .context import BattleContext, MoveContext
 from .damage import _apply_drain_recoil, check_accuracy
 from .field import GRAVITY_BANNED_MOVES, Field, Side
 from .items import HeldItem, ItemRegistry
+from .mega import mega_status, perform_mega_evolution
 from .move_spec import MoveCategory, MoveFlag, MoveTarget, is_reflectable
 from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Imprison, IngrainTick, MagnetRiseTick
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
 from .targeting import needs_target_prompt
-from .mega import mega_status, perform_mega_evolution
+from .gimmicks import (gimmick_status, perform_dynamax, perform_terastallize, powered_move, tick_dynamax, z_option)
 from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, Torment
 from .volatile_base import EndureActive, GastroAcid
 
 _SIDE_OR_FIELD_TARGETS = frozenset((MoveTarget.ENTIRE_FIELD, MoveTarget.ALL_POKEMON, MoveTarget.OPPONENTS_FIELD, MoveTarget.USERS_FIELD, MoveTarget.USER_AND_ALLIES))
 
 
-FORCE_SWITCH_MOVES = frozenset({"roar", "whirlwind", "dragon-tail", "circle-throw"})
-SELF_SWITCH_MOVES = frozenset({"u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass"})
+@dataclass
+class FaintRecord:
+    fainted: Battler
+    recipients: list[Battler]
+    exp_share_holders: list[Battler]
+
+
+FORCE_SWITCH_MOVES = frozenset({ "roar", "whirlwind", "dragon-tail", "circle-throw" })
+SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass" })
 
 
 class BattleEngine:
-    def __init__(self, field: Field, abilities: AbilityRegistry, moves: MoveRegistry,
-                 items: ItemRegistry, ruleset: GenerationRuleset):
+    def __init__(self, field: Field, abilities: AbilityRegistry, moves: MoveRegistry, items: ItemRegistry, ruleset: GenerationRuleset):
         self.field = field
         self.abilities = abilities
         self.moves = moves.for_generation(ruleset.number)
@@ -69,6 +77,13 @@ class BattleEngine:
         self._qmeta: dict[int, dict] = {}
         self._queue: list | None = None
         self._battle_started = False
+        self.escape_attempts = 0
+        self.idle_deadline: float = 0.0
+        self.idle_seconds: float | None = None
+        self.idle_task = None
+        self.busy_messages = 0
+        self.last_busy_message_id: int | None = None
+        self.faint_records: list[FaintRecord] = []
 
         for battler in self.field.all_battlers():
             self.sync_ability_and_item(battler)
@@ -90,7 +105,47 @@ class BattleEngine:
             seq = b.vitals.faint_seq
             if b.fainted and seq and b.faint_seq_done != seq:
                 b.faint_seq_done = seq
+                self._record_faint(b)
                 await b.consult("on_faint", battle_ctx)
+
+    def make_faint_record(self, fainted: Battler) -> FaintRecord | None:
+        side = fainted.side
+        if side is None:
+            return None
+
+        foes = self.field.other_side(side)
+        recipients = [b for b in foes.roster if not b.fainted and fainted.id in b.faced]
+        holders = [b for b in foes.roster
+                   if not b.fainted and b not in recipients and b.identity.held_item == "Exp. Share"]
+        return FaintRecord(fainted, recipients, holders)
+
+    def _record_faint(self, fainted: Battler) -> None:
+        record = self.make_faint_record(fainted)
+        if record is not None:
+            self.faint_records.append(record)
+
+    def _record_participation(self) -> None:
+        side_a = [b for b in self.field.side_a.active if b is not None and not b.fainted]
+        side_b = [b for b in self.field.side_b.active if b is not None and not b.fainted]
+        for a in side_a:
+            for b in side_b:
+                a.faced.add(b.id)
+                b.faced.add(a.id)
+
+    async def attempt_escape(self, battle_ctx: BattleContext, battler: Battler) -> bool:
+        self.escape_attempts += 1
+        if self._escape_guaranteed(battler):
+            return True
+        if not self.can_escape(battler) or self.field.fairy_lock_turns > 0:
+            return False
+        foe = next(iter(self.field.opponents_of(battler)), None)
+        if foe is None:
+            return True
+
+        mine = await battler.stat_async("spe", battle_ctx)
+        theirs = await foe.stat_async("spe", battle_ctx)
+        odds = (mine * 32) // max(1, theirs // 4) + 30 * self.escape_attempts
+        return odds >= 256 or random.randint(0, 255) < odds
 
     async def _run_update(self, battle_ctx: BattleContext) -> None:
         for b in self.field.all_battlers():
@@ -114,6 +169,7 @@ class BattleEngine:
         if choice_lock and (battler.identity.held_item not in CHOICE_ITEM_STAT
                             or not any(s.move_slug == choice_lock for s in battler.moves.slots)):
             battler.choice_locked_move = choice_lock = None
+
         taunt = battler.get(Taunt)
         disable = battler.get(Disable)
         encore = battler.get(Encore)
@@ -140,8 +196,9 @@ class BattleEngine:
                 slug=slot.move_slug, display_name=spec.display_name, type_name=spec.type_name,
                 category=spec.category, pp_current=slot.pp, pp_max=slot.max_pp,
                 disabled=disabled, disabled_reason=reason,
-                needs_target_prompt=needs_target_prompt(spec.target, side) if side is not None else False,
+                needs_target_prompt=needs_target_prompt(spec.target, side) if side is not None else False
             ))
+
         return out
 
     async def effective_move_type(self, battler: Battler, move_slug: str) -> str:
@@ -169,15 +226,14 @@ class BattleEngine:
             return True
         return id(battler) in self._ability_trapped
 
-    def can_escape(self, battler: Battler | None) -> bool:
-        if battler is None:
-            return True
+    def _escape_guaranteed(self, battler: Battler) -> bool:
         gen = self.ruleset.number
-        if gen >= 3 and battler.effective_ability() == "run-away":
-            return True
-        if gen >= 2 and battler.effective_item() == "Smoke Ball":
-            return True
-        if gen >= 6 and "Ghost" in battler.effective_types():
+        return ((gen >= 3 and battler.effective_ability() == "run-away")
+                or (gen >= 2 and battler.effective_item() == "Smoke Ball")
+                or (gen >= 6 and "Ghost" in battler.effective_types()))
+
+    def can_escape(self, battler: Battler | None) -> bool:
+        if battler is None or self._escape_guaranteed(battler):
             return True
         return not (any(getattr(v, "traps_switching", False) for v in battler.effects()) or id(battler) in self._ability_trapped)
 
@@ -200,6 +256,12 @@ class BattleEngine:
             status = self.mega_status(action.user)
             if status is None or status[0] != "ready":
                 action = replace(action, mega=False)
+        if isinstance(action, MoveAction) and action.gimmick:
+            ready = gimmick_status(self, action.user, action.gimmick) == "ready"
+            if action.gimmick == "z":
+                ready = ready and z_option(self, action.user, action.move_slug) is not None
+            if not ready:
+                action = replace(action, gimmick=None)
         self._pending[self._pending_key(side, action)] = action
 
     def _apply_generation_base_stats(self) -> None:
@@ -285,6 +347,7 @@ class BattleEngine:
 
     async def resolve_turn(self) -> None:
         await self._resolve_turn()
+        await tick_dynamax(self)
         await self.refresh_trapping()
 
     async def _start(self) -> None:
@@ -296,10 +359,19 @@ class BattleEngine:
             for b in side.active:
                 if b is not None:
                     await b.consult("on_before_switch_in", battle_ctx)
+
+        for side in self.sides:
+            for b in side.active:
+                if b is not None:
+                    await forms.primal_reversion(self, battle_ctx, b)
+
         for side in self.sides:
             for b in side.active:
                 if b is not None:
                     await b.consult("on_switch_in", battle_ctx)
+
+        self._record_participation()
+        await forms.reconcile(self, battle_ctx)
 
     async def _resolve_turn(self) -> None:
         self.log_start = len(self.log)
@@ -320,6 +392,7 @@ class BattleEngine:
                 slots = self._awaiting_replacement.get(id(side))
                 if not slots:
                     continue
+
                 for action in [a for k, a in actions.items() if k[0] == id(side) and isinstance(a, SwitchAction)]:
                     if not slots:
                         break
@@ -334,6 +407,7 @@ class BattleEngine:
                         await self._do_switch_in(battle_ctx, side, slot, action.replacement)
                 if not slots:
                     del self._awaiting_replacement[id(side)]
+
             if not self.is_over:
                 for side in self.sides:
                     if id(side) in self._awaiting_replacement:
@@ -341,6 +415,7 @@ class BattleEngine:
                     again = [i for i, b in enumerate(side.active) if b is not None and b.fainted]
                     if again and side.alive_bench():
                         self._awaiting_replacement[id(side)] = again[:len(side.alive_bench())]
+
             if self._pending_pivot is not None and not self._awaiting_replacement and self._begin_pivot([], was_fainted, resume=False):
                 return
             if self._mid_turn is not None and not self._awaiting_replacement:
@@ -370,6 +445,14 @@ class BattleEngine:
                 return
 
         for a in actions.values():
+            if isinstance(a, RunAction):
+                if await self.attempt_escape(battle_ctx, a.user):
+                    self.log.append("You ran away safely!")
+                    self.conclude(self.field.other_side(self.field.side_of(a.user)), "forfeit")
+                    return
+                self.log.append("You couldn't escape!")
+
+        for a in actions.values():
             if isinstance(a, SwitchAction):
                 side = self.field.side_of(a.user)
                 slot = side.active.index(a.user) if a.user in side.active else 0
@@ -387,9 +470,11 @@ class BattleEngine:
             hctx = MoveContext(battle=battle_ctx, move=mv, user=a.user)
             await mv.on_before_turn(hctx)
             self.log.extend(hctx.result.messages)
+
         await self._run_update(battle_ctx)
         if self.ruleset.number >= 7:
             await self._run_mega_evolutions(battle_ctx, move_actions)
+            await self._run_gimmicks(battle_ctx, move_actions)
             ordered = await self._order_actions(battle_ctx, move_actions)
         else:
             ordered = await self._order_actions(battle_ctx, move_actions)
@@ -399,10 +484,23 @@ class BattleEngine:
     def mega_status(self, battler: Battler):
         return mega_status(self, battler)
 
+    async def _run_gimmicks(self, battle_ctx: BattleContext, move_actions: list) -> None:
+        for kind, perform in (("dynamax", perform_dynamax), ("tera", perform_terastallize)):
+            chosen = [a for a in move_actions if getattr(a, "gimmick", None) == kind]
+            keyed = [(await a.user.stat_async("spe", battle_ctx), random.random(), a) for a in chosen]
+            keyed.sort(key=lambda e: (e[0] if self.field.trick_room else -e[0], e[1]))
+            for _, _, action in keyed:
+                if gimmick_status(self, action.user, kind) == "ready":
+                    await perform(self, battle_ctx, action.user)
+
+        if any(getattr(a, "gimmick", None) for a in move_actions):
+            await self._run_update(battle_ctx)
+
     async def _run_mega_evolutions(self, battle_ctx: BattleContext, move_actions: list) -> None:
         megas = [a for a in move_actions if getattr(a, "mega", False)]
         if not megas:
             return
+
         keyed = [(await a.user.stat_async("spe", battle_ctx), random.random(), a) for a in megas]
         keyed.sort(key=lambda e: (e[0] if self.field.trick_room else -e[0], e[1]))
         for _, _, action in keyed:
@@ -426,6 +524,7 @@ class BattleEngine:
                 await self._eject_packs(battle_ctx)
                 await self._process_faints(battle_ctx)
                 await self._run_update(battle_ctx)
+                await forms.reconcile(self, battle_ctx)
                 if self._begin_pivot(list(queue), was_fainted):
                     return
                 if battle_ctx.ruleset.number <= 3 and self._begin_faint_replacement(list(queue), was_fainted):
@@ -470,6 +569,7 @@ class BattleEngine:
             await self._end_of_turn(battle_ctx)
             await self._eject_packs(battle_ctx)
             await self._process_faints(battle_ctx)
+            await forms.reconcile(self, battle_ctx, end_of_turn=True)
 
         for side in self.sides:
             newly_fainted = any(
@@ -535,6 +635,7 @@ class BattleEngine:
         m = self._meta(a)
         if "frac" not in m:
             m["frac"] = float(await self.events.reduce("on_fractional_priority", ctx, 0.0, priority))
+
         frac_bonus = m["frac"]
         speed = await a.user.stat_async("spe", battle_ctx)
         return priority, frac_bonus, speed
@@ -551,13 +652,18 @@ class BattleEngine:
             if user.vitals.status_turns <= 0:
                 user.vitals.status = None
                 self.log.append(f"**{user.name}** woke up!")
+                if self.ruleset.mechanics.wake_turn_lost:
+                    return False
             else:
                 self.log.append(f"**{user.name}** is fast asleep.")
                 if not ctx.move.can_use_while_asleep():
                     return False
 
         if user.vitals.status == "freeze":
-            if random.random() < 0.20:
+            if self.ruleset.number >= 2 and ctx.move.has_flag(MoveFlag.DEFROST):
+                user.vitals.status = None  # Flame Wheel, Sacred Fire, Flare Blitz...: the user thaws and moves
+                self.log.append(f"**{user.name}** thawed out!")
+            elif random.random() < self.ruleset.mechanics.freeze_thaw_chance:
                 user.vitals.status = None
                 self.log.append(f"**{user.name}** thawed out!")
             else:
@@ -595,7 +701,7 @@ class BattleEngine:
                     self.log.append(f"**{user.name}** can't use the sealed **{ctx.move.spec.display_name}**!")
                     return False
 
-        if user.vitals.status == "paralysis" and random.random() < 0.25:
+        if user.vitals.status == "paralysis" and random.random() < self.ruleset.mechanics.full_paralysis_chance:
             self.log.append(f"**{user.name}** is fully paralyzed!")
             return False
 
@@ -639,10 +745,15 @@ class BattleEngine:
             action = MoveAction(user=user, move_slug=locked.move_slug, targets=())
 
         move = self.moves.get(action.move_slug)
+        powered = False
+        if getattr(action, "gimmick", None) or user.dynamax_turns:
+            move, powered = powered_move(self, user, move, getattr(action, "gimmick", None))
         ctx = MoveContext(battle=battle_ctx, move=move, user=user)
         ctx.source_effect = self._qmeta.get(id(action), {}).get("source")
         user.acted_this_turn = True
         user.move_actions += 1
+        if user.side is not None:
+            user.side.moves_used += 1
 
         # TODO: unhardcode this
         _PROTECT_SLUGS = ("protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker",
@@ -661,7 +772,7 @@ class BattleEngine:
             return
 
         if (user.choice_locked_move is None and user.identity.held_item in CHOICE_ITEM_STAT
-                and action.move_slug != "struggle" and ctx.source_effect is None):
+                and action.move_slug != "struggle" and ctx.source_effect is None and not powered):
             user.choice_locked_move = action.move_slug
 
         already_biding = action.move_slug == "bide" and user.has(Bide)
@@ -671,6 +782,7 @@ class BattleEngine:
             slot.used = True
             ctx.pp_slot = slot
 
+        await forms.before_move(self, user, move)
         await self._resolve_move(ctx, move, user, action.move_slug, list(action.targets))
 
     async def _apply_pressure(self, ctx: MoveContext, user: Battler, targets: list[Battler]) -> None:
@@ -779,6 +891,7 @@ class BattleEngine:
                 self.last_move_global = move.slug
         await move.on_after_move(ctx, connected)
         self.log.extend(ctx.result.messages)
+        await forms.after_move(self, user, move)
 
     async def _target_gate(self, ctx: MoveContext, move, user: Battler, target: Battler) -> bool:
         if target.fainted:
@@ -955,7 +1068,10 @@ class BattleEngine:
             return
         if battle_ctx.ruleset.number < 5:
             self._deliver_slot_condition(side, slot, replacement)
+        await forms.primal_reversion(self, battle_ctx, replacement)
         await replacement.consult("on_switch_in", battle_ctx)
+        self._record_participation()
+        await forms.reconcile(self, battle_ctx)
         await self._eject_packs(battle_ctx)
 
     def _slot_occupant(self, t: Battler) -> Battler:
@@ -974,6 +1090,11 @@ class BattleEngine:
         if battler.fainted:
             return
         status = battler.vitals.status
+        if status == "freeze":
+            if random.random() < battle_ctx.ruleset.mechanics.freeze_residual_thaw_chance:
+                battler.vitals.status = None
+                self.log.append(f"**{battler.name}** thawed out!")
+            return
         if status in ("poison", "bad_poison"):
             if status == "bad_poison":
                 if battler.vitals.toxic_counter < 15:

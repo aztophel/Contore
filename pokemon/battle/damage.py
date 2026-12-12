@@ -8,19 +8,21 @@ from .ability_util import attacker_breaks_mold
 from .battler import Battler, _Ingrain, _Telekinesis
 from .context import MoveContext
 from .fixed import chain_mod, modify_raw
+from .gimmicks import stab_multiplier, tera_power_floor
 from .fixed import modify as _modify
-from .move import Move, MoveSpec
+from .move import Move, MoveFlag, MoveSpec
 from .move_spec import MoveCategory, bypasses_substitute_move
 from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
-from .volatile import Substitute
+from .volatile import FocusEnergy, Substitute
 from .volatile_base import EndureActive, SmackedDown, negates_type_immunity
 
-_ALWAYS_CRIT_MOVES = frozenset({"storm-throw", "frost-breath"})
+_ALWAYS_CRIT_MOVES = frozenset({ "storm-throw", "frost-breath" })
+_PSYSHOCK_FAMILY = frozenset({ "psyshock", "psystrike", "secret-sword" })
+_THAWS_FROZEN_TARGET = frozenset({"scald", "steam-eruption", "scorching-sands", "matcha-gotcha" })
 
-_PSYSHOCK_FAMILY = frozenset({"psyshock", "psystrike", "secret-sword"})
 
-_THAWS_FROZEN_TARGET = frozenset({"scald", "steam-eruption", "scorching-sands", "matcha-gotcha"})
+_GEN2_CRIT_TABLE = (0, 17, 32, 64, 85, 128)
 
 
 async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
@@ -140,6 +142,49 @@ def _damage_roll() -> int:
     return random.randint(85, 100)
 
 
+async def _early_damage(
+    ctx: MoveContext, spec: MoveSpec, user: Battler, target: Battler, move: Move, move_type: str, *,
+    power: int, atk: int, dfe: int, is_crit: bool, stab: float, eff: float, weather_mult: float,
+    bypasses_screens: bool, gen: int
+) -> int:
+    physical = spec.category is MoveCategory.PHYSICAL
+    ak, dk = ("atk", "def") if physical else ("spa", "spd")
+    level = user.identity.level
+    if is_crit and (gen == 1 or user.stages.get(ak, 0) <= target.stages.get(dk, 0)):
+        atk = int(await user.stat_async(ak, ctx, ignore_stages=True))
+        dfe = max(1, int(await target.stat_async(dk, ctx, ignore_stages=True)))
+    if gen == 1 and is_crit:
+        level *= 2
+    if user.vitals.status == "burn" and physical and not (is_crit and gen == 2):
+        atk = max(1, atk // 2)
+    if not (is_crit or bypasses_screens) and screen_mult(ctx.target_side(target), spec.category.value, is_crit=False, bypasses_screens=False) != 1.0:
+        dfe *= 2
+    if atk >= 256 or dfe >= 256:
+        atk, dfe = max(1, (atk // 4) % 256), max(1, (dfe // 4) % 256)
+
+    d = (((2 * level) // 5 + 2) * power * atk) // dfe // 50
+    if gen == 2 and is_crit:
+        d *= 2
+    d = max(1, min(997, d))
+    if gen == 2 and weather_mult != 1.0:
+        d = _modify(d, weather_mult)
+    d += 2
+    if gen == 2:
+        d = int(await ctx.events.reduce("on_modify_damage_phase2", ctx, d))
+    d = _modify(d, stab)
+    steps = round(math.log2(eff)) if eff > 0 else 0
+
+    for _ in range(steps):
+        d *= 2
+    for _ in range(-steps):
+        d //= 2
+    if d > 1:
+        d = d * random.randint(217, 255) // 255
+
+    d = int(await ctx.events.reduce("on_modify_damage", ctx, d))
+    return max(1, d)
+
+
 async def _legacy_damage(ctx: MoveContext, spec: MoveSpec, user: Battler, target: Battler, *, base: int, power_mult: float, is_crit: bool, stab: float,
                          eff: float, weather_mult: float, scr_mult: float, gen: int) -> int:
     d = base
@@ -175,6 +220,24 @@ async def _legacy_damage(ctx: MoveContext, spec: MoveSpec, user: Battler, target
     return max(1, d)
 
 
+def _thaws_target(ctx: MoveContext, spec: MoveSpec, move_type: str) -> bool:
+    if spec.flags & MoveFlag.THAWS_TARGET:
+        return True
+    if move_type != "Fire" or spec.category is MoveCategory.STATUS:
+        return False
+    return ctx.ruleset.number >= 3 or spec.ailment == "burn"
+
+
+def _gen1_crit_threshold(user: Battler, move: Move) -> int:
+    chance = user.identity.base_stats.get("speed", 0) // 2
+    chance = chance // 2 if user.has(FocusEnergy) else max(1, min(255, chance * 2))
+    if move.spec.crit_rate_stage == 0:
+        chance //= 2
+    elif move.spec.crit_rate_stage == 1:
+        chance = max(1, min(255, chance * 4))
+    return chance
+
+
 async def _crit_roll(ctx: MoveContext, move: Move, target: Battler) -> bool:
     target_side = ctx.target_side(target)
     if target_side.has(LuckyChant):
@@ -183,8 +246,14 @@ async def _crit_roll(ctx: MoveContext, move: Move, target: Battler) -> bool:
         return False
 
     denominators = ctx.ruleset.mechanics.crit_stage_denominators
+    gen = ctx.ruleset.number
     if move.slug in _ALWAYS_CRIT_MOVES:
         is_crit = True
+    elif gen == 1:
+        is_crit = random.randrange(256) < _gen1_crit_threshold(ctx.user, move)
+    elif gen == 2:
+        stage = await ctx.events.reduce("on_modify_crit_stage", ctx, move.spec.crit_rate_stage)
+        is_crit = random.randrange(256) < _GEN2_CRIT_TABLE[max(0, min(5, stage + 1))]
     else:
         stage = await ctx.events.reduce("on_modify_crit_stage", ctx, move.spec.crit_rate_stage)
         stage = max(0, min(len(denominators) - 1, stage))
@@ -306,7 +375,7 @@ async def _resolve_one_hit(
         atk, dfe = final_stats
 
     crit_mult = await ctx.events.reduce("on_modify_crit_multiplier", ctx, (1.5 if ctx.ruleset.number >= 6 else 2.0) if is_crit else 1.0)
-    stab = 1.5 if move_type in user.effective_types() else 1.0
+    stab = stab_multiplier(user, move_type)
     stab = await ctx.events.reduce("on_modify_stab", ctx, stab)
 
     power = spec.base_power or 0
@@ -316,6 +385,7 @@ async def _resolve_one_hit(
     power = await move.on_modify_power(ctx, target, power) or power
     power = int(await ctx.events.reduce("on_modify_power", ctx, power))
     power = int(await target.consult_reduce("on_source_base_power", ctx, power))
+    power = tera_power_floor(user, spec, move_type, power)
     if ctx.pursuit_doubled:
         power = (power or 40) * 2
     if ctx.me_first_boost and power:
@@ -344,7 +414,13 @@ async def _resolve_one_hit(
                 else "The Fire-type attack fizzled out in the heavy rain!")
         ctx.hit_blocked = True
         return
-    if gen <= 4:
+    if gen <= 2:
+        damage = await _early_damage(
+            ctx, spec, user, target, move, move_type, power=power, atk=atk_i, dfe=dfe_i,
+            is_crit=is_crit, stab=stab, eff=eff, weather_mult=weather_mult,
+            bypasses_screens=bypasses_screens, gen=gen
+        )
+    elif gen <= 4:
         scr = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens)
         damage = await _legacy_damage(ctx, spec, user, target, base=d - 2, power_mult=power_mult, is_crit=is_crit, stab=stab,
                                       eff=eff, weather_mult=weather_mult, scr_mult=scr, gen=gen)
@@ -359,6 +435,8 @@ async def _resolve_one_hit(
             d = int(d * crit_mult)
         d = (d * _damage_roll()) // 100
         d = _modify(d, stab)
+        if ctx.__dict__.get("protect_broken"):
+            d = _modify(d, 0.25)
         type_steps = round(math.log2(eff)) if eff > 0 else 0
         for _ in range(type_steps):
             d *= 2
@@ -404,6 +482,10 @@ async def _resolve_one_hit(
     dealt = min(damage, pre_hp)
     ctx.result.total_damage += dealt
     ctx.result.effectiveness = eff
+
+    if dealt and target.vitals.status == "freeze" and target.vitals.hp > 0 and _thaws_target(ctx, spec, move_type):
+        target.vitals.status = None
+        ctx.log(f"**{target.name}** thawed out!")
 
     pct = int(damage * 100 / max(1, target.vitals.max_hp))
     crit_note = " **Critical hit!**" if is_crit else ""

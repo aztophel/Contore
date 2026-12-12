@@ -4,12 +4,15 @@ import itertools
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from pokemon.commands.display import species_emoji
+
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.natures import NATURE_MODS
 from ..dex.stat_keys import SHORT_TO_LONG
 from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
 from .context import MoveContext
+from .gimmicks import end_dynamax
 from .side_conditions import Tailwind
 from .volatile_base import SmackedDown
 
@@ -27,15 +30,14 @@ ACC_EVA_MULT: dict[int, float] = {
      0: 1.0,  1: 4/3,  2: 5/3,  3: 6/3,  4: 7/3,  5: 8/3,  6: 9/3,
 }
 
-_IGNORE_KLUTZ = frozenset({"Ability Shield", "Macho Brace", "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight"})
-_STAGE_ALIASES = {"accuracy": "acc", "evasion": "eva", "evasiveness": "eva"}
+_IGNORE_KLUTZ = frozenset({ "Ability Shield", "Macho Brace", "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight" })
+_STAGE_ALIASES = { "accuracy": "acc", "evasion": "eva", "evasiveness": "eva" }
 
 _STAT_CHANGE_LABELS = {
     1: "rose", 2: "sharply rose", 3: "drastically rose",
-    -1: "fell", -2: "harshly fell", -3: "severely fell",
+    -1: "fell", -2: "harshly fell", -3: "severely fell"
 }
-_STAT_DISPLAY = { "atk": "Attack", "def": "Defense", "spa": "Sp. Atk",
-                  "spd": "Sp. Def", "spe": "Speed", "acc": "Accuracy", "eva": "Evasiveness" }
+_STAT_DISPLAY = { "atk": "Attack", "def": "Defense", "spa": "Sp. Atk", "spd": "Sp. Def", "spe": "Speed", "acc": "Accuracy", "eva": "Evasiveness" }
 
 
 _FAINT_CLOCK = itertools.count(1)
@@ -134,6 +136,13 @@ class Battler(Entity):
         self.ability_override: str | None = None
         self.type_override: list[str] | None = None
         self.mega_evolved: bool = False
+        self.permanent_form: bool = False
+        self.form_emoji_dirty: bool = False
+        self.faced: set[str] = set()
+        self.dynamax_turns: int = 0
+        self.undynamaxed_max_hp: int | None = None
+        self.tera_type: str | None = None
+        self.terastallized: bool = False
         self.current_species: dict | None = None
         self.transformed_into: str | None = None
         self.stat_override: dict[str, int] | None = None
@@ -219,6 +228,8 @@ class Battler(Entity):
         return self.identity.ability_slug
 
     def effective_types(self, base_types: list[str] | None = None) -> list[str]:
+        if self.terastallized and self.tera_type:
+            return [self.tera_type]
         if self.type_override is not None:
             return self.type_override
         if self.current_species and self.current_species.get("types"):
@@ -441,8 +452,11 @@ class Battler(Entity):
         return f"{subject}{_STAT_DISPLAY.get(key, key.upper())} {_STAT_CHANGE_LABELS.get(mag, 'changed')}!"
 
     def clear_temp(self, bus: EventBus | None = None) -> None:
-        megaed = self.mega_evolved
-        mega_state = (self.current_species, self.render_form)
+        if self.undynamaxed_max_hp is not None:
+            end_dynamax(None, self)
+        was_mega, was_permanent = self.mega_evolved, self.permanent_form
+        keep_form = was_mega or was_permanent
+        form_state = (self.current_species, self.render_form)
         for comp_type in list(self._components.keys()):
             if comp_type in (Identity, Vitals, Moveset):
                 continue
@@ -458,6 +472,7 @@ class Battler(Entity):
         self.used_item_this_turn = False
         self.eject_pack_pending = False
         self.mega_evolved = False
+        self.permanent_form = False
         self.illusion = None
         self.current_species = None
         self.transformed_into = None
@@ -466,12 +481,16 @@ class Battler(Entity):
             self.moves.slots = self._pre_transform_slots
             self._pre_transform_slots = None
         if self._orig_ability_slug is not None:
-            if not megaed:
+            if not keep_form:
                 self.identity.ability_slug = self._orig_ability_slug
             self._orig_ability_slug = None
-        if megaed:
-            self.mega_evolved = True
-            self.current_species, self.render_form = mega_state
+        if keep_form:
+            self.mega_evolved, self.permanent_form = was_mega, was_permanent
+            self.current_species, self.render_form = form_state
+        elif self.form_emoji_dirty:
+            ident = self.identity
+            ident.emoji = str(species_emoji(ident.species_id, ident.shiny, ident.form_slug))
+        self.form_emoji_dirty = keep_form and self.form_emoji_dirty
         self.add(Boosts())
 
 

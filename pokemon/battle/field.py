@@ -18,21 +18,27 @@ class Side(Entity):
         self.slot_conditions: dict[int, str] = {}
         self.bags: dict[int, dict[str, int]] = {}
         self.bag_used: dict[tuple[int, str], int] = {}
+        self.items_used_total: int = 0
         self.dex_seen: set[int] = set()
         self.mega_rings: set[int] = set()
         self.mega_used: set = set()
+        self.gear: dict[str, set[int]] = {}
+        self.gear_used: dict[str, set] = {}
         self.wild_encounter: WildEncounter | None = None
+        self.moves_used: int = 0
         self.field: Field | None = None
 
     def place(self, slot_index: int, battler: Battler) -> None:
         while len(self.active) <= slot_index:
             self.active.append(None)
+
         self.active[slot_index] = battler
         battler.side = self
 
     def clear_slot(self, slot_index: int) -> Battler | None:
         if slot_index >= len(self.active):
             return None
+
         leaving = self.active[slot_index]
         self.active[slot_index] = None
         if leaving is not None:
@@ -155,16 +161,18 @@ class Field(Entity):
         w = self.weather
         if w not in ("sand", "hail"):
             return 0, None
-        immune_types = {"sand": {"Rock", "Ground", "Steel"}, "hail": {"Ice"}}.get(w, set())
+        immune_types = { "sand": { "Rock", "Ground", "Steel" }, "hail": { "Ice" }}.get(w, set())
         if set(types) & immune_types:
             return 0, None
         if battler.effective_item() == "Safety Goggles":
             return 0, None
+
         ab = battler.effective_ability()
         if ab in ("overcoat", "magic-guard") or \
            (w == "sand" and ab in ("sand-veil", "sand-force", "sand-rush")) or \
            (w == "hail" and ab in ("ice-body", "snow-cloak")):
             return 0, None
+
         dmg = max(1, battler.vitals.max_hp // 16)
         return dmg, ("{name} is buffeted by the sandstorm!" if w == "sand"
                      else "{name} is buffeted by hail!")

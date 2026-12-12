@@ -6,6 +6,7 @@ from typing import Any
 from discord import PartialEmoji
 
 
+from pokemon.battle.gimmicks import SIGNATURE_Z, Z_CRYSTAL_TYPES
 from pokemon.generations.ruleset import GenerationRuleset
 
 ItemTable = dict[str, dict[str, Any]]
@@ -51,30 +52,33 @@ BUYABLE_BALLS = [n for n, d in POKEBALL_DATA.items() if d["price"] is not None]
 UNINHERITABLE_BALLS = frozenset({"Master Ball", "Cherish Ball"})
 
 BATTLE_ITEMS: ItemTable = {
-    "Potion":          { "price": 300,   "emoji": PartialEmoji(name="potion",        id=1519185975195074730), "type": "heal",    "hp": 20,   "gen": 1, "desc": "Restores 20 HP." },
-    "Super Potion":    { "price": 700,   "emoji": PartialEmoji(name="super_potion",  id=1519185978957234196), "type": "heal",    "hp": 50,   "gen": 1, "desc": "Restores 50 HP." },
-    "Hyper Potion":    { "price": 1500,  "emoji": PartialEmoji(name="hyper_potion",  id=1519185982732112033), "type": "heal",    "hp": 200,  "gen": 1, "desc": "Restores 200 HP." },
-    "Max Potion":      { "price": 3000,  "emoji": PartialEmoji(name="max_potion",    id=1519185986410778685), "type": "heal",    "hp": 9999, "gen": 1, "desc": "Fully restores HP." },
-    "Full Restore":    { "price": 5000,  "emoji": PartialEmoji(name="full_restore",  id=1519185989895979019), "type": "full",    "hp": 9999, "gen": 1, "desc": "Fully restores HP and cures status." },
-    "Revive":          { "price": 1500,  "emoji": PartialEmoji(name="revive",        id=1519185994769891471), "type": "revive",              "gen": 1, "desc": "Revives a fainted Pokémon to half HP." },
-    "Max Revive":      { "price": 4000,  "emoji": PartialEmoji(name="max_revive",    id=1519185999878426664), "type": "max_revive",          "gen": 2, "desc": "Revives a fainted Pokémon to full HP." },
-    "Antidote":        { "price": 100,   "emoji": PartialEmoji(name="antidote",      id=1519186004198690866), "type": "cure",   "cures": "poison",    "gen": 1, "desc": "Cures poison." },
-    "Burn Heal":       { "price": 250,   "emoji": PartialEmoji(name="burn_heal",     id=1519186008216961106), "type": "cure",   "cures": "burn",      "gen": 1, "desc": "Cures burn." },
-    "Ice Heal":        { "price": 250,   "emoji": PartialEmoji(name="ice_heal",      id=1519186012734095444), "type": "cure",   "cures": "freeze",    "gen": 1, "desc": "Cures freeze." },
-    "Awakening":       { "price": 250,   "emoji": PartialEmoji(name="awakening",     id=1519186016735592590), "type": "cure",   "cures": "sleep",     "gen": 1, "desc": "Cures sleep." },
-    "Paralyze Heal":   { "price": 200,   "emoji": PartialEmoji(name="paralyze_heal", id=1519186020929638451), "type": "cure",   "cures": "paralysis", "gen": 1, "desc": "Cures paralysis." },
-    "Full Heal":       { "price": 600,   "emoji": PartialEmoji(name="full_heal",     id=1519186024889188403), "type": "cure",   "cures": "all",       "gen": 1, "desc": "Cures any status condition." },
-    "Ether":           { "price": 1200,  "emoji": PartialEmoji(name="ether",         id=1519186028823318610), "type": "pp",     "pp": 10,   "gen": 1, "desc": "Restores 10 PP to one move." },
-    "Max Ether":       { "price": 2000,  "emoji": PartialEmoji(name="max_ether",     id=1519186034196349068), "type": "pp",     "pp": 9999, "gen": 1, "desc": "Fully restores PP of one move." },
-    "Elixir":          { "price": 3000,  "emoji": PartialEmoji(name="elixir",        id=1519186037425963061), "type": "pp_all", "pp": 10,   "gen": 1, "desc": "Restores 10 PP to all moves." },
-    "Max Elixir":      { "price": 5000,  "emoji": PartialEmoji(name="max_elixir",    id=1519186043046199437), "type": "pp_all", "pp": 9999, "gen": 2, "desc": "Fully restores PP of all moves." },
+    "Potion":          { "price": 300,   "emoji": PartialEmoji(name="potion",        id=1519185975195074730), "type": "heal",    "hp": 20,                  "gen": 1, "desc": "Restores 20 HP." },
+    "Super Potion":    { "price": 700,   "emoji": PartialEmoji(name="super_potion",  id=1519185978957234196), "type": "heal",    "hp": 50,                  "gen": 1, "desc": "Restores 50 HP." },
+    "Hyper Potion":    { "price": 1500,  "emoji": PartialEmoji(name="hyper_potion",  id=1519185982732112033), "type": "heal",    "hp": 200,                 "gen": 1, "desc": "Restores 200 HP." },
+    "Max Potion":      { "price": 3000,  "emoji": PartialEmoji(name="max_potion",    id=1519185986410778685), "type": "heal",    "hp": 9999,                "gen": 1, "desc": "Fully restores HP." },
+    "Full Restore":    { "price": 5000,  "emoji": PartialEmoji(name="full_restore",  id=1519185989895979019), "type": "full",    "hp": 9999,                "gen": 1, "desc": "Fully restores HP and cures status." },
+    "Revive":          { "price": 1500,  "emoji": PartialEmoji(name="revive",        id=1519185994769891471), "type": "revive",                             "gen": 1, "desc": "Revives a fainted Pokémon to half HP." },
+    "Max Revive":      { "price": 4000,  "emoji": PartialEmoji(name="max_revive",    id=1519185999878426664), "type": "max_revive",                         "gen": 2, "desc": "Revives a fainted Pokémon to full HP." },
+    "Antidote":        { "price": 100,   "emoji": PartialEmoji(name="antidote",      id=1519186004198690866), "type": "cure",   "cures": "poison",          "gen": 1, "desc": "Cures poison." },
+    "Burn Heal":       { "price": 250,   "emoji": PartialEmoji(name="burn_heal",     id=1519186008216961106), "type": "cure",   "cures": "burn",            "gen": 1, "desc": "Cures burn." },
+    "Ice Heal":        { "price": 250,   "emoji": PartialEmoji(name="ice_heal",      id=1519186012734095444), "type": "cure",   "cures": "freeze",          "gen": 1, "desc": "Cures freeze." },
+    "Awakening":       { "price": 250,   "emoji": PartialEmoji(name="awakening",     id=1519186016735592590), "type": "cure",   "cures": "sleep",           "gen": 1, "desc": "Cures sleep." },
+    "Paralyze Heal":   { "price": 200,   "emoji": PartialEmoji(name="paralyze_heal", id=1519186020929638451), "type": "cure",   "cures": "paralysis",       "gen": 1, "desc": "Cures paralysis." },
+    "Full Heal":       { "price": 600,   "emoji": PartialEmoji(name="full_heal",     id=1519186024889188403), "type": "cure",   "cures": "all",             "gen": 1, "desc": "Cures any status condition." },
+    "Ether":           { "price": 1200,  "emoji": PartialEmoji(name="ether",         id=1519186028823318610), "type": "pp",     "pp": 10,                   "gen": 1, "desc": "Restores 10 PP to one move." },
+    "Max Ether":       { "price": 2000,  "emoji": PartialEmoji(name="max_ether",     id=1519186034196349068), "type": "pp",     "pp": 9999,                 "gen": 1, "desc": "Fully restores PP of one move." },
+    "Elixir":          { "price": 3000,  "emoji": PartialEmoji(name="elixir",        id=1519186037425963061), "type": "pp_all", "pp": 10,                   "gen": 1, "desc": "Restores 10 PP to all moves." },
+    "Max Elixir":      { "price": 5000,  "emoji": PartialEmoji(name="max_elixir",    id=1519186043046199437), "type": "pp_all", "pp": 9999,                 "gen": 2, "desc": "Fully restores PP of all moves." },
     "X Attack":        { "price": 1000,  "emoji": PartialEmoji(name="x_attack",      id=1519186048834469948), "type": "stat",   "stat": "atk", "stages": 1, "gen": 1, "desc": "+1 Attack stage this battle." },
     "X Defense":       { "price": 1000,  "emoji": PartialEmoji(name="x_defense",     id=1519186055893618828), "type": "stat",   "stat": "def", "stages": 1, "gen": 1, "desc": "+1 Defense stage this battle." },
     "X Sp. Atk":       { "price": 1000,  "emoji": PartialEmoji(name="x_sp_atk",      id=1519186061815844975), "type": "stat",   "stat": "spa", "stages": 1, "gen": 1, "desc": "+1 Sp. Atk stage this battle." },
     "X Sp. Def":       { "price": 1000,  "emoji": PartialEmoji(name="x_sp_def",      id=1519186067335544876), "type": "stat",   "stat": "spd", "stages": 1, "gen": 3, "desc": "+1 Sp. Def stage this battle." },
     "X Speed":         { "price": 1000,  "emoji": PartialEmoji(name="x_speed",       id=1519186074247626872), "type": "stat",   "stat": "spe", "stages": 1, "gen": 1, "desc": "+1 Speed stage this battle." },
     "X Accuracy":      { "price": 1000,  "emoji": PartialEmoji(name="x_accuracy",    id=1519186080627429506), "type": "stat",   "stat": "acc", "stages": 1, "gen": 1, "desc": "+1 Accuracy stage this battle." },
-    "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                  "gen": 6, "desc": "Required to Mega Evolve in battle." }
+    "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                                "gen": 6, "desc": "Required to Mega Evolve in battle." },
+    "Z-Power Ring":    { "price": 10000, "emoji": "💍",                                                       "type": "gear",                               "gen": 7, "desc": "Required to use Z-Moves in battle (with a Z-Crystal held)." },
+    "Dynamax Band":    { "price": 10000, "emoji": "🔴",                                                       "type": "gear",                               "gen": 8, "desc": "Required to Dynamax in battle." },
+    "Tera Orb":        { "price": 10000, "emoji": "🔮",                                                       "type": "gear",                               "gen": 9, "desc": "Required to Terastallize in battle." }    
 }
 
 HELD_ITEMS: ItemTable = {
@@ -139,6 +143,24 @@ HELD_ITEMS: ItemTable = {
     "Wave Incense":    { "emoji": PartialEmoji(name="wave_incense",    id=1519527206286655670), "price": 2000,  "gen": 4, "desc": "Held by a parent to produce Mantyke instead of Mantine." },
     "Full Incense":    { "emoji": PartialEmoji(name="full_incense",    id=1519527219452448930), "price": 2000,  "gen": 4, "desc": "Held by a parent to produce Munchlax instead of Snorlax." }
 }
+
+
+def _z_crystal_items() -> ItemTable:
+    out: ItemTable = {
+        name: { "emoji": "💎", "price": 8000, "gen": 7, "desc": f"Held: once per battle, turns a {t}-type move into its Z-Move (needs a Z-Power Ring)." }
+        for name, t in Z_CRYSTAL_TYPES.items()
+    }
+    for name, sig in SIGNATURE_Z.items():
+        nm = sig['name'].split()[0]
+        out[name] = {
+            "emoji": "💎", "price": 15000, "gen": 7,
+            "desc": f"Held by a{'n' if nm[0] in 'aeiou' else ''} {nm} to grant untold and vast cosmic power."
+        }
+    return out
+
+
+Z_CRYSTALS: ItemTable = _z_crystal_items()
+HELD_ITEMS.update(Z_CRYSTALS)
 
 TYPE_BOOST_ITEMS: dict[str, str] = {
     "Charcoal": "Fire", "Mystic Water": "Water", "Miracle Seed": "Grass",

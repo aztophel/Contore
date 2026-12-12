@@ -20,6 +20,8 @@ from pokemon.battle.bootstrap import BattleRegistries, load_registries
 from pokemon.commands._db import ensure_schema
 from pokemon.commands.auto_heal import start_auto_heal_loops
 from pokemon.commands.breeding import start_egg_hatch_loop
+from pokemon.commands.boss_rewards import restore_pending_boss_rewards
+from pokemon.commands.reminders import restore_pending_reminders
 from pokemon.commands.display import load_pokemon_emojis
 from pokemon.commands.groups import register as register_group
 from pokemon.generations.overlays import ensure_loaded as ensure_overlays_loaded
@@ -141,6 +143,8 @@ class ContoreBot(Bot):
         register_synced_commands(global_cmds + guild_cmds)
 
         self._synced = True
+        asyncio.create_task(restore_pending_reminders(self))
+        asyncio.create_task(restore_pending_boss_rewards(self))
         print(f"{self.user.display_name} has connected to Discord! ({len(global_cmds)} global, {len(guild_cmds)} guild-scoped commands synced)")
 
 
