@@ -33,7 +33,7 @@ EXTENSIONS: list[str] = [
     "cogs.admin_tools",
     "cogs.guild_profile",
     "cogs.language",
-    "cogs.quoteS",
+    "cogs.quotes",
     "cogs.roles",
     "cogs.birthdays",
     "cogs.family",
