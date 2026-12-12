@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import importlib
 import sys
 from importlib import import_module
 from traceback import print_exception
@@ -118,10 +117,12 @@ class ContoreBot(Bot):
         await load_pokemon_emojis(self)
         ensure_overlays_loaded()
         self.pokemon_registries = load_registries(config.DATA_DIR)
-        print(f"[bot] pokemon: {len(config.POKEMON_COMMAND_MODULES)} command modules, "
-              f"{len(self.pokemon_registries.moves)} moves, "
-              f"{len(self.pokemon_registries.abilities)} abilities, "
-              f"{len(self.pokemon_registries.items)} items")
+        print(
+            f"[bot] pokemon: {len(config.POKEMON_COMMAND_MODULES)} command modules, "
+            f"{len(self.pokemon_registries.moves)} moves, "
+            f"{len(self.pokemon_registries.abilities)} abilities, "
+            f"{len(self.pokemon_registries.items)} items"
+        )
 
         start_auto_heal_loops()
         start_egg_hatch_loop(self)
@@ -140,8 +141,7 @@ class ContoreBot(Bot):
         register_synced_commands(global_cmds + guild_cmds)
 
         self._synced = True
-        print(f"{self.user.display_name} has connected to Discord! "
-              f"({len(global_cmds)} global, {len(guild_cmds)} guild-scoped commands synced)")
+        print(f"{self.user.display_name} has connected to Discord! ({len(global_cmds)} global, {len(guild_cmds)} guild-scoped commands synced)")
 
 
 async def main():
@@ -150,8 +150,7 @@ async def main():
         sys.exit(1)
 
     if not config.DISCORD_TOKEN:
-        print("DISCORD_TOKEN isn't set. Put it in your environment (or a .env "
-              "file config.py loads) before running the bot.")
+        print("DISCORD_TOKEN isn't set. Put it in your environment (or a .env file config.py loads) before running the bot.")
         sys.exit(1)
 
     bot = ContoreBot()

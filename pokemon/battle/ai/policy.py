@@ -1,4 +1,3 @@
-"""Decision layer for the boss AI: search results -> a goodness/personality-shaped choice -> engine actions."""
 from __future__ import annotations
 
 import logging
@@ -21,10 +20,9 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Memory:
-    """Per-battle, per-side state that persists between decisions."""
     rng: random.Random
     turns_decided: int = 0
-    revealed: dict = field(default_factory=dict)       # opponent battler id -> set of move slugs seen used
+    revealed: dict = field(default_factory=dict)
     last_report: dict | None = None
 
 
@@ -44,9 +42,7 @@ def _is_singles(side, opp_side) -> bool:
     return len([b for b in side.active if b is not None]) <= 1 and len([b for b in opp_side.active if b is not None]) <= 1
 
 
-# --- budgets ------------------------------------------------------------------------------------------------------
 def _budget_for(p: Personality, profile: AIProfile) -> tuple[int, int, float]:
-    """(max_depth, node_budget, seconds) from the foresight trait."""
     f = p.foresight
     depth = 2 if f < 0.34 else 3 if f < 0.8 else 4
     nodes = int(2500 + 14000 * f)
@@ -55,7 +51,6 @@ def _budget_for(p: Personality, profile: AIProfile) -> tuple[int, int, float]:
 
 @dataclass
 class Decision:
-    """What the AI decided and why - kept so the lab can show/diagnose it."""
     kind: str
     chosen: str
     options: list[tuple[str, float]]
@@ -83,7 +78,7 @@ def _to_engine_action(engine, side, st: State, handles: dict, act: tuple[int, in
         usable = [m for m in legal if not m.disabled]
         if usable:
             slug = usable[0].slug
-        elif act[0] == 2 and legal:            # must recharge: any submitted move is skipped by the engine
+        elif act[0] == 2 and legal:
             slug = legal[0].slug
         else:
             slug = "struggle"
@@ -91,10 +86,7 @@ def _to_engine_action(engine, side, st: State, handles: dict, act: tuple[int, in
     return MoveAction(user=active, move_slug=st.sides[0].active.moves[act[1]].slug)
 
 
-# --- main decisions ---------------------------------------------------------------------------------------------
 def human_prior(st: State, si: int, acts: list) -> list[float]:
-    """How a typical player picks among ``acts``: attack with the move that does the most (and takes KOs), switch out
-    when the current matchup is bad, rarely switch when it is good."""
     side = st.sides[si]
     cur = matchup(st, si, side.act)
     sw_total = max(0.03, min(0.65, 0.28 - 0.2 * cur))
@@ -121,8 +113,6 @@ def human_prior(st: State, si: int, acts: list) -> list[float]:
 
 
 def _opponent_model(prior: list[float], q: list[float], read: float) -> list[float]:
-    """Blend the equilibrium column mix with the humanlike prior: the equilibrium keeps the AI from being exploited,
-    the prior lets it exploit a player who just does the obvious thing."""
     lam = 0.2 + 0.4 * read
     return [(1 - lam) * qj + lam * hj for qj, hj in zip(q, prior)]
 
@@ -142,8 +132,6 @@ def _row_values(M, q_eff, p: Personality) -> list[float]:
 
 
 def _select(vals: list[float], profile: AIProfile, p: Personality, rng: random.Random) -> int:
-    """goodness 1.0 is an exact argmax (random only between exactly equal values) and 0.0 an exact argmin; in between
-    the unpredictability trait flattens (high) or sharpens (low) how closely choices follow the values."""
     sharp = 1.5 - p.unpredictability
     return pick_by_goodness(vals, profile.goodness, rng, sharpness=sharp)
 
@@ -182,18 +170,19 @@ def decide(engine, side, opp_side, profile: AIProfile) -> tuple[BattleAction, De
         used += budget.used
         M, reached = Mnew, depth
         if budget.used > nodes * 0.30 or time.perf_counter() - t0 > secs * 0.35:
-            break          # the next depth would cost ~8x more: not affordable
+            break
+
     v, pn, qn = solve_game(M)
     q_eff = _opponent_model(human_prior(st, 1, B), qn, p.read)
     vals = _row_values(M, q_eff, p)
     for i, a in enumerate(A):
         if a[0] == 1:
             vals[i] += (p.switchiness - 0.5) * 0.06
+
     idx = _select(vals, profile, p, rng)
     act = A[idx]
     mem.turns_decided += 1
-    d = Decision("move", _describe(st, act), [(_describe(st, a), vals[i]) for i, a in enumerate(A)], reached, v, used,
-                 time.perf_counter() - t0)
+    d = Decision("move", _describe(st, act), [(_describe(st, a), vals[i]) for i, a in enumerate(A)], reached, v, used, time.perf_counter() - t0)
     mem.last_report = {"decision": d, "opp_options": B, "nash_row": pn, "nash_col": qn}
     return _to_engine_action(engine, side, st, handles, act), d
 
@@ -209,6 +198,7 @@ def decide_replacement(engine, side, opp_side, profile: AIProfile) -> tuple[list
     legal_idx = [i for i in range(len(st.sides[0].mons)) if handles[(0, i)] in legal]
     if not legal_idx:
         raise ValueError("choose_replacements called but no legal replacement exists")
+
     slot_list = list(engine._awaiting_replacement.get(id(side)) or [])
     vacated = side.active[slot_list[0]] if slot_list and slot_list[0] < len(side.active) and side.active[slot_list[0]] is not None else None
     pivot = any(k[0] == id(side) for k in engine._pivot_slots)
@@ -237,14 +227,16 @@ def decide_replacement(engine, side, opp_side, profile: AIProfile) -> tuple[list
             v = evaluate(t, weights)
         used += budget.used
         vals.append(v)
+
     ordered_pairs = list(zip(legal_idx, vals))
     pick = pick_by_goodness(vals, profile.goodness, rng) if profile.goodness < 1.0 - 1e-9 else _argmax_random(vals, rng)
     chosen = legal_idx[pick]
     user = vacated if vacated is not None else handles[(0, st.sides[0].act)]
-    # engine wants one SwitchAction per vacated slot; singles only has one
-    d = Decision("replacement", st.sides[0].mons[chosen].name,
-                 [(st.sides[0].mons[i].name, v) for i, v in ordered_pairs], depth, max(vals), used,
-                 time.perf_counter() - t0)
+    d = Decision(
+        "replacement", st.sides[0].mons[chosen].name,
+        [(st.sides[0].mons[i].name, v) for i, v in ordered_pairs], depth, max(vals), used,
+        time.perf_counter() - t0
+    )
     mem.last_report = {"decision": d}
     return [SwitchAction(user=user, replacement=handles[(0, chosen)])], d
 
@@ -254,7 +246,6 @@ def _argmax_random(vals, rng) -> int:
     return rng.choice([i for i, v in enumerate(vals) if v >= best - 1e-9])
 
 
-# --- public API (drop-in for the old ai module) -----------------------------------------------------------------------
 def _profile_for(engine, profile: AIProfile | None) -> AIProfile:
     return profile or getattr(engine, "ai_profile", None) or DEFAULT_PROFILE
 

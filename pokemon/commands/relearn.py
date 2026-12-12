@@ -7,7 +7,7 @@ from discord.ui import Button, Select, View
 
 from pokemon.commands import repository
 from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokemon_display_name
-from pokemon.commands.groups import pokemon_group, team_group
+from pokemon.commands.groups import pokemon_group
 from pokemon.commands.moveset import move_display_name, move_summary
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
@@ -220,7 +220,7 @@ class MoveReorderView(View):
         self.stop()
 
 
-@team_group.command(name="moves", description="Reorder a Pokémon's moves")
+@pokemon_group.command(name="moves", description="Reorder a Pokémon's moves")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_reorder(ctx: Interaction, pokemon: str):
     if ctx.user.id in ACTIVE_BATTLES:

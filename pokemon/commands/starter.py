@@ -25,10 +25,19 @@ STARTER_INFO: dict[int, dict] = {
     3: { "ids": (252, 255, 258), "names": ("Treecko", "Torchic", "Mudkip"), "gen_name": "Hoenn" },
     4: { "ids": (387, 390, 393), "names": ("Turtwig", "Chimchar", "Piplup"), "gen_name": "Sinnoh" },
     5: { "ids": (495, 498, 501), "names": ("Snivy", "Tepig", "Oshawott"), "gen_name": "Unova" },
-    6: { "ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"), "gen_name": "Kalos" },
+    6: { "ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"), "gen_name": "Kalos" }
 }
 
 _ROMAN = ["O", "I", "II", "III", "IV", "V", "VI"]
+
+
+def build_region_embed() -> Embed:
+    lines = [
+        f"**Generation {_ROMAN[g]}: {info['gen_name']}**\n"
+        + " · ".join(f"{species_emoji(sid)} {name}" for sid, name in zip(info["ids"], info["names"]))
+        for g, info in STARTER_INFO.items()
+    ]
+    return Embed(title="Choose a Region", description="Pick a generation to see its starters.\n\n" + "\n\n".join(lines), color=0xF52754)
 
 
 class StarterGenView(View):
@@ -36,9 +45,7 @@ class StarterGenView(View):
         super().__init__(timeout=None)
         self.user_id = user_id
         options = [
-            SelectOption(
-                label=f"Generation {_ROMAN[g]} — {info['gen_name']}", value=str(g),
-                description=", ".join(info["names"]))
+            SelectOption(label=f"Generation {_ROMAN[g]} — {info['gen_name']}", value=str(g))
             for g, info in STARTER_INFO.items()
         ]
         sel = Select(placeholder="Choose a generation...", options=options)
@@ -105,12 +112,7 @@ class StarterPickView(View):
         return True
 
     async def _back(self, ctx: Interaction):
-        view = StarterGenView(self.user_id)
-        embed = Embed(
-            title="Choose a Region", description="Pick which generation's starters you want to see.",
-            color=0xF52754
-        )
-        await ctx.response.edit_message(embed=embed, view=view)
+        await ctx.response.edit_message(embed=build_region_embed(), view=StarterGenView(self.user_id))
 
     async def _on_pick(self, ctx: Interaction):
         if await repository.has_starter(ctx.user.id):
@@ -174,10 +176,7 @@ async def pokemon_starter(ctx: Interaction):
     if await repository.has_starter(ctx.user.id):
         await ctx.response.send_message("You've already chosen a starter!", ephemeral=True)
         return
-    view = StarterGenView(ctx.user.id)
-    embed = Embed(
-        title="Choose a Region", description="Pick a generation to see its starters.", color=0xF52754)
-    await ctx.response.send_message(embed=embed, view=view, ephemeral=True)
+    await ctx.response.send_message(embed=build_region_embed(), view=StarterGenView(ctx.user.id), ephemeral=True)
 
 
 async def setup(bot) -> None:

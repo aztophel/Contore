@@ -10,6 +10,7 @@ from discord.utils import MISSING
 
 import core.db as db
 from cogs.fake_nitro import convert_emoji_shortcodes, get_animated_emoji_lookup, handle_react_command
+from core import i18n
 from core.attachments import persist_attachment
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.emoji import custom_hash_string, descape
@@ -18,7 +19,7 @@ from core.text import filter_embeds, format_reply, poshify, uwuify
 WEBHOOKS: dict[int, Webhook] = {}
 
 
-async def get_proxy_name(bot: commands.Bot, guild: Guild, proxy: dict) -> str:
+async def get_proxy_name(bot: commands.Bot, guild: Guild, proxy: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     if "nicks" in proxy and guild is not None and guild.id in proxy["nicks"]:
         return proxy["nicks"][guild.id]
     if "tracked_user_name" in proxy:
@@ -30,7 +31,7 @@ async def get_proxy_name(bot: commands.Bot, guild: Guild, proxy: dict) -> str:
             return (bot.get_user(proxy["tracked_user_name"]) or await bot.fetch_user(proxy["tracked_user_name"])).display_name
         except Exception:
             pass
-    return proxy.get("name", "Unknown User")
+    return proxy["name"] if "name" in proxy else i18n.tr(lang, "proxies.unknown_user")
 
 
 async def get_proxy_avatar(bot: commands.Bot, guild: Guild, proxy: dict) -> str | None:
@@ -88,7 +89,8 @@ async def _prepend_reply_quote(message: Message, text: str) -> str:
         try:
             msg = message.reference.cached_message or await message.channel.fetch_message(message.reference.message_id)
             reply = format_reply(msg)
-            text = f"> -# *In [reply to](<{message.reference.jump_url}>): ({msg.author.mention})*\n> -# {reply}\n" + (text or "")
+            label = await i18n.t_guild(message.guild.id, "proxies.reply_to", url=message.reference.jump_url)
+            text = f"> -# *{label}: ({msg.author.mention})*\n> -# {reply}\n" + (text or "")
         except Exception:
             pass
     return text
@@ -124,6 +126,7 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
     uwu = await db.db_get_uwu_type(message.guild.id, message.author.id)
     fakenitro_enabled = await db.db_get_fake_nitro_enabled(message.guild.id)
     lookup = get_animated_emoji_lookup(bot) if fakenitro_enabled else {}
+    lang = await i18n.get_guild_language(message.guild.id)
 
     fwd_content, fwd_attachments, fwd_embeds = _forward_snapshot_extras(message)
 
@@ -139,7 +142,7 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
                 text = await _prepend_reply_quote(message, text)
                 await _relay_through_webhook(
                     bot, message, webhook, chan, text,
-                    await get_proxy_name(bot, message.guild, proxy), await get_proxy_avatar(bot, message.guild, proxy),
+                    await get_proxy_name(bot, message.guild, proxy, lang), await get_proxy_avatar(bot, message.guild, proxy),
                     fwd_attachments, fwd_embeds)
                 return
 
@@ -159,7 +162,7 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
             text = await _prepend_reply_quote(message, text)
             await _relay_through_webhook(
                 bot, message, webhook, chan, text,
-                await get_proxy_name(bot, message.guild, proxy), await get_proxy_avatar(bot, message.guild, proxy),
+                await get_proxy_name(bot, message.guild, proxy, lang), await get_proxy_avatar(bot, message.guild, proxy),
                 fwd_attachments, fwd_embeds)
             return
 
@@ -177,6 +180,19 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
             fwd_attachments, fwd_embeds)
 
 
+def _proxy_embed(lang: str, username: str, invocation: str, avatar: str | None, description: str | None = None) -> Embed:
+    shown = i18n.tr(lang, "proxies.card.avatar_link", url=avatar) if avatar is not None else i18n.tr(lang, "proxies.card.no_avatar")
+    body = i18n.tr(lang, "proxies.card.invocation", invocation=descape(invocation)) + "\n" + i18n.tr(lang, "proxies.card.avatar", avatar=shown)
+    if description:
+        body += f"\n{description}"
+    body += "\n\n" + i18n.tr(lang, "proxies.card.say_hi", name=username,
+                             example=descape(invocation).replace("text", i18n.tr(lang, "proxies.hello")))
+    embed = Embed(title=username, color=custom_hash_string(username), description=body)
+    if avatar:
+        embed.set_thumbnail(url=avatar)
+    return embed
+
+
 class ProxiesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -185,13 +201,14 @@ class ProxiesCog(commands.Cog):
 
     async def _proxy_autocomplete(self, ctx: Interaction, current: str) -> list[Choice[str]]:
         proxies = await db.db_get_proxies(ctx.user.id)
+        lang = await i18n.get_user_language(ctx.user.id)
 
         results = []
         for key, proxy in proxies.items():
             try:
-                name = await get_proxy_name(self.bot, ctx.guild, proxy)
+                name = await get_proxy_name(self.bot, ctx.guild, proxy, lang)
             except Exception:
-                name = "Unknown User"
+                name = i18n.tr(lang, "proxies.unknown_user")
             results.append((key, name))
 
         results.sort(key=lambda x: x[1].lower())
@@ -209,19 +226,20 @@ class ProxiesCog(commands.Cog):
         description="The description of the proxy",
     )
     async def proxy_create(self, ctx: Interaction, invocation: str, name: str, pfp: Attachment = None, pfp_url: str = None, description: str = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         if pfp is not None and pfp_url is not None:
-            await ctx.response.send_message("you cannot set both `pfp` and `pfp_url`!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.both_pfp"), ephemeral=True)
             return
         if name.strip() == "":
-            await ctx.response.send_message("name must be at least 1 character", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.name_empty"), ephemeral=True)
             return
 
         texts = invocation.count("text")
         if texts <= 0:
-            await ctx.response.send_message("the proxy invocation must include the keyword `text` somewhere!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.no_text_keyword"), ephemeral=True)
             return
         if texts > 1:
-            await ctx.response.send_message("the proxy invocation must not use the keyword `text` more than once!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.multiple_text"), ephemeral=True)
             return
 
         proxy = {}
@@ -246,36 +264,33 @@ class ProxiesCog(commands.Cog):
 
         if description:
             if len(description) > 1024:
-                await ctx.response.send_message("Please keep descriptions to 1024 characters or fewer.", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "proxies.description_too_long"), ephemeral=True)
                 return
             proxy["description"] = description.strip()
 
         key = str(proxy.get("tracked_user_name", proxy.get("name"))) + ("_proxy" if "tracked_user_name" in proxy else "")
         await db.db_save_proxy(ctx.user.id, key, proxy)
 
-        username = descape(await get_proxy_name(self.bot, ctx.guild, proxy))
+        username = descape(await get_proxy_name(self.bot, ctx.guild, proxy, lang))
         avatar = await get_proxy_avatar(self.bot, ctx.guild, proxy)
 
-        embed = Embed(title=username, color=custom_hash_string(username),
-                      description=f"**Invocation**: `{descape(invocation)}`\n**Avatar**: "
-                      + (f"[link]({avatar})" if avatar is not None else "N/A")
-                      + (f"\n{description}" if description else "")
-                      + f"\n\nSay hi with {username} by typing:\n> {descape(invocation).replace('text', 'Hello!')}")
-        if avatar:
-            embed.set_thumbnail(url=avatar)
+        embed = _proxy_embed(lang, username, invocation, avatar, description)
         proxies = len(await db.db_get_proxies(ctx.user.id))
-        await ctx.response.send_message(f"Proxy registered! You now have {proxies} {'proxies' if abs(proxies) != 1 else 'proxy'}.", embed=embed)
+        await ctx.response.send_message(
+            i18n.tr(lang, "proxies.registered.one" if proxies == 1 else "proxies.registered.other", count=proxies), embed=embed)
 
     @proxy_group.command(name="delete", description="Deletes a proxy")
     @describe(proxy="The proxy to delete")
     @autocomplete(proxy=_proxy_autocomplete)
     async def proxy_delete(self, ctx: Interaction, proxy: str):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not await db.db_delete_proxy(ctx.user.id, proxy):
-            await ctx.response.send_message(f"you don't have any registered proxies by the name of `{proxy}`", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.not_found", proxy=proxy), ephemeral=True)
             return
 
         proxies = len(await db.db_get_proxies(ctx.user.id))
-        await ctx.response.send_message(f"Proxy deleted successfully. You now have {proxies} {'proxies' if abs(proxies) != 1 else 'proxy'}.", ephemeral=True)
+        await ctx.response.send_message(
+            i18n.tr(lang, "proxies.deleted.one" if proxies == 1 else "proxies.deleted.other", count=proxies), ephemeral=True)
 
     @proxy_group.command(name="edit", description="Edits a proxy")
     @describe(
@@ -289,28 +304,29 @@ class ProxiesCog(commands.Cog):
     @autocomplete(proxy=_proxy_autocomplete)
     async def proxy_edit(self, ctx: Interaction, proxy: str, invocation: str = None, name: str = None,
                           pfp: Attachment = None, pfp_url: str = None, description: str = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         p = await db.db_get_proxy(ctx.user.id, proxy)
         if not p:
-            await ctx.response.send_message(f"you don't have any registered proxies by the name of `{proxy}`", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.not_found", proxy=proxy), ephemeral=True)
             return
 
         if pfp is not None and pfp_url is not None:
-            await ctx.response.send_message("you cannot set both `pfp` and `pfp_url`!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.both_pfp"), ephemeral=True)
             return
 
         if invocation is not None:
             texts = invocation.count("text")
             if texts <= 0:
-                await ctx.response.send_message("the proxy invocation must include the keyword `text` somewhere!", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "proxies.no_text_keyword"), ephemeral=True)
                 return
             if texts > 1:
-                await ctx.response.send_message("the proxy invocation must not use the keyword `text` more than once!", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "proxies.multiple_text"), ephemeral=True)
                 return
             p["invocation"] = invocation
 
         if name is not None:
             if name.strip() == "":
-                await ctx.response.send_message("name must be at least 1 character", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "proxies.name_empty"), ephemeral=True)
                 return
             m = re.fullmatch(r"^<@!?(\d+)>$", name.strip())
             if m:
@@ -344,82 +360,78 @@ class ProxiesCog(commands.Cog):
 
         await db.db_save_proxy(ctx.user.id, proxy, p)
 
-        username = descape(await get_proxy_name(self.bot, ctx.guild, p))
+        username = descape(await get_proxy_name(self.bot, ctx.guild, p, lang))
         avatar = await get_proxy_avatar(self.bot, ctx.guild, p)
-        embed = Embed(title=username, color=custom_hash_string(username),
-                      description=f"**Invocation**: `{descape(p['invocation'])}`\n**Avatar**: " + (f"[link]({avatar})" if avatar is not None else "N/A")
-                      + f"\n\nSay hi with {username} by typing:\n> {descape(p['invocation']).replace('text', 'Hello!')}")
-        if avatar:
-            embed.set_thumbnail(url=avatar)
-        await ctx.response.send_message("Proxy edited successfully!", embed=embed)
+        await ctx.response.send_message(i18n.tr(lang, "proxies.edited"), embed=_proxy_embed(lang, username, p["invocation"], avatar))
 
     @proxy_group.command(name="nick", description="Nicknames a proxy")
     @describe(proxy="The proxy to nickname", nick="The nickname for the proxy to use in this server (leave blank to remove)")
     @autocomplete(proxy=_proxy_autocomplete)
     async def proxy_nick(self, ctx: Interaction, proxy: str, nick: str = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         p = await db.db_get_proxy(ctx.user.id, proxy)
         if not p:
-            await ctx.response.send_message(f"you don't have any registered proxies by the name of `{proxy}`", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.not_found", proxy=proxy), ephemeral=True)
             return
 
+        name = descape(await get_proxy_name(self.bot, ctx.guild, p, lang))
         if nick is None:
             if "nicks" in p and ctx.guild_id in p["nicks"]:
                 del p["nicks"][ctx.guild_id]
                 await db.db_save_proxy(ctx.user.id, proxy, p)
-                await ctx.response.send_message(f"Removed nickname from `{descape(await get_proxy_name(self.bot, ctx.guild, proxy))}` in this server.", ephemeral=True)
-                return
+                await ctx.response.send_message(i18n.tr(lang, "proxies.nick_removed", name=name), ephemeral=True)
             else:
-                await ctx.response.send_message(f"`{descape(await get_proxy_name(self.bot, ctx.guild, proxy))}` doesn't have a nickname to remove in this server.", ephemeral=True)
-                return
+                await ctx.response.send_message(i18n.tr(lang, "proxies.nick_none", name=name), ephemeral=True)
+            return
         if "nicks" not in p:
             p["nicks"] = {}
 
-        name = await get_proxy_name(self.bot, ctx.guild, proxy)
         p["nicks"][ctx.guild_id] = nick
         await db.db_save_proxy(ctx.user.id, proxy, p)
-        await ctx.response.send_message(f"Nickname for `{descape(name)}` set to `{descape(nick)}` in this server.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "proxies.nick_set", name=name, nick=descape(nick)), ephemeral=True)
 
     @proxy_group.command(name="autoproxy", description="Automatically apply your last-used proxy to your messages")
     @describe(enabled="Turn autoproxy on or off", timeout_minutes="Stop autoproxying after this many minutes without a proxied message (blank = never)")
     async def proxy_autoproxy(self, ctx: Interaction, enabled: bool, timeout_minutes: float = None):
         timeout_secs = int(timeout_minutes * 60) if timeout_minutes is not None else None
         await db.db_set_autoproxy(ctx.user.id, enabled, timeout_secs)
-        if enabled:
-            msg = "Autoproxy **enabled**! Your most recently used proxy will now apply automatically."
-            msg += f" It stops after **{timeout_minutes:g}** minute(s) of inactivity." if timeout_secs else " It never expires on its own."
+        if not enabled:
+            key = "proxies.autoproxy.disabled"
+        elif timeout_secs:
+            key = "proxies.autoproxy.enabled_timeout"
         else:
-            msg = "Autoproxy **disabled**."
-        await ctx.response.send_message(msg, ephemeral=True)
+            key = "proxies.autoproxy.enabled_forever"
+        await ctx.response.send_message(await i18n.t(ctx.user.id, key, minutes=timeout_minutes), ephemeral=True)
 
     @proxy_group.command(name="list", description="Lists your proxies")
     @describe(ephemeral="Whether to make this list visible only to you or not")
     async def proxy_list(self, ctx: Interaction, ephemeral: bool = True):
+        lang = await i18n.get_user_language(ctx.user.id)
         proxies = await db.db_get_proxies(ctx.user.id)
         if not proxies:
-            await ctx.response.send_message("you don't have any proxies!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "proxies.list.none"), ephemeral=True)
             return
 
         embeds = []
-        current_embed = Embed(title="Your Proxies", color=0x2b2d31)
+        current_embed = Embed(title=i18n.tr(lang, "proxies.list.title"), color=0x2b2d31)
         count = 0
 
         for proxy in proxies.values():
-            name = descape(await get_proxy_name(self.bot, ctx.guild, proxy))
+            name = descape(await get_proxy_name(self.bot, ctx.guild, proxy, lang))
             avatar = await get_proxy_avatar(self.bot, ctx.guild, proxy)
             invocation = descape(proxy["invocation"])
 
-            value = f"**Invocation**: `{invocation}`\n"
-            value += f"**Preview**: {invocation.replace('text', 'Hello!')}"
-
+            value = i18n.tr(lang, "proxies.list.entry", invocation=invocation,
+                            preview=invocation.replace("text", i18n.tr(lang, "proxies.hello")))
             if avatar:
-                value += f"\n[Avatar]({avatar})"
+                value += "\n" + i18n.tr(lang, "proxies.list.avatar", url=avatar)
 
             current_embed.add_field(name=name, value=value, inline=False)
             count += 1
 
             if count % 25 == 0:
                 embeds.append(current_embed)
-                current_embed = Embed(title="Your Proxies (cont.)", color=0x2b2d31)
+                current_embed = Embed(title=i18n.tr(lang, "proxies.list.title_cont"), color=0x2b2d31)
 
         if current_embed.fields:
             embeds.append(current_embed)

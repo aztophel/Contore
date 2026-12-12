@@ -1,0 +1,48 @@
+-- Shakespearean. Same keys as en.hyl; keys left out fall back to English.
+
+language: {
+    title: Thy Tongue
+    choose: Choose thy tongue
+    current: Present tongue: {language}
+    set: {flag} Thy tongue is now {name}
+    note: -# All that Contore speaketh unto thee now appeareth in this tongue, e'en images such as rank cards. Words not yet rendered shall appear in English.
+    note_default: -# Contore shall speak the English tongue unto thee.
+    unknown: Alas, I know not that tongue. Begin typing and choose one from the list, or run the command without options.
+}
+
+fake_nitro: {
+    emoji_not_found: Prithee pardon me, I could not find an emoji matching `{query}`.
+    no_message: Alas, I could not find a message to react to.
+    react_failed: Alas, I could not react with that emoji.
+}
+
+misc: {
+    too_many_dice: thou canst not roll so many dice at once
+    roll_total: **{name}**, thy roll doth total {total:,}
+}
+
+proxies: {
+    reply_to: In [answer to](<{url}>)
+}
+
+trading: {
+    complete: Huzzah, the trade is done! {user} ↔ {partner}
+}
+
+quote: {
+    no_text: Alas, there is no text in that message to quote.
+    no_custom_text: Alas, there is no text to quote.
+    usage: Hark! Reply to a message and mention me to quote it, use the Make it a Quote message command, or give me a message link or some text hither.
+    not_found: Alas, I could not find or read that message. Use a message link, and mind that I can see the channel.
+    not_yours: Hark! This quote card belongeth to another. Make thine own by replying to a message and mentioning me.
+    default_saved: Saved. New quotes thou makest shall begin with this style.
+    remove_failed: Alas, I could not remove that message.
+    save_server_only: Only quotes from server messages can be saved to the quotebook.
+    saved: Added {author}'s message to thy quotes.
+
+    panel: {
+        remove: Remove my Quote
+        save: Save to the quotebook
+        portrait_none: No portrait
+    }
+}

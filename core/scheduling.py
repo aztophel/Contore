@@ -20,9 +20,6 @@ def _report_task_result(task: asyncio.Task) -> None:
 
 
 def spawn_task(coro: Coroutine, *, name: str | None = None) -> asyncio.Task:
-    """Fire-and-forget asyncio.create_task that keeps a strong reference (the loop only keeps a
-    weak one, so a bare create_task can be garbage-collected mid-flight) and always reports
-    exceptions instead of leaving them as 'Task exception was never retrieved'."""
     task = asyncio.create_task(coro, name=name)
     _background_tasks.add(task)
     task.add_done_callback(_report_task_result)

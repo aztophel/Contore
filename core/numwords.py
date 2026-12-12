@@ -45,7 +45,6 @@ def int_to_words(n: int) -> str:
 
 
 def year_to_words(n: int) -> str:
-    """1984 -> "nineteen eighty-four", 1905 -> "nineteen oh five", 2024 -> "twenty twenty-four"."""
     hi, lo = divmod(n, 100)
     if lo == 0:
         return f"{int_to_words(hi)} hundred"

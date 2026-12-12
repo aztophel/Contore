@@ -29,10 +29,6 @@ async def auto_add_to_team(user_id: int, pokemon_id: int) -> bool:
 
 
 async def auto_add_received_to_team(user_id: int, pokemon_id: int) -> bool:
-    """auto_add_to_team for Pokémon that arrive via /pokemon give, /pokemon trade and the GTS.
-
-    Someone mid-fight keeps the team they started with: the newcomer waits in their box instead of
-    being slotted into a team that's currently in use."""
     if user_id in ACTIVE_BATTLES:
         return False
     return await auto_add_to_team(user_id, pokemon_id)

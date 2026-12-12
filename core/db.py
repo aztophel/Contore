@@ -193,6 +193,16 @@ async def db_init() -> None:
         custom_bg    TEXT,
         custom_color TEXT
     );
+    CREATE TABLE IF NOT EXISTS user_languages (
+        user_id    BIGINT PRIMARY KEY,
+        code       TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS guild_languages (
+        guild_id   BIGINT PRIMARY KEY,
+        code       TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS haiku_config (
         guild_id BIGINT PRIMARY KEY,
         enabled  INTEGER NOT NULL DEFAULT 1
@@ -229,6 +239,11 @@ async def db_init() -> None:
         created_at   TEXT   NOT NULL,
         anonymous    INTEGER NOT NULL DEFAULT 0,
         hide_results INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS quote_prefs (
+        user_id BIGINT PRIMARY KEY,
+        style   TEXT NOT NULL
     );
 
     CREATE INDEX IF NOT EXISTS idx_roles_on_messages_guild ON roles_on_messages(guild_id);
@@ -394,6 +409,17 @@ async def db_add_quote(user_id: int, author_id: int, guild_id: int, channel_id: 
         " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at,
         json.dumps(snapshot) if snapshot is not None else None)
+
+
+async def db_get_quote_prefs(user_id: int) -> dict | None:
+    row = await get_pool().fetchrow("SELECT style FROM quote_prefs WHERE user_id=$1", user_id)
+    return json.loads(row["style"]) if row else None
+
+
+async def db_set_quote_prefs(user_id: int, style: dict) -> None:
+    await get_pool().execute(
+        "INSERT INTO quote_prefs (user_id, style) VALUES ($1, $2) "
+        "ON CONFLICT (user_id) DO UPDATE SET style = EXCLUDED.style", user_id, json.dumps(style))
 
 
 async def db_remove_quote(user_id: int, quote_id: int) -> bool:
@@ -1009,6 +1035,26 @@ async def db_save_user_profile(user_id: int, custom_bg: str | None, custom_color
         "INSERT INTO user_profiles VALUES($1,$2,$3) ON CONFLICT (user_id) "
         "DO UPDATE SET custom_bg=excluded.custom_bg, custom_color=excluded.custom_color",
         user_id, custom_bg, custom_color)
+
+
+async def db_get_user_language(user_id: int) -> str | None:
+    return await get_pool().fetchval("SELECT code FROM user_languages WHERE user_id=$1", user_id)
+
+
+async def db_set_user_language(user_id: int, code: str):
+    await get_pool().execute(
+        "INSERT INTO user_languages (user_id, code) VALUES ($1, $2) "
+        "ON CONFLICT (user_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", user_id, code)
+
+
+async def db_get_guild_language(guild_id: int) -> str | None:
+    return await get_pool().fetchval("SELECT code FROM guild_languages WHERE guild_id=$1", guild_id)
+
+
+async def db_set_guild_language(guild_id: int, code: str):
+    await get_pool().execute(
+        "INSERT INTO guild_languages (guild_id, code) VALUES ($1, $2) "
+        "ON CONFLICT (guild_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", guild_id, code)
 
 
 async def db_get_all_levelling_for_user(user_id: int) -> list[dict]:

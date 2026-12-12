@@ -40,11 +40,9 @@ class MoveText:
 
     @property
     def description(self) -> str | None:
-        """The most useful single line: Showdown's short mechanical description, else the in-game flavor text."""
         return self.short_description or self.flavor_text
 
 
 def get_move_text(slug: str) -> MoveText:
     text = move_text(slug)
-    return MoveText(slug=slug, flavor_text=text.get("flavor"), short_description=text.get("short"),
-                    targets=text.get("targets"), notes=tuple(text.get("notes", ())))
+    return MoveText(slug=slug, flavor_text=text.get("flavor"), short_description=text.get("short"), targets=text.get("targets"), notes=tuple(text.get("notes", ())))

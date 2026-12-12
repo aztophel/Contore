@@ -73,7 +73,7 @@ def _setup_help_docs():
                 "optionally biased toward a habitat (forest, ocean, cave, and so on) that shifts which types "
                 "show up. It has a one-hour cooldown, but that shortens automatically if you demolish the "
                 "wild Pokémon fast; beating it in a single hit drops the cooldown to 40 minutes, two hits to "
-                f"50. Toggle a DM reminder for when it's ready with {cmd_mention('pokemon notifications')}.")),
+                f"50. Toggle a DM reminder for when it's ready with {cmd_mention('pokemon profile notifications')}.")),
         ],
     },
     "pokemon_battling": {
@@ -122,7 +122,7 @@ def _setup_help_docs():
                 "Breeding costs money scaled to the resulting egg's species rarity, charged up front. Each "
                 "parent then needs 6 hours of rest before it can breed again. This cooldown applies per-Pokémon, not "
                 "per-trainer, so you can run multiple pairs in parallel with different individuals. You may"
-                f"toggle a breeding-ready notification with {cmd_mention('pokemon notifications')}, so that"
+                f"toggle a breeding-ready notification with {cmd_mention('pokemon profile notifications')}, so that"
                 "you know when your Pokémon are ready to breed again.")),
             ("What gets inherited", (
                 "3 of the egg's 6 IVs are inherited from the parents at random (5 instead of 3 if either "
@@ -136,7 +136,7 @@ def _setup_help_docs():
             ("Hatching", (
                 "Hatch time is derived from the species' real hatch-cycle count and is usually somewhere "
                 "between 6 and 40-ish hours depending on rarity. Check outstanding eggs with "
-                f"{cmd_mention('pokemon eggs')}.")),
+                f"{cmd_mention('pokemon profile eggs')}.")),
         ],
     },
     "pokemon_growth": {
@@ -180,7 +180,9 @@ def _setup_help_docs():
                 f"{cmd_mention('pokemon team view')}, add, remove, clear, and reorder. "
                 f"{cmd_mention('pokemon team save')} and {cmd_mention('pokemon team load')} let you keep "
                 "named presets for whatever reason you wish and swap between them instantly "
-                "instead of rebuilding by hand.")),
+                f"instead of rebuilding by hand. {cmd_mention('pokemon moves')} reorders a Pokémon's moves, and "
+                f"{cmd_mention('pokemon heal')} heals one from your bag: leave the item blank and it only uses "
+                "items that won't overheal, or name an item to use it regardless.")),
             ("Giving and trading", (
                 f"{cmd_mention('pokemon give')} hands a Pokémon to someone for free, with confirmation. "
                 f"{cmd_mention('pokemon trade')} swaps two specific Pokémon between two trainers, also with "
@@ -333,6 +335,13 @@ def _setup_help_docs():
                 "Right-click (or long-press) any message and choose Quote to save it, attachments and all, "
                 f"to your personal quotebook. {cmd_mention('quotes view')} supports sorting (by date, "
                 "alphabetically, by account ID) and filtering (by date range, by author, or by server).")),
+            ("Quote images", (
+                "Reply to any message and mention me (for example `@Contore light sunset`) to turn it into a quote "
+                f"image, or use the Make it a Quote message command or {cmd_mention('quote')} with a message link or "
+                "custom text. The card comes with buttons and menus (theme, colours, font, bold, flip, brightness, "
+                "contrast, saturation, blur, text size, portrait placement, size) that only you can use; "
+                "`Set as default` remembers your style, and `Save to quotebook` files the original message in "
+                f"{cmd_mention('quotes view')}.")),
             ("Truth or Dare and Would You Rather", (
                 "The `Truth`, `Dare`, and `🎲` buttons pull from a shared question pool that avoids repeats within "
                 "a channel until it's exhausted. Would You Rather renders as a live poll with vote bars that "
@@ -376,6 +385,15 @@ def _setup_help_docs():
         "title": "Server Setup and Admin Tools",
         "summary": "Roles, leave messages, and the smaller moderation utilities.",
         "sections": [
+            ("Your language", (
+                f"{cmd_mention('language')} sets the language Contore uses with you, and lists the languages "
+                "that are available. Translations are written by hand, so any text that hasn't been translated "
+                "into your language yet appears in English. Text people wrote (tags, quotes, polls) is never translated.")),
+            ("Server profile", (
+                f"Server owners and admins with Manage Server can use {cmd_mention('botprofile avatar')} and "
+                f"{cmd_mention('botprofile banner')} to give Contore a different profile picture and banner in "
+                "that server only (leave the image empty to go back to the default). "
+                f"{cmd_mention('botprofile view')} shows what is set.")),
             ("Automatic roles", (
                 f"{cmd_mention('auto role')} assigns a role to every new member, or to one specific user, on "
                 f"join. {cmd_mention('message role')} grants or revokes a role whenever a matching message is "

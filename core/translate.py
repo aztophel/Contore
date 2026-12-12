@@ -5,7 +5,6 @@ import asyncio
 from deep_translator import GoogleTranslator
 
 try:
-    # code -> display name. deep_translator ships the table, so this needs no extra dependency
     from deep_translator.constants import GOOGLE_LANGUAGES_TO_CODES
     LANGUAGES: dict[str, str] = {code.lower(): name for name, code in GOOGLE_LANGUAGES_TO_CODES.items()}
 except ImportError:
@@ -18,7 +17,6 @@ except ImportError:
 
 
 def looks_like_translation_failure(text: str) -> bool:
-    """The Google backend sometimes returns an HTML error page instead of raising."""
     if not text or not text.strip():
         return True
     return text.strip().lower().startswith(("<!doctype html", "<html"))
@@ -30,8 +28,6 @@ def language_name(code: str) -> str:
 
 
 async def translate_to_english(text: str) -> tuple[str, str]:
-    """Returns (english_text, detected_source_language_code). Raises RuntimeError if the backend keeps failing.
-    The source code falls back to "en" if langdetect is missing or can't tell."""
     def _do() -> str:
         return GoogleTranslator(source="auto", target="en").translate(text)
 

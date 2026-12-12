@@ -9,6 +9,7 @@ from discord.ext import commands
 from discord.utils import format_dt
 
 import core.db as db
+from core import i18n
 from core.attachments import persist_attachment
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.emoji import descape
@@ -66,20 +67,10 @@ class LeaveMessagesCog(commands.Cog):
     @leave_group.command(name="variables", description="View a list of variables usable to configure the leave message")
     async def leave_variables(self, ctx: Interaction):
         owner = self.bot.get_user(OWNER_ID)
-        await ctx.response.send_message(f"""`user_id` - The ID of the user who left (example: 1038466644353232967)
-`user_username` - The username of the user who left (example: {owner.name if owner else "aztophel"})
-`user_display` - The display name of the user who left (example: {owner.display_name if owner else "Jack"}) (recommended to use for names)
-`user_global` - The global name of the user who left (n/a if no global name)
-`user_nick` - The nickname of the user who left (n/a if no nick)
-`user_mention` - The mention of the user who joined (example: <@{owner.id}>)
-`user_created_date` - The date when the user's account was created (example: <t:1522306800>)
-`user_joined_date` - The date when the user joined
-`user_created_date_rel` - The relative date when the user's account was created (example: <t:1522306800:R>)
-`user_joined_date_rel` - The relative date when the user joined
-`guild_name` - The name of the server
-`guild_membercount` - The total number of members present in the server
-
-**Important**: These variables should be enclosed with `${{}}`.""", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(
+            ctx.user.id, "leave.variables",
+            owner_name=owner.name if owner else "aztophel", owner_display=owner.display_name if owner else "Jack",
+            owner_id=owner.id if owner else 1038466644353232967), ephemeral=True)
 
     @leave_group.command(name="message", description="Set the leave message, channel, and (optionally) an image")
     @default_permissions(manage_guild=True)
@@ -89,7 +80,7 @@ class LeaveMessagesCog(commands.Cog):
     async def leave_message(self, ctx: Interaction, message: str = None, channel: Union[GuildChannel, Thread] = None,
                              image: Attachment = None, remove_image: bool = False):
         if not ctx.permissions.manage_guild:
-            await ctx.response.send_message("You need the `Manage Server` permission.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.no_permission"))
             return
         if message:
             message = message.replace("\\n", "\n")
@@ -102,10 +93,10 @@ class LeaveMessagesCog(commands.Cog):
             msg_image = await persist_attachment(self.bot, image)
         await db.db_set_leave_msg(ctx.guild_id, message, channel.id if channel else None, current.get("embed"), msg_image)
         if message is None or channel is None:
-            await ctx.followup.send("Leave message removed.")
+            await ctx.followup.send(await i18n.t(ctx.user.id, "leave.message_removed"))
         else:
-            img_note = " (with an attached image)" if msg_image else ""
-            await ctx.followup.send(f"Leave messages{img_note} → {channel.mention}\n```\n{message}\n```")
+            key = "leave.message_set_image" if msg_image else "leave.message_set"
+            await ctx.followup.send(await i18n.t(ctx.user.id, key, channel=channel.mention, message=message))
 
     @leave_group.command(name="embed", description="Configure a rich embed for the leave message instead of/alongside plain text")
     @default_permissions(manage_guild=True)
@@ -122,12 +113,12 @@ class LeaveMessagesCog(commands.Cog):
                            image: Attachment = None, image_url: str = None,
                            thumbnail: Attachment = None, thumbnail_url: str = None, clear: bool = False):
         if not ctx.permissions.manage_guild:
-            await ctx.response.send_message("You need the `Manage Server` permission.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.no_permission"), ephemeral=True)
             return
         current = await db.db_get_leave_msg(ctx.guild_id)
         if clear:
             await db.db_set_leave_msg(ctx.guild_id, current["msg"], current["chan"], None, current.get("msg_image"))
-            await ctx.response.send_message("Leave embed removed.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.embed_removed"), ephemeral=True)
             return
 
         await ctx.response.defer(ephemeral=True)
@@ -140,7 +131,7 @@ class LeaveMessagesCog(commands.Cog):
             try:
                 embed_data["color"] = int(color.lstrip("#"), 16)
             except ValueError:
-                await ctx.followup.send("Invalid hex color.")
+                await ctx.followup.send(await i18n.t(ctx.user.id, "leave.bad_color"))
                 return
         if image is not None:
             embed_data["image"] = await persist_attachment(self.bot, image)
@@ -152,11 +143,11 @@ class LeaveMessagesCog(commands.Cog):
             embed_data["thumbnail"] = thumbnail_url
 
         if not embed_data.get("title") and not embed_data.get("description"):
-            await ctx.followup.send("Set at least a title or description.")
+            await ctx.followup.send(await i18n.t(ctx.user.id, "leave.embed_needs_text"))
             return
 
         await db.db_set_leave_msg(ctx.guild_id, current["msg"], current["chan"], embed_data, current.get("msg_image"))
-        await ctx.followup.send(f"Leave embed updated! Preview with {cmd_mention('leave preview')}.")
+        await ctx.followup.send(await i18n.t(ctx.user.id, "leave.embed_updated", command=cmd_mention("leave preview")))
 
     @leave_group.command(name="preview", description="Preview the configured leave message")
     async def preview_leave(self, ctx: Interaction):
@@ -171,7 +162,7 @@ class LeaveMessagesCog(commands.Cog):
         elif leave.get("msg") and leave.get("chan"):
             await ctx.response.send_message(content=content, ephemeral=True)
         else:
-            await ctx.response.send_message("No leave message configured.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.none_configured"), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: Member):

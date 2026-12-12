@@ -1,0 +1,112 @@
+--*
+
+   _,.----.     _,.---._    .-._        ,--.--------.   _,.---._                    ,----.
+ .' .' -   \  ,-.' , -  `. /==/ \  .-._/==/,  -   , -\,-.' , -  `.   .-.,.---.   ,-.--` , \
+/==/  ,  ,-' /==/_,  ,  - \|==|, \/ /, |==\.-.  - ,-./==/_,  ,  - \ /==/  `   \ |==|-  _.-`
+|==|-   |  .|==|   .=.     |==|-  \|  | `--`\==\- \ |==|   .=.     |==|-, .=., ||==|   `.-.
+|==|_   `-' \==|_ : ;=:  - |==| ,  | -|      \==\_ \|==|_ : ;=:  - |==|   '='  /==/_ ,    /
+|==|   _  , |==| , '='     |==| -   _ |      |==|- ||==| , '='     |==|- ,   .'|==|    .-'
+\==\.       /\==\ -    ,_ /|==|  /\ , |      |==|, | \==\ -    ,_ /|==|_  . ,'.|==|_  ,`-._
+ `-.`.___.-'  '.='. -   .' /==/, | |- |      /==/ -/  '.='. -   .' /==/  /\ ,  )==/ ,     /
+                `--`--''   `--`./  `--`      `--`--`    `--`--''   `--`-`--`--'`--`-----``
+
+    UwU Edition
+
+*--
+
+language: {
+    title: Wanguage
+    choose: Choose a wanguage
+    current: Cuwwent: {language}
+    set: {flag} Wanguage set to {name}
+    note: -# Evewything Contowe says to you nyow appeaws in dis wanguage, incwuding images such as wank cawds. Text dat hasn't been twanswated yet appeaws in Engwish. ^w^
+    note_default: -# Contowe wiww speak Engwish to you. ^w^
+    unknown: I don't knyow dat wanguage. Stawt typing and pick onye fwom de wist, ow wun de command without options. uwu
+}
+
+levelling: {
+    card: {
+        rank: Wank
+        level: Wevew
+        total_xp: Totaw XP
+        level_up: Wevew up!
+        level_down: Wevew down!
+        leaderboard: Sewvew Activity Weadewboawd
+    }
+}
+
+fake_nitro: {
+    emoji_not_found: Couwdn't find an emoji matching `{query}`. uwu
+    no_message: Couwdn't find a message to weact to. >w<
+    react_failed: I couwdn't weact wif dat emoji. owo
+}
+
+misc: {
+    too_many_dice: you cannyot woww dis many dice at once
+    roll_total: **{name}**, youw woww totaws to {total:,}
+}
+
+proxies: {
+    reply_to: In [wepwy to](<{url}>)
+}
+
+trading: {
+    complete: Twade compwete! {user} ↔ {partner}
+}
+
+quote: {
+    no_text: Dewe's nyo text in dat message to quote. ^w^
+    no_custom_text: Dewe's nyo text to quote. >w<
+    usage: Wepwy to a message and mention me to quote it, use de Make it a Quote message command, ow give me a message wink ow some text hewe. owo
+    not_found: I couwdn't find ow wead dat message. Use a message wink, and make suwe I can see de channyew. uwu
+    not_yours: Dis is someonye ewse's quote cawd. Make youw own by wepwying to a message and mentionying me. owo
+    default_saved: Saved. Nyew quotes you make wiww stawt wif dis stywe. owo
+    remove_failed: I couwdn't wemuv dat message. >w<
+    save_server_only: Onwy quotes fwom sewvew messages can be saved to de quotebook. uwu
+    saved: Added {author}'s message to youw quotes. uwu
+    panel: {
+        colors: Cowows
+        remove: Wemuv my Quote
+        default: Set as defauwt
+        reset: Weset adjustments
+        align: Awign: {align}
+        brightness_down: Bwightnyess −
+        brightness_up: Bwightnyess +
+        contrast_down: Contwast −
+        contrast_up: Contwast +
+        saturation_down: Satuwation −
+        saturation_up: Satuwation +
+        blur_down: Bwuw −
+        blur_up: Bwuw +
+        portrait: Powtwait
+        portrait_left: Powtwait on de weft
+        portrait_right: Powtwait on de wight
+        portrait_background: Powtwait as backgwound
+        portrait_none: Nyo powtwait
+        details: Detaiws
+        show_handle: Show @username
+        italic: Itawic text
+        watermark: Watewmawk
+        sizes: {
+            square: Squawe
+            tall: Taww
+            banner: Bannyew
+        }
+        aligns: {
+            left: Weft
+            center: Centew
+            right: Wight
+        }
+        palette: {
+            bw: Bwack/White (defauwt)
+            color: Owiginyaw cowows
+            chroma: Chwoma Gwow
+            forest: Fowest
+            crimson: Cwimson Moon
+            rose: Wose Gowd
+            ember: Embew
+            violet: Uwtwaviowet
+            invert: Invewted
+        }
+    }
+}

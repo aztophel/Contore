@@ -1,0 +1,120 @@
+--*
+
+ ▄▄·        ▐ ▄ ▄▄▄▄▄      ▄▄▄  ▄▄▄ .
+▐█ ▌▪▪     •█▌▐█•██  ▪     ▀▄ █·▀▄.▀·
+██ ▄▄ ▄█▀▄ ▐█▐▐▌ ▐█.▪ ▄█▀▄ ▐▀▀▄ ▐▀▀▪▄
+▐███▌▐█▌.▐▌██▐█▌ ▐█▌·▐█▌.▐▌▐█•█▌▐█▄▄▌
+·▀▀▀  ▀█▄▀▪▀▀ █▪ ▀▀▀  ▀█▄▀▪.▀  ▀ ▀▀▀ 
+
+*--
+
+language: {
+    title: 14ngu4g3
+    choose: Ch0053 4 14ngu4g3
+    current: Curr3n7: {language}
+    set: {flag} 14ngu4g3 537 2 {name}
+    note: -# 3v3ry7h1ng C0n70r3 54y5 2 j00 n0w 4pp34r5 1n 7h15 14ngu4g3, 1nc1ud1ng 1m4g35 5uch 45 r4nk c4rd5. 73x7 7h47 h45n'7 b33n 7r4n51473d y37 4pp34r5 1n 3ng115h.
+    note_default: -# C0n70r3 w111 5p34k 3ng115h 2 j00.
+    unknown: 1 d0n'7 kn0w 7h47 14ngu4g3. 574r7 7yp1ng & p1ck 0n3 fr0m t3h 1157, 0r run t3h c0mm4nd w17h0u7 0p710n5.
+}
+
+levelling: {
+    card: {
+        rank: R4nk
+        level: 13v31
+        total_xp: 70741 XP
+        level_up: 13v31 up!
+        level_down: 13v31 d0wn!
+        leaderboard: 53rv3r 4c71v17y 134d3rb04rd
+    }
+}
+
+fake_nitro: {
+    emoji_not_found: C0u1dn'7 f1nd 4n 3m0j1 m47ch1ng `{query}`.
+    no_message: C0u1dn'7 f1nd 4 m3554g3 2 r34c7 2.
+    react_failed: 1 c0u1dn'7 r34c7 w17h 7h47 3m0j1.
+}
+
+misc: {
+    too_many_dice: j00 c4nn07 r011 7h15 m4ny d1c3 47 0nc3
+    roll_total: **{name}**, j00r r011 707415 2 {total:,}
+}
+
+proxies: {
+    reply_to: 1n [r3p1y 2](<{url}>)
+}
+
+trading: {
+    complete: 7r4d3 c0mp1373! {user} ↔ {partner}
+}
+
+quote: {
+    no_text: 7h3r3'5 n0 73x7 1n 7h47 m3554g3 2 qu073.
+    no_custom_text: 7h3r3'5 n0 73x7 2 qu073.
+    usage: R3p1y 2 4 m3554g3 & m3n710n m3 2 qu073 17, u53 t3h Make it a Quote m3554g3 c0mm4nd, 0r g1v3 m3 4 m3554g3 11nk 0r 50m3 73x7 h3r3.
+    not_found: 1 c0u1dn'7 f1nd 0r r34d 7h47 m3554g3. U53 4 m3554g3 11nk, & m4k3 5ur3 1 c4n 533 t3h ch4nn31.
+    not_yours: 7h15 15 50m30n3 3153'5 qu073 c4rd. M4k3 j00r pwn by r3p1y1ng 2 4 m3554g3 & m3n710n1ng m3.
+    default_saved: 54v3d. N3w qu0735 j00 m4k3 w111 574r7 w17h 7h15 57y13.
+    remove_failed: 1 c0u1dn'7 r3m0v3 7h47 m3554g3.
+    save_server_only: 0n1y qu0735 fr0m 53rv3r m3554g35 c4n b3 54v3d 2 t3h qu073b00k.
+    saved: 4dd3d {author}'5 m3554g3 2 j00r qu0735.
+    panel: {
+        font: F0n7
+        colors: C010r5
+        remove: R3m0v3 my Qu073
+        save: 54v3 2 qu073b00k
+        size: 51z3: {size}
+        default: 537 45 d3f4u17
+        back: B4ck
+        reset: R3537 4dju57m3n75
+        align: 411gn: {align}
+        brightness_down: Br1gh7n355 −
+        brightness_up: Br1gh7n355 +
+        contrast_down: C0n7r457 −
+        contrast_up: C0n7r457 +
+        saturation_down: 547ur4710n −
+        saturation_up: 547ur4710n +
+        blur_down: B1ur −
+        blur_up: B1ur +
+        text_down: 73x7 −
+        text_up: 73x7 +
+        fade_down: F4d3 −
+        fade_up: F4d3 +
+        portrait: P0r7r417
+        portrait_left: P0r7r417 0n t3h 13f7
+        portrait_right: P0r7r417 0n t3h r1gh7
+        portrait_background: P0r7r417 45 b4ckgr0und
+        portrait_none: N0 p0r7r417
+        details: D374115
+        show_handle: 5h0w @username
+        show_date: 5h0w d473
+        italic: 17411c 73x7
+        watermark: W473rm4rk
+        sizes: {
+            wide: W1d3
+            square: 5qu4r3
+            tall: 7411
+            banner: B4nn3r
+        }
+        aligns: {
+            left: 13f7
+            center: C3n73r
+            right: R1gh7
+        }
+        palette: {
+            bw: B14ck/Wh173 (d3f4u17)
+            color: 0r1g1n41 c010r5
+            sunset: 5un537
+            chroma: Chr0m4 G10w
+            forest: F0r357
+            crimson: Cr1m50n M00n
+            ocean: 0c34n
+            rose: R053 G01d
+            mint: M1n7
+            ember: 3mb3r
+            violet: U17r4v10137
+            sepia: 53p14
+            invert: 1nv3r73d
+        }
+    }
+}

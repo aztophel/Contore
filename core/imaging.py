@@ -69,13 +69,13 @@ def get_font(style: str, size: int) -> ImageFont.ImageFont:
         "bold": [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
         ],
         "reg": [
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        ],
+            "/usr/share/fonts/truetype/freefont/FreeSans.ttf"
+        ]
     }
     for path in paths.get(style, paths["reg"]):
         try:
@@ -87,6 +87,41 @@ def get_font(style: str, size: int) -> ImageFont.ImageFont:
     font = ImageFont.load_default()
     _PIX_FONT_CACHE[key] = font
     return font
+
+
+_CJK_RE = re.compile(r"[\u1100-\u11FF\u2E80-\u9FFF\uA960-\uA97F\uAC00-\uD7FF\uF900-\uFAFF\uFF00-\uFFEF]")
+_CJK_FONT_PATHS = {
+    "bold": [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+    ],
+    "reg": [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+    ]
+}
+
+
+def get_font_for(style: str, size: int, text: str):
+    if not _CJK_RE.search(text):
+        return get_font(style, size)
+    key = ("cjk" + style, size)
+    if key in _PIX_FONT_CACHE:
+        return _PIX_FONT_CACHE[key]
+    for path in _CJK_FONT_PATHS.get(style, _CJK_FONT_PATHS["reg"]):
+        try:
+            font = ImageFont.truetype(path, size)
+        except Exception:
+            continue
+        _PIX_FONT_CACHE[key] = font
+        return font
+    return get_font(style, size)
 
 
 def draw_text(img: Image.Image, xy: tuple[int, int], text: str, font,
@@ -106,7 +141,7 @@ def draw_text(img: Image.Image, xy: tuple[int, int], text: str, font,
         "\U0001F1E0-\U0001F1FF\U00002500-\U00002BEF\U00002702-\U000027B0"
         "\U000024C2-\U0001F251\U0001f926-\U0001f937\U00010000-\U0010ffff"
         "\u2640-\u2642\u2600-\u2B55\u200d\u23cf\u23e9\u231a\ufe0f\u3030]+",
-        "", text, flags=re.UNICODE,
+        "", text, flags=re.UNICODE
     )
     draw.text(xy, clean, fill=fill, font=font)
 
@@ -215,8 +250,7 @@ def lerp_color_wrap(colors: list[tuple[int, int, int]], t: float) -> tuple[int, 
     return tuple(int(a + (b - a) * frac) for a, b in zip(c0, c1))
 
 
-def make_radial_gradient(size: tuple[int, int], colors: list[tuple[int, int, int]],
-                          t_func: Callable[[int, int], float], alpha: int = 255) -> Image.Image:
+def make_radial_gradient(size: tuple[int, int], colors: list[tuple[int, int, int]], t_func: Callable[[int, int], float], alpha: int = 255) -> Image.Image:
     w, h = size
     img = Image.new("RGBA", (w, h))
     px = img.load()
@@ -228,7 +262,6 @@ def make_radial_gradient(size: tuple[int, int], colors: list[tuple[int, int, int
 
 
 def conic_t(cx: int, cy: int):
-
     def fn(x: int, y: int) -> float:
         return (atan2(y - cy, x - cx) + pi) / (2 * pi)
     return fn
@@ -254,8 +287,7 @@ def perimeter_t(x1: int, y1: int, x2: int, y2: int):
     return fn
 
 
-def gradient_rounded_bar(img: Image.Image, x1: int, y1: int, x2: int, y2: int,
-                          colors: list[tuple[int, int, int]], radius: int = 8) -> None:
+def gradient_rounded_bar(img: Image.Image, x1: int, y1: int, x2: int, y2: int, colors: list[tuple[int, int, int]], radius: int = 8) -> None:
     w, h = x2 - x1, y2 - y1
     if w <= 0 or h <= 0:
         return
@@ -271,8 +303,7 @@ def gradient_rounded_bar(img: Image.Image, x1: int, y1: int, x2: int, y2: int,
     img.paste(grad, (x1, y1), grad)
 
 
-def gradient_ring(img: Image.Image, cx: int, cy: int, outer_r: int, ring_w: int,
-                   colors: list[tuple[int, int, int]]) -> None:
+def gradient_ring(img: Image.Image, cx: int, cy: int, outer_r: int, ring_w: int, colors: list[tuple[int, int, int]]) -> None:
     size = outer_r * 2
     grad = make_radial_gradient((size, size), colors, conic_t(size / 2, size / 2), alpha=220)
     mask = Image.new("L", (size, size), 0)
@@ -283,9 +314,7 @@ def gradient_ring(img: Image.Image, cx: int, cy: int, outer_r: int, ring_w: int,
     img.alpha_composite(grad, (cx - outer_r, cy - outer_r))
 
 
-def gradient_rounded_border(img: Image.Image, x1: int, y1: int, x2: int, y2: int,
-                             colors: list[tuple[int, int, int]], radius: int = 16,
-                             width: int = 2, alpha: int = 220) -> None:
+def gradient_rounded_border(img: Image.Image, x1: int, y1: int, x2: int, y2: int, colors: list[tuple[int, int, int]], radius: int = 16, width: int = 2, alpha: int = 220) -> None:
     w, h = x2 - x1, y2 - y1
     grad = make_radial_gradient((w, h), colors, perimeter_t(x1, y1, x2, y2), alpha)
     mask = Image.new("L", (w, h), 0)
@@ -297,7 +326,7 @@ def gradient_rounded_border(img: Image.Image, x1: int, y1: int, x2: int, y2: int
 
 def render_generic_leaderboard_card_sync(
     title: str, subtitle: str, entries: list[tuple[int, str, str]],
-    names: list[str], avatar_bytes_list: list[bytes | None],
+    names: list[str], avatar_bytes_list: list[bytes | None]
 ) -> File:
     row_h, header_h = 72, 107
     w = 820
@@ -355,9 +384,8 @@ def render_generic_leaderboard_card_sync(
 
 
 async def generate_generic_leaderboard_card(
-    guild: Guild, entries: list[tuple[int, str, str]], title: str, subtitle: str,
+    guild: Guild, entries: list[tuple[int, str, str]], title: str, subtitle: str
 ) -> File:
-
     avatar_urls = []
     for uid, _, _ in entries:
         member = guild.get_member(uid)

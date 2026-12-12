@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import random
+from functools import lru_cache
 from io import BytesIO
 
 from aiohttp import ClientSession, ClientTimeout, TCPConnector
@@ -41,8 +42,12 @@ _ICON_SPRITE_CACHE: dict[tuple[str, int], Image.Image] = {}
 _SUBSTITUTE_SPRITE_CACHE: dict[int, Image.Image] = {}
 _BATTLE_SPRITE_CACHE: dict[tuple, Image.Image] = {}
 _SPRITE_HTTP_SESSION: ClientSession | None = None
+_PLATFORM_IMG_CACHE: dict[tuple[str, str, bool], Image.Image | None] = {}
+_PLATFORM_SCALED_CACHE: dict[tuple[int, int], Image.Image] = {}
+_BG_SCALED_CACHE: dict[tuple[str, str, int, int], Image.Image] = {}
 
 
+@lru_cache(maxsize=32)
 def _get_font(style: str, size: int) -> ImageFont.ImageFont:
     paths = {
         "bold": [
@@ -116,6 +121,23 @@ def _load_bg_img(slot: str, scene: str) -> Image.Image | None:
 
 
 def _load_platform_img(slot: str, scene: str, back: bool = False) -> Image.Image | None:
+    key = (slot, scene, back)
+    if key not in _PLATFORM_IMG_CACHE:
+        _PLATFORM_IMG_CACHE[key] = _read_platform_img(slot, scene, back)
+    return _PLATFORM_IMG_CACHE[key]
+
+
+def _scaled_bg(slot: str, scene: str, w: int, h: int, fallback: tuple[int, int, int, int]) -> Image.Image:
+    key = (slot, scene, w, h)
+    base = _BG_SCALED_CACHE.get(key)
+    if base is None:
+        raw = _load_bg_img(slot, scene)
+        base = raw.resize((w, h), Image.NEAREST) if raw else Image.new("RGBA", (w, h), fallback)
+        _BG_SCALED_CACHE[key] = base
+    return base.copy()
+
+
+def _read_platform_img(slot: str, scene: str, back: bool = False) -> Image.Image | None:
     suffix = "_back" if back else ""
     if slot == "duel":
         path = os.path.join(PLATFORM_BASE_DIR, f"{scene}{suffix}.png")
@@ -146,14 +168,14 @@ def _load_platform_img(slot: str, scene: str, back: bool = False) -> Image.Image
     return None
 
 
-def _composite_platform(img: Image.Image, plat_raw: Image.Image | None,
-                         cx: int, cy_center: int, target_w: int,
-                         bottom_align: bool = False, bottom_y: int = 0) -> None:
+def _composite_platform(img: Image.Image, plat_raw: Image.Image | None, cx: int, cy_center: int, target_w: int, bottom_align: bool = False, bottom_y: int = 0) -> None:
     if plat_raw is None:
         return
     pw = max(1, target_w)
     ph = max(1, int(pw * plat_raw.height / max(1, plat_raw.width)))
-    plat = plat_raw.resize((pw, ph), Image.NEAREST)
+    plat = _PLATFORM_SCALED_CACHE.get((id(plat_raw), pw))
+    if plat is None:
+        plat = _PLATFORM_SCALED_CACHE[(id(plat_raw), pw)] = plat_raw.resize((pw, ph), Image.NEAREST)
 
     px = cx - pw // 2
     py = (bottom_y - ph) if bottom_align else (cy_center - ph // 2)
@@ -169,7 +191,7 @@ def _composite_platform(img: Image.Image, plat_raw: Image.Image | None,
 def _build_battle_bg(
     w: int, h: int, weather: str | None = None, terrain: str | None = None,
     type_hint: str | None = None, trainer_ids: list[int] | None = None,
-    duel_bg_idx: int | None = None, bg_seed: int | None = None,
+    duel_bg_idx: int | None = None, bg_seed: int | None = None
 ) -> tuple[Image.Image, str, str]:
     slot = time_slot()
     scene_rng = random.Random(bg_seed) if bg_seed is not None else random
@@ -180,13 +202,10 @@ def _build_battle_bg(
         else:
             n = duel_bg_idx or random.randint(1, 8)
             scene = f"fight{n}"
-        raw = _load_bg_img("duel", scene)
-        img = (raw.resize((w, h), Image.NEAREST) if raw else Image.new("RGBA", (w, h), (60, 60, 60, 255)))
-        return img, "duel", scene
+        return _scaled_bg("duel", scene, w, h, (60, 60, 60, 255)), "duel", scene
 
     scene = _pick_bg_scene(weather, terrain, type_hint, slot, rng=scene_rng)
-    raw = _load_bg_img(slot, scene)
-    img = (raw.resize((w, h), Image.NEAREST) if raw else Image.new("RGBA", (w, h), (80, 120, 80, 255)))
+    img = _scaled_bg(slot, scene, w, h, (80, 120, 80, 255))
 
     draw = ImageDraw.Draw(img, "RGBA")
     rng = random.Random()
@@ -750,6 +769,6 @@ def _compose_battle_png_sync(
         draw.text((10, height - 21), lbl, fill=(255, 255, 255, 220), font=f_tiny)
 
     buf = BytesIO()
-    img.convert("RGB").save(buf, "PNG", optimize=True)
+    img.convert("RGB").save(buf, "PNG", compress_level=1)
     buf.seek(0)
     return File(buf, filename="battle.png")

@@ -32,7 +32,6 @@ _MILESTONES_BY_ID = {m["id"]: m for m in POKEDEX_MILESTONES}
 
 
 def dex_ball_prices(seen: set[int]) -> dict[str, int]:
-    """Shop prices for the dex-gated balls this trainer has unlocked, judged from the species they've registered."""
     unlocked: dict[str, int] = {}
     for ball, rule in DEX_BALL_UNLOCKS.items():
         for mid in rule["milestones"]:

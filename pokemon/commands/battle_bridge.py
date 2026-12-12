@@ -231,7 +231,6 @@ async def populate_bags(*sides) -> None:
 
 
 async def populate_mega_rings(*sides) -> None:
-    """Mega Evolution needs a Mega Ring in the trainer's bag. It isn't a consumable, so this runs even in no-items battles."""
     for side in sides:
         for uid in {side.trainer_id, *(b.owner_id for b in side.roster)} - {None}:
             if isinstance(uid, int) and (await get_item_qties(uid)).get("Mega Ring", 0) > 0:

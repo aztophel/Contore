@@ -9,6 +9,7 @@ from discord import Embed, Interaction, Message, app_commands
 from discord.app_commands import allowed_contexts, describe
 from discord.ext import commands
 
+from core import i18n
 from core.emoji import custom_hash
 from core.nlp import parse
 from core.text import format_reply
@@ -26,7 +27,10 @@ _GROUP_RE = re.compile(
 
 
 class DiceParseError(Exception):
-    pass
+    def __init__(self, key: str, **fmt: Any):
+        super().__init__(key)
+        self.key = key
+        self.fmt = fmt
 
 
 _DICE_TOKEN_RE = re.compile(
@@ -43,9 +47,9 @@ _ADV_SUFFIX_RE = re.compile(r"-\s*([ad])\s*$", re.IGNORECASE)
 
 def _roll_dice_term(count: int, sides: int, keep: str | None) -> tuple[list[int], int]:
     if count <= 0 or count > MAX_DICE_PER_TERM:
-        raise DiceParseError(f"Dice count per term must be between 1 and {MAX_DICE_PER_TERM}.")
+        raise DiceParseError("count_per_term", max=MAX_DICE_PER_TERM)
     if sides <= 0 or sides > MAX_DIE_SIDES:
-        raise DiceParseError(f"Die sides must be between 1 and {MAX_DIE_SIDES:,}.")
+        raise DiceParseError("sides", max=MAX_DIE_SIDES)
 
     rolls = [random.randint(1, sides) for _ in range(count)]
     kept = rolls
@@ -66,8 +70,7 @@ def _roll_dice_term(count: int, sides: int, keep: str | None) -> tuple[list[int]
 
 def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
     if not _FULL_EXPR_RE.fullmatch(expr):
-        raise DiceParseError(
-            "Couldn't parse that. Try something like `2d20+5`, `4d6kh3`, or `1d20-a`.")
+        raise DiceParseError("unparsable")
 
     total = 0
     detail_lines: list[str] = []
@@ -82,7 +85,7 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
 
             total_dice_used += count
             if total_dice_used > MAX_TOTAL_DICE:
-                raise DiceParseError(f"Too many dice. Max {MAX_TOTAL_DICE} across the whole expression.")
+                raise DiceParseError("too_many", max=MAX_TOTAL_DICE)
 
             rolls, kept_sum = _roll_dice_term(count, sides, keep)
             total += sign * kept_sum
@@ -97,59 +100,62 @@ def _roll_expression_once(expr: str) -> tuple[int, list[str]]:
             detail_lines.append(f"{'+' if val >= 0 else ''}{val}")
 
     if not detail_lines:
-        raise DiceParseError("Couldn't find any dice terms in that expression.")
+        raise DiceParseError("no_terms")
 
     return total, detail_lines
 
 
-def _roll_expression_with_adv(expr: str, adv_mode: str | None) -> tuple[int, list[str]]:
+def _roll_expression_with_adv(expr: str, adv_mode: str | None, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[int, list[str]]:
     if adv_mode is None:
         return _roll_expression_once(expr)
 
     total_a, details_a = _roll_expression_once(expr)
     total_b, details_b = _roll_expression_once(expr)
+    label_a, label_b = i18n.tr(lang, "misc.dice.roll_a"), i18n.tr(lang, "misc.dice.roll_b")
     if adv_mode == "a":
         chosen_total, chosen_label, other_total = (
-            (total_a, "Roll A", total_b) if total_a >= total_b else (total_b, "Roll B", total_a))
-        mode_label = "Advantage (highest kept)"
+            (total_a, label_a, total_b) if total_a >= total_b else (total_b, label_b, total_a))
+        mode_label = i18n.tr(lang, "misc.dice.advantage")
     else:
         chosen_total, chosen_label, other_total = (
-            (total_a, "Roll A", total_b) if total_a <= total_b else (total_b, "Roll B", total_a))
-        mode_label = "Disadvantage (lowest kept)"
+            (total_a, label_a, total_b) if total_a <= total_b else (total_b, label_b, total_a))
+        mode_label = i18n.tr(lang, "misc.dice.disadvantage")
 
+    sep = " ​ · ​ "
     combined_details = [f"**{mode_label}**",
-                         "Roll A: " + " ​ · ​ ".join(details_a) + f" ​ · ​ Total {total_a:,}",
-                         "Roll B: " + " ​ · ​ ".join(details_b) + f" ​ · ​ Total {total_b:,}",
-                         f"Kept **{chosen_label}** ({chosen_total:,} vs {other_total:,})"]
+                        i18n.tr(lang, "misc.dice.roll_line", label=label_a, rolls=sep.join(details_a), total=f"{total_a:,}"),
+                        i18n.tr(lang, "misc.dice.roll_line", label=label_b, rolls=sep.join(details_b), total=f"{total_b:,}"),
+                        i18n.tr(lang, "misc.dice.kept", label=chosen_label, kept=f"{chosen_total:,}", other=f"{other_total:,}")]
     return chosen_total, combined_details
 
 
-def roll_dice_group(count_str: str, inner_expr: str, group_keep: str | None = None) -> dict:
+def roll_dice_group(count_str: str, inner_expr: str, group_keep: str | None = None,
+                    lang: str = i18n.DEFAULT_LANGUAGE) -> dict:
     count = int(count_str)
     if count < 1 or count > MAX_GROUP_REPEATS:
-        raise DiceParseError(f"Group repeat count must be between 1 and {MAX_GROUP_REPEATS}.")
+        raise DiceParseError("group_repeats", max=MAX_GROUP_REPEATS)
 
     inner = inner_expr.strip().lower().replace(" ", "")
     if not inner:
-        raise DiceParseError("The group's dice expression is empty.")
+        raise DiceParseError("group_empty")
 
     adv_match = _ADV_SUFFIX_RE.search(inner)
     adv_mode = adv_match.group(1).lower() if adv_match else None
     base_expr = inner[:adv_match.start()] if adv_match else inner
     if not base_expr:
-        raise DiceParseError("Nothing to roll inside the group before the advantage/disadvantage suffix.")
+        raise DiceParseError("group_no_base")
 
     total_dice_used = 0
     for m in _DICE_TOKEN_RE.finditer(base_expr):
         if m.group(3):
             total_dice_used += (int(m.group(2)) if m.group(2) else 1) * count * (2 if adv_mode else 1)
     if total_dice_used > MAX_TOTAL_DICE:
-        raise DiceParseError(f"Too many dice across the whole group. Max {MAX_TOTAL_DICE}.")
+        raise DiceParseError("group_too_many", max=MAX_TOTAL_DICE)
 
     results = []
     running_sum = 0
     for _ in range(count):
-        total, detail = _roll_expression_with_adv(base_expr, adv_mode)
+        total, detail = _roll_expression_with_adv(base_expr, adv_mode, lang)
         results.append({"total": total, "detail": detail})
         running_sum += total
 
@@ -172,25 +178,25 @@ def roll_dice_group(count_str: str, inner_expr: str, group_keep: str | None = No
             "results": results, "sum": kept_sum, "raw_sum": running_sum, "group_keep": group_keep}
 
 
-def roll_dice_expression(raw: str) -> dict:
+def roll_dice_expression(raw: str, lang: str = i18n.DEFAULT_LANGUAGE) -> dict:
     stripped = raw.strip()
     group_match = _GROUP_RE.match(stripped)
     if group_match:
-        return roll_dice_group(group_match.group(1), group_match.group(2), group_match.group(3))
+        return roll_dice_group(group_match.group(1), group_match.group(2), group_match.group(3), lang)
 
     expr = stripped.lower().replace(" ", "")
     if not expr:
-        raise DiceParseError("Give me something to roll, like `2d20+5`.")
+        raise DiceParseError("empty")
     if len(expr) > 100:
-        raise DiceParseError("That expression is too long.")
+        raise DiceParseError("too_long")
 
     adv_match = _ADV_SUFFIX_RE.search(expr)
     adv_mode = adv_match.group(1).lower() if adv_match else None
     base_expr = expr[:adv_match.start()] if adv_match else expr
     if not base_expr:
-        raise DiceParseError("Nothing to roll before the advantage/disadvantage suffix.")
+        raise DiceParseError("no_base")
 
-    total, details = _roll_expression_with_adv(base_expr, adv_mode)
+    total, details = _roll_expression_with_adv(base_expr, adv_mode, lang)
     return {"mode": "single", "total": total, "rolls_detail": details, "adv_mode": adv_mode}
 
 
@@ -211,14 +217,15 @@ async def handle_dice(message: Message):
     if dice_amount <= 0 or die_sides <= 0:
         return
 
-    string = f"**{message.author.display_name}**, you rolled a"
-
+    lang = await i18n.get_user_language(message.author.id)
+    name = message.author.display_name
     total = 0
     if dice_amount > 5000000:
-        await message.reply("you cannot roll this many dice at once")
+        await message.reply(i18n.tr(lang, "misc.too_many_dice"))
         return
 
-    for i in range(dice_amount):
+    nums = []
+    for _ in range(dice_amount):
         num = random.randint(1, die_sides)
         if has_advantage or has_disadvantage:
             adv_roll = random.randint(1, die_sides)
@@ -226,22 +233,17 @@ async def handle_dice(message: Message):
                 num = adv_roll
             elif adv_roll < num and has_disadvantage:
                 num = adv_roll
-        if dice_amount > 1 and i == dice_amount - 1:
-            string += f" and a **{num:,}**"
-        elif dice_amount > 1:
-            string += f" **{num:,}**,"
-        else:
-            string += f" **{num:,}**"
+        nums.append(num)
         total += num
 
-    if has_advantage:
-        string += " with advantage"
-    if has_disadvantage:
-        string += " with disadvantage"
+    mode = "_adv" if has_advantage else "_dis" if has_disadvantage else ""
     if dice_amount > 1:
-        string += f" (total: **{total:,}**)"
+        head = " ".join(f"**{n:,}**," for n in nums[:-1])
+        string = i18n.tr(lang, f"misc.roll.many{mode}", name=name, head=head, last=f"{nums[-1]:,}", total=f"{total:,}")
+    else:
+        string = i18n.tr(lang, f"misc.roll.one{mode}", name=name, num=f"{nums[0]:,}")
     if len(string) > 500:
-        await message.channel.send(f"**{message.author.display_name}**, your roll totals to {total:,}")
+        await message.channel.send(i18n.tr(lang, "misc.roll_total", name=name, total=total))
     else:
         await message.channel.send(string)
 
@@ -252,103 +254,6 @@ _8ball_type_cache: dict[str, str] = {}
 
 SIMILARITY_THRESHOLD = 0.95
 
-answers_yes = [
-    "It is certain.", "Without a doubt.", "Yes, definitely.",
-    "As I see it, yes.", "Most likely.", "Signs point to yes.",
-    "Absolutely.", "You may rely on it.", "Outlook good.", "Yes.",
-    "It is decidedly so.", "The prophecies foretell... yes.",
-    "Fate smiles upon you.", "The stars align in your favor.",
-    "Against all odds... yes.", "The cosmos conspire in your favour.",
-    "A resounding yes, for what little it's worth.",
-    "The fates are laughing. Yes.", "Chances are good."
-]
-
-answers_no = [
-    "Don't count on it.", "My reply is no.", "My sources say no.",
-    "Outlook not so good.", "Very doubtful.",
-    "The stars are in disarray. You are cursed.",
-    "Regrettably, no.", "The oracle laughs at this question. No.",
-    "Not in this lifetime.", "The void whispers: no.",
-    "Perhaps. But probably not.", "The fates are laughing. No.",
-    "Even I can't save this outcome."
-]
-
-answers_rating = [
-    "That's a solid 8/10.", "A pathetic 2/10. Do better.",
-    "Easy 10/10, absolutely flawless.", "A 5/10, pitifully average.",
-    "A clean 0/10.", "I would give it a mere 4/10.",
-    "1/10. Why did you expect anything else?",
-    "6/10, unfortunately mediocre.", "A generous 7/10.",
-    "A disappointing 3/10.",
-    "9/10. One point deducted for needing to ask me about such an obvious question.",
-    "11/10. Simply off the charts.",
-    "-4/10. Unprecedented failure.",
-    "Somewhere between a 1 and a 4. Closer to a 2.",
-    "A solid 6.5/10, which rounds down to a 6.",
-    "Zero. The lowest possible non-imaginary score.",
-    "An impressive 10/10, and I do not say that lightly.",
-    "3/10, and I'm being generous."
-]
-
-answers_open_ended = [
-    "The answers you seek are not meant for mortals.",
-    "Because fate demanded it so.", "Only time will tell.",
-    "Thy question is not for the likes of me to answer.",
-    "Perhaps the real answer was the friends you made along the way.",
-    "The universe offers no satisfying reply.",
-    "When the stars realign, you'll understand.",
-    "That is a question best left unasked.",
-    "Even omniscience has its limits.",
-    "Some questions are doors that are better left closed.",
-    "The oracle sees all, but reveals only what it pleases.",
-    "In another timeline, you already know the answer.",
-    "That lies beyond the veil of my perception.",
-    "The cosmos sighs at your question and offers no reply.",
-    "Ask yourself. You already know."
-]
-
-answers_statement = [
-    "That wasn't a question, but I appreciate the enthusiasm.",
-    "Sir, this is a text channel, not your personal diary.",
-    "Interesting perspective. Noted.", "Okay?",
-    "What do you expect me to do with this?", "I do not care.",
-    "Ask real questions or get out.",
-    "This bullshit has some broader implications.",
-    "A statement. How bold.",
-    "I acknowledge this information and choose to do nothing with it.",
-    "The oracle is not a therapist.",
-    "That's nice. Try asking a question.",
-    "Fascinating.",
-    "Noted. Discarded. Forgotten.",
-    "The magic 8-ball stares blankly at your statement."
-]
-
-answers_non_response = [
-    "Concentrate and ask again.",
-    "The psychic connection is weak. Retry.",
-    "The cosmic gears are jamming. Ask me again.",
-    "Your question was lost to the wind. Please try again.",
-    "Reply hazy, attempt again please.",
-    "The oracle must consult the celestial archives. Try once more...",
-    "Mercury in retrograde. Try again.",
-    "The mists of time obscure all.",
-    "Try again after the next full moon.",
-    "This question disturbs the weave of life. Clarity will come in time.",
-    "The cosmos recoils from this question.",
-    "The oracle sees only shadows here.",
-    "A Btalo has intercepted your message. Please resend.",
-    "The signal was lost between planes. Try again.",
-    "Reality itself refuses to answer. Try again.",
-    "The oracle is temporarily on lunch break. Please hold."
-]
-
-pipe_up = [
-    "Speak up.",
-    "Pipe up; I cannot hear you.",
-    "Your voice is as diaphanous as the winds.",
-    "Please learn how to speak louder.",
-    "Thy thoughts are shrouded to mine eyes."
-]
 
 _RATING_PATTERNS = [
     r"^on a scale",
@@ -423,15 +328,15 @@ def _get_deterministic_choice(seed_text: str, options: list) -> str:
     return options[h % len(options)]
 
 
-def _parse_wyr(doc, canonical_text: str) -> str:
+def _parse_wyr(doc, canonical_text: str, lang: str) -> str:
     text = doc.text.lower()
     if " or " in text:
         parts = text.split(" or ", 1)
         opt_a = parts[0].replace("would you rather", "").strip()
         opt_b = parts[1].replace("?", "").strip()
         chosen = _get_deterministic_choice(canonical_text, [opt_a, opt_b])
-        return f"Definitely: **{chosen.capitalize()}**"
-    return "Neither option looks viable."
+        return i18n.tr(lang, "misc.8ball.wyr_choice", choice=chosen.capitalize())
+    return i18n.tr(lang, "misc.8ball.wyr_neither")
 
 
 class MiscCog(commands.Cog):
@@ -442,50 +347,52 @@ class MiscCog(commands.Cog):
     @describe(dice="e.g. '2d20+5', '4d6kh3', '2d20dl1', '1d20-a'/'1d20-d' (adv/disadv), '6(4d6dl1)' (roll a group 6 times), '6(4d6dl1-a)' (advantage on each individual roll in the group)")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def roll_dice_command(self, ctx: Interaction, dice: str):
+        lang = await i18n.get_user_language(ctx.user.id)
         try:
-            result = roll_dice_expression(dice)
+            result = roll_dice_expression(dice, lang)
         except DiceParseError as e:
-            await ctx.response.send_message(f"❌ {e}", ephemeral=True)
+            await ctx.response.send_message("❌ " + i18n.tr(lang, f"misc.dice.error.{e.key}", **e.fmt), ephemeral=True)
             return
 
         if result["mode"] == "group":
             embed = Embed(title=f"🎲 {dice.strip()}", color=custom_hash(ctx.user.id))
             lines = [
-                f"**#{i}:** {r['total']:,}" + ("" if r.get("kept", True) else " ~~(dropped)~~")
+                f"**#{i}:** {r['total']:,}" + ("" if r.get("kept", True) else " ~~(" + i18n.tr(lang, "misc.dice.dropped") + ")~~")
                 for i, r in enumerate(result["results"], 1)
             ]
             list_text = "\n".join(lines)
             if len(list_text) > 1024:
                 list_text = list_text[:1000] + "\n..."
-            embed.add_field(name=f"Results ({result['count']}×)", value=list_text, inline=False)
-            sum_label = "Sum (kept)" if result.get("group_keep") else "Sum"
+            embed.add_field(name=i18n.tr(lang, "misc.dice.results", count=result["count"]), value=list_text, inline=False)
+            sum_label = i18n.tr(lang, "misc.dice.sum_kept" if result.get("group_keep") else "misc.dice.sum")
             embed.add_field(name=sum_label, value=f"**{result['sum']:,}**", inline=False)
             if result.get("adv_mode"):
                 embed.add_field(
-                    name="Mode",
-                    value="Advantage per roll" if result["adv_mode"] == "a" else "Disadvantage per roll",
+                    name=i18n.tr(lang, "misc.dice.mode"),
+                    value=i18n.tr(lang, "misc.dice.advantage_each" if result["adv_mode"] == "a" else "misc.dice.disadvantage_each"),
                     inline=False)
-            embed.set_footer(text=f"Rolled by {ctx.user.display_name}", icon_url=ctx.user.display_avatar.url)
+            embed.set_footer(text=i18n.tr(lang, "misc.dice.rolled_by", name=ctx.user.display_name), icon_url=ctx.user.display_avatar.url)
             await ctx.response.send_message(embed=embed)
             return
 
         embed = Embed(title=f"🎲 {dice.strip()}", color=custom_hash(ctx.user.id))
-        embed.add_field(name="Result", value=f"**{result['total']:,}**", inline=False)
+        embed.add_field(name=i18n.tr(lang, "misc.dice.result"), value=f"**{result['total']:,}**", inline=False)
 
         detail_text = "\n".join(result["rolls_detail"])
         if len(detail_text) > 1000:
             detail_text = detail_text[:997] + "..."
-        embed.add_field(name="Breakdown", value=detail_text, inline=False)
+        embed.add_field(name=i18n.tr(lang, "misc.dice.breakdown"), value=detail_text, inline=False)
 
-        embed.set_footer(text=f"Rolled by {ctx.user.display_name}", icon_url=ctx.user.display_avatar.url)
+        embed.set_footer(text=i18n.tr(lang, "misc.dice.rolled_by", name=ctx.user.display_name), icon_url=ctx.user.display_avatar.url)
         await ctx.response.send_message(embed=embed)
 
     @app_commands.command(name="8ball", description="Query the oracle for answers to your mortal worries")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def magic_8ball(self, ctx: Interaction, question: str):
+        lang = await i18n.get_user_language(ctx.user.id)
         doc = await parse(question)
         if not doc.text.strip():
-            await ctx.response.send_message(random.choice(pipe_up))
+            await ctx.response.send_message(random.choice(i18n.tr_list(lang, "misc.8ball.pipe_up")))
             return
 
         canonical_text = _get_canonical_text(doc)
@@ -498,7 +405,7 @@ class MiscCog(commands.Cog):
             if retry_cache[cache_key] <= 0:
                 del retry_cache[cache_key]
             else:
-                await ctx.response.send_message(f"{start}🔮 {random.choice(answers_non_response)}")
+                await ctx.response.send_message(f"{start}🔮 {random.choice(i18n.tr_list(lang, "misc.8ball.non_response"))}")
                 return
 
         if canonical_text not in _8ball_type_cache:
@@ -508,21 +415,21 @@ class MiscCog(commands.Cog):
         if q_type != "statement" and cache_key not in retry_cache:
             if random.random() < 0.02:
                 retry_cache[cache_key] = random.randint(1, 2)
-                await ctx.response.send_message(f"{start}🔮 {random.choice(answers_non_response)}")
+                await ctx.response.send_message(f"{start}🔮 {random.choice(i18n.tr_list(lang, "misc.8ball.non_response"))}")
                 return
 
         if q_type == "statement":
-            response = random.choice(answers_statement)
+            response = random.choice(i18n.tr_list(lang, "misc.8ball.statement"))
         elif q_type == "rating":
-            response = random.choice(answers_rating)
+            response = random.choice(i18n.tr_list(lang, "misc.8ball.rating"))
         elif q_type == "would_you_rather":
-            response = _parse_wyr(doc, canonical_text)
+            response = _parse_wyr(doc, canonical_text, lang)
         elif q_type == "open_ended":
-            response = random.choice(answers_open_ended)
+            response = random.choice(i18n.tr_list(lang, "misc.8ball.open_ended"))
         elif q_type == "yes":
-            response = random.choice(answers_yes)
+            response = random.choice(i18n.tr_list(lang, "misc.8ball.yes"))
         else:
-            response = random.choice(answers_no)
+            response = random.choice(i18n.tr_list(lang, "misc.8ball.no"))
 
         await ctx.response.send_message(f"{start}🔮 {response}")
 

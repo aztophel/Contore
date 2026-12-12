@@ -1,0 +1,47 @@
+-- Pirate speak. Same keys as en.hyl; keys left out fall back to English.
+
+language: {
+    title: Yer Language
+    choose: Choose yer language
+    set: {flag} Language set t' {name}, arr!
+    note: -# Everythin' Contore says t' ye now comes in this language, images like rank cards included. Anythin' not yet translated stays in English, arr!
+    note_default: -# Contore'll be speakin' English t' ye.
+    unknown: Arr, I don't know that language! Start typin' and pick one from the list, or run the command without options.
+}
+
+fake_nitro: {
+    emoji_not_found: Yarr! Couldn't find an emoji matchin' `{query}`.
+    no_message: Avast! Couldn't find a message t' react t'.
+    react_failed: Arr! I couldn't react with that emoji.
+}
+
+misc: {
+    too_many_dice: ye can't be rollin' that many dice at once
+    roll_total: **{name}**, yer roll totals {total:,}
+}
+
+proxies: {
+    reply_to: In [reply t'](<{url}>)
+}
+
+trading: {
+    complete: Trade complete, me hearties! {user} ↔ {partner}
+}
+
+quote: {
+    no_text: Arr! There be no text in that message t' quote.
+    no_custom_text: Arr! There be no text t' quote.
+    usage: Reply t' a message and mention me t' quote it, use the Make it a Quote message command, or give me a message link or some text here.
+    not_found: Avast! I couldn't find or read that message. Use a message link, and make sure I can see the channel.
+    not_yours: Arr! This be someone else's quote card. Make yer own by replyin' t' a message and mentionin' me.
+    default_saved: Saved. New quotes ye make will start with this style.
+    remove_failed: Arr! I couldn't remove that message.
+    save_server_only: Avast! Only quotes from server messages can be saved t' the quotebook.
+    saved: Added {author}'s message t' yer quotes.
+
+    panel: {
+        remove: Remove me Quote
+        save: Save t' the quotebook
+        portrait_none: No portrait, matey
+    }
+}

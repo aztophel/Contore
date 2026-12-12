@@ -11,6 +11,7 @@ from discord.app_commands import Group, default_permissions, guild_only
 from discord.ext import commands
 
 import core.db as db
+from core import i18n
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.numwords import spell_numerals
 from core.text import _TAG_STRIP_RE, _URL_RE
@@ -221,7 +222,7 @@ class HaikuCog(commands.Cog):
         if not ctx.permissions.manage_guild:
             return
         await db.db_set_haiku_enabled(ctx.guild_id, enabled)
-        await ctx.response.send_message(f"Haiku detection **{'enabled' if enabled else 'disabled'}**.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "haiku.enabled" if enabled else "haiku.disabled"), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
@@ -246,12 +247,13 @@ class HaikuCog(commands.Cog):
         if len(buf) == 3 and [s for s, _ in buf] == [5, 7, 5]:
             authors = list(dict.fromkeys(a for _, a in buf))
             poem = "\n".join(lines)
+            lang = await i18n.get_guild_language(message.guild.id)
             embed = Embed(
-                title="🌸 A haiku has formed! 🌸",
+                title=i18n.tr(lang, "haiku.title"),
                 description=f"*{poem}*",
                 color=0xFFC0CB
             )
-            embed.set_footer(text=f"5-7-5, composed{' collectively' if len(authors) > 1 else ''}")
+            embed.set_footer(text=i18n.tr(lang, "haiku.footer_collective" if len(authors) > 1 else "haiku.footer"))
             try:
                 await message.channel.send(
                     content=" ".join(f"<@{a}>" for a in authors),

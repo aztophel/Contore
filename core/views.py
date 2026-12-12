@@ -6,12 +6,14 @@ import re
 from discord import ButtonStyle, Embed, Interaction
 from discord.ui import Button, View
 
+from core import i18n
+
 ARGS_MATCH = r"^<[aA][rR][gG][sS]>title=['\"](.+)['\"]</[aA][rR][gG][sS]>"
 
 
 class Yes(View):
     def __init__(self, users, confirm_text="", deny_text="", confirm=None, deny=None,
-                 allow_cancel=False, cancel_users=[], cancel_text="", cancel=None, timeout=180):
+                 allow_cancel=False, cancel_users=[], cancel_text="", cancel=None, timeout=180, lang=i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=timeout)
         self.users = users
         self.value = None
@@ -22,9 +24,9 @@ class Yes(View):
         self._cau = cancel_users
         self._cat = cancel_text
         self._cad = cancel or {}
-        yb = Button(label="Yes", style=ButtonStyle.green, emoji="✅")
-        nb = Button(label="No", style=ButtonStyle.danger, emoji="❌")
-        cn = Button(label="Cancel", style=ButtonStyle.gray, emoji="❕")
+        yb = Button(label=i18n.tr(lang, "views.yes"), style=ButtonStyle.green, emoji="✅")
+        nb = Button(label=i18n.tr(lang, "views.no"), style=ButtonStyle.danger, emoji="❌")
+        cn = Button(label=i18n.tr(lang, "views.cancel"), style=ButtonStyle.gray, emoji="❕")
         yb.callback = self._yes
         nb.callback = self._no
         cn.callback = self._cancel
@@ -35,13 +37,13 @@ class Yes(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id not in self.users and ctx.user.id not in self._cau:
-            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_for_you"), ephemeral=True)
             return False
         return True
 
     async def _yes(self, ctx: Interaction):
         if ctx.user.id not in self.users:
-            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_for_you"), ephemeral=True)
             return
         self.value = True
         self.stop()
@@ -49,7 +51,7 @@ class Yes(View):
 
     async def _no(self, ctx: Interaction):
         if ctx.user.id not in self.users:
-            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_for_you"), ephemeral=True)
             return
         self.value = False
         self.stop()
@@ -57,7 +59,7 @@ class Yes(View):
 
     async def _cancel(self, ctx: Interaction):
         if ctx.user.id not in self._cau:
-            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_for_you"), ephemeral=True)
             return
         self.value = False
         self.stop()
@@ -82,7 +84,7 @@ class MultiAcceptView(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id not in self.required:
-            await ctx.response.send_message("This isn't for you!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_for_you"), ephemeral=True)
             return False
         return True
 
@@ -126,7 +128,7 @@ class SimplePageView(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message("This isn't your menu!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "views.not_your_menu"), ephemeral=True)
             return False
         return True
 

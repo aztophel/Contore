@@ -1,0 +1,698 @@
+--*
+
+ ▄████████  ▄██████▄  ███▄▄▄▄       ███      ▄██████▄     ▄████████    ▄████████ 
+███    ███ ███    ███ ███▀▀▀██▄ ▀█████████▄ ███    ███   ███    ███   ███    ███ 
+███    █▀  ███    ███ ███   ███    ▀███▀▀██ ███    ███   ███    ███   ███    █▀  
+███        ███    ███ ███   ███     ███   ▀ ███    ███  ▄███▄▄▄▄██▀  ▄███▄▄▄     
+███        ███    ███ ███   ███     ███     ███    ███ ▀▀███▀▀▀▀▀   ▀▀███▀▀▀     
+███    █▄  ███    ███ ███   ███     ███     ███    ███ ▀███████████   ███    █▄  
+███    ███ ███    ███ ███   ███     ███     ███    ███   ███    ███   ███    ███ 
+████████▀   ▀██████▀   ▀█   █▀     ▄████▀    ▀██████▀    ███    ███   ██████████ 
+                                                         ███    ███              
+
+    English Edition (warranty not included)
+
+*--
+
+language: {
+    title: Language
+    choose: Choose a language
+    current: Current: {language}
+    set: {flag} Language set to {name}
+    note: -# Everything Contore says to you now appears in this language, including images such as rank cards. Text that hasn't been translated yet appears in English.
+    note_default: -# Contore will speak English to you.
+    unknown: I don't know that language. Start typing and pick one from the list, or run the command without options.
+
+    -- the server-wide language: what Contore uses for messages everybody in a server reads (polls, haikus, announcements)
+    server: {
+        title: Server language
+        current: Current: {language}
+        set: {flag} Server language set to {name}
+        note: -# Messages everyone in this server reads, such as polls, haikus and birthday announcements, now appear in this language. Replies to a single person still use that person's own language.
+        owner_only: Only the server owner can change the server's language.
+    }
+}
+
+levelling: {
+    card: {
+        rank: Rank
+        level: Level
+        total_xp: Total XP
+        na: N/A
+        xp: XP
+        level_up: Level up!
+        level_down: Level down!
+        leaderboard: Server Activity Leaderboard
+    }
+}
+
+fake_nitro: {
+    emoji_not_found: Couldn't find an emoji matching `{query}`.
+    no_message: Couldn't find a message to react to.
+    react_failed: I couldn't react with that emoji.
+}
+
+misc: {
+    too_many_dice: you cannot roll this many dice at once
+    roll_total: **{name}**, your roll totals to {total:,}
+
+    roll: {
+        -- one die: {num}. several dice: {head} is the earlier results ("**3**, **5**,"), {last} the final one
+        one: **{name}**, you rolled a **{num}**
+        one_adv: **{name}**, you rolled a **{num}** with advantage
+        one_dis: **{name}**, you rolled a **{num}** with disadvantage
+        many: **{name}**, you rolled a {head} and a **{last}** (total: **{total}**)
+        many_adv: **{name}**, you rolled a {head} and a **{last}** with advantage (total: **{total}**)
+        many_dis: **{name}**, you rolled a {head} and a **{last}** with disadvantage (total: **{total}**)
+    }
+
+    dice: {
+        roll_a: Roll A
+        roll_b: Roll B
+        roll_line: {label}: {rolls} ​ · ​ Total {total}
+        kept: Kept **{label}** ({kept} vs {other})
+        advantage: Advantage (highest kept)
+        disadvantage: Disadvantage (lowest kept)
+        advantage_each: Advantage per roll
+        disadvantage_each: Disadvantage per roll
+        dropped: dropped
+        results: Results ({count}×)
+        sum: Sum
+        sum_kept: Sum (kept)
+        mode: Mode
+        result: Result
+        breakdown: Breakdown
+        rolled_by: Rolled by {name}
+
+        error: {
+            count_per_term: Dice count per term must be between 1 and {max}.
+            sides: Die sides must be between 1 and {max:,}.
+            unparsable: Couldn't parse that. Try something like `2d20+5`, `4d6kh3`, or `1d20-a`.
+            too_many: Too many dice. Max {max} across the whole expression.
+            no_terms: Couldn't find any dice terms in that expression.
+            group_repeats: Group repeat count must be between 1 and {max}.
+            group_empty: The group's dice expression is empty.
+            group_no_base: Nothing to roll inside the group before the advantage/disadvantage suffix.
+            group_too_many: Too many dice across the whole group. Max {max}.
+            empty: Give me something to roll, like `2d20+5`.
+            too_long: That expression is too long.
+            no_base: Nothing to roll before the advantage/disadvantage suffix.
+        }
+    }
+
+    -- the 8ball picks one line at random from the pool that matches the kind of question
+    8ball: {
+        yes: [
+            It is certain.,
+            Without a doubt.,
+            Yes\, definitely.,
+            As I see it\, yes.,
+            Most likely.,
+            Signs point to yes.,
+            Absolutely.,
+            You may rely on it.,
+            Outlook good.,
+            Yes.,
+            It is decidedly so.,
+            The prophecies foretell... yes.,
+            Fate smiles upon you.,
+            The stars align in your favor.,
+            Against all odds... yes.,
+            The cosmos conspire in your favour.,
+            A resounding yes\, for what little it's worth.,
+            The fates are laughing. Yes.,
+            Chances are good.
+        ]
+
+        no: [
+            Don't count on it.,
+            My reply is no.,
+            My sources say no.,
+            Outlook not so good.,
+            Very doubtful.,
+            The stars are in disarray. You are cursed.,
+            Regrettably\, no.,
+            The oracle laughs at this question. No.,
+            Not in this lifetime.,
+            The void whispers: no.,
+            Perhaps. But probably not.,
+            The fates are laughing. No.,
+            Even I can't save this outcome.
+        ]
+
+        rating: [
+            That's a solid 8/10.,
+            A pathetic 2/10. Do better.,
+            Easy 10/10\, absolutely flawless.,
+            A 5/10\, pitifully average.,
+            A clean 0/10.,
+            I would give it a mere 4/10.,
+            1/10. Why did you expect anything else?,
+            6/10\, unfortunately mediocre.,
+            A generous 7/10.,
+            A disappointing 3/10.,
+            9/10. One point deducted for needing to ask me about such an obvious question.,
+            11/10. Simply off the charts.,
+            -4/10. Unprecedented failure.,
+            Somewhere between a 1 and a 4. Closer to a 2.,
+            A solid 6.5/10\, which rounds down to a 6.,
+            Zero. The lowest possible non-imaginary score.,
+            An impressive 10/10\, and I do not say that lightly.,
+            3/10\, and I'm being generous.
+        ]
+
+        open_ended: [
+            The answers you seek are not meant for mortals.,
+            Because fate demanded it so.,
+            Only time will tell.,
+            Thy question is not for the likes of me to answer.,
+            Perhaps the real answer was the friends you made along the way.,
+            The universe offers no satisfying reply.,
+            When the stars realign\, you'll understand.,
+            That is a question best left unasked.,
+            Even omniscience has its limits.,
+            Some questions are doors that are better left closed.,
+            The oracle sees all\, but reveals only what it pleases.,
+            In another timeline\, you already know the answer.,
+            That lies beyond the veil of my perception.,
+            The cosmos sighs at your question and offers no reply.,
+            Ask yourself. You already know.
+        ]
+
+        statement: [
+            That wasn't a question\, but I appreciate the enthusiasm.,
+            Sir\, this is a text channel\, not your personal diary.,
+            Interesting perspective. Noted.,
+            Okay?,
+            What do you expect me to do with this?,
+            I do not care.,
+            Ask real questions or get out.,
+            This bullshit has some broader implications.,
+            A statement. How bold.,
+            I acknowledge this information and choose to do nothing with it.,
+            The oracle is not a therapist.,
+            That's nice. Try asking a question.,
+            Fascinating.,
+            Noted. Discarded. Forgotten.,
+            The magic 8-ball stares blankly at your statement.
+        ]
+
+        non_response: [
+            Concentrate and ask again.,
+            The psychic connection is weak. Retry.,
+            The cosmic gears are jamming. Ask me again.,
+            Your question was lost to the wind. Please try again.,
+            Reply hazy\, attempt again please.,
+            The oracle must consult the celestial archives. Try once more...,
+            Mercury in retrograde. Try again.,
+            The mists of time obscure all.,
+            Try again after the next full moon.,
+            This question disturbs the weave of life. Clarity will come in time.,
+            The cosmos recoils from this question.,
+            The oracle sees only shadows here.,
+            A Btalo has intercepted your message. Please resend.,
+            The signal was lost between planes. Try again.,
+            Reality itself refuses to answer. Try again.,
+            The oracle is temporarily on lunch break. Please hold.
+        ]
+
+        pipe_up: [
+            Speak up.,
+            Pipe up; I cannot hear you.,
+            Your voice is as diaphanous as the winds.,
+            Please learn how to speak louder.,
+            Thy thoughts are shrouded to mine eyes.
+        ]
+
+        wyr_choice: Definitely: **{choice}**
+        wyr_neither: Neither option looks viable.
+    }
+}
+
+proxies: {
+    reply_to: In [reply to](<{url}>)
+    unknown_user: Unknown User
+    hello: Hello!
+    both_pfp: you cannot set both `pfp` and `pfp_url`!
+    name_empty: name must be at least 1 character
+    -- the proxy keyword is literally `text`, so keep it as it is
+    no_text_keyword: the proxy invocation must include the keyword `text` somewhere!
+    multiple_text: the proxy invocation must not use the keyword `text` more than once!
+    description_too_long: Please keep descriptions to 1024 characters or fewer.
+    not_found: you don't have any registered proxies by the name of `{proxy}`
+    edited: Proxy edited successfully!
+    nick_removed: Removed nickname from `{name}` in this server.
+    nick_none: `{name}` doesn't have a nickname to remove in this server.
+    nick_set: Nickname for `{name}` set to `{nick}` in this server.
+
+    registered: {
+        one: Proxy registered! You now have {count} proxy.
+        other: Proxy registered! You now have {count} proxies.
+    }
+
+    deleted: {
+        one: Proxy deleted successfully. You now have {count} proxy.
+        other: Proxy deleted successfully. You now have {count} proxies.
+    }
+
+    autoproxy: {
+        enabled_timeout: Autoproxy **enabled**! Your most recently used proxy will now apply automatically. It stops after **{minutes:g}** minute(s) of inactivity.
+        enabled_forever: Autoproxy **enabled**! Your most recently used proxy will now apply automatically. It never expires on its own.
+        disabled: Autoproxy **disabled**.
+    }
+
+    list: {
+        none: you don't have any proxies!
+        title: Your Proxies
+        title_cont: Your Proxies (cont.)
+        entry: **Invocation**: `{invocation}`
+        **Preview**\: {preview}
+        avatar: \[Avatar]({url})
+    }
+
+    -- the embed shown after creating or editing a proxy
+    card: {
+        invocation: **Invocation**: `{invocation}`
+        avatar: **Avatar**: {avatar}
+        avatar_link: \[link]({url})
+        no_avatar: N/A
+        say_hi: Say hi with {name} by typing:
+        > {example}
+    }
+}
+
+trading: {
+    complete: Trade complete! {user} ↔ {partner}
+}
+
+quote: {
+    no_text: There's no text in that message to quote.
+    no_custom_text: There's no text to quote.
+    usage: Reply to a message and mention me to quote it, use the Make it a Quote message command, or give me a message link or some text here.
+    not_found: I couldn't find or read that message. Use a message link, and make sure I can see the channel.
+    not_yours: This is someone else's quote card. Make your own by replying to a message and mentioning me.
+    default_saved: Saved. New quotes you make will start with this style.
+    remove_failed: I couldn't remove that message.
+    save_server_only: Only quotes from server messages can be saved to the quotebook.
+    saved: Added {author}'s message to your quotes.
+
+    -- the buttons and menus under a quote image
+    panel: {
+        font: Font
+        colors: Colors
+        remove: Remove my Quote
+        save: Save to quotebook
+        size: Size: {size}
+        default: Set as default
+        back: Back
+        reset: Reset adjustments
+        align: Align: {align}
+        brightness_down: Brightness −
+        brightness_up: Brightness +
+        contrast_down: Contrast −
+        contrast_up: Contrast +
+        saturation_down: Saturation −
+        saturation_up: Saturation +
+        blur_down: Blur −
+        blur_up: Blur +
+        text_down: Text −
+        text_up: Text +
+        fade_down: Fade −
+        fade_up: Fade +
+        portrait: Portrait
+        portrait_left: Portrait on the left
+        portrait_right: Portrait on the right
+        portrait_background: Portrait as background
+        portrait_none: No portrait
+        details: Details
+        show_handle: Show @username
+        show_date: Show date
+        italic: Italic text
+        watermark: Watermark
+
+        sizes: {
+            wide: Wide
+            square: Square
+            tall: Tall
+            banner: Banner
+        }
+        aligns: {
+            left: Left
+            center: Center
+            right: Right
+        }
+        palette: {
+            bw: Black/White (default)
+            color: Original colors
+            sunset: Sunset
+            chroma: Chroma Glow
+            forest: Forest
+            crimson: Crimson Moon
+            ocean: Ocean
+            rose: Rose Gold
+            mint: Mint
+            ember: Ember
+            violet: Ultraviolet
+            sepia: Sepia
+            invert: Inverted
+        }
+    }
+}
+
+text_filters: {
+    uwuify: {
+        no_guild: can't uwuify someone outside of a server
+        removed: Unuwuified {user}.
+        applied: Successfully uwuified {user}.
+        notice: You've been uwuified by {user}.
+    }
+    invert: {
+        no_guild: can't invert someone outside a server
+        forbidden: you cannot
+        removed: Reverted {user}.
+        applied: Successfully inverted {user}.
+    }
+}
+
+export: {
+    done: Here's your data! Have fun :)
+}
+
+context_menus: {
+    translate: {
+        empty: Nothing translatable in that message.
+        failed: Translation failed. Try again in a moment.
+        already_english: That message already appears to be in English.
+        footer: -# {emoji} *Translated from {language}.*
+    }
+    sentiment: {
+        empty: Nothing to analyze in that message.
+    }
+}
+
+birthdays: {
+    set: Your birthday has been set to **{date}**.
+    forgotten: Your birthday has been forgotten.
+    none_self: You don't have a birthday set!
+    view: **{name}**'s birthday is {date} 🎉
+    view_none: **{name}** hasn't set a birthday :c
+    removed: Removed birthday for {user}.
+    none_other: {user} has no birthday set.
+    invalid_date: Invalid date.
+    forceset: {user}'s birthday has been set to **{date}**.
+    bad_date: I couldn't read that as a date. Try something like {formats}.
+    formats_help: e.g. `2001-03-14`, `03/14`, `14/03/2001`, `March 14`, `14th of March 2001`, `Mar 14, 01`
+    guild_only: you cannot use this command in dms or gcs
+    no_permission: get out.
+    role_set: The birthday role has been set to {role}.
+    bad_channel: Please provide a valid text channel.
+    channel_set: Birthday announcements will be sent to {channel}.
+    upcoming_title: 🎉 Upcoming Birthdays 🎉
+    upcoming_entry: {date} (in {days} days)
+    upcoming_none: No upcoming birthdays found.
+    announce: Happy birthday, {user}! 🎂🎉
+
+    -- {day} is the day of the month; {month} comes from the month names below
+    date: {month} {day}
+    date_year: {month} {day}, {year}
+    month: {
+        1: January
+        2: February
+        3: March
+        4: April
+        5: May
+        6: June
+        7: July
+        8: August
+        9: September
+        10: October
+        11: November
+        12: December
+    }
+}
+
+guild_profile: {
+    bad_type: That has to be a PNG, JPEG, GIF, or WebP image.
+    too_large: That image is too large. Keep it under 10 MB.
+    no_permission: You need the **Manage Server** permission to do that.
+    cooldown: Slow down! Try again in {seconds}s.
+    rate_limited: Discord is rate limiting profile changes right now. Try again in a little while.
+    rejected: Discord rejected that image: {reason}
+    unknown_error: unknown error
+    avatar_updated: Contore's avatar in this server was updated.
+    avatar_reset: Contore's avatar in this server was reset to default.
+    banner_updated: Contore's banner in this server was updated.
+    banner_reset: Contore's banner in this server was reset to default.
+    view_title: {name} in {guild}
+    view_body: **Avatar:** {avatar}
+    **Banner\:** {banner}
+    custom: custom for this server
+    default: default
+}
+
+leave: {
+    no_permission: You need the `Manage Server` permission.
+    message_removed: Leave message removed.
+    message_set: Leave messages → {channel}
+    ```
+    {message}
+    ```
+    message_set_image: Leave messages (with an attached image) → {channel}
+    ```
+    {message}
+    ```
+    embed_removed: Leave embed removed.
+    embed_updated: Leave embed updated! Preview with {command}.
+    bad_color: Invalid hex color.
+    embed_needs_text: Set at least a title or description.
+    none_configured: No leave message configured.
+
+    -- {owner_name}, {owner_display} and {owner_id} are only there to fill in the examples
+    variables: `user_id` - The ID of the user who left (example: 1038466644353232967)
+    `user_username` - The username of the user who left (example\: {owner_name})
+    `user_display` - The display name of the user who left (example\: {owner_display}) (recommended to use for names)
+    `user_global` - The global name of the user who left (n/a if no global name)
+    `user_nick` - The nickname of the user who left (n/a if no nick)
+    `user_mention` - The mention of the user who joined (example\: <@{owner_id}>)
+    `user_created_date` - The date when the user's account was created (example\: <t\:1522306800>)
+    `user_joined_date` - The date when the user joined
+    `user_created_date_rel` - The relative date when the user's account was created (example\: <t\:1522306800\:R>)
+    `user_joined_date_rel` - The relative date when the user joined
+    `guild_name` - The name of the server
+    `guild_membercount` - The total number of members present in the server
+    
+    **Important**\: These variables should be enclosed with `${{}}`.
+}
+
+polls: {
+    -- a poll's embed and buttons are in the server's language (the creator's in a DM); replies are in the reader's
+    hidden: *Hidden until the poll ends*
+    requested_by: Requested by {name}
+    unknown_user: Unknown User
+    end: End Poll
+    ended_button: Poll Ended
+    status: {
+        final: Final results
+        react: React below to vote!
+        concealed: Results are hidden until this poll ends
+        vote: Cast your vote below!
+    }
+    votes_cast: {
+        one: {count} vote cast
+        other: {count} votes cast
+    }
+
+    not_found: This poll's data couldn't be found.
+    ended: This poll has ended.
+    only_creator: Only the poll's creator can end it early.
+    vote_recorded: Your vote for **{option}** has been recorded. Results are revealed when the poll ends.
+    min_options: Provide at least two options.
+    option_too_long: Keep each option under 80 characters.
+}
+
+tags: {
+    automod: This would be blocked by this server's **{rule}** AutoMod rule, so it can't be saved as a tag.
+    bad_name_long: Tag names can be up to 32 characters, using only letters, numbers, hyphens, and underscores.
+    bad_name: Invalid tag name.
+    needs_content: Give the tag some content or an image.
+    exists: A tag called `{name}` already exists. Use {command} instead.
+    creation_restricted: Tag creation is restricted to server managers here.
+    saved: Saved tag `{name}`. Use {command} to fetch it.
+    edit_forbidden: Only this tag's creator or an admin can edit it.
+    delete_forbidden: Only the tag's creator or an admin can delete it.
+    bad_color: Invalid hex color.
+    embed_needs_content: Set at least a title, description, or image.
+    embed_saved: Saved embed tag `{name}`.
+    not_found: No tag called `{name}` exists.
+    updated: Updated tag `{name}`.
+    deleted: Deleted tag `{name}`.
+    trigger_too_long: Keep trigger phrases to 64 characters or fewer.
+    trigger_taken: Another tag already uses that exact trigger phrase.
+    trigger_set: `{name}` now fires whenever someone sends exactly `{phrase}`.
+    trigger_removed: Removed the trigger from `{name}`.
+    config_restricted: Tag creation is now **restricted to server managers**.
+    config_open: Tag creation is now **open to everyone**.
+
+    list_empty: This server doesn't have any tags yet.
+    list_title: {guild}'s Tags ({count})
+    list_line: `{name}` ​ · ​ used {uses}× ​ · ​ <@{creator}>{flags}
+    flag_media: has image/embed
+    flag_trigger: trigger: `{phrase}`
+}
+
+haiku: {
+    enabled: Haiku detection **enabled**.
+    disabled: Haiku detection **disabled**.
+
+    -- the announcement is posted for the whole channel, so it's in the server's language
+    title: 🌸 A haiku has formed! 🌸
+    footer: 5-7-5, composed
+    footer_collective: 5-7-5, composed collectively
+}
+
+views: {
+    yes: Yes
+    no: No
+    cancel: Cancel
+    not_for_you: This isn't for you!
+    not_your_menu: This isn't your menu!
+}
+
+roles: {
+    denied: you cannot
+    no: no
+    auto_everyone: Every new user will receive `{role}` on join.
+    auto_user: {user} will receive `{role}` on join.
+    missing_user: You forgot to define a user, dum dum.
+    missing_authorized_user: You forgot to define an authorized user, dum dum.
+    missing_authorized_role: You forgot to define an authorized role, dum dum.
+    rule_deleted: Deleted message-role rule `#{id}`.
+    rule_missing: No rule with ID `#{id}` exists in this server.
+    reset_all: Reset all role data for this server.
+    reset_user: Removed auto-role data for {name}.
+    reset_everyone: Removed auto-role data for everyone.
+    moved: Moved {role}'s position.
+
+    -- the description of a message-triggered rule; {role} is the role being given or taken, {user} the specific target
+    rule: {
+        grant: {
+            self: Grants {role} to the author of the sent message
+            user: Grants {role} to {user}
+            mentions: Grants {role} to mentioned users/roles
+        }
+        take: {
+            self: Takes away {role} from the author of the sent message
+            user: Takes away {role} from {user}
+            mentions: Takes away {role} from mentioned users/roles
+        }
+        auth: {
+            alfred: Messages must be sent by Alfred
+            administrators: Messages must be sent by an administrator
+            role: Messages must be sent by someone with {role}
+            user: Messages must be sent by {user}
+            everyone: Anybody can trigger this
+        }
+        revoke: Roles revoked after {seconds:.0f}s
+        trigger_exact: To trigger: send "{content}"
+        trigger_contains: To trigger: message must contain "{content}"
+    }
+
+    list: {
+        none: This server has no message-triggered role rules.
+        title: Message-Triggered Roles
+        rule_id: ID `{id}`
+        footer: Page {page}/{pages} ​ · ​ Use /message delete to remove one
+    }
+
+    schedule: {
+        past_date: Date is in the past.
+        past_month: Month is in the past.
+        past_year: Year is in the past.
+        invalid_pattern: Invalid date pattern.
+        done: Scheduled `{role}` for `{user}` on `{pattern}` ({hours:,} hrs).
+        error: An error occurred. Check your inputs.
+    }
+}
+
+family: {
+    unknown_user: Unknown User
+    declined: {user} said no.
+
+    -- {user} is who is being asked and {proposer} who is asking; the bot's own answers are in the bot_* lines
+    marry: {
+        bot_decline: Aww, that's cute, but I think I can do better.
+        bot_accept: Fiiiine. I guess. I'll marry you.
+        miu: You do not have permission to marry Miu.
+        no_permission: You do not have permission to marry {user}.
+        already: You're already married to {user}!
+        proposal: {user}! {proposer} just proposed! What do you think?
+        accepted: {user} is now your partner! You two look so cute together!
+        robot: As {user} is a robot, they have no rights. They're now your partner. It's... workable.
+    }
+
+    divorce: {
+        not_married: {user} is not married to you!
+        confirm: Sure you want to divorce {user}?
+        done: {user} is no longer your partner.
+        kept: Still married. For now.
+    }
+
+    adopt: {
+        bot_decline: Ew.
+        bot_accept: Okay, fine. I'll be your child.
+        miu: You do not have permission to adopt Miu.
+        no_permission: You do not have permission to adopt {user}.
+        already: {user} is already your child!
+        proposal: {user}! {proposer} wants to be your parent!
+        accepted: {user} is now your child! So adorable!
+        robot: As {user} is a robot, they have no rights. They're now your child.
+    }
+
+    disown: {
+        not_child: {user} is not your child!
+        confirm: Are you sure you want to disown {user}?
+        done: {user} is no longer your child.
+        kept: Changed your mind, did you? Weak.
+    }
+
+    makeparent: {
+        bot_decline: No.
+        bot_accept: Fine. I shall be your parent.
+        already: {user} is already your parent!
+        proposal: {user}! {proposer} wants you as their parent!
+        accepted: {user} is now your parent! So adorable!
+        robot: As {user} is a robot, they have no rights. They are now your parent.
+    }
+
+    runaway: {
+        no_parents: You don't have any parents to run away from!
+        not_parent: {user} is not your parent!
+        confirm_one: Run away from {user}?
+        confirm_all: Run away from **all** of your parents?
+        done_one: {user} is no longer your parent!
+        done_all: You are now homeless.
+        kept: Not all of us are brave.
+    }
+
+    title: {
+        too_long: Keep it 15 characters or less.
+        set: Title set to `{title}`.
+        removed: Title removed.
+    }
+
+    -- blacklist and whitelist are the two modes of a restriction list; {mode} is one of them
+    restriction: {
+        blacklist: blacklist
+        whitelist: whitelist
+        mode: Default restriction mode: **{mode}**.
+        not_descendant: {child} is not your descendant.
+        self: You can't set restrictions for yourself!
+        removed: Removed {target} from {child}'s restriction list.
+        added: Added {target} to {child}'s {mode}.
+    }
+
+    hide: {
+        shown: {user} will appear in your tree again.
+        hidden: {user} (and descendants) hidden from your tree.
+    }
+}

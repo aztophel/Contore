@@ -24,7 +24,8 @@ import core.db as db
 from config import ARCANE_MIGRATION_TOKEN
 from core.db import _LVL_XP_CFG_DEFAULT
 from core.discord_utils import ALL, ALL_INSTALLS, GUILD, GUILD_INSTALL
-from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
+from core import i18n
+from core.imaging import draw_text, fetch_image_bytes, get_font, get_font_for, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
 from core.scheduling import spawn_task
 
 _msg_cd: dict = {}
@@ -39,8 +40,9 @@ def _render_rank_card_sync(
     avatar_bytes: bytes | None, bg_bytes: bytes | None,
     display_name: str, level: int, rank: int | None,
     xp_in: float, xp_need: float, total_xp: float,
-    accent_colors: list[tuple[int, int, int]]
+    accent_colors: list[tuple[int, int, int]], T: dict[str, str] | None = None
 ) -> File:
+    T = T or {}
     W, H = 900, 260
     img = Image.new("RGBA", (W, H))
     draw = ImageDraw.Draw(img)
@@ -100,12 +102,12 @@ def _render_rank_card_sync(
     medal_colors = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
     col = lerp_color_wrap(accent_colors, 0.5)
     stats = [
-        (tx, "RANK", f"#{rank:,}" if rank is not None else "N/A", medal_colors.get(rank, (255, 255, 255))),
-        (tx + 140, "LEVEL", f"{level:,}", (*col, 255)),
-        (tx + 290, "TOTAL XP", f"{int(total_xp):,}", (230, 233, 239))
+        (tx, T.get("RANK", "RANK"), f"#{rank:,}" if rank is not None else T.get("N/A", "N/A"), medal_colors.get(rank, (255, 255, 255))),
+        (tx + 140, T.get("LEVEL", "LEVEL"), f"{level:,}", (*col, 255)),
+        (tx + 290, T.get("TOTAL XP", "TOTAL XP"), f"{int(total_xp):,}", (230, 233, 239))
     ]
     for sx, label, val, c in stats:
-        draw.text((sx, 112), label, fill=(148, 155, 164), font=f_sm)
+        draw.text((sx, 112), label, fill=(148, 155, 164), font=get_font_for("reg", 15, label))
         draw.text((sx, 127), val, fill=c, font=f_md)
 
     bx, by, bw, bh = tx, 172, W - tx - 45, 16
@@ -114,8 +116,8 @@ def _render_rank_card_sync(
     fw = int(bw * pct)
     if fw > 4:
         draw.rounded_rectangle([bx, by, bx + fw, by + bh], radius=8, fill=(*col, 255))
-    draw.text((bx + 2, by + bh + 5), f"{int(xp_in):,} / {int(xp_need):,} XP  ·  {pct*100:.1f}%",
-               fill=(148, 155, 164), font=f_sm)
+    draw.text((bx + 2, by + bh + 5), f"{int(xp_in):,} / {int(xp_need):,} {T.get('XP', 'XP')}  ·  {pct*100:.1f}%",
+               fill=(148, 155, 164), font=get_font_for("reg", 15, T.get("XP", "XP")))
 
     buf = BytesIO()
     img.convert("RGB").save(buf, "PNG")
@@ -123,7 +125,22 @@ def _render_rank_card_sync(
     return File(buf, filename="rankcard.png")
 
 
-async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float, xp_need: float, total_xp: float):
+_RANK_TEXT = { "RANK": "levelling.card.rank", "LEVEL": "levelling.card.level", "TOTAL XP": "levelling.card.total_xp", "N/A": "levelling.card.na", "XP": "levelling.card.xp" }
+_LEVELUP_TEXT = { "LEVEL UP!": "levelling.card.level_up", "LEVEL DOWN!": "levelling.card.level_down" }
+_BOARD_SUBTITLE = { "Server Activity Leaderboard": "levelling.card.leaderboard" }
+_BOARD_TEXT = { "LEVEL": "levelling.card.level" }
+
+
+def _card_text(lang: str, labels: dict[str, str], upper: bool = True) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for label, key in labels.items():
+        text = i18n.tr(lang, key)
+        out[label] = text.upper() if upper and label != "XP" else text
+    return out
+
+
+async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float, xp_need: float, total_xp: float,
+                              lang: str = "en"):
     g_profile = await db.db_get_user_profile(member.id)
     accent_colors = parse_accent_colors(g_profile.get("custom_color"))
     bg_url = g_profile.get("custom_bg", "https://alfuwu.github.io/Images/contore-bg2.png")
@@ -133,15 +150,17 @@ async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float,
         fetch_image_bytes(bg_url, timeout=5) if bg_url else asyncio.sleep(0, result=None)
     )
 
+    T = _card_text(lang, _RANK_TEXT)
     return await asyncio.to_thread(
         _render_rank_card_sync, avatar_bytes, bg_bytes,
-        member.display_name, level, rank, xp_in, xp_need, total_xp, accent_colors)
+        member.display_name, level, rank, xp_in, xp_need, total_xp, accent_colors, T)
 
 
 def _render_levelup_card_sync(
     avatar_bytes: bytes | None, bg_bytes: bytes | None,
-    old_level: int, new_level: int, accent_colors: list[tuple[int, int, int]]
+    old_level: int, new_level: int, accent_colors: list[tuple[int, int, int]], T: dict[str, str] | None = None
 ) -> File:
+    T = T or {}
     W, H = 512, 128
     img = Image.new("RGBA", (W, H))
     draw = ImageDraw.Draw(img, "RGBA")
@@ -191,8 +210,8 @@ def _render_levelup_card_sync(
 
     f_head, f_sub = get_font("bold", 26), get_font("reg", 18)
     tx = ax + AV + 18
-    draw_text(img, (tx, 25), "LEVEL UP!" if new_level > old_level else "LEVEL DOWN!",
-              f_head, (*lerp_color(accent_colors, 0.3), 255), draw)
+    head = T.get("LEVEL UP!", "LEVEL UP!") if new_level > old_level else T.get("LEVEL DOWN!", "LEVEL DOWN!")
+    draw_text(img, (tx, 25), head, get_font_for("bold", 26, head), (*lerp_color(accent_colors, 0.3), 255), draw)
     draw_text(img, (tx, 62), f"{old_level:,}  ·  {new_level:,}", f_sub, (200, 200, 200), draw)
     gradient_rounded_bar(img, tx, 92, W - 25, 98, accent_colors, radius=3)
 
@@ -202,7 +221,7 @@ def _render_levelup_card_sync(
     return File(buf, filename="levelup.png")
 
 
-async def _generate_levelup_card(member: User, old_level: int, new_level: int):
+async def _generate_levelup_card(member: User, old_level: int, new_level: int, lang: str = "en"):
     g_profile = await db.db_get_user_profile(member.id)
     accent_colors = parse_accent_colors(g_profile.get("custom_color"))
     bg_url = g_profile.get("custom_bg", "https://alfuwu.github.io/Images/contore-bg2.png")
@@ -212,11 +231,13 @@ async def _generate_levelup_card(member: User, old_level: int, new_level: int):
         fetch_image_bytes(bg_url, timeout=5) if bg_url else asyncio.sleep(0, result=None)
     )
 
+    T = _card_text(lang, _LEVELUP_TEXT)
     return await asyncio.to_thread(
-        _render_levelup_card_sync, avatar_bytes, bg_bytes, old_level, new_level, accent_colors)
+        _render_levelup_card_sync, avatar_bytes, bg_bytes, old_level, new_level, accent_colors, T)
 
 
-async def _generate_leaderboard_card(guild: Guild, ranked_entries: list[tuple[int, dict]], formula: str):
+async def _generate_leaderboard_card(guild: Guild, ranked_entries: list[tuple[int, dict]], formula: str,
+                                     lang: str = "en"):
     avatar_urls = []
     for uid, _ in ranked_entries:
         member = guild.get_member(uid)
@@ -228,14 +249,17 @@ async def _generate_leaderboard_card(guild: Guild, ranked_entries: list[tuple[in
 
     names = [(guild.get_member(uid).display_name if guild.get_member(uid) else f"User {uid}") for uid, _ in ranked_entries]
 
+    T = _card_text(lang, _BOARD_SUBTITLE, upper=False)
+    T.update(_card_text(lang, _BOARD_TEXT))
     return await asyncio.to_thread(
-        _render_leaderboard_card_sync, guild.name, ranked_entries, names, avatar_bytes_list, formula)
+        _render_leaderboard_card_sync, guild.name, ranked_entries, names, avatar_bytes_list, formula, T)
 
 
 def _render_leaderboard_card_sync(
     guild_name: str, ranked_entries: list[tuple[int, dict]], names: list[str],
-    avatar_bytes_list: list[bytes | None], formula: str
+    avatar_bytes_list: list[bytes | None], formula: str, T: dict[str, str] | None = None
 ) -> File:
+    T = T or {}
     row_h, header_h = 72, 107
     W = 820
     H = header_h + len(ranked_entries) * row_h + 20
@@ -244,7 +268,8 @@ def _render_leaderboard_card_sync(
     f_head, f_sub, f_row = get_font("bold", 35), get_font("reg", 20), get_font("bold", 25)
 
     draw_text(img, (35, 25), guild_name.upper(), f_head, (255, 255, 255), draw)
-    draw.text((37, 69), "Server Activity Leaderboard", fill=(148, 155, 164), font=f_sub)
+    sub = T.get("Server Activity Leaderboard", "Server Activity Leaderboard")
+    draw.text((37, 69), sub, fill=(148, 155, 164), font=get_font_for("reg", 20, sub))
     draw.line([(35, 95), (W - 35, 95)], fill=(43, 45, 49, 255), width=2)
 
     medal_colors = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
@@ -281,9 +306,11 @@ def _render_leaderboard_card_sync(
         draw_text(img, (160, y + 18), disp, f_row, (255, 255, 255), draw)
 
         lv = udata.get("level", 0)
-        lv_str = f"LV. {lv:,}"
-        lw = draw.textlength(lv_str, font=f_row)
-        draw.text((W - 55 - lw, y + 18), lv_str, fill=(255, 215, 0), font=f_row)
+        lv_word = T.get("LEVEL")
+        lv_str = f"{lv_word} {lv:,}" if lv_word else f"LV. {lv:,}"
+        lv_font = get_font_for("bold", 25, lv_str)
+        lw = draw.textlength(lv_str, font=lv_font)
+        draw.text((W - 55 - lw, y + 18), lv_str, fill=(255, 215, 0), font=lv_font)
 
         xp = udata.get("xp", 0)
         req_xp = xp_for_level(formula, lv)
@@ -804,7 +831,7 @@ async def _handle_level_up(gid: int, uid: int, new_level: int, old_level: int, c
     card = None
     if cfg["levelup"]["image"] and member:
         try:
-            card = await _generate_levelup_card(member, old_level, new_level)
+            card = await _generate_levelup_card(member, old_level, new_level, await i18n.get_user_language(member.id))
         except Exception as e:
             print(f"[Levelling] levelup card error: {e}")
 
@@ -1095,7 +1122,7 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
         lv, xp_in, xp_need = await asyncio.to_thread(level_from_xp, formula, total_xp)
         rank = await db.db_rank_in_guild(ctx.guild, target.id)
 
-        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, total_xp)
+        f = await _generate_rank_card(target, lv, rank, xp_in, xp_need, total_xp, await i18n.get_user_language(ctx.user.id))
         await ctx.followup.send(file=f)
     except Exception:
         print_exc()
@@ -1152,7 +1179,7 @@ class LevellingCog(commands.Cog):
             return
         formula = cfg["xp_config"]["level_formula"]
         try:
-            f = await _generate_leaderboard_card(ctx.guild, valid, formula)
+            f = await _generate_leaderboard_card(ctx.guild, valid, formula, await i18n.get_user_language(ctx.user.id))
             await ctx.followup.send(file=f)
         except Exception as e:
             print(f"[Levelling] leaderboard card error: {e}")

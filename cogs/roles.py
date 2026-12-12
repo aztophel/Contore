@@ -13,6 +13,7 @@ from discord.utils import MISSING
 
 import core.db as db
 from config import OWNER_ID
+from core import i18n
 from core.discord_utils import GUILD, GUILD_INSTALL, get_highest_role
 from core.permissions import is_admin
 from core.scheduling import sleep_until_next_hour
@@ -23,30 +24,25 @@ def _format_text(content: str) -> str:
     return re.sub(r"\s{2,}", " ", re.sub(r" ?<@!?\d+> ?", "", content.lower()))
 
 
-def _format_message_role(params: dict) -> str:
-    action = "Grants" if not params.get("take") else "Takes away"
-    t = params["type"]
-    if t == "Self":
-        target = "the author of the sent message"
-    elif t == "Specific User":
-        target = f"<@{params.get('target_user', 0)}>"
-    else:
-        target = "mentioned users/roles"
+def _format_message_role(params: dict, lang: str) -> str:
+    action = "take" if params.get("take") else "grant"
+    target = {"Self": "self", "Specific User": "user"}.get(params["type"], "mentions")
+    line = i18n.tr(lang, f"roles.rule.{action}.{target}", role=f"<@&{params['role']}>", user=f"<@{params.get('target_user', 0)}>")
     at = params["auth_type"]
+    auth_id = params.get("auth_id", 0)
     if at == "Alfred":
-        auth = "Messages must be sent by Alfred"
+        auth = i18n.tr(lang, "roles.rule.auth.alfred")
     elif at == "Administrators":
-        auth = "Messages must be sent by an administrator"
+        auth = i18n.tr(lang, "roles.rule.auth.administrators")
     elif at == "Specific Role":
-        auth = f"Messages must be sent by someone with <@&{params.get('auth_id', 0)}>"
+        auth = i18n.tr(lang, "roles.rule.auth.role", role=f"<@&{auth_id}>")
     elif at == "Specific User":
-        auth = f"Messages must be sent by <@{params.get('auth_id', 0)}>"
+        auth = i18n.tr(lang, "roles.rule.auth.user", user=f"<@{auth_id}>")
     else:
-        auth = "Anybody can trigger this"
-    revoke = f"\nRoles revoked after {params.get('time_limit', 0):.0f}s" if params.get("time_limit", -1) > 0 else ""
-    trigger = (f"send \"{params['content']}\"" if not params.get("sub_match")
-               else f"message must contain \"{params['content']}\"")
-    return f"{action} <@&{params['role']}> to {target}\n{auth}{revoke}\nTo trigger: {trigger}"
+        auth = i18n.tr(lang, "roles.rule.auth.everyone")
+    revoke = "\n" + i18n.tr(lang, "roles.rule.revoke", seconds=params["time_limit"]) if params.get("time_limit", -1) > 0 else ""
+    trigger = i18n.tr(lang, "roles.rule.trigger_contains" if params.get("sub_match") else "roles.rule.trigger_exact", content=params["content"])
+    return f"{line}\n{auth}{revoke}\n{trigger}"
 
 
 async def _add_role(user: Member, *roles: Snowflake, take: bool, time: float):
@@ -76,15 +72,16 @@ class RolesCog(commands.Cog):
     @describe(role="The role to automatically apply to the target", user="The target (leave blank for the role to apply to everyone)")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def auto_role(self, ctx: Interaction, role: Role, user: Member = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(i18n.tr(lang, "roles.denied"))
             return
         if user is None:
             await db.db_add_auto_role(ctx.guild_id, "everyone", role.id)
-            await ctx.response.send_message(f"Every new user will receive `{role.name}` on join.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.auto_everyone", role=role.name), ephemeral=True)
         else:
             await db.db_add_auto_role(ctx.guild_id, user.id, role.id)
-            await ctx.response.send_message(f"{user.display_name} will receive `{role.name}` on join.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.auto_user", user=user.display_name, role=role.name), ephemeral=True)
 
     message_group = app_commands.Group(name="message", description="Message commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
@@ -109,17 +106,18 @@ class RolesCog(commands.Cog):
         authorization_level: Literal["Everyone", "Specific User", "Specific Role", "Administrators"] = "Administrators",
         authorized_user: Member = None, authorized_role: Role = None,
     ):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(i18n.tr(lang, "roles.denied"))
             return
         if type == "Specific User" and not specified_user:
-            await ctx.response.send_message("You forgot to define a user, dum dum.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.missing_user"), ephemeral=True)
             return
         if authorization_level == "Specific User" and not authorized_user:
-            await ctx.response.send_message("You forgot to define an authorized user, dum dum.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.missing_authorized_user"), ephemeral=True)
             return
         if authorization_level == "Specific Role" and not authorized_role:
-            await ctx.response.send_message("You forgot to define an authorized role, dum dum.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.missing_authorized_role"), ephemeral=True)
             return
         params = {"role": role.id, "content": content, "type": type, "auth_type": authorization_level}
         if type == "Specific User":
@@ -135,16 +133,17 @@ class RolesCog(commands.Cog):
         elif authorization_level == "Specific Role":
             params["auth_id"] = authorized_role.id
         await db.db_add_role_on_message(ctx.guild_id, params)
-        await ctx.response.send_message(_format_message_role(params), ephemeral=True)
+        await ctx.response.send_message(_format_message_role(params, lang), ephemeral=True)
 
     async def _delete_role_on_message_rule(self, ctx: Interaction, rule_id: int):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(i18n.tr(lang, "roles.denied"))
             return
         if await db.db_delete_role_on_message(ctx.guild_id, rule_id):
-            await ctx.response.send_message(f"Deleted message-role rule `#{rule_id}`.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.rule_deleted", id=rule_id), ephemeral=True)
         else:
-            await ctx.response.send_message(f"No rule with ID `#{rule_id}` exists in this server.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.rule_missing", id=rule_id), ephemeral=True)
 
     @message_group.command(name="roledelete", description="Delete a message-triggered role rule by ID")
     @describe(rule_id="The ID shown in /message list")
@@ -161,21 +160,21 @@ class RolesCog(commands.Cog):
     @message_group.command(name="rolelist", description="List all message-triggered role rules in this server")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def message_role_list(self, ctx: Interaction):
-
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(i18n.tr(lang, "roles.denied"))
             return
         rules = await db.db_get_roles_on_messages(ctx.guild_id)
         if not rules:
-            await ctx.response.send_message("This server has no message-triggered role rules.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "roles.list.none"), ephemeral=True)
             return
         chunks = [rules[i:i + 8] for i in range(0, len(rules), 8)] or [[]]
         embeds = []
         for n, chunk in enumerate(chunks):
-            e = Embed(title="Message-Triggered Roles", color=0x5865F2)
+            e = Embed(title=i18n.tr(lang, "roles.list.title"), color=0x5865F2)
             for params in chunk:
-                e.add_field(name=f"ID `{params['id']}`", value=_format_message_role(params), inline=False)
-            e.set_footer(text=f"Page {n + 1}/{len(chunks)} ​ · ​ Use /message delete to remove one")
+                e.add_field(name=i18n.tr(lang, "roles.list.rule_id", id=params["id"]), value=_format_message_role(params, lang), inline=False)
+            e.set_footer(text=i18n.tr(lang, "roles.list.footer", page=n + 1, pages=len(chunks)))
             embeds.append(e)
         await ctx.response.send_message(
             embed=embeds[0],
@@ -192,8 +191,9 @@ class RolesCog(commands.Cog):
     )
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def schedule_role(self, ctx: Interaction, role: Role, user: Member, date_pattern: str, duration: int = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(i18n.tr(lang, "roles.denied"))
             return
         try:
             now = datetime.now()
@@ -203,21 +203,21 @@ class RolesCog(commands.Cog):
                 target_date = datetime.strptime(date_pattern, "%Y-%m-%d")
                 duration = duration or 24
                 if target_date < now:
-                    await ctx.response.send_message("Date is in the past.")
+                    await ctx.response.send_message(i18n.tr(lang, "roles.schedule.past_date"))
                     return
             elif re.fullmatch(r"\d{4}-\d{2}", date_pattern):
                 date_type = "yearly-month"
                 target_month = datetime.strptime(date_pattern, "%Y-%m")
                 duration = duration or 730
                 if target_month < now.replace(day=1):
-                    await ctx.response.send_message("Month is in the past.")
+                    await ctx.response.send_message(i18n.tr(lang, "roles.schedule.past_month"))
                     return
             elif re.fullmatch(r"\d{4}", date_pattern):
                 date_type = "yearly"
                 target_year = int(date_pattern)
                 duration = duration or 8760
                 if target_year < now.year:
-                    await ctx.response.send_message("Year is in the past.")
+                    await ctx.response.send_message(i18n.tr(lang, "roles.schedule.past_year"))
                     return
             elif re.fullmatch(r"\d{2}-\d{2}", date_pattern):
                 date_type = "annual"
@@ -230,7 +230,7 @@ class RolesCog(commands.Cog):
                 date_type = "monthly-day"
                 duration = duration or 24
             else:
-                await ctx.response.send_message("Invalid date pattern.")
+                await ctx.response.send_message(i18n.tr(lang, "roles.schedule.invalid_pattern"))
                 return
             date_info = {"role_id": role.id, "user_id": user.id, "date_pattern": date_pattern, "type": date_type, "duration": duration}
             if date_type == "one-time":
@@ -240,9 +240,9 @@ class RolesCog(commands.Cog):
             elif date_type == "yearly":
                 date_info["target_year"] = target_year
             await db.db_add_scheduled_role(ctx.guild.id, date_info)
-            await ctx.response.send_message(f"Scheduled `{role.name}` for `{user.display_name}` on `{date_pattern}` ({duration:,} hrs).")
+            await ctx.response.send_message(i18n.tr(lang, "roles.schedule.done", role=role.name, user=user.display_name, pattern=date_pattern, hours=duration))
         except Exception as e:
-            await ctx.response.send_message("An error occurred. Check your inputs.")
+            await ctx.response.send_message(i18n.tr(lang, "roles.schedule.error"))
             print(f"[schedule_role] {e}")
 
     reset_group = app_commands.Group(name="reset", description="Reset commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
@@ -250,33 +250,35 @@ class RolesCog(commands.Cog):
     @reset_group.command(name="roles", description="Resets all role data for this server")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reset_roles(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx) and not ctx.user.guild_permissions.administrator:
-            await ctx.response.send_message("no")
+            await ctx.response.send_message(i18n.tr(lang, "roles.no"))
             return
         await db.db_clear_auto_roles(ctx.guild_id)
         await db.db_clear_roles_on_messages(ctx.guild_id)
-        await ctx.response.send_message("Reset all role data for this server.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "roles.reset_all"), ephemeral=True)
 
     @reset_group.command(name="role", description="Resets auto-role data for a specific user")
     @describe(user="User to reset (leave blank to reset global auto-roles)")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reset_role(self, ctx: Interaction, user: Member = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         uid = user.id if user else "everyone"
         if not is_admin(ctx) and not ctx.user.guild_permissions.administrator:
-            await ctx.response.send_message("no")
+            await ctx.response.send_message(i18n.tr(lang, "roles.no"))
             return
         await db.db_remove_auto_role(ctx.guild_id, uid)
-        await ctx.response.send_message(f"Removed auto-role data for {user.name if user else 'everyone'}.")
+        await ctx.response.send_message(i18n.tr(lang, "roles.reset_user", name=user.name) if user else i18n.tr(lang, "roles.reset_everyone"))
 
     @app_commands.command(name="reposition", description="Move a role's position in the hierarchy")
     @describe(role="Role to move", places="Places to move up")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reposition(self, ctx: Interaction, role: Role, places: int = 9999):
         if not is_admin(ctx):
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "roles.denied"))
             return
         await role.edit(position=min(role.position + places, get_highest_role(ctx.guild.get_member(self.bot.user.id)).position - 1))
-        await ctx.response.send_message(f"Moved {role.mention}'s position.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "roles.moved", role=role.mention), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):

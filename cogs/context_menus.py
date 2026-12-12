@@ -6,6 +6,7 @@ from discord import Interaction, Message
 from discord.app_commands import ContextMenu
 from discord.ext import commands
 
+from core import i18n
 from core.discord_utils import ALL
 from core.nlp import classify, exp_falloff_choice
 from core.permissions import OWNER_ID
@@ -30,29 +31,29 @@ class ContextMenusCog(commands.Cog):
     async def translate(self, ctx: Interaction, msg: Message):
         clean = _TAG_STRIP_RE.sub("", msg.system_content or msg.content).strip()
         if not clean:
-            await ctx.response.send_message("Nothing translatable in that message.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "context_menus.translate.empty"), ephemeral=True)
             return
 
         await ctx.response.defer(ephemeral=True)
         try:
             translated_text, src = await translate_to_english(clean)
         except Exception:
-            await ctx.followup.send("Translation failed. Try again in a moment.", ephemeral=True)
+            await ctx.followup.send(await i18n.t(ctx.user.id, "context_menus.translate.failed"), ephemeral=True)
             return
 
         if src == "en" or translated_text.strip() == clean.strip():
-            await ctx.followup.send("That message already appears to be in English.", ephemeral=True)
+            await ctx.followup.send(await i18n.t(ctx.user.id, "context_menus.translate.already_english"), ephemeral=True)
             return
 
         emoji = "<:trans:1513006648195809310>" if ctx.user.id == OWNER_ID else "<:translate:1513006606521077862>"
         await ctx.followup.send(
-            f"{translated_text}\n-# {emoji} *Translated from {language_name(src)}.*",
+            f"{translated_text}\n" + await i18n.t(ctx.user.id, "context_menus.translate.footer", emoji=emoji, language=language_name(src)),
             ephemeral=True)
 
     async def sentiment_analysis(self, ctx: Interaction, msg: Message):
         text = msg.system_content
         if not text or not text.strip():
-            await ctx.response.send_message("Nothing to analyze in that message.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "context_menus.sentiment.empty"), ephemeral=True)
             return
 
         await ctx.response.defer()

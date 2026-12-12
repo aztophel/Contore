@@ -46,7 +46,6 @@ def ctrl_random(rng: random.Random):
 
 
 def ctrl_maxdmg(eng, side, opp):
-    """Always the highest expected-damage move; never switches voluntarily."""
     if eng.is_awaiting_replacement(side):
         return legacy.choose_replacements(eng, side, opp)
     b = next(x for x in side.active if x is not None and not x.fainted)
@@ -61,7 +60,7 @@ ctrl_maxdmg.name = "maxdmg"
 
 @dataclass
 class Result:
-    winner: str                    # "a" | "b" | "draw"
+    winner: str # "a" | "b" | "draw"
     turns: int
     left_a: int
     left_b: int

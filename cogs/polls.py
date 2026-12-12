@@ -9,6 +9,7 @@ from discord.ext import commands
 from discord.ui import Button, View, button
 
 import core.db as db
+from core import i18n
 from core.emoji import custom_hash
 from core.text import vote_bar as _vote_bar
 
@@ -18,7 +19,8 @@ _POLL_VOTE_LOCKS: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 def build_poll_embed(
     question: str, options: list[str], votes: dict[int, int], requester_id: int, requester_name: str,
-    requester_icon: str | None = None, *, final: bool = False, anonymous: bool = True, hide_results: bool = False
+    requester_icon: str | None = None, *, final: bool = False, anonymous: bool = True, hide_results: bool = False,
+    lang: str = i18n.DEFAULT_LANGUAGE
 ) -> Embed:
     counts = [0] * len(options)
     for opt_idx in votes.values():
@@ -29,22 +31,23 @@ def build_poll_embed(
     embed = Embed(title=question, color=custom_hash(requester_id))
     concealed = hide_results and not final
     for i, (opt, count) in enumerate(zip(options, counts)):
-        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value="*Hidden until the poll ends*" if concealed else _vote_bar(count, total), inline=False)
-    embed.set_author(name=f"Requested by {requester_name}", icon_url=requester_icon)
+        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value=i18n.tr(lang, "polls.hidden") if concealed else _vote_bar(count, total), inline=False)
+    embed.set_author(name=i18n.tr(lang, "polls.requested_by", name=requester_name), icon_url=requester_icon)
 
     if final:
-        status = "Final results"
+        status = i18n.tr(lang, "polls.status.final")
     elif not anonymous:
-        status = "React below to vote!"
+        status = i18n.tr(lang, "polls.status.react")
     elif concealed:
-        status = "Results are hidden until this poll ends"
+        status = i18n.tr(lang, "polls.status.concealed")
     else:
-        status = "Cast your vote below!"
-    embed.set_footer(text=f"{status}  ·  {total} vote{'s' if total != 1 else ''} cast")
+        status = i18n.tr(lang, "polls.status.vote")
+    votes = i18n.tr(lang, "polls.votes_cast.one" if total == 1 else "polls.votes_cast.other", count=total)
+    embed.set_footer(text=f"{status}  ·  {votes}")
     return embed
 
 
-async def _resolve_poll_display(bot: commands.Bot, guild, user_id: int) -> tuple[str, str | None]:
+async def _resolve_poll_display(bot: commands.Bot, guild, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[str, str | None]:
     member = None
     if guild:
         member = guild.get_member(user_id)
@@ -63,12 +66,15 @@ async def _resolve_poll_display(bot: commands.Bot, guild, user_id: int) -> tuple
             user = None
     if user:
         return user.display_name, user.display_avatar.url
-    return "Unknown User", None
+    return i18n.tr(lang, "polls.unknown_user"), None
 
 
 class PollView(View):
-    def __init__(self, options: list[str] | None = None):
+    def __init__(self, options: list[str] | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        for c in self.children:
+            if getattr(c, "custom_id", None) == "poll:end":
+                c.label = i18n.tr(lang, "polls.end")
         n = len(options) if options else 10
         for i in range(n, 10):
             btn = next((c for c in self.children if getattr(c, "custom_id", None) == f"poll:vote:{i}"), None)
@@ -83,10 +89,10 @@ class PollView(View):
     async def _handle_vote(self, ctx: Interaction, idx: int):
         poll = await db.db_get_poll(ctx.message.id)
         if poll is None:
-            await ctx.response.send_message("This poll's data couldn't be found.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.not_found"), ephemeral=True)
             return
         if poll["ended"]:
-            await ctx.response.send_message("This poll has ended.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.ended"), ephemeral=True)
             return
         if idx >= len(poll["options"]):
             await ctx.response.defer()
@@ -96,34 +102,36 @@ class PollView(View):
             return
 
         poll = await db.db_set_poll_vote(ctx.message.id, ctx.user.id, idx)
-        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"])
+        lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
+        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
         embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-                                 hide_results=poll["hide_results"])
+                                 hide_results=poll["hide_results"], lang=lang)
         await ctx.response.edit_message(embed=embed)
         if poll["hide_results"]:
-            await ctx.followup.send(f"Your vote for **{poll['options'][idx]}** has been recorded. Results are revealed when the poll ends.", ephemeral=True)
+            await ctx.followup.send(await i18n.t(ctx.user.id, "polls.vote_recorded", option=poll["options"][idx]), ephemeral=True)
 
     async def _handle_end(self, ctx: Interaction):
         poll = await db.db_get_poll(ctx.message.id)
         if poll is None:
-            await ctx.response.send_message("This poll's data couldn't be found.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.not_found"), ephemeral=True)
             return
         if ctx.user.id != poll["requester_id"]:
-            await ctx.response.send_message("Only the poll's creator can end it early.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.only_creator"), ephemeral=True)
             return
         if poll["ended"]:
             await ctx.response.defer()
             return
 
         poll = await db.db_end_poll(ctx.message.id)
-        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"])
+        lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
+        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
         embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, final=True,
-                                 hide_results=poll["hide_results"])
+                                 hide_results=poll["hide_results"], lang=lang)
 
         locked = View(timeout=None)
         for i, opt in enumerate(poll["options"]):
             locked.add_item(Button(label=opt[:80], emoji=_POLL_EMOJIS[i], style=ButtonStyle.blurple, disabled=True))
-        locked.add_item(Button(label="Poll Ended", style=ButtonStyle.red, emoji="🔒", disabled=True))
+        locked.add_item(Button(label=i18n.tr(lang, "polls.ended_button"), style=ButtonStyle.red, emoji="🔒", disabled=True))
         await ctx.response.edit_message(embed=embed, view=locked)
 
     @button(label="Option 1", emoji=_POLL_EMOJIS[0], style=ButtonStyle.blurple, custom_id="poll:vote:0")
@@ -161,31 +169,34 @@ class PollView(View):
 
 
 class PollEndView(View):
-    def __init__(self):
+    def __init__(self, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        for c in self.children:
+            c.label = i18n.tr(lang, "polls.end")
 
     @button(label="End Poll", style=ButtonStyle.red, emoji="🔒", custom_id="poll:end:reaction")
     async def _end(self, ctx: Interaction, _: Button):
         poll = await db.db_get_poll(ctx.message.id)
         if poll is None:
-            await ctx.response.send_message("This poll's data couldn't be found.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.not_found"), ephemeral=True)
             return
         if ctx.user.id != poll["requester_id"]:
-            await ctx.response.send_message("Only the poll's creator can end it early.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "polls.only_creator"), ephemeral=True)
             return
         if poll["ended"]:
             await ctx.response.defer()
             return
 
         poll = await db.db_end_poll(ctx.message.id)
-        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"])
+        lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
+        name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
         embed = build_poll_embed(
             poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-            final=True, anonymous=False
+            final=True, anonymous=False, lang=lang
         )
 
         locked = View(timeout=None)
-        locked.add_item(Button(label="Poll Ended", style=ButtonStyle.red, emoji="🔒", disabled=True))
+        locked.add_item(Button(label=i18n.tr(lang, "polls.ended_button"), style=ButtonStyle.red, emoji="🔒", disabled=True))
         await ctx.response.edit_message(embed=embed, view=locked)
 
 
@@ -216,25 +227,27 @@ class PollsCog(commands.Cog):
         option9: str = None, option10: str = None,
         anonymous: bool = False, hide_results: bool = False
     ):
+        lang = await i18n.get_user_language(ctx.user.id)
+        public_lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
         options = [o for o in (option1, option2, option3, option4, option5, option6, option7, option8, option9, option10) if o]
         if len(options) < 2:
-            await ctx.response.send_message("Provide at least two options.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "polls.min_options"), ephemeral=True)
             return
         if any(len(o) > 80 for o in options):
-            await ctx.response.send_message("Keep each option under 80 characters.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "polls.option_too_long"), ephemeral=True)
             return
 
         hide_results = hide_results and anonymous
         embed = build_poll_embed(
             question, options, {}, ctx.user.id, ctx.user.display_name, ctx.user.display_avatar.url,
-            anonymous=anonymous, hide_results=hide_results
+            anonymous=anonymous, hide_results=hide_results, lang=public_lang
         )
 
         if anonymous:
-            await ctx.response.send_message(embed=embed, view=PollView(options))
+            await ctx.response.send_message(embed=embed, view=PollView(options, public_lang))
             msg = await ctx.original_response()
         else:
-            await ctx.response.send_message(embed=embed, view=PollEndView())
+            await ctx.response.send_message(embed=embed, view=PollEndView(public_lang))
             msg = await ctx.original_response()
             for i in range(len(options)):
                 try:
@@ -284,8 +297,10 @@ class PollsCog(commands.Cog):
 
             poll = await db.db_set_poll_vote(payload.message_id, payload.user_id, idx)
             guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
-            name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"])
-            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, anonymous=False)
+            lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
+            name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"], lang)
+            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
+                                     anonymous=False, lang=lang)
             await message.edit(embed=embed)
 
     @commands.Cog.listener()
@@ -315,8 +330,10 @@ class PollsCog(commands.Cog):
             channel = self.bot.get_channel(payload.channel_id) or await self.bot.fetch_channel(payload.channel_id)
             message = await channel.fetch_message(payload.message_id)
             guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
-            name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"])
-            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, anonymous=False)
+            lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
+            name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"], lang)
+            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
+                                     anonymous=False, lang=lang)
             await message.edit(embed=embed)
 
 

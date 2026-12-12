@@ -4,7 +4,7 @@ import asyncio
 from io import BytesIO
 from PIL import Image, ImageDraw
 
-from discord import Embed, File, Interaction, User
+from discord import Embed, File, Interaction, User, app_commands
 from discord.utils import MISSING
 
 

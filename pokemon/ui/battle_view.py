@@ -722,11 +722,35 @@ class BattleView(View):
             return None
         return self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
 
+    async def _continue_in_channel_as_private(self) -> bool:
+        old = self.message
+        if self.sibling is None or not self.guild_id or old is None or self.bot is None:
+            return False
+        try:
+            channel = self.bot.get_channel(old.channel.id) or await self.bot.fetch_channel(old.channel.id)
+            for view in (self, self.sibling):
+                view.private = True
+            self._build_menu()
+            embed, file = await self.render()
+            note = ("-# The duel message was deleted, so this duel continues in private mode: Fight, Bag and "
+                    "Switch open in panels only you can see.")
+            embed.description = "\n".join([note, *([embed.description] if embed.description else [])])
+            self.message = await channel.send(embed=embed, file=file, view=self)
+            return True
+        except Exception:
+            for view in (self, self.sibling):
+                view.private = False
+            self.message = old
+            log.exception("could not repost the duel message; falling back to DMs")
+            return False
+
     async def move_to_dms(self) -> bool:
         if self.engine.is_over or self._moving_to_dms:
             return False
         self._moving_to_dms = True
         try:
+            if await self._continue_in_channel_as_private():
+                return True
             user = await self._dm_target()
             self._build_menu()
             embed, file = await self.render()
@@ -1055,8 +1079,6 @@ def _my_bag(parent: BattleView, uid: int) -> dict[str, int]:
 
 
 class BagSelectView(_ChildBattleView):
-    """The monolith's single 'Use an item...' select (battle items first, then Poké Balls)."""
-
     def __init__(self, parent: BattleView, user: Battler, uid: int, timeout: float = 180):
         super().__init__(parent, timeout=timeout)
         self.user, self.uid = user, uid

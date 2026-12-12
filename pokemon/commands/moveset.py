@@ -49,17 +49,16 @@ def move_summary(move_slug: str) -> dict:
         spec = registry.spec(move_slug)
         return {
             "display_name": spec.display_name, "type_name": spec.type_name,
-            "category": spec.category.value, "base_power": spec.base_power, "pp": spec.pp,
+            "category": spec.category.value, "base_power": spec.base_power, "pp": spec.pp
         }
     except KeyError:
         return {
             "display_name": move_display_name(move_slug), "type_name": None,
-            "category": "status", "base_power": None, "pp": _FALLBACK_PP,
+            "category": "status", "base_power": None, "pp": _FALLBACK_PP
         }
 
 
 def move_description_lines(move_slug: str) -> list[str]:
-    """What the move does (Showdown's short description, else the in-game text) and whom it targets."""
     text = get_move_text(move_slug)
     lines = []
     if text.description:

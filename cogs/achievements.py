@@ -328,8 +328,7 @@ async def grant_achievement(bot: commands.Bot, guild_id: int, user_id: int, ach_
     return True
 
 
-async def _grant_achievement_xp(bot: commands.Bot, guild_id: int, user_id: int, channel: Union[Messageable, None],
-                                 member: Union[Member, None], xp_reward: Union[float, int]):
+async def _grant_achievement_xp(bot: commands.Bot, guild_id: int, user_id: int, channel: Union[Messageable, None], member: Union[Member, None], xp_reward: Union[float, int]):
     if not member or not member.bot:
         await award_xp(guild_id, user_id, float(xp_reward), channel, member, "achievement")
 
@@ -338,7 +337,6 @@ _ROLE_MENTION_RE = re.compile(r"<@&(\d+)>")
 
 
 def spell_out_role_mentions(text: str | None, guild) -> str | None:
-    """Replace <@&id> with **`@role-name`** (Discord only renders role mentions inside the role's own server)."""
     if not text:
         return text
 

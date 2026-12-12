@@ -1,7 +1,3 @@
-"""Static evaluation of a model State, from side 0's (the AI's) point of view, squashed into (-1, 1).
-
-Scale: a healthy Pokémon is worth ~100 points, so a one-Pokémon lead is roughly +0.4 after squashing.  Personality
-weights shift what the evaluator cares about (own health vs damage dealt, boosts, status, hazards)."""
 from __future__ import annotations
 
 import math
@@ -10,7 +6,7 @@ from dataclasses import dataclass
 from .calc import calc_damage, eff_speed, grounded, hit_chance, type_eff
 from .model import PHYS, SPEC, STAT, Mon, State
 
-STATUS_PENALTY = {"burn": 16.0, "paralysis": 14.0, "poison": 8.0, "bad_poison": 14.0, "sleep": 28.0, "freeze": 32.0}
+STATUS_PENALTY = { "burn": 16.0, "paralysis": 14.0, "poison": 8.0, "bad_poison": 14.0, "sleep": 28.0, "freeze": 32.0 }
 SQUASH = 260.0
 
 
@@ -40,7 +36,6 @@ def usable_moves(m: Mon):
 
 
 def best_frac(s: State, asi: int, att: Mon, dfn: Mon, cap_hp: int | None = None) -> float:
-    """Best single-turn damage of ``att`` on ``dfn`` as a fraction of the target's *remaining* HP (<=1)."""
     hp = cap_hp if cap_hp is not None else dfn.hp
     if hp <= 0:
         return 0.0
@@ -90,7 +85,6 @@ def clear_caches() -> None:
 
 
 def matchup(s: State, si: int, mi: int) -> float:
-    """How good is it to have mon ``mi`` of side ``si`` facing the other side's active? Roughly in [-2.5, 2.5]."""
     side = s.sides[si]
     cand = side.mons[mi]
     foe = s.sides[1 - si].active
@@ -117,7 +111,7 @@ def _matchup(s: State, si: int, mi: int, side, cand: Mon, foe: Mon) -> float:
     s_c = eff_speed(s, si, cand)
     s_f = eff_speed(s, 1 - si, foe)
     faster = (s_c > s_f) if s.troom <= 0 else (s_c < s_f)
-    # a mon that can neither hurt nor be hurt is an even matchup, not an infinite one
+
     ttk_out = 1.0 / max(out, 0.03)
     ttk_in = 1.0 / max(inn, 0.03)
     v = math.log(ttk_in / ttk_out)

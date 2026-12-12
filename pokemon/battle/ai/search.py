@@ -1,10 +1,3 @@
-"""Depth-limited expectiminimax for simultaneous-move turns.
-
-Every turn both players commit to an action at the same time, so each search node is a zero-sum *matrix game*: rows are
-my actions, columns the opponent's, cells the value of the position after the turn (recursively searched).  Solving
-the matrix game (an exact LP) gives the game value and an equilibrium mix, which is how the AI accounts for what the
-opponent might do - attack, switch, set up, protect - instead of assuming one fixed reply.
-"""
 from __future__ import annotations
 
 import time
@@ -36,9 +29,7 @@ class Budget:
             raise BudgetExceeded
 
 
-# --- zero-sum matrix game ------------------------------------------------------------------------------------
 def solve_game(M: list[list[float]]) -> tuple[float, list[float], list[float]]:
-    """Row player maximises.  Returns (value, row_mix, col_mix).  Exact (simplex) for the sizes used here."""
     m, n = len(M), len(M[0])
     if m == 1:
         j = min(range(n), key=lambda c: M[0][c])
@@ -46,7 +37,7 @@ def solve_game(M: list[list[float]]) -> tuple[float, list[float], list[float]]:
     if n == 1:
         i = max(range(m), key=lambda r: M[r][0])
         return M[i][0], [1.0 if r == i else 0.0 for r in range(m)], [1.0]
-    # pure saddle point
+
     row_min = [min(r) for r in M]
     maximin = max(row_min)
     col_max = [max(M[i][j] for i in range(m)) for j in range(n)]
@@ -55,7 +46,7 @@ def solve_game(M: list[list[float]]) -> tuple[float, list[float], list[float]]:
         i = row_min.index(maximin)
         j = col_max.index(minimax)
         return maximin, [1.0 if r == i else 0.0 for r in range(m)], [1.0 if c == j else 0.0 for c in range(n)]
-    # remove strictly dominated rows / columns, then LP
+
     rows = list(range(m))
     cols = list(range(n))
     changed = True
@@ -84,19 +75,20 @@ def _simplex_game(A0: list[list[float]]) -> tuple[float, list[float], list[float
     m, n = len(A0), len(A0[0])
     shift = 1.0 - min(min(r) for r in A0)
     A = [[x + shift for x in r] for r in A0]
-    # maximise sum(y) s.t. A y <= 1, y >= 0   (tableau: m rows, n + m columns + rhs)
+
     width = n + m + 1
     T = [A[i] + [1.0 if k == i else 0.0 for k in range(m)] + [1.0] for i in range(m)]
     obj = [-1.0] * n + [0.0] * m + [0.0]
     basis = [n + i for i in range(m)]
     for _ in range(200):
         col = -1
-        for j in range(n + m):          # Bland's rule: first improving column
+        for j in range(n + m):
             if obj[j] < -1e-10:
                 col = j
                 break
         if col < 0:
             break
+
         row, best = -1, 1e18
         for i in range(m):
             a = T[i][col]
@@ -106,6 +98,7 @@ def _simplex_game(A0: list[list[float]]) -> tuple[float, list[float], list[float
                     best, row = ratio, i
         if row < 0:
             break
+
         piv = T[row][col]
         T[row] = [x / piv for x in T[row]]
         for i in range(m):
@@ -113,17 +106,21 @@ def _simplex_game(A0: list[list[float]]) -> tuple[float, list[float], list[float
                 f = T[i][col]
                 Ti, Tr = T[i], T[row]
                 T[i] = [Ti[k] - f * Tr[k] for k in range(width)]
+
         f = obj[col]
         obj = [obj[k] - f * T[row][k] for k in range(width)]
         basis[row] = col
+
     total = obj[-1]
     if total <= 1e-12:
         return A0[0][0], [1.0 / m] * m, [1.0 / n] * n
+
     v = 1.0 / total
     y = [0.0] * n
     for i, b in enumerate(basis):
         if b < n:
             y[b] = T[i][-1]
+
     q = [max(0.0, yy * v) for yy in y]
     p = [max(0.0, obj[n + i] * v) for i in range(m)]
     sp, sq = sum(p), sum(q)
@@ -132,9 +129,7 @@ def _simplex_game(A0: list[list[float]]) -> tuple[float, list[float], list[float
     return v - shift, p, q
 
 
-# --- action generation ----------------------------------------------------------------------------------------
 def _relevant(s: State, si: int, m, mv) -> bool:
-    """Is this non-attacking move worth considering at all right now?"""
     k = mv.kind
     side = s.sides[si]
     fside = s.sides[1 - si]
@@ -198,7 +193,6 @@ def _relevant(s: State, si: int, m, mv) -> bool:
 
 
 def _useless(s: State, si: int, m, mv) -> bool:
-    """Status moves that are guaranteed (or almost guaranteed) to do nothing right now."""
     k = mv.kind
     side = s.sides[si]
     fside = s.sides[1 - si]
@@ -267,12 +261,11 @@ def legal_actions(s: State, si: int, *, root: bool) -> list[tuple[int, int]]:
         for i in side.alive_bench():
             acts.append((1, i))
     if not acts:
-        acts = useless[:1] or [(0, -1)]      # nothing sensible: fall back to a do-nothing move (or Struggle)
+        acts = useless[:1] or [(0, -1)]
     return acts
 
 
 def action_score(s: State, si: int, act: tuple[int, int]) -> float:
-    """Cheap ranking used only to decide which actions survive pruning below the root."""
     side = s.sides[si]
     m = side.active
     foe = s.sides[1 - si].active
@@ -295,9 +288,12 @@ def action_score(s: State, si: int, act: tuple[int, int]) -> float:
         return sc
     if not _relevant(s, si, m, mv):
         return -1.0
-    base = {KIND_SETUP: 0.75, KIND_HAZARD: 0.7, KIND_AILMENT: 0.7, KIND_HEAL: 0.9 * (1 - m.hp / m.maxhp) + 0.3,
-            KIND_ROOST: 0.9 * (1 - m.hp / m.maxhp) + 0.3, KIND_PROTECT: 0.35, KIND_SCREEN: 0.6, KIND_WEATHER: 0.5,
-            KIND_REST: 0.7, KIND_SEED: 0.5, KIND_TAUNT: 0.4, KIND_SUB: 0.5, KIND_WISH: 0.5}.get(mv.kind, 0.35)
+
+    base = {
+        KIND_SETUP: 0.75, KIND_HAZARD: 0.7, KIND_AILMENT: 0.7, KIND_HEAL: 0.9 * (1 - m.hp / m.maxhp) + 0.3,
+        KIND_ROOST: 0.9 * (1 - m.hp / m.maxhp) + 0.3, KIND_PROTECT: 0.35, KIND_SCREEN: 0.6, KIND_WEATHER: 0.5,
+        KIND_REST: 0.7, KIND_SEED: 0.5, KIND_TAUNT: 0.4, KIND_SUB: 0.5, KIND_WISH: 0.5
+    }.get(mv.kind, 0.35)
     return base
 
 
@@ -305,6 +301,7 @@ def pruned_actions(s: State, si: int, limit: int) -> list[tuple[int, int]]:
     acts = legal_actions(s, si, root=False)
     if len(acts) <= 1:
         return acts
+
     keep = []
     for a in acts:
         if a[0] == 0 and a[1] >= 0:
@@ -316,6 +313,7 @@ def pruned_actions(s: State, si: int, limit: int) -> list[tuple[int, int]]:
         keep = acts[:1]
     if len(keep) <= limit:
         return keep
+
     scored = sorted(keep, key=lambda a: -action_score(s, si, a))
     top = scored[:limit]
     if not any(a[0] == 1 for a in top):
@@ -325,7 +323,6 @@ def pruned_actions(s: State, si: int, limit: int) -> list[tuple[int, int]]:
     return top
 
 
-# --- search ------------------------------------------------------------------------------------------------------
 LIMITS = {1: 4, 2: 3, 3: 3}
 
 
@@ -336,7 +333,6 @@ class Searcher:
         self.switch_bias = switch_bias
 
     def value_after(self, s: State, acts: tuple, depth: int) -> float:
-        """Expected value of the position after simulating one turn with ``acts`` then searching ``depth`` more."""
         self.budget.tick()
         outs = step(s, acts)
         total = 0.0
@@ -348,7 +344,6 @@ class Searcher:
         return total
 
     def solve(self, s: State, depth: int) -> float:
-        """Game value of ``s`` with ``depth`` turns of further lookahead (depth >= 1)."""
         lim = LIMITS.get(depth, 3)
         A = pruned_actions(s, 0, lim)
         B = pruned_actions(s, 1, lim)

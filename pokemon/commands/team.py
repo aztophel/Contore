@@ -236,8 +236,6 @@ async def team_save_preset(ctx: Interaction, name: str):
 
 
 async def _resolve_preset_name(user_id: int, typed: str) -> tuple[str | None, list[str]]:
-    """Exact match wins; otherwise a case-insensitive match is accepted when it's unambiguous.
-    Returns (canonical_name, []) on success, (None, []) when nothing matches, (None, [names]) when several differ only by case."""
     presets = await repository.get_team_presets(user_id)
     if typed in presets:
         return typed, []

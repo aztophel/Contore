@@ -6,6 +6,7 @@ from discord.ext import commands
 
 import core.db as db
 from config import OWNER_ID
+from core import i18n
 
 
 class TextFiltersCog(commands.Cog):
@@ -18,17 +19,17 @@ class TextFiltersCog(commands.Cog):
     @describe(victim="Your enemy")
     async def uwuify_cmd(self, ctx: Interaction, victim: User):
         if ctx.guild_id is None:
-            await ctx.response.send_message("can't uwuify someone outside of a server", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.uwuify.no_guild"), ephemeral=True)
             return
 
         if await db.db_get_uwu_type(ctx.guild_id, victim.id) == 0:
             await db.db_clear_uwu(ctx.guild_id, victim.id)
-            await ctx.response.send_message(f"Unuwuified {victim.mention}.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.uwuify.removed", user=victim.mention))
         else:
             await db.db_set_uwu(ctx.guild_id, victim.id, 0)
-            await ctx.response.send_message(f"Successfully uwuified {victim.mention}.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.uwuify.applied", user=victim.mention))
             if victim.id == OWNER_ID and ctx.user.id != OWNER_ID:
-                await victim.send(f"You've been uwuified by {ctx.user.mention}.")
+                await victim.send(await i18n.t(victim.id, "text_filters.uwuify.notice", user=ctx.user.mention))
 
     @app_commands.command(name="invert", description="Invert your enemies")
     @default_permissions(manage_guild=True)
@@ -36,18 +37,18 @@ class TextFiltersCog(commands.Cog):
     @describe(victim="Your enemy")
     async def invert_cmd(self, ctx: Interaction, victim: User):
         if ctx.guild_id is None:
-            await ctx.response.send_message("can't invert someone outside a server", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.invert.no_guild"), ephemeral=True)
             return
         if not ctx.user.guild_permissions.manage_guild:
-            await ctx.response.send_message("you cannot")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.invert.forbidden"))
             return
 
         if await db.db_get_uwu_type(ctx.guild_id, victim.id) == 1:
             await db.db_clear_uwu(ctx.guild_id, victim.id)
-            await ctx.response.send_message(f"Reverted {victim.mention}.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.invert.removed", user=victim.mention))
         else:
             await db.db_set_uwu(ctx.guild_id, victim.id, 1)
-            await ctx.response.send_message(f"Successfully inverted {victim.mention}.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "text_filters.invert.applied", user=victim.mention))
 
 
 async def setup(bot: commands.Bot):

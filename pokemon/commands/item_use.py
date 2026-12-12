@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 from json import loads
+from typing import Literal
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Modal, Select, TextInput, View, button
 from discord.utils import MISSING
 
+from core.text import cmd_mention
 from core.scheduling import spawn_task
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
-from pokemon.commands.groups import item_group
+from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond, strip_item_label
 from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
@@ -740,6 +742,89 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     await respond(ctx, f"{item_display(item_clean)} can't be used this way.", ephemeral=True)
+
+HealItem = Literal[
+    "Potion", "Super Potion", "Hyper Potion", "Max Potion", "Full Restore", "Revive", "Max Revive", "Antidote",
+    "Burn Heal", "Ice Heal", "Awakening", "Paralyze Heal", "Full Heal", "Ether", "Max Ether", "Elixir", "Max Elixir"
+]
+
+
+def plan_auto_heal(qties: dict[str, int], cur: int, mx: int, status: str | None) -> tuple[list[tuple[str, int]], int, str | None]:
+    uses: list[tuple[str, int]] = []
+    if status:
+        cures = "poison" if status == "bad_poison" else status
+        cure = next((n for n, d in BATTLE_ITEMS.items() if d["type"] == "cure" and d["cures"] == cures and qties.get(n, 0) > 0), None) \
+            or next((n for n, d in BATTLE_ITEMS.items() if d["type"] == "cure" and d["cures"] == "all" and qties.get(n, 0) > 0), None)
+        if cure:
+            uses.append((cure, 1))
+            status = None
+
+    missing = mx - cur
+    potions = sorted(((n, d["hp"]) for n, d in BATTLE_ITEMS.items() if d["type"] == "heal"), key=lambda x: -x[1])
+    for name, hp in potions:
+        count = min(qties.get(name, 0), missing // hp)
+        if count > 0:
+            uses.append((name, count))
+            missing -= count * hp
+    return uses, mx - missing, status
+
+
+@pokemon_group.command(name="heal", description="Heal one of your Pokémon using items from your bag")
+@app_commands.describe(
+    pokemon="The Pokémon to heal (ID, nickname, or species name)",
+    item="Specific item to use (leave blank to auto-select from your bag)"
+)
+async def pokemon_heal(ctx: Interaction, pokemon: str, item: HealItem | None = None):
+    if ctx.user.id in ACTIVE_BATTLES:
+        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        return
+
+    p = await resolve_owned_pokemon(ctx, pokemon)
+    if not p or p["owner_id"] != ctx.user.id:
+        await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
+        return
+
+    if item is not None:
+        await _use_item(ctx, p, item, _respond)
+        return
+
+    if p["fainted_at"]:
+        for revive in ("Revive", "Max Revive"):
+            if await repository.get_item_qty(ctx.user.id, revive) > 0:
+                await _use_item(ctx, p, revive, _respond)
+                return
+        await _respond(ctx, f"You have no {item_display_plural('Revive')}. Check {cmd_mention('pokemon shop')}.", ephemeral=True)
+        return
+
+    species = get_species_repo().get(p["species_id"])
+    if not species:
+        await _respond(ctx, "Unknown species data.", ephemeral=True)
+        return
+    mx = pokemon_max_hp(p, species)
+    cur = p["current_hp"] if p["current_hp"] is not None else mx
+    status = p.get("status_cond")
+    if cur >= mx and not status:
+        await _respond(ctx, f"{pokedisplay(p)} is already topped off.", ephemeral=True)
+        return
+
+    uses, new_hp, new_status = plan_auto_heal(await repository.get_item_qties(ctx.user.id), cur, mx, status)
+    if not uses:
+        await _respond(
+            ctx, f"Nothing in your bag can heal {pokedisplay(p)} without overhealing. "
+            "Choose an `item` to use one anyway.", ephemeral=True
+        )
+        return
+
+    for name, count in uses:
+        await repository.add_item(ctx.user.id, name, -count)
+    if new_hp >= mx:
+        await repository.set_hurt_at(p["id"], None)
+    await repository.set_pokemon_hp_status(p["id"], new_hp, new_status)
+    log = [f"Used {count}× {item_display(name)}" if count > 1 else f"Used {item_display(name)}" for name, count in uses]
+    await _respond(
+        ctx, f"{pokedisplay(p)}:\n" + "\n".join(log) + f"\nNow at **{new_hp:,}/{mx:,}** HP"
+        + (", no status." if not new_status else f", still {new_status}."), ephemeral=True
+    )
 
 
 async def setup(bot) -> None:

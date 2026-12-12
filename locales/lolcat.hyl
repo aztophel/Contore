@@ -1,0 +1,55 @@
+-- LOLCATS. Same keys as en.hyl; keys left out fall back to English.
+
+language: {
+    title: Langwidge
+    choose: Choose ur langwidge
+    current: Nao: {language}
+    set: {flag} Langwidge iz nao {name}
+    note: -# Evrythin Contore sez 2 u nao appearz in dis langwidge, even pikchurz lik rank cardz. Stuffs not translatd yet stayz in English kthxbai.
+    note_default: -# Contore wil speek English 2 u.
+    unknown: I dont no dat langwidge. Pls strt typin nd pik wun fuom teh list, or yooz teh cmd wifout opshuns.
+}
+
+fake_nitro: {
+    emoji_not_found: Cudnt find an emoji lik `{query}` :c
+    no_message: Cudnt find a message 2 react 2 :c
+    react_failed: I cudnt react wif dat emoji :c
+}
+
+misc: {
+    too_many_dice: u cant roll dat meny dice at wuns
+    roll_total: **{name}**, ur roll adz up 2 {total:,}
+}
+
+proxies: {
+    reply_to: In [reply 2](<{url}>)
+}
+
+trading: {
+    complete: Trade dun! {user} ↔ {partner} :3
+}
+
+quote: {
+    no_text: Noes text in dat message 2 quote.
+    no_custom_text: Noes text 2 quote.
+    usage: Reply 2 a message and mention meh 2 quote it, use teh Make it a Quote message command, or giv meh a message link or sum text hear.
+    not_found: I cudnt find or read dat message. Use a message link, and maek shure I can see teh channel.
+    not_yours: Dis iz sumwun elses quote card. Maek ur own by replyin 2 a message and mentionin meh.
+    default_saved: Savd. Nu quotes u maek wil start wif dis style.
+    remove_failed: I cudnt remuv dat message :(
+    save_server_only: Onwy quotes from server messages can b savd 2 teh quotebook.
+    saved: Addd {author}'s message 2 ur quotes.
+
+    panel: {
+        remove: Remuv mah Quote
+        save: Save 2 quotebook
+        default: Set az default
+        portrait_left: Portrait on teh left
+        portrait_right: Portrait on teh right
+        portrait_none: Noes portrait
+
+        palette: {
+            invert: Invertd
+        }
+    }
+}

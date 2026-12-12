@@ -1,44 +1,38 @@
-"""Lightweight battle state used for lookahead, plus the snapshot that copies a live ``BattleEngine`` into it.
-
-The real engine is async, event-driven and far too heavy to clone thousands of times per decision, so the AI plans
-on this compact model instead.  It re-reads the true engine state at the start of every decision, which means model
-errors never accumulate across turns - they only matter within one search horizon.
-
-States are copy-on-write: ``State.clone()`` is cheap, and ``State.mon_w`` clones a Pokémon the first time a state
-needs to mutate it.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+from ..field import Side
+from ..moves.misc_status import Imprison
+from ..side_conditions import AuroraVeil, LightScreen, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, Tailwind, ToxicSpikes
+from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
+from ..abilities.field_effects import Weather, Terrain
 
 PHYS, SPEC, STAT = 0, 1, 2
 STAGE_KEYS = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 SI = {k: i for i, k in enumerate(STAGE_KEYS)}
 _STAT_ALIAS = {
     "attack": "atk", "defense": "def", "special-attack": "spa", "special-defense": "spd", "speed": "spe",
-    "accuracy": "acc", "evasion": "eva", "evasiveness": "eva", "hp": "hp",
+    "accuracy": "acc", "evasion": "eva", "evasiveness": "eva", "hp": "hp"
 }
 
-# --- move tables --------------------------------------------------------------------------------------------
-HEAL_HALF = frozenset({"recover", "roost", "soft-boiled", "milk-drink", "slack-off", "heal-order"})
-HEAL_WEATHER = frozenset({"moonlight", "synthesis", "morning-sun"})
-PIVOT_MOVES = frozenset({"u-turn", "volt-switch", "flip-turn", "parting-shot"})
-PHAZE_MOVES = frozenset({"roar", "whirlwind", "dragon-tail", "circle-throw"})
-PROTECT_MOVES = frozenset({"protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker"})
-SELFKO_MOVES = frozenset({"explosion", "self-destruct"})
-LEVEL_DAMAGE = frozenset({"seismic-toss", "night-shade"})
-FIXED_DAMAGE = {"dragon-rage": 40, "sonic-boom": 20}
-SELF_STAT_DROP_MOVES = frozenset({"close-combat", "dragon-ascent", "hammer-arm", "hyperspace-fury", "leaf-storm",
-                                  "overheat", "psycho-boost", "superpower"})
-WEATHER_MOVES = {"rain-dance": "rain", "sunny-day": "sun", "sandstorm": "sand", "hail": "hail"}
-SCREEN_MOVES = {"reflect": "reflect", "light-screen": "lscreen", "aurora-veil": "veil"}
-HAZARD_MOVES = {"stealth-rock": "rocks", "spikes": "spikes", "toxic-spikes": "tspikes", "sticky-web": "web"}
-RECHARGE_MOVES = frozenset({"hyper-beam", "giga-impact", "blast-burn", "frenzy-plant", "hydro-cannon", "rock-wrecker",
-                            "roar-of-time"})
-TWO_TURN_MOVES = frozenset({"solar-beam", "fly", "dig", "bounce", "dive", "phantom-force", "shadow-force",
-                            "skull-bash", "sky-attack", "razor-wind", "freeze-shock", "ice-burn", "geomancy"})
-LOCKING_MOVES = frozenset({"outrage", "thrash", "petal-dance", "uproar"})
-RECOIL_OVERRIDE = {"struggle": 0.25}
+
+HEAL_HALF = frozenset({ "recover", "roost", "soft-boiled", "milk-drink", "slack-off", "heal-order" })
+HEAL_WEATHER = frozenset({ "moonlight", "synthesis", "morning-sun" })
+PIVOT_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot" })
+PHAZE_MOVES = frozenset({ "roar", "whirlwind", "dragon-tail", "circle-throw" })
+PROTECT_MOVES = frozenset({ "protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker" })
+SELFKO_MOVES = frozenset({ "explosion", "self-destruct" })
+LEVEL_DAMAGE = frozenset({ "seismic-toss", "night-shade" })
+FIXED_DAMAGE = { "dragon-rage": 40, "sonic-boom": 20 }
+SELF_STAT_DROP_MOVES = frozenset({ "close-combat", "dragon-ascent", "hammer-arm", "hyperspace-fury", "leaf-storm", "overheat", "psycho-boost", "superpower" })
+WEATHER_MOVES = {"rain-dance": "rain", "sunny-day": "sun", "sandstorm": "sand", "hail": "hail" }
+SCREEN_MOVES = { "reflect": "reflect", "light-screen": "lscreen", "aurora-veil": "veil" }
+HAZARD_MOVES = { "stealth-rock": "rocks", "spikes": "spikes", "toxic-spikes": "tspikes", "sticky-web": "web" }
+RECHARGE_MOVES = frozenset({ "hyper-beam", "giga-impact", "blast-burn", "frenzy-plant", "hydro-cannon", "rock-wrecker", "roar-of-time" })
+TWO_TURN_MOVES = frozenset({ "solar-beam", "fly", "dig", "bounce", "dive", "phantom-force", "shadow-force", "skull-bash", "sky-attack", "razor-wind", "freeze-shock", "ice-burn", "geomancy" })
+LOCKING_MOVES = frozenset({ "outrage", "thrash", "petal-dance", "uproar" })
+RECOIL_OVERRIDE = { "struggle": 0.25 }
 SOUND_BYPASS_SUB = frozenset()
 
 KIND_ATTACK, KIND_AILMENT, KIND_SETUP, KIND_HEAL, KIND_HAZARD, KIND_SCREEN, KIND_WEATHER, KIND_TAILWIND = range(8)
@@ -54,18 +48,18 @@ class MoveInfo:
     type: str
     cat: int
     bp: int
-    acc: float            # 0..1, 1.0 for never-miss
+    acc: float
     never_miss: bool
     prio: int
-    hits: float           # expected number of hits
+    hits: float
     max_hits: int
     crit: int
     flinch: float
-    drain: float          # fraction of damage healed
-    recoil: float         # fraction of damage taken
+    drain: float
+    recoil: float
     ailment: str | None
     ail_chance: float
-    boosts: tuple         # ((stat_index, delta), ...)
+    boosts: tuple
     boost_chance: float
     boost_self: bool
     heal: float
@@ -82,7 +76,7 @@ class MoveInfo:
     recharge: bool
     two_turn: bool
     locks: bool
-    raw: object = None    # the engine MoveSpec
+    raw: object = None
 
     @property
     def is_attack(self) -> bool:
@@ -202,10 +196,10 @@ def _build_move_info(engine, slug: str) -> MoveInfo:
         pulse=bool(flags & MoveFlag.PULSE), bullet=bool(flags & MoveFlag.BULLET), ohko=spec.is_ohko,
         spread=spec.target in (MoveTarget.ALL_OPPONENTS, MoveTarget.ALL_OTHER_POKEMON),
         pivot=slug in PIVOT_MOVES, recharge=slug in RECHARGE_MOVES or bool(flags & MoveFlag.RECHARGE),
-        two_turn=slug in TWO_TURN_MOVES, locks=slug in LOCKING_MOVES, raw=spec)
+        two_turn=slug in TWO_TURN_MOVES, locks=slug in LOCKING_MOVES, raw=spec
+    )
 
 
-# --- state ------------------------------------------------------------------------------------------------
 ZERO_BOOSTS = (0, 0, 0, 0, 0, 0, 0)
 
 
@@ -215,10 +209,8 @@ class Mon:
         "boosts", "moves", "pp", "sub", "taunt", "encore", "seed", "conf", "recharge", "lock", "protect", "flinch",
         "weight", "can_evolve", "first_turn", "trapped", "no_status_moves", "used_item", "switched_in", "dbond",
         "bid", "disabled", "yawn", "unburden", "moved", "perish", "item_orig", "roost", "charging", "stall_turns",
-        "protecting", "worth", "last",
+        "protecting", "worth", "last"
     )
-
-    # clone() is generated below the class (straight-line attribute copies are ~5x faster than a getattr loop)
 
     @property
     def fainted(self) -> bool:
@@ -238,8 +230,8 @@ def _gen_clone(cls_name: str, slots, extra: str = "") -> str:
 
 
 def _install_clone(cls, extra: str = "") -> None:
-    ns: dict = {cls.__name__: cls}
-    exec(_gen_clone(cls.__name__, cls.__slots__, extra), ns)  # noqa: S102 - generated from our own __slots__
+    ns: dict = { cls.__name__: cls }
+    exec(_gen_clone(cls.__name__, cls.__slots__, extra), ns)
     cls.clone = ns["clone"]
 
 
@@ -247,8 +239,7 @@ _install_clone(Mon)
 
 
 class SideState:
-    __slots__ = ("mons", "act", "rocks", "spikes", "tspikes", "web", "reflect", "lscreen", "veil", "tailwind",
-                 "safeguard", "wish", "wish_hp", "name", "can_switch")
+    __slots__ = ("mons", "act", "rocks", "spikes", "tspikes", "web", "reflect", "lscreen", "veil", "tailwind", "safeguard", "wish", "wish_hp", "name", "can_switch")
 
     def alive_bench(self) -> list[int]:
         return [i for i, m in enumerate(self.mons) if i != self.act and m.hp > 0]
@@ -265,8 +256,7 @@ _install_clone(SideState, "    n.mons = list(self.mons)\n")
 
 
 class State:
-    __slots__ = ("sides", "weather", "wturns", "terrain", "tturns", "troom", "gravity", "turn", "_own", "ruleset",
-                 "para_mult", "burn_frac", "crit_den", "gen")
+    __slots__ = ("sides", "weather", "wturns", "terrain", "tturns", "troom", "gravity", "turn", "_own", "ruleset", "para_mult", "burn_frac", "crit_den", "gen")
 
     def clone(self) -> State:
         n = State.__new__(State)
@@ -311,7 +301,6 @@ class State:
         return -1
 
 
-# --- snapshot from the live engine -------------------------------------------------------------------------
 def _volatile(b, cls):
     try:
         return b.get(cls)
@@ -320,17 +309,6 @@ def _volatile(b, cls):
 
 
 def snapshot(engine, ai_side, opp_side, memory=None, *, info: str = "full") -> tuple[State, dict]:
-    """Copy the engine into a State where side 0 is the AI and side 1 the opponent.
-
-    Returns ``(state, handles)``; ``handles`` maps ``(side_index, mon_index) -> live Battler`` so chosen actions can
-    be translated back into engine actions."""
-    from ..field import Side  # noqa: F401  (type only)
-    from ..moves.misc_status import Imprison  # noqa: F401
-    from ..side_conditions import (AuroraVeil, LightScreen, Reflect, Safeguard, Spikes, StealthRock, StickyWeb,
-                                   Tailwind, ToxicSpikes)
-    from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
-    from ..abilities.field_effects import Weather, Terrain
-
     field = engine.field
     st = State.__new__(State)
     st._own = set()
@@ -350,6 +328,7 @@ def snapshot(engine, ai_side, opp_side, memory=None, *, info: str = "full") -> t
     st.troom = field.trick_room_turns
     st.gravity = field.gravity_turns
     handles: dict[tuple[int, int], object] = {}
+
     sides = []
     for si, side in enumerate((ai_side, opp_side)):
         ss = SideState()
@@ -362,17 +341,18 @@ def snapshot(engine, ai_side, opp_side, memory=None, *, info: str = "full") -> t
         tsp = side.get(ToxicSpikes)
         ss.tspikes = tsp.layers if tsp is not None else 0
         ss.web = 1 if side.get(StickyWeb) is not None else 0
-        for attr, cls in (("reflect", Reflect), ("lscreen", LightScreen), ("veil", AuroraVeil), ("tailwind", Tailwind),
-                          ("safeguard", Safeguard)):
+        for attr, cls in (("reflect", Reflect), ("lscreen", LightScreen), ("veil", AuroraVeil), ("tailwind", Tailwind), ("safeguard", Safeguard)):
             c = side.get(cls)
             setattr(ss, attr, c.turns_remaining if c is not None else 0)
         ss.wish, ss.wish_hp = 0, 0
         try:
             ss.can_switch = bool(engine.legal_switches(side)) if si == 0 else bool(side.alive_bench()) and not any(
                 getattr(v, "traps_switching", False) for b in side.active if b is not None and not b.fainted
-                for v in b.effects())
+                for v in b.effects()
+            )
         except Exception:
             ss.can_switch = bool(side.alive_bench())
+
         actives = [b for b in side.active if b is not None]
         for i, b in enumerate(side.roster):
             m = _mon_from_battler(engine, b, i, is_active=(b in actives and not b.fainted), memory=memory,
@@ -383,10 +363,10 @@ def snapshot(engine, ai_side, opp_side, memory=None, *, info: str = "full") -> t
             ss.mons.append(m)
             handles[(si, i)] = b
         if ss.act < 0:
-            # active slot is fainted (replacement pending): point at the fainted mon so the model stays consistent
             fa = next((i for i, b in enumerate(side.roster) if b in actives), 0)
             ss.act = fa
         sides.append(ss)
+
     st.sides = (sides[0], sides[1])
     for si in (0, 1):
         side = (ai_side, opp_side)[si]

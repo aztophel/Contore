@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from discord import AllowedMentions, Embed, Interaction, User, app_commands
 
+from core import i18n
 from core.text import cmd_mention
 from core.views import Yes
 
@@ -27,8 +28,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
         other = await repository.get_pokemon(their_pokemon_id)
         if other and other["owner_id"] != ctx.user.id:
             owner_hint = f" `#{their_pokemon_id}` belongs to <@{other['owner_id']}>. Did you mean to choose them as the `user`?"
-        await ctx.response.send_message(f"You can't trade Pokémon with yourself.{owner_hint}", ephemeral=True,
-                                        allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(f"You can't trade Pokémon with yourself.{owner_hint}", ephemeral=True, allowed_mentions=AllowedMentions.none())
         return
 
     if not await repository.has_starter(ctx.user.id):
@@ -122,7 +122,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
     await maybe_trigger_trade_evolution(ctx.client, your_pokemon_id, partner_species_id=theirs["species_id"])
     await maybe_trigger_trade_evolution(ctx.client, their_pokemon_id, partner_species_id=mine["species_id"])
 
-    await ctx.channel.send(f"Trade complete! {ctx.user.mention} ↔ {user.mention}")
+    await ctx.channel.send(await i18n.t(ctx.user.id, "trading.complete", user=ctx.user.mention, partner=user.mention))
 
 
 async def setup(bot) -> None:

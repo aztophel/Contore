@@ -1,32 +1,25 @@
-"""One-turn simulator for the AI's forward model.
-
-``step(state, act0, act1)`` returns ``[(probability, next_state), ...]`` for a single simultaneous turn.  Randomness
-is collapsed into the few branches that actually change the game (hit/miss, KO-or-not, full paralysis, the big
-secondary effects); everything else uses expected values.  Faint replacements and pivots are resolved inside the step
-using a matchup heuristic, so every returned state has a live active Pokémon on each side (or is terminal).
-
-An action is ``(0, move_index)``, ``(1, bench_index)`` or ``(2, 0)`` for "no choice" (must recharge).
-"""
 from __future__ import annotations
 
-from .calc import (calc_damage, eff_speed, grounded, hit_chance, immune_to, ko_probability, move_priority, type_eff,
-                   weather_on)
-from .model import (KIND_AILMENT, KIND_ATTACK, KIND_BELLY, KIND_CURSE, KIND_DEBUFF, KIND_DEFOG, KIND_ENCORE,
-                    KIND_HAZARD, KIND_HAZE, KIND_HEAL, KIND_PAINSPLIT, KIND_PHAZE, KIND_PROTECT, KIND_REST,
-                    KIND_ROOST, KIND_SCREEN, KIND_SEED, KIND_SELFKO, KIND_SETUP, KIND_SUB, KIND_TAILWIND,
-                    KIND_TAUNT, KIND_TRICK, KIND_TRICKROOM, KIND_WEATHER, KIND_WISH, HAZARD_MOVES, SCREEN_MOVES,
-                    WEATHER_MOVES, PHAZE_MOVES, STAT, ZERO_BOOSTS, Mon, State)
+from .calc import calc_damage, eff_speed, grounded, hit_chance, immune_to, ko_probability, move_priority, type_eff, weather_on
+from .evaluate import matchup
+from .model import (
+    KIND_AILMENT, KIND_ATTACK, KIND_BELLY, KIND_CURSE, KIND_DEBUFF, KIND_DEFOG, KIND_ENCORE,
+    KIND_HAZARD, KIND_HAZE, KIND_HEAL, KIND_PAINSPLIT, KIND_PHAZE, KIND_PROTECT, KIND_REST,
+    KIND_ROOST, KIND_SCREEN, KIND_SEED, KIND_SELFKO, KIND_SETUP, KIND_SUB, KIND_TAILWIND,
+    KIND_TAUNT, KIND_TRICK, KIND_TRICKROOM, KIND_WEATHER, KIND_WISH, HAZARD_MOVES, SCREEN_MOVES,
+    WEATHER_MOVES, PHAZE_MOVES, STAT, ZERO_BOOSTS, Mon, State
+)
 
 MAX_BRANCHES = 24
-WEATHER_ROCKS = {"sun": "Heat Rock", "rain": "Damp Rock", "sand": "Smooth Rock", "hail": "Icy Rock"}
+WEATHER_ROCKS = { "sun": "Heat Rock", "rain": "Damp Rock", "sand": "Smooth Rock", "hail": "Icy Rock" }
 INDIRECT_IMMUNE = ("magic-guard",)
 STATUS_BLOCK_ABILITY = {
     "burn": ("water-veil", "water-bubble", "magma-armor" if False else "water-veil"),
     "paralysis": ("limber",), "sleep": ("insomnia", "vital-spirit", "sweet-veil"),
-    "poison": ("immunity",), "bad_poison": ("immunity",), "freeze": ("magma-armor",),
+    "poison": ("immunity",), "bad_poison": ("immunity",), "freeze": ("magma-armor",)
 }
 STAT_DROP_BLOCK = ("clear-body", "white-smoke", "full-metal-body")
-Out = list  # list[tuple[float, State]]
+Out = list
 
 
 def _clamp(v: int) -> int:
@@ -34,7 +27,6 @@ def _clamp(v: int) -> int:
 
 
 def add_boost(m: Mon, idx: int, delta: int) -> bool:
-    """Apply a stage change (handles Contrary/Simple); True if anything changed."""
     if m.ability == "contrary":
         delta = -delta
     elif m.ability == "simple":
@@ -50,9 +42,9 @@ def add_boost(m: Mon, idx: int, delta: int) -> bool:
 
 
 def lower_foe(m: Mon, idx: int, delta: int, from_foe: bool = True) -> bool:
-    if from_foe and (m.ability in STAT_DROP_BLOCK or (m.ability == "hyper-cutter" and idx == 0 and delta < 0)
-                     or m.ability == "mirror-armor"):
+    if from_foe and (m.ability in STAT_DROP_BLOCK or (m.ability == "hyper-cutter" and idx == 0 and delta < 0) or m.ability == "mirror-armor"):
         return False
+
     ok = add_boost(m, idx, delta)
     if ok and from_foe and delta < 0:
         if m.ability == "defiant":
@@ -105,11 +97,9 @@ def set_status(s: State, tsi: int, tgt_idx: int, status: str) -> None:
     t.status_t = 3 if status == "sleep" else 0
     if status == "sleep" and False:
         pass
-    # Synchronize / Guts-style reactions are ignored; Natural Cure etc. handled on switch-out.
 
 
 def chip(s: State, si: int, mi: int, amount: float) -> None:
-    """Indirect damage (respects Magic Guard); may faint."""
     m = s.mon_w(si, mi)
     if m.hp <= 0 or m.ability in INDIRECT_IMMUNE:
         return
@@ -123,7 +113,6 @@ def heal(s: State, si: int, mi: int, amount: float) -> None:
     m.hp = min(m.maxhp, m.hp + max(1, int(amount)))
 
 
-# --- switching -------------------------------------------------------------------------------------------
 def apply_hazards(s: State, si: int, mi: int) -> None:
     side = s.sides[si]
     m = s.mon_w(si, mi)
@@ -146,7 +135,6 @@ def apply_hazards(s: State, si: int, mi: int) -> None:
 
 
 def on_enter(s: State, si: int) -> None:
-    """Switch-in ability effects for the (now active) Pokémon on side ``si``."""
     side = s.sides[si]
     m = side.mons[side.act]
     if m.hp <= 0:
@@ -155,13 +143,12 @@ def on_enter(s: State, si: int) -> None:
     foe_si = 1 - si
     foe_side = s.sides[foe_si]
     foe = foe_side.mons[foe_side.act]
-    if ab == "intimidate" and foe.hp > 0 and foe.ability not in ("clear-body", "hyper-cutter", "white-smoke", "full-metal-body",
-                                                                  "inner-focus", "oblivious", "own-tempo", "scrappy"):
+    if ab == "intimidate" and foe.hp > 0 and foe.ability not in ("clear-body", "hyper-cutter", "white-smoke", "full-metal-body", "inner-focus", "oblivious", "own-tempo", "scrappy"):
         f = s.mon_w(foe_si, foe_side.act)
         if f.sub == 0:
             lower_foe(f, 0, -1)
     elif ab in ("drought", "drizzle", "sand-stream", "snow-warning"):
-        kind = {"drought": "sun", "drizzle": "rain", "sand-stream": "sand", "snow-warning": "hail"}[ab]
+        kind = { "drought": "sun", "drizzle": "rain", "sand-stream": "sand", "snow-warning": "hail" }[ab]
         if s.weather != kind:
             s.weather = kind
             s.wturns = 8 if m.item == WEATHER_ROCKS.get(kind) else 5
@@ -215,14 +202,12 @@ def do_switch(s: State, si: int, new_idx: int, *, fainted: bool = False) -> None
     m.protect = 0
     m.protecting = False
     m.tox = 1 if m.status == "bad_poison" else 0
-    # a fresh entrant can pick up the mid-turn wish heal etc. - handled at end of turn
     apply_hazards(s, si, new_idx)
     if m.hp > 0:
         on_enter(s, si)
 
 
 def best_entrant(s: State, si: int, exclude: int = -1) -> int:
-    from .evaluate import matchup
     side = s.sides[si]
     best, best_v = -1, -1e9
     for i, m in enumerate(side.mons):
@@ -235,14 +220,13 @@ def best_entrant(s: State, si: int, exclude: int = -1) -> int:
 
 
 def settle_replacements(s: State) -> None:
-    """Send in replacements for fainted actives, using the matchup heuristic."""
     for si in (0, 1):
         side = s.sides[si]
         if side.mons[side.act].hp <= 0:
             nxt = best_entrant(s, si)
             if nxt >= 0:
                 do_switch(s, si, nxt, fainted=True)
-    # a replacement may itself have been killed by hazards
+
     for si in (0, 1):
         side = s.sides[si]
         if side.mons[side.act].hp <= 0:
@@ -251,15 +235,14 @@ def settle_replacements(s: State) -> None:
                 do_switch(s, si, nxt, fainted=True)
 
 
-# --- damage application -----------------------------------------------------------------------------------
 def deal_damage(s: State, tsi: int, amount: int, *, ko: bool) -> tuple[int, bool]:
-    """Apply damage to side ``tsi``'s active mon. Returns (damage_dealt, fainted)."""
     side = s.sides[tsi]
     t = s.mon_w(tsi, side.act)
     if t.sub > 0:
         take = min(t.sub, amount)
         t.sub -= take
         return take, False
+
     amount = max(0, amount)
     if amount >= t.hp:
         if t.hp == t.maxhp and (t.item == "Focus Sash" or t.ability == "sturdy"):
@@ -272,6 +255,7 @@ def deal_damage(s: State, tsi: int, amount: int, *, ko: bool) -> tuple[int, bool
             dealt = t.hp
             t.hp = 0
             return dealt, True
+
     t.hp -= amount
     if t.hp > 0:
         if t.item == "Sitrus Berry" and t.hp * 2 <= t.maxhp:
@@ -288,9 +272,7 @@ def deal_damage(s: State, tsi: int, amount: int, *, ko: bool) -> tuple[int, bool
     return amount, t.hp <= 0
 
 
-# --- move execution -------------------------------------------------------------------------------------------
 def _fail_to_act(s: State, si: int) -> list[tuple[float, bool]]:
-    """Probability split ``[(p, acts?), ...]`` for status-based inability to move; mutates nothing."""
     m = s.sides[si].active
     p_act = 1.0
     if m.status == "paralysis":
@@ -318,13 +300,12 @@ def _wake_check(s: State, si: int) -> tuple[float, bool]:
 
 
 def exec_move(s: State, si: int, mi: int, acts: tuple) -> Out:
-    """Execute the move in slot ``mi`` for side ``si`` against the other side's active. Returns outcome branches."""
     side = s.sides[si]
     att = side.mons[side.act]
     if att.hp <= 0:
         return [(1.0, s)]
     fsi = 1 - si
-    # pre-move status gates -------------------------------------------------------------------
+
     outs: Out = []
     if att.recharge:
         t = s.clone()
@@ -332,7 +313,7 @@ def exec_move(s: State, si: int, mi: int, acts: tuple) -> Out:
         a.recharge = False
         a.moved = True
         return [(1.0, t)]
-    # sleep handling
+
     sleeping = att.status == "sleep"
     wake_p = 1.0
     if sleeping:
@@ -341,10 +322,11 @@ def exec_move(s: State, si: int, mi: int, acts: tuple) -> Out:
             wake_p = 1.0 if woke else 0.0
         else:
             wake_p = 0.35
+
     gates = _fail_to_act(s, si)
     mv = att.moves[mi] if mi >= 0 else None
     sleep_ok_move = mv is not None and mv.slug in ("sleep-talk", "snore")
-    branches: list[tuple[float, bool, bool]] = []  # (p, acts, woke)
+    branches: list[tuple[float, bool, bool]] = []
     if sleeping and not sleep_ok_move:
         if wake_p >= 0.999:
             for p, a in gates:
@@ -358,6 +340,7 @@ def exec_move(s: State, si: int, mi: int, acts: tuple) -> Out:
     else:
         for p, a in gates:
             branches.append((p, a, False))
+
     for p, acts_ok, woke in branches:
         t = s.clone()
         a = t.act_w(si)
@@ -383,6 +366,7 @@ def exec_move(s: State, si: int, mi: int, acts: tuple) -> Out:
             continue
         for p2, t2 in _use_move(t, si, mi, acts):
             outs.append((p * p2, t2))
+
     return outs
 
 
@@ -390,13 +374,14 @@ def _use_move(s: State, si: int, mi: int, acts: tuple) -> Out:
     fsi = 1 - si
     a = s.act_w(si)
     mv = a.moves[mi]
-    # PP / bookkeeping
     pp = list(a.pp)
+
     if mi < len(pp) and pp[mi] > 0:
         pp[mi] -= 1
         a.pp = tuple(pp)
     if mv.kind != KIND_PROTECT:
         a.protect = 0
+
     a.last = mv.slug
     if a.item in ("Choice Band", "Choice Specs", "Choice Scarf"):
         a.lock = mv.slug
@@ -405,7 +390,7 @@ def _use_move(s: State, si: int, mi: int, acts: tuple) -> Out:
     kind = mv.kind
     if kind == KIND_ATTACK:
         return _attack(s, si, mi, mv, acts)
-    # ------------- non-damaging moves -------------
+
     if kind in (KIND_AILMENT, KIND_SEED, KIND_TAUNT, KIND_DEBUFF, KIND_ENCORE, KIND_PHAZE, KIND_TRICK) and foe.hp > 0:
         if foe.protecting:
             return [(1.0, s)]
@@ -420,17 +405,20 @@ def _use_move(s: State, si: int, mi: int, acts: tuple) -> Out:
         if kind == KIND_AILMENT and not can_status(s, fsi, a, foe, mv.ailment):
             if mv.ailment != "confusion":
                 return [(1.0, s)]
+
     if kind == KIND_SELFKO:
         a.hp = 0
         return [(1.0, s)]
+
     outs: Out = []
     p_hit = 1.0
     if kind == KIND_PROTECT and a.protect > 0:
-        p_hit = (1 / 3) ** a.protect          # consecutive Protects usually fail
+        p_hit = (1 / 3) ** a.protect
     elif kind in (KIND_AILMENT, KIND_SEED, KIND_TAUNT, KIND_DEBUFF, KIND_ENCORE, KIND_PHAZE, KIND_TRICK) and foe.hp > 0:
         p_hit = hit_chance(s, a, foe, mv)
     if p_hit < 0.999:
         outs.append((1 - p_hit, s.clone()))
+
     t = s if p_hit >= 0.999 else s.clone()
     _status_effect(t, si, fsi, mv, kind)
     outs.append((p_hit, t))
@@ -485,7 +473,6 @@ def _status_effect(t: State, si: int, fsi: int, mv, kind: int) -> None:
     elif kind == KIND_TRICKROOM:
         t.troom = 0 if t.troom > 0 else 5
     elif kind == KIND_PROTECT:
-        # consecutive-use odds are 1/3 per previous success
         a.protecting = True
         a.protect += 1
     elif kind == KIND_SUB:
@@ -548,7 +535,6 @@ def _phaze(t: State, tsi: int) -> None:
     bench = side.alive_bench()
     if not bench or side.mons[side.act].hp <= 0:
         return
-    from .evaluate import matchup
     ranked = sorted(bench, key=lambda i: matchup(t, tsi, i))
     pick = ranked[len(ranked) // 2]
     do_switch(t, tsi, pick)
@@ -561,12 +547,12 @@ def _attack(s: State, si: int, mi: int, mv, acts: tuple) -> Out:
     foe = f_side.active
     if foe.hp <= 0:
         return [(1.0, s)]
-    # self-KO
+
     if mv.slug in ("explosion", "self-destruct"):
         s.act_w(si).hp = 0
     if foe.protecting and mv.slug not in ("feint",):
         return [(1.0, s)]
-    # move-specific conditions
+
     slug = mv.slug
     if slug == "fake-out" and not a.first_turn:
         return [(1.0, s)]
@@ -586,7 +572,7 @@ def _attack(s: State, si: int, mi: int, mv, acts: tuple) -> Out:
         return [(1.0, s)]
     p_hit = hit_chance(s, a, foe, mv)
     expected = dmax * 0.925 * (1 + cp * 0.5)
-    # base substitute / ko logic
+
     outs: Out = []
     if p_hit < 0.999:
         miss = s.clone()
@@ -596,7 +582,7 @@ def _attack(s: State, si: int, mi: int, mv, acts: tuple) -> Out:
     hp_eff = foe.hp + foe.sub if foe.sub else foe.hp
     p_ko = ko_probability(dmax, hp_eff) if (foe.sub == 0) else 0.0
     ko_branch = p_ko > 0
-    # sash / sturdy make a "KO" a non-KO at 1 HP; deal_damage handles it
+
     branches: list[tuple[float, int, bool]] = []
     if p_ko >= 0.999:
         branches.append((p_hit, int(dmax * 0.93) + 1 if dmax * 0.93 >= foe.hp else foe.hp, True))
@@ -609,7 +595,7 @@ def _attack(s: State, si: int, mi: int, mv, acts: tuple) -> Out:
     for p, dmg, is_ko in branches:
         t = s.clone()
         _apply_hit(t, si, mv, dmg, eff, is_ko, acts)
-        # branch on large secondary effects
+
         sec = _secondary(t, si, mv)
         for p2, t2 in sec:
             _finish_attack(t2, si, mv)
@@ -623,9 +609,11 @@ def _ohko(s: State, si: int, mv) -> Out:
     foe = s.sides[fsi].active
     if foe.level > a.level or immune_to(s, a, foe, mv) or foe.protecting:
         return [(1.0, s)]
+
     p = max(0.0, min(1.0, (a.level - foe.level + 30) / 100))
     if foe.ability == "sturdy":
         return [(1.0, s)]
+
     hit = s.clone()
     hit.act_w(fsi).hp = 0
     return [(1 - p, s), (p, hit)]
@@ -663,7 +651,6 @@ def _apply_hit(t: State, si: int, mv, dmg: int, eff: float, is_ko: bool, acts: t
         if a.ability == "beast-boost":
             pass
     elif mv.kind == KIND_ATTACK and not had_sub:
-        # knock-off removes the target's item
         if mv.slug == "knock-off" and foe.item and not foe.used_item:
             f = t.mon_w(fsi, foe_idx)
             f.item = ""
@@ -682,7 +669,6 @@ def _apply_hit(t: State, si: int, mv, dmg: int, eff: float, is_ko: bool, acts: t
 
 
 def _secondary(t: State, si: int, mv) -> list[tuple[float, State]]:
-    """Secondary effects of a landed attack. Large (>=30%) status chances branch; self stat changes apply."""
     fsi = 1 - si
     a = t.sides[si].active
     f_side = t.sides[fsi]
@@ -699,6 +685,7 @@ def _secondary(t: State, si: int, mv) -> list[tuple[float, State]]:
             else:
                 set_status(hit, fsi, f_side.act, mv.ailment)
             out = [(chance, hit), (1 - chance, t)] if chance < 0.999 else [(1.0, hit)]
+
     if mv.boosts and a.ability != "sheer-force":
         if mv.boost_self:
             if mv.boost_chance >= 0.999 or mv.slug in ("close-combat", "superpower", "overheat", "leaf-storm", "draco-meteor"):
@@ -710,6 +697,7 @@ def _secondary(t: State, si: int, mv) -> list[tuple[float, State]]:
                 if st.sides[fsi].active.hp > 0:
                     for idx, d in mv.boosts:
                         lower_foe(st.mon_w(fsi, f_side.act), idx, d)
+
     return out
 
 
@@ -718,7 +706,6 @@ def immune_to_secondary(t: State, a: Mon, foe: Mon, mv) -> bool:
 
 
 def _finish_attack(t: State, si: int, mv) -> None:
-    """Pivot / phaze after the hit lands."""
     fsi = 1 - si
     a = t.sides[si].active
     foe = t.sides[fsi].active
@@ -730,9 +717,7 @@ def _finish_attack(t: State, si: int, mv) -> None:
         _phaze(t, fsi)
 
 
-# --- turn ----------------------------------------------------------------------------------------------------
 def _order(s: State, acts: tuple) -> list[tuple[float, int]]:
-    """Ordered list of side indices that use a move this turn, with a tie weight (None = no tie)."""
     movers = []
     for si in (0, 1):
         act = acts[si]
@@ -749,24 +734,24 @@ def _order(s: State, acts: tuple) -> list[tuple[float, int]]:
 
 
 def step(s: State, acts: tuple) -> Out:
-    """Simulate one full turn."""
     base = s.clone()
     base.turn += 1
     for si in (0, 1):
         for m in base.sides[si].mons:
             pass
-    # clear per-turn flags
+
     for si in (0, 1):
         m = base.act_w(si)
         m.moved = False
         m.protecting = False
         m.flinch = False if m.hp > 0 else m.flinch
-    # 1. switches
+
     for si in (0, 1):
         if acts[si][0] == 1:
             tgt = acts[si][1]
             if base.sides[si].mons[tgt].hp > 0 and tgt != base.sides[si].act:
                 do_switch(base, si, tgt)
+
     movers = _order(base, acts)
     if not movers:
         outs = [(1.0, base)]
@@ -790,24 +775,26 @@ def step(s: State, acts: tuple) -> Out:
                     if a.hp <= 0:
                         nxt.append((p, st))
                         continue
-                    # recharge forces no-op; locked-in move handled by legal-action filter
                     mi = act[1] if act[0] == 0 else -1
                     for p2, st2 in exec_move(st, si, mi, acts):
                         nxt.append((p * p2, st2))
                 partial = _prune(nxt)
             outs.extend(partial)
+
     final: Out = []
     for p, st in outs:
         if st.winner() is None:
             end_of_turn(st)
         settle_replacements(st)
         final.append((p, st))
+
     return _prune(final)
 
 
 def _prune(outs: Out) -> Out:
     if len(outs) <= MAX_BRANCHES:
         return outs
+
     outs = sorted(outs, key=lambda e: -e[0])
     keep = outs[:MAX_BRANCHES]
     tot = sum(p for p, _ in outs)
@@ -825,12 +812,9 @@ def end_of_turn(s: State) -> None:
         if m.hp <= 0:
             continue
         m = s.mon_w(si, mi)
-        # weather chip / heal
-        if w == "sand" and not (set(m.types) & {"Rock", "Ground", "Steel"}) and m.ability not in (
-                "sand-veil", "sand-rush", "sand-force", "overcoat", "magic-guard") and m.item != "Safety Goggles":
+        if w == "sand" and not (set(m.types) & {"Rock", "Ground", "Steel"}) and m.ability not in ("sand-veil", "sand-rush", "sand-force", "overcoat", "magic-guard") and m.item != "Safety Goggles":
             m.hp = max(0, m.hp - max(1, m.maxhp // 16))
-        elif w == "hail" and "Ice" not in m.types and m.ability not in ("ice-body", "snow-cloak", "overcoat", "magic-guard") \
-                and m.item != "Safety Goggles":
+        elif w == "hail" and "Ice" not in m.types and m.ability not in ("ice-body", "snow-cloak", "overcoat", "magic-guard") and m.item != "Safety Goggles":
             m.hp = max(0, m.hp - max(1, m.maxhp // 16))
         if m.hp > 0:
             if w == "hail" and m.ability == "ice-body":
@@ -843,7 +827,7 @@ def end_of_turn(s: State) -> None:
                 m.hp = max(0, m.hp - m.maxhp // 8)
         if m.hp <= 0:
             continue
-        # items
+
         if m.item == "Leftovers":
             m.hp = min(m.maxhp, m.hp + max(1, m.maxhp // 16))
         elif m.item == "Black Sludge":
@@ -855,7 +839,7 @@ def end_of_turn(s: State) -> None:
             m.status = "burn"
         elif m.item == "Toxic Orb" and m.status is None and "Poison" not in m.types and "Steel" not in m.types:
             m.status = "bad_poison"
-        # status damage
+
         if m.hp > 0 and m.ability != "magic-guard":
             st = m.status
             if st == "burn":
@@ -876,7 +860,7 @@ def end_of_turn(s: State) -> None:
         if m.hp > 0 and m.ability == "speed-boost":
             add_boost(m, 4, 1)
         m.protecting = False
-    # leech seed (after status)
+
     for si in (0, 1):
         m = s.sides[si].mons[s.sides[si].act]
         if m.hp > 0 and m.seed and m.ability != "magic-guard":
@@ -887,6 +871,7 @@ def end_of_turn(s: State) -> None:
             o = osd.mons[osd.act]
             if o.hp > 0:
                 s.mon_w(1 - si, osd.act).hp = min(o.maxhp, o.hp + amt)
+
     for si in (0, 1):
         side = s.sides[si]
         if side.wish > 0:
@@ -906,6 +891,7 @@ def end_of_turn(s: State) -> None:
                 mm.taunt -= 1
             if mm.encore and False:
                 mm.encore = None
+
     if s.wturns > 0 and s.weather:
         s.wturns -= 1
         if s.wturns <= 0:
@@ -914,6 +900,7 @@ def end_of_turn(s: State) -> None:
         s.tturns -= 1
         if s.tturns <= 0:
             s.terrain = None
+
     if s.troom > 0:
         s.troom -= 1
     if s.gravity > 0:

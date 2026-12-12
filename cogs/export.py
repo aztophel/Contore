@@ -10,6 +10,7 @@ from discord.app_commands import allowed_contexts
 from discord.ext import commands
 
 import core.db as db
+from core import i18n
 
 ExportProvider = Callable[[int], Awaitable[dict]]
 EXPORT_PROVIDERS: dict[str, ExportProvider] = {}
@@ -62,7 +63,7 @@ class ExportCog(commands.Cog):
 
             "scheduled_roles": [dict(r) for r in scheduled_roles_rows],
             "submissions": [dict(r) for r in submissions_rows],
-            "tags_created": [dict(r) for r in tags_created],
+            "tags_created": [dict(r) for r in tags_created]
         }
 
         for key, provider in EXPORT_PROVIDERS.items():
@@ -73,7 +74,7 @@ class ExportCog(commands.Cog):
 
         buf = BytesIO(json.dumps(data, indent=2, default=str).encode("utf-8"))
         await ctx.followup.send(
-            "Here's your data! Have fun :)",
+            await i18n.t(uid, "export.done"),
             file=File(buf, filename=f"contore_export_{uid}.json"))
 
 

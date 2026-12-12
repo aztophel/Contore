@@ -265,7 +265,7 @@ async def pokemon_wallet(ctx: Interaction, user: User | None = None):
         f"{name} balance: **₽{balance:,}**", ephemeral=(user is None), allowed_mentions=AllowedMentions.none())
 
 
-@pokemon_group.command(name="notifications", description="Toggle DMs for when your hunt/breed cooldowns finish")
+@profile_group.command(name="notifications", description="Toggle DMs for when your hunt/breed cooldowns finish")
 @app_commands.describe(hunt="DM me when my hunt cooldown finishes", breed="DM me when a bred Pokémon can breed again")
 async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, breed: bool | None = None):
     prefs = await repository.get_notify_prefs(ctx.user.id)
@@ -425,7 +425,7 @@ async def pokemon_leaderboard(ctx: Interaction, top: int = 10):
         await ctx.followup.send("Failed to generate leaderboard.")
 
 
-@pokemon_group.command(name="eggs", description="View your pending Pokémon eggs")
+@profile_group.command(name="eggs", description="View your pending Pokémon eggs")
 async def pokemon_eggs(ctx: Interaction):
     rows = await repository.get_user_eggs(ctx.user.id)
     if not rows:

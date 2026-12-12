@@ -405,11 +405,11 @@ async def _resolve_one_hit(
     ctx.result.total_damage += dealt
     ctx.result.effectiveness = eff
 
-    pct = int(dealt * 100 / max(1, target.vitals.max_hp))
+    pct = int(damage * 100 / max(1, target.vitals.max_hp))
     crit_note = " **Critical hit!**" if is_crit else ""
     eff_note = (" It's super effective!" if eff > 1.0 else
                 " It's not very effective..." if eff < 1.0 else "")
-    ctx.log(f"**{target.name}** took **{damage:,}** damage (-{pct}%)! {crit_note}{eff_note}")
+    ctx.log(f"**{target.name}** took **{damage:,}** damage (-{pct:,}%)! {crit_note}{eff_note}")
 
     if target.fainted and target not in ctx.result.fainted:
         ctx.result.fainted.append(target)

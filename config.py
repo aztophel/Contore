@@ -25,15 +25,17 @@ PERMS = Permissions(
     manage_messages=True, manage_threads=True, manage_expressions=True,
     view_audit_log=True, manage_guild=True, manage_nicknames=True,
     kick_members=True, ban_members=True, create_expressions=True,
-    moderate_members=True, create_events=True, manage_events=True,
+    moderate_members=True, create_events=True, manage_events=True
 )
 
 EXTENSIONS: list[str] = [
     "cogs.admin_deploy",
     "cogs.admin_tools",
+    "cogs.guild_profile",
+    "cogs.language",
+    "cogs.quoteS",
     "cogs.roles",
     "cogs.birthdays",
-    "cogs.quotes",
     "cogs.family",
     "cogs.leave_messages",
     "cogs.achievements",
@@ -49,7 +51,7 @@ EXTENSIONS: list[str] = [
     "cogs.migrate",
     "cogs.misc",
     "cogs.context_menus",
-    "cogs.help",
+    "cogs.help"
 ]
 
 POKEMON_COMMAND_MODULES: list[str] = [
@@ -69,9 +71,9 @@ POKEMON_COMMAND_MODULES: list[str] = [
     "pokemon.commands.species_info",
     "pokemon.commands.starter",
     "pokemon.commands.team",
-    "pokemon.commands.trading",
+    "pokemon.commands.trading"
 ]
 
 POKEMON_EVENT_EXTENSIONS: list[str] = [
-    "pokemon.commands.spawn_message_hook",
+    "pokemon.commands.spawn_message_hook"
 ]

@@ -569,7 +569,7 @@ class BattleEngine:
 
         if user.has(Flinch):
             self.log.append(f"**{user.name}** flinched and couldn't move!")
-            await user.consult("on_flinched", ctx)  # Steadfast
+            await user.consult("on_flinched", ctx) # Steadfast
             self.log.extend(ctx.result.messages)
             ctx.result.messages.clear()
             return False
@@ -644,6 +644,7 @@ class BattleEngine:
         user.acted_this_turn = True
         user.move_actions += 1
 
+        # TODO: unhardcode this
         _PROTECT_SLUGS = ("protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker",
                           "wide-guard", "quick-guard", "crafty-shield", "mat-block")
         if action.move_slug not in _PROTECT_SLUGS:
@@ -668,12 +669,11 @@ class BattleEngine:
         if charging is None and locked is None and not already_biding and slot is not None and slot.pp > 0:
             slot.pp -= 1
             slot.used = True
-            ctx.pp_slot = slot  # Pressure's surcharge is applied once the targets are known
+            ctx.pp_slot = slot
 
         await self._resolve_move(ctx, move, user, action.move_slug, list(action.targets))
 
     async def _apply_pressure(self, ctx: MoveContext, user: Battler, targets: list[Battler]) -> None:
-        """Each opposing target with Pressure costs the move one extra PP (``on_modify_pp_cost``)."""
         slot = ctx.__dict__.pop("pp_slot", None)
         if slot is None:
             return
@@ -685,8 +685,6 @@ class BattleEngine:
         slot.pp = max(0, slot.pp - extra)
 
     def _abort_move(self, user: Battler) -> None:
-        """A move that's stopped before it happens (full paralysis, flinch, sleep...) loses its in-progress state, so a
-        two-turn move has to be started over rather than finishing next turn (Showdown's `MoveAborted` event)."""
         for volatile in (Charging, Bide):
             if user.has(volatile):
                 user.remove(volatile, self.events)

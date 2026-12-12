@@ -1,3 +1,4 @@
+# TODO: put this in with the other entry abilities
 from __future__ import annotations
 
 from ..ability import Ability
@@ -5,7 +6,6 @@ from ..registry import register_ability
 
 
 def party_order(side) -> list:
-    """Approximates Showdown's party order: the Pokémon in the field slots first, then the bench."""
     return [b for b in side.active if b is not None] + list(side.bench)
 
 
@@ -18,8 +18,6 @@ def break_illusion(log, owner) -> None:
 
 @register_ability("illusion")
 class Illusion(Ability):
-    """Zoroark disguises itself as the last healthy Pokémon behind it in the party until it takes a damaging hit."""
-
     async def on_before_switch_in(self, ctx, owner) -> None:
         owner.illusion = None
         side = owner.side

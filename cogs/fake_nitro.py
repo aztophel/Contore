@@ -8,6 +8,7 @@ from discord.app_commands import Group, default_permissions, guild_only
 from discord.ext import commands
 
 import core.db as db
+from core import i18n
 from core.discord_utils import GUILD, GUILD_INSTALL
 from core.scheduling import spawn_task
 
@@ -89,7 +90,7 @@ async def handle_react_command(bot: commands.Bot, message: Message) -> bool:
 
     emoji = resolve_emoji_token(bot, m.group(1).strip())
     if emoji is None:
-        await message.reply(f"Couldn't find an emoji matching `{m.group(1).strip()}`.", mention_author=False)
+        await message.reply(await i18n.t(message.author.id, "fake_nitro.emoji_not_found", query=m.group(1).strip()), mention_author=False)
         return True
 
     target = None
@@ -103,13 +104,13 @@ async def handle_react_command(bot: commands.Bot, message: Message) -> bool:
             target = prev
 
     if target is None:
-        await message.reply("Couldn't find a message to react to.", mention_author=False)
+        await message.reply(await i18n.t(message.author.id, "fake_nitro.no_message"), mention_author=False)
         return True
 
     try:
         await target.add_reaction(emoji)
     except Exception:
-        await message.reply("I couldn't react with that emoji.", mention_author=False)
+        await message.reply(await i18n.t(message.author.id, "fake_nitro.react_failed"), mention_author=False)
         return True
 
     _NITRO_REACTIONS.add((target.id, _emoji_key(emoji)))

@@ -10,8 +10,6 @@ def display_name(slug: str) -> str:
 
 
 class AbilityFlavorTextRepository:
-    """Ability descriptions, read from ``data/abilities.json``."""
-
     def get(self, slug: str) -> str | None:
         return ability_description(slug)
 

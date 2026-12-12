@@ -1,11 +1,3 @@
-"""Mega Evolution, following Pokémon Showdown's rules:
-
-* a Pokémon can Mega Evolve if it holds the stone for its species (Rayquaza: if it knows Dragon Ascent);
-* each trainer gets one Mega Evolution per battle, and it's permanent until the battle ends (it is not saved to the Pokémon);
-* it happens after switches and before moves; in Gen 7+ the Pokémon's new Speed decides its move order, in Gen 6 the old one does;
-* the Mega's new ability replaces the old one and activates immediately (Mega Charizard Y brings out the sun).
-
-Here a trainer additionally needs a Mega Ring in their bag (the bot's own rule)."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

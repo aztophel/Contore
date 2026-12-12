@@ -14,6 +14,7 @@ from requests import get
 
 import core.db as db
 from config import HOME_GUILD_ID, OWNER_ID, PERMS
+from core import i18n
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.permissions import is_owner
 from core.views import Yes
@@ -73,7 +74,8 @@ async def _check_restrictions(actor_id: int, target_id: int) -> bool:
     return True
 
 
-async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_lines=False, show_usernames=False) -> Digraph:
+async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_lines=False, show_usernames=False,
+                              lang: str = i18n.DEFAULT_LANGUAGE) -> Digraph:
     g = Digraph("FamilyTree", format="png")
     g.attr(bgcolor="transparent", dpi="300")
     g.attr("graph", splines="true", nodesep="0.5", ranksep="0.75")
@@ -96,7 +98,7 @@ async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_li
         except Exception:
             user = bot.get_user(pid) or await bot.fetch_user(pid)
         if user is None:
-            name, discrim, username, title, image_path = "Unknown User", None, "???", None, None
+            name, discrim, username, title, image_path = i18n.tr(lang, "family.unknown_user"), None, "???", None, None
         else:
             name = user.display_name
             discrim = user.discriminator if user.bot else None
@@ -224,42 +226,46 @@ class FamilyCog(commands.Cog):
     async def family_tree(self, ctx: Interaction, user: User = None, straight_lines: bool = False, show_usernames: bool = False):
         user = user or ctx.user
         await ctx.response.defer()
-        g = await _build_family_graph(self.bot, ctx.guild.id if ctx.guild else None, user.id, straight_lines, show_usernames)
+        g = await _build_family_graph(self.bot, ctx.guild.id if ctx.guild else None, user.id, straight_lines, show_usernames,
+                                      await i18n.get_user_language(ctx.user.id))
         await ctx.followup.send(file=File(_render_graph_image(g), filename="family_tree.png"))
 
     @app_commands.command(name="marry", description="Propose marriage to someone")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def marry(self, ctx: Interaction, user: User):
+        lang = await i18n.get_user_language(ctx.user.id)
         if user.id == self.bot.user.id and ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("Aww, that's cute, but I think I can do better.")
+            await ctx.response.send_message(i18n.tr(lang, "family.marry.bot_decline"))
         elif user.id == _MIU_ID and ctx.user.id not in _MIU_ALLOWED_SUITORS:
-            await ctx.response.send_message("You do not have permission to marry Miu.")
+            await ctx.response.send_message(i18n.tr(lang, "family.marry.miu"))
         elif not await _check_restrictions(ctx.user.id, user.id) or not await _check_restrictions(user.id, ctx.user.id):
-            await ctx.response.send_message(f"You do not have permission to marry {user.mention}.", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.marry.no_permission", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif await db.db_is_family_partner(ctx.user.id, user.id):
-            await ctx.response.send_message(f"You're already married to {user.mention}!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.marry.already", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif not user.bot:
-            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention,
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is now your partner! You two look so cute together!")},
-                      deny={"embed": Embed(colour=0xff0000, description=f"{user.mention} said no.")})
-            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=f"{user.mention}! {ctx.user.mention} just proposed! What do you think?"), view=yes)
+            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention, lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.marry.accepted", user=user.mention))},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.declined", user=user.mention))})
+            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.marry.proposal", user=user.mention, proposer=ctx.user.mention)), view=yes)
             await yes.wait()
             if yes.value:
                 await db.db_add_family_partner(ctx.user.id, user.id)
         else:
-            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=f"As {user.mention} is a robot, they have no rights. They're now your partner. It's... workable." if user.id != self.bot.user.id else "Fiiiine. I guess. I'll marry you."))
+            key = "family.marry.bot_accept" if user.id == self.bot.user.id else "family.marry.robot"
+            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_partner(ctx.user.id, user.id)
 
     @app_commands.command(name="divorce", description="Divorce one of your partners")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def divorce(self, ctx: Interaction, user: User):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not await db.db_is_family_partner(ctx.user.id, user.id):
-            await ctx.response.send_message(f"{user.mention} is not married to you!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.divorce.not_married", user=user.mention), allowed_mentions=AllowedMentions.none())
         else:
-            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="",
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is no longer your partner.")},
-                      deny={"embed": Embed(colour=0xff0000, description="Still married. For now.")})
-            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=f"Sure you want to divorce {user.mention}?"), view=yes)
+            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="", lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.divorce.done", user=user.mention))},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.divorce.kept"))})
+            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.divorce.confirm", user=user.mention)), view=yes)
             await yes.wait()
             if yes.value:
                 await db.db_remove_family_partner(ctx.user.id, user.id)
@@ -267,36 +273,39 @@ class FamilyCog(commands.Cog):
     @app_commands.command(name="adopt", description="Propose adoption to someone")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def adopt(self, ctx: Interaction, user: User):
+        lang = await i18n.get_user_language(ctx.user.id)
         if user.id == self.bot.user.id and ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("Ew.")
+            await ctx.response.send_message(i18n.tr(lang, "family.adopt.bot_decline"))
         elif user.id == _MIU_ID and ctx.user.id not in _MIU_ALLOWED_SUITORS:
-            await ctx.response.send_message("You do not have permission to adopt Miu.")
+            await ctx.response.send_message(i18n.tr(lang, "family.adopt.miu"))
         elif not await _check_restrictions(ctx.user.id, user.id) or not await _check_restrictions(user.id, ctx.user.id):
-            await ctx.response.send_message(f"You do not have permission to adopt {user.mention}.", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.adopt.no_permission", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif await db.db_is_family_child(ctx.user.id, user.id):
-            await ctx.response.send_message(f"{user.mention} is already your child!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.adopt.already", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif not user.bot:
-            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention,
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is now your child! So adorable!")},
-                      deny={"embed": Embed(colour=0xff0000, description=f"{user.mention} said no.")})
-            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=f"{user.mention}! {ctx.user.mention} wants to be your parent!"), view=yes)
+            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention, lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.adopt.accepted", user=user.mention))},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.declined", user=user.mention))})
+            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.adopt.proposal", user=user.mention, proposer=ctx.user.mention)), view=yes)
             await yes.wait()
             if yes.value:
                 await db.db_add_family_child(ctx.user.id, user.id)
         else:
-            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=f"As {user.mention} is a robot, they have no rights. They're now your child." if user.id != self.bot.user.id else "Okay, fine. I'll be your child."))
+            key = "family.adopt.bot_accept" if user.id == self.bot.user.id else "family.adopt.robot"
+            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_child(ctx.user.id, user.id)
 
     @app_commands.command(name="disown", description="Disown one of your children")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def disown(self, ctx: Interaction, user: User):
+        lang = await i18n.get_user_language(ctx.user.id)
         if not await db.db_is_family_child(ctx.user.id, user.id):
-            await ctx.response.send_message(f"{user.mention} is not your child!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.disown.not_child", user=user.mention), allowed_mentions=AllowedMentions.none())
         else:
-            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="",
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is no longer your child.")},
-                      deny={"embed": Embed(colour=0xff0000, description="Changed your mind, did you? Weak.")})
-            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=f"Are you sure you want to disown {user.mention}?"), view=yes)
+            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="", lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.disown.done", user=user.mention))},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.disown.kept"))})
+            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.disown.confirm", user=user.mention)), view=yes)
             await yes.wait()
             if yes.value:
                 await db.db_remove_family_child(ctx.user.id, user.id)
@@ -304,35 +313,40 @@ class FamilyCog(commands.Cog):
     @app_commands.command(name="makeparent", description="Ask someone to be your parent")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def makeparent(self, ctx: Interaction, user: User):
+        lang = await i18n.get_user_language(ctx.user.id)
         if user.id == self.bot.user.id and ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("No.")
+            await ctx.response.send_message(i18n.tr(lang, "family.makeparent.bot_decline"))
         elif await db.db_is_family_child(user.id, ctx.user.id):
-            await ctx.response.send_message(f"{user.mention} is already your parent!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.makeparent.already", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif not user.bot:
-            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention,
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is now your parent! So adorable!")},
-                      deny={"embed": Embed(colour=0xff0000, description=f"{user.mention} said no.")})
-            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=f"{user.mention}! {ctx.user.mention} wants you as their parent!"), view=yes)
+            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention, lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.makeparent.accepted", user=user.mention))},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.declined", user=user.mention))})
+            await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.makeparent.proposal", user=user.mention, proposer=ctx.user.mention)), view=yes)
             await yes.wait()
             if yes.value:
                 await db.db_add_family_child(user.id, ctx.user.id)
         else:
-            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=f"As {user.mention} is a robot, they have no rights. They are now your parent." if user.id != self.bot.user.id else "Fine. I shall be your parent."))
+            key = "family.makeparent.bot_accept" if user.id == self.bot.user.id else "family.makeparent.robot"
+            await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_child(user.id, ctx.user.id)
 
     @app_commands.command(name="runaway", description="Run away from your parents")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def runaway(self, ctx: Interaction, user: User = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         parents = await db.db_get_family_parents(ctx.user.id)
         if len(parents) == 0:
-            await ctx.response.send_message("You don't have any parents to run away from!")
+            await ctx.response.send_message(i18n.tr(lang, "family.runaway.no_parents"))
         elif user and user.id not in parents:
-            await ctx.response.send_message(f"{user.mention} is not your parent!", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.runaway.not_parent", user=user.mention), allowed_mentions=AllowedMentions.none())
         else:
-            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="",
-                      confirm={"embed": Embed(colour=0xffd500, description=f"{user.mention} is no longer your parent!" if len(parents) > 1 else "You are now homeless.")},
-                      deny={"embed": Embed(colour=0xff0000, description="Not all of us are brave.")})
-            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=f"Run away from {user.mention}?" if user else "Run away from **all** of your parents?"), view=yes)
+            done = i18n.tr(lang, "family.runaway.done_one", user=user.mention) if user and len(parents) > 1 else i18n.tr(lang, "family.runaway.done_all")
+            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="", lang=lang,
+                      confirm={"embed": Embed(colour=0xffd500, description=done)},
+                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.runaway.kept"))})
+            confirm = i18n.tr(lang, "family.runaway.confirm_one", user=user.mention) if user else i18n.tr(lang, "family.runaway.confirm_all")
+            await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=confirm), view=yes)
             await yes.wait()
             if yes.value:
                 if user:
@@ -344,11 +358,12 @@ class FamilyCog(commands.Cog):
     @app_commands.command(name="title", description="Set your family-tree title")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def title(self, ctx: Interaction, title: str = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         if title and len(title) > 15:
-            await ctx.response.send_message("Keep it 15 characters or less.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "family.title.too_long"), ephemeral=True)
             return
         await db.db_set_family_title(ctx.user.id, title)
-        await ctx.response.send_message(f"Title set to `{title}`." if title else "Title removed.")
+        await ctx.response.send_message(i18n.tr(lang, "family.title.set", title=title) if title else i18n.tr(lang, "family.title.removed"))
 
     @restriction_group.command(name="mode", description="Set default restriction mode")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -356,17 +371,19 @@ class FamilyCog(commands.Cog):
         restrictions = await db.db_get_family_restrictions(ctx.user.id)
         restrictions["mode"] = mode.lower()
         await db.db_set_family_restrictions(ctx.user.id, restrictions)
-        await ctx.response.send_message(f"Default restriction mode: **{mode.lower()}**.", ephemeral=True)
+        lang = await i18n.get_user_language(ctx.user.id)
+        await ctx.response.send_message(i18n.tr(lang, "family.restriction.mode", mode=i18n.tr(lang, f"family.restriction.{mode.lower()}")), ephemeral=True)
 
     @restriction_group.command(name="set", description="Add/remove someone from a child's restriction list")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def restriction_set(self, ctx: Interaction, child: User, target: User, mode: Literal["Blacklist", "Whitelist"] = None):
+        lang = await i18n.get_user_language(ctx.user.id)
         fam = await db.db_get_family(ctx.user.id)
         if not await _is_ancestor(child.id, ctx.user.id):
-            await ctx.response.send_message(f"{child.mention} is not your descendant.", allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(i18n.tr(lang, "family.restriction.not_descendant", child=child.mention), allowed_mentions=AllowedMentions.none())
             return
         if child.id == ctx.user.id:
-            await ctx.response.send_message("You can't set restrictions for yourself!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "family.restriction.self"), ephemeral=True)
             return
 
         child_lists = fam["restrictions"]["lists"]
@@ -375,12 +392,13 @@ class FamilyCog(commands.Cog):
         entry = child_lists[child.id]
         if target.id in entry["users"]:
             entry["users"].remove(target.id)
-            msg = f"Removed {target.mention} from {child.mention}'s restriction list."
+            msg = i18n.tr(lang, "family.restriction.removed", target=target.mention, child=child.mention)
         else:
             entry["users"].add(target.id)
             if mode:
                 entry["mode"] = mode.lower()
-            msg = f"Added {target.mention} to {child.mention}'s {entry['mode']}."
+            msg = i18n.tr(lang, "family.restriction.added", target=target.mention, child=child.mention,
+                          mode=i18n.tr(lang, f"family.restriction.{entry['mode']}"))
 
         await db.db_set_family_restrictions(ctx.user.id, fam["restrictions"])
         await ctx.response.send_message(msg, allowed_mentions=AllowedMentions.none())
@@ -391,10 +409,10 @@ class FamilyCog(commands.Cog):
         hidden = (await db.db_get_family(ctx.user.id))["hidden"]
         if user.id in hidden:
             hidden.remove(user.id)
-            msg = f"{user.mention} will appear in your tree again."
+            msg = await i18n.t(ctx.user.id, "family.hide.shown", user=user.mention)
         else:
             hidden.add(user.id)
-            msg = f"{user.mention} (and descendants) hidden from your tree."
+            msg = await i18n.t(ctx.user.id, "family.hide.hidden", user=user.mention)
         await db.db_set_family_hidden(ctx.user.id, hidden)
         await ctx.response.send_message(msg, allowed_mentions=AllowedMentions.none())
 

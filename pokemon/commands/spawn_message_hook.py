@@ -189,7 +189,6 @@ class SpawnHookCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload) -> None:
-        """If someone deletes a battle's message, the battle carries on in the trainer's DMs."""
         for view in list(CHANNEL_BATTLES.get(payload.channel_id, ())):
             if view.message is not None and view.message.id == payload.message_id:
                 await view.move_to_dms()
