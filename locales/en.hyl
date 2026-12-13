@@ -607,6 +607,10 @@ context_menus: {
     sentiment: {
         empty: Nothing to analyze in that message.
     }
+    avatar: {
+        title: {name}'s Avatar
+        footer: Thumbnail = global avatar  ·  Large image = server avatar
+    }
 }
 
 birthdays: {
@@ -765,16 +769,25 @@ haiku: {
 
     -- the announcement is posted for the whole channel, so it's in the server's language
     title: 🌸 A haiku has formed! 🌸
-    footer: 5-7-5, composed
-    footer_collective: 5-7-5, composed collectively
+    footer: 5-7-5
+    footer_collective: 5-7-5
 }
 
 views: {
     yes: Yes
     no: No
     cancel: Cancel
+    accept: Accept
+    decline: Decline
     not_for_you: This isn't for you!
     not_your_menu: This isn't your menu!
+
+    -- everybody who was asked has to accept before the battle starts
+    multi: {
+        all_in: ✅ Everyone's in! Starting the battle...
+        waiting: {user} is in! Still waiting on: {remaining}
+        declined: ❌ {user} declined. Battle cancelled.
+    }
 }
 
 roles: {
@@ -908,6 +921,18 @@ family: {
         self: You can't set restrictions for yourself!
         removed: Removed {target} from {child}'s restriction list.
         added: Added {target} to {child}'s {mode}.
+    }
+
+    -- owner-only /forcedivorce, /forceseparate, /forcemarry and /forceadopt
+    force: {
+        not_married: These users are not married.
+        divorced: Force-divorced {user1} and {user2}.
+        not_parent_child: These users are not in a parent-child relationship.
+        separated: Removed bond between {parent} and {child}.
+        already_married: These users are already married.
+        married: Forcefully married {user1} and {user2}.
+        already_parent_child: These users are already in a parent-child relationship.
+        adopted: Forcefully created parent-child bond between {parent} and {child}.
     }
 
     hide: {
@@ -1072,6 +1097,62 @@ tod: {
         timed_out: ⏰ Submission timed out - feel free to try again.
     }
 
+    -- The review tools are owner-only. A new submission's review message is written in the owner's language,
+    -- and the buttons on it are in that language too. `Revise` and `Deny` in the only_approved lines name those buttons.
+    review: {
+        owner_only: {
+            review: Only **Contore**'s acting owner can review submissions.
+            edit: Only **Contore**'s acting owner can edit submissions.
+            delete: Only **Contore**'s acting owner can delete submissions.
+        }
+
+        title: Submission - {kind}
+        server_only: Server-only
+        submitted_by: Submitted by
+        status_title: Status
+        footer: Submission ID: {id}
+
+        status: {
+            pending: ⏳ Pending review
+            approved: ✅ Approved
+            approved_revised: ✅ Approved (revised)
+            denied: ❌ Denied
+            denied_duplicate: ❌ Denied (duplicate)
+        }
+
+        approve: Approve
+        revise: Revise
+        deny: Deny
+        toggle_scope: Toggle Server-Only
+        save_changes: Save changes
+
+        not_found: Submission not found.
+        not_found_or_reviewed: Submission not found or already reviewed.
+        already_reviewed: This submission has already been reviewed.
+        not_in_server: This submission wasn't submitted from inside a server, so it can't be made server-specific.
+        approved_message: ✅ Submission approved.
+        updated: ✅ Submission updated.
+        preview_timed_out: ⏰ Preview timed out.
+        edit_timed_out: ⏰ Edit timed out.
+
+        revise_modal: {
+            title: Revise Submission
+            label: Revised question
+            placeholder: Write a question...
+        }
+        edit_modal: {
+            title: Edit Submission
+            label: Question
+        }
+
+        no_such_id: No submission found with ID `{id}`.
+        only_approved: {
+            edit: Only approved submissions can be edited. Use the `Revise` button on the review message for pending ones.
+            delete: Only approved submissions can be deleted via this command. Use the `Deny` button on the review message for pending ones.
+        }
+        removed: ✅ Submission `{id}` ({kind}) has been removed from the pool.
+    }
+
     dm: {
         approved: ✅ Your **{kind}** submission was **approved** and added to the question pool!
         edited: It was lightly edited before approval:
@@ -1134,6 +1215,30 @@ achievements: {
         starts_with: starts with
         ends_with: ends with
         regex: matches the regex
+    }
+
+    -- the reason shown in the server's audit log when the bot hands out or takes back reward roles
+    audit: {
+        role_reward: Achievement role reward
+    }
+
+    -- owner-only /achievement setmetric
+    setmetric: {
+        owner_only: Only the bot owner can use this command.
+        invalid: **Invalid metric.** Accepted values:
+            - `messages_sent`
+            - `reactions_added`
+            - `voice_minutes`
+            - `a_<achievement_id>` - per-achievement progress counter
+        no_such_achievement: No achievement with ID `{id}` exists in this server.
+            Per-achievement counters must reference a valid achievement ID.
+        negative: Resulting value would be `{value}`, which is negative. Metric values cannot go below zero.
+        updated: Metric Updated
+        user: User
+        metric: Metric
+        old_value: Old Value
+        change: Change
+        new_value: New Value
     }
 
     announce: {
@@ -1441,7 +1546,7 @@ pokemon: {
             target_fainted: **{target}** fainted!
             substitute_took_damage_target: The substitute took damage for **{target}**!
             user_hurt_recoil_recoil: **{user}** was hurt by recoil! (-**{recoil:,}** HP)
-            broke: \ It broke!
+            broke: It broke!
             user_fainted: **{user}** fainted!
             user_getting_pumped: **{user}** is getting pumped!
             doesnt_affect_target_2: It doesn't affect **{target}**...
@@ -1478,6 +1583,8 @@ pokemon: {
             field_effects: {
                 owner_air_lock_eliminated: {owner}'s Air Lock eliminated all weather effects!
                 owner_cloud_nine_eliminated: {owner}'s Cloud Nine eliminated all weather effects!
+                weather_setter: {owner}'s {display} {weather}
+                terrain_setter: {owner}'s {display}! {terrain}
             }
             item_tracking_abilities: {
                 owner_found_one_item: **{owner}** found one {item}!
@@ -1535,25 +1642,48 @@ pokemon: {
                 owner_dry_skin_drained: **{owner}**'s Dry Skin drained HP in the sun! (−**{dmg:,}** HP)
                 owner_dry_skin_restored: **{owner}**'s Dry Skin restored **{heal:,}** HP in the rain!
                 foe_hurt_bad_dreams: **{foe}** was hurt by Bad Dreams! (−**{dmg:,}** HP)
+                owner_harvest_restored_item: **{owner}**'s Harvest restored the {item}!
             }
         }
         bag: {
             target_has_fainted: **{target}** has fainted.
-            used_name_target_hp: Used a **{name}** on **{target}**! (+**{hp:,}** HP)
-            used_name_target_status: Used a **{name}** on **{target}**! Status cured.
-            used_name_target: Used a **{name}** on **{target}**!
-            used_name_target_2: Used an **{name}** on **{target}**!
+            used_name_target_hp: Used {article} **{name}** on **{target}**! (+**{hp:,}** HP)
+            used_name_target_status: Used {article} **{name}** on **{target}**! Status cured.
+            used_name_target: Used {article} **{name}** on **{target}**!
+            used_name_target_2: Used {article} **{name}** on **{target}**!
             pok_ball_shook: The Poké Ball shook...
             item_name_cant_be: **{item_name}** can't be used in battle.
             no_item_s_left: No {item}s left!
             name_trainer_knocked_ball: **{name}**'s trainer knocked the ball away! You can't catch another trainer's Pokémon.
             gotcha_wild_caught: Gotcha! **{wild}** was caught!
             so_close_broke_free: So close! It broke free from the critical capture!
-            critical_capture: ✨ Critical capture!\ 
+            critical_capture: ✨ Critical capture!
             oh_no_pok_mon: Oh no! The Pokémon broke free!
             aww_appeared_be_caught: Aww! It appeared to be caught!
             aargh_almost_had: Aargh! Almost had it!
             gah_so_close_too: Gah! It was so close, too!
+            used_item_on_target: Used {article} **{item}** on **{target}**!
+            healed_suffix: (+**{healed:,}** HP)
+            status_cured_suffix: Status cured.
+            used_ball: Used {emoji} {name}...
+            -- {move} is pp_gain and {moves} is a list of them
+            pp_gain: **{move}** (+{pp} PP)
+            pp_restored_one: {move} restored.
+            pp_restored_all: PP restored for {moves}.
+            ball_shook: The Poké Ball shook {shakes}...
+            shake_once: once
+            shake_twice: twice
+            shake_three_times: three times
+            no_effect: It won't have any effect.
+            cant_aim: It's impossible to aim when there are {count} Pokémon!
+            number: {
+                0: zero
+                2: two
+                3: three
+                4: four
+                5: five
+                6: six
+            }
         }
         confusion: {
             target_became_confused: **{target}** became confused!
@@ -1564,12 +1694,16 @@ pokemon: {
             fire_type_attack_fizzled: The Fire-type attack fizzled out in the heavy rain!
             target_makes_ground_moves: **{target}** makes Ground moves miss with Levitate!
             mysterious_air_current_weakened: The mysterious air current weakened the super-effective attack!
-            water: Water
             user_had_energy_drained: **{user}** had its energy drained! (+**{healed:,}** HP)
             user_hurt_liquid_ooze: **{user}** was hurt by Liquid Ooze! ({amount:,} HP)
+            took_damage: **{target}** took **{damage:,}** damage (-{pct:,}%)!
+            critical_hit: **Critical hit!**
+            super_effective: It's super effective!
+            not_very_effective: It's not very effective...
         }
         engine: {
             user_used_move: **{user}** used **{move}**!
+            z_replacement_healed: **{pokemon}** restored its HP using its Z-Power! (+**{hp:,}** HP)
             target_dragged_out: **{target}** was dragged out!
             who_sent_out_replacement: **{who}** sent out **{replacement}**!
             user_must_recharge: **{user}** must recharge!
@@ -1595,7 +1729,6 @@ pokemon: {
             user_hurt_itself_confusion: **{user}** hurt itself in its confusion!
             user_immobilized_love: **{user}** is immobilized by love!
             target_surrounds_itself_psychic: **{target}** surrounds itself with Psychic Terrain!
-            lunar_dance: lunar-dance
             battler_thawed_out: **{battler}** thawed out!
             battler_hurt_poison: **{battler}** is hurt by poison!
             you_ran_away_safely: You ran away safely!
@@ -1604,6 +1737,7 @@ pokemon: {
             user_cant_use_sealed: **{user}** can't use the sealed **{move}**!
             battler_hurt_burn: **{battler}** is hurt by its burn!
             battler_poison_heal_restored: **{battler}**'s Poison Heal restored some HP! (+**{healed:,}** HP)
+            the_trainer: The trainer
         }
         field: {
             name_buffeted_sandstorm: {{name}} is buffeted by the sandstorm!
@@ -1660,6 +1794,15 @@ pokemon: {
                 owner_starf_berry_activated: **{owner}**'s Starf Berry activated!
                 owner_hurt_black_sludge: **{owner}** was hurt by its Black Sludge! (−**{dmg:,}** HP)
                 owner_item_name_activated: **{owner}**'s {item_name} activated!
+                cure_berry: {
+                    paralysis: **{owner}**'s {display} cured paralysis!
+                    sleep: **{owner}**'s {display} woke it up!
+                    burn: **{owner}**'s {display} cured the burn!
+                    freeze: **{owner}**'s {display} thawed it out!
+                }
+                confused_by_taste: **{owner}** is confused by the {item_name}'s {taste} taste!
+                item_activated_with_message: **{owner}**'s {item_name} activated! {message}
+                starf_berry_activated_with_message: **{owner}**'s Starf Berry activated! {message}
             }
             misc_items: {
                 owner_clear_amulet_prevents: **{owner}**'s Clear Amulet prevents its stats from being lowered!
@@ -1682,12 +1825,14 @@ pokemon: {
                 target_transformed_into_water: **{target}** transformed into the Water type!
                 user_trying_take_foe: **{user}** is trying to take its foe down with it!
                 target_woke_up: **{target}** woke up!
+                ability_became: **{target}**'s ability became **{ability}**!
             }
             bide: {
                 user_began_storing_energy: **{user}** began storing energy!
                 user_storing_energy: **{user}** is storing energy!
                 user_unleashed_fury: **{user}** unleashed its fury!
                 source_fainted: **{source}** fainted!
+                source_took_damage: **{source}** took **{damage:,}** damage!
             }
             binding: {
                 target_grew_drowsy: **{target}** grew drowsy!
@@ -1707,7 +1852,6 @@ pokemon: {
                 user_became_healthy: **{user}** became healthy!
                 bell_chimed: A bell chimed!
                 soothing_aroma_wafted_through: A soothing aroma wafted through the area!
-                heal_bell: heal-bell
             }
             curse: {
                 user_cut_own_hp: **{user}** cut its own HP to curse **{target}**!
@@ -1719,6 +1863,7 @@ pokemon: {
                 target_stat_changes_were: **{target}**'s stat changes were removed!
                 magnitude_level: Magnitude **{level}**!
                 user_shattered_name_barrier: **{user}** shattered the {name} barrier!
+                target_took_future_attack: **{target}** took the {attack} attack!
             }
             examples: {
                 target_put_substitute: **{target}** put in a substitute!
@@ -1728,6 +1873,15 @@ pokemon: {
             field_effects: {
                 all_stat_changes_were: All stat changes were eliminated!
                 b_couldnt_stay_airborne: **{b}** couldn't stay airborne because of gravity!
+                trick_room_start: **{user}** twisted the dimensions!
+                trick_room_end: The twisted dimensions returned to normal!
+                magic_room_start: **{user}** created a bizarre area in which Pokémon's held items lose their effects!
+                magic_room_end: The area returned to normal!
+                wonder_room_start: **{user}** created a bizarre area in which Defense and Sp. Def stats are swapped!
+                wonder_room_end: The area returned to normal!
+                mud_sport_start: Electricity's power was weakened!
+                water_sport_start: Fire's power was weakened!
+                gravity_start: Gravity intensified!
             }
             fixed_damage: {
                 target_took_amount_damage: **{target}** took **{amount:,}** damage!
@@ -1735,6 +1889,8 @@ pokemon: {
             }
             gimmick_moves: {
                 user_surrounded_itself_z: **{user}** surrounded itself with its Z-Power!
+                z_replacement_pending: **{user}** will restore its replacement's HP using its Z-Power!
+                z_redirect: **{user}** became the center of attention!
                 user_returned_decreased_stats: **{user}** returned its decreased stats to normal!
                 user_restored_hp_healed: **{user}** restored its HP! (+**{healed:,}** HP)
             }
@@ -1767,7 +1923,6 @@ pokemon: {
                 target_subjected_torment: **{target}** was subjected to torment!
                 user_shared_label_target: **{user}** shared its {label} with the target!
                 new_type_added_target: {new} type was added to **{target}**!
-                user_switched_label_target: **{user}** switched {label} with its target!
                 all_target_stat_changes: All of **{target}**'s stat changes were inverted!
                 terrain_disappeared: The terrain disappeared!
                 user_became_center_attention: **{user}** became the center of attention!
@@ -1776,6 +1931,11 @@ pokemon: {
                 owner_can_use_items: **{owner}** can use items again!
                 owner_freed_from_telekinesis: **{owner}** was freed from the telekinesis!
                 wish_came_true_mon: The wish came true for **{mon}**! (+**{healed:,}** HP)
+                ingrain_heal: **{owner}** absorbed nutrients with its roots! (+**{healed:,}** HP)
+                aqua_ring_heal: **{owner}** restored a little HP using Aqua Ring! (+**{healed:,}** HP)
+                guard_swap: **{user}** switched all changes to its defensive stats with its target!
+                power_swap: **{user}** switched all changes to its offensive stats with its target!
+                heart_swap: **{user}** switched stat changes with its target!
             }
             move_restriction: {
                 target_fell_taunt: **{target}** fell for the taunt!
@@ -1820,6 +1980,27 @@ pokemon: {
                 target_began_having_nightmare: **{target}** began having a nightmare!
                 target_perish_count_at: **{target}**'s perish count is at 3!
             }
+            charging: {
+                fly: **{name}** flew up high!
+                dig: **{name}** dug a hole!
+                dive: **{name}** hid underwater!
+                bounce: **{name}** sprang up!
+                phantom_force: **{name}** vanished instantly!
+                shadow_force: **{name}** vanished instantly!
+                razor_wind: **{name}** whipped up a whirlwind!
+                sky_attack: **{name}** is glowing!
+                solar_beam: **{name}** took in sunlight!
+                skull_bash: **{name}** tucked in its head!
+                freeze_shock: **{name}** became cloaked in a freezing light!
+                ice_burn: **{name}** became cloaked in freezing air!
+                geomancy: **{name}** is absorbing power!
+            }
+            protect: {
+                wide_guard: Wide Guard protected the team!
+                quick_guard: Quick Guard protected the team!
+                crafty_shield: Crafty Shield protected the team!
+                mat_block: **{name}** intends to flip up a mat and block incoming attacks!
+            }
         }
         side_conditions: {
             pointed_stones_dug_into: Pointed stones dug into {name}! (−**{dmg:,}** HP)
@@ -1831,6 +2012,23 @@ pokemon: {
         }
         status: {
             but_uproar_kept_from: But the uproar kept it from falling asleep!
+            name: {
+                burn: Burn
+                freeze: Freeze
+                paralysis: Paralysis
+                poison: Poison
+                bad_poison: Bad Poison
+                sleep: Sleep
+            }
+            inflicted: {
+                burn: **{target}** was burned!
+                freeze: **{target}** was frozen!
+                paralysis: **{target}** was paralyzed!
+                poison: **{target}** was poisoned!
+                bad_poison: **{target}** was badly poisoned!
+                sleep: **{target}** was put to sleep!
+                other: **{target}** was {status}!
+            }
         }
         terrain: {
             electric_terrain_prevented_sleep: Electric Terrain prevented sleep!
@@ -1838,6 +2036,19 @@ pokemon: {
             misty_terrain_blocked_status: Misty Terrain blocked the status condition!
             target_surrounds_itself_protective: **{target}** surrounds itself with a protective mist!
             battler_hp_restored_grassy: **{battler}**'s HP was restored by Grassy Terrain!
+            start: {
+                electric: An electric current ran across the battlefield!
+                grassy: Grass grew to cover the battlefield!
+                psychic: The battlefield got weird!
+                misty: Mist swirled around the battlefield!
+            }
+            end: {
+                electric: The electric terrain faded.
+                grassy: The grassy terrain faded.
+                psychic: The psychic terrain faded.
+                misty: The misty terrain faded.
+                other: The {kind} terrain faded.
+            }
         }
         volatile: {
             owner_stockpiled_effect_wore: **{owner}**'s stockpiled effect wore off!
@@ -1859,12 +2070,1362 @@ pokemon: {
             owner_perish_count_at: **{owner}**'s perish count is at {turns_remaining}!
             owner_freed_from_binding: **{owner}** was freed from the binding move!
             source_hurt_liquid_ooze: **{source}** was hurt by Liquid Ooze!
-            protect: protect
             owner_calmed_down: **{owner}** calmed down.
             user_hurt_spiky_shield: **{user}** was hurt by Spiky Shield!
+            owner_fell_for_move: **{owner}** fell for the {move}!
+            team_fell_for_move: **The team** fell for the {move}!
+            owner_couldnt_fully_protect: **{owner}** couldn't fully protect itself and got hurt!
+            team_couldnt_fully_protect: **The team** couldn't fully protect itself and got hurt!
+        }
+        stats: {
+            name: {
+                atk: Attack
+                special: Special
+                def: Defense
+                spa: Sp. Atk
+                spd: Sp. Def
+                spe: Speed
+                acc: Accuracy
+                eva: Evasiveness
+            }
+            change: {
+                rose: **{name}**'s {stat} rose!
+                sharply_rose: **{name}**'s {stat} sharply rose!
+                drastically_rose: **{name}**'s {stat} drastically rose!
+                fell: **{name}**'s {stat} fell!
+                harshly_fell: **{name}**'s {stat} harshly fell!
+                severely_fell: **{name}**'s {stat} severely fell!
+                changed: **{name}**'s {stat} changed!
+                cant_go_higher: **{name}**'s {stat} won't go higher!
+                cant_go_lower: **{name}**'s {stat} won't go lower!
+            }
+            change_bare: {
+                rose: {stat} rose!
+                sharply_rose: {stat} sharply rose!
+                drastically_rose: {stat} drastically rose!
+                fell: {stat} fell!
+                harshly_fell: {stat} harshly fell!
+                severely_fell: {stat} severely fell!
+                changed: {stat} changed!
+                cant_go_higher: {stat} won't go higher!
+                cant_go_lower: {stat} won't go lower!
+            }
+            protected_by_mist: **{recipient}** is protected by Mist!
+        }
+        weather: {
+            start: {
+                rain: It started to rain!
+                sun: The sunlight turned harsh!
+                sand: A sandstorm kicked up!
+                hail: It started to hail!
+                snow: It started to snow!
+            }
+            end: {
+                rain: The rain subsided.
+                sun: The sun subsided.
+                sand: The sand subsided.
+                hail: The hail subsided.
+                snow: The snow subsided.
+                other: The {kind} subsided.
+            }
+            primal: {
+                harsh_sun_start: The sunlight turned extremely harsh!
+                harsh_sun_end: The harsh sunlight faded.
+                heavy_rain_start: A heavy rain began to fall!
+                heavy_rain_end: The heavy rain has lifted!
+                strong_winds_start: Mysterious strong winds are protecting Flying-type Pokémon!
+                strong_winds_end: The mysterious air current has dissipated!
+            }
+        }
+        screen: {
+            expire: {
+                reflect: Reflect wore off!
+                light_screen: Light Screen wore off!
+                aurora_veil: Aurora Veil wore off!
+                tailwind: The tailwind faded!
+                safeguard: Safeguard wore off!
+                mist: Mist faded!
+                lucky_chant: Lucky Chant wore off!
+                other: {name} wore off!
+            }
+            set: {
+                reflect: A wall of light was put up to reduce damage!
+                light_screen: A mystical veil was created!
+                aurora_veil: Aurora Veil reduced the damage received by the ally Pokémon!
+                tailwind: A Tailwind started to blow!
+                safeguard: The team became cloaked in a mystical veil!
+                mist: The ally team became shrouded in mist!
+                lucky_chant: The ally team became shielded from critical hits!
+                other: {name} activated!
+            }
+        }
+        tastes: {
+            spicy: spicy
+            dry: dry
+            sweet: sweet
+            bitter: bitter
+            sour: sour
+        }
+        ai: {
+            profile: {
+                trait_help: {
+                    aggression: values damage dealt (and trades) over staying healthy; favours attacking over setting up
+                    caution: values its own HP and bulk; favours recovery and safe plays
+                    switchiness: readiness to switch out of bad matchups and to anticipate the opponent doing so
+                    setup: how much it likes boosting stats (Swords Dance, Calm Mind...) and sweeping
+                    status: how much it likes status and disruption (burn, paralysis, sleep, taunt...)
+                    hazards: how much it likes entry hazards, screens and field control
+                    risk: appetite for gambles - low accuracy moves, coin flips, high-variance lines
+                    unpredictability: how much it mixes between near-equal options instead of always taking the top one
+                    foresight: search depth / breadth: how many turns ahead it plans
+                    read: how much it assumes the opponent will make the obvious greedy play versus a perfect reply
+                }
+            }
         }
     }
 
+    ui: {
+        battle_view: {
+            restore_pp_placeholder: Restore PP to which of {pokemon}'s moves?
+            all_moves_full_pp: Every move is at full PP
+            title: {
+                wild: ⚔️ Wild Encounter
+                battle: ⚔️ Pokémon Battle
+            }
+            default_boss_name: Boss
+            the_boss: the boss
+            someone: Someone
+            your_opponent: your opponent
+            waiting_on: -# Waiting on **{opponent}** to choose.
+            waiting_on_foe: -# Waiting on **{opponent}** to choose for **{foe}**.
+            menu: {
+                forced_choose_who: {who}, choose your next Pokémon...
+                forced_choose: Choose your next Pokémon...
+                no_other_pokemon: No other Pokémon available
+                undo: Undo
+                waiting_replacement: Waiting on {opponent} to send out their next Pokémon.
+                fight_actor: Fight ({name})
+                fight: Fight
+                bag: Bag
+                switch: Switch
+                run: Run
+                forfeit: Forfeit
+            }
+            reply: {
+                not_for_you: This isn't for you!
+                pokemon_unavailable: That Pokémon is no longer available.
+                already_chosen: You've already chosen for your Pokémon this turn! Use Undo to change it, or wait for the others.
+                choose_replacement: Choose which Pokémon to send out next.
+                waiting_for_replacement: Waiting for **{opponent}** to send out their next Pokémon.
+                cant_escape: **{name}** can't escape!
+                choice_locked: ✅ Choice locked in.
+                cancelled: Cancelled.
+            }
+            prompt: {
+                fight: What will **{name}** do?
+                bag: Choose an item.
+                switch: Switch **{name}** out for...
+            }
+            run_confirm: {
+                warning: ⚠️ **Are you sure you want to run away from a {rarity} Pokémon?**
+                yes: Yes, run away
+                no: No, keep fighting
+            }
+            error: {
+                turn_reset: ⚠️ Something went wrong resolving that turn, so everyone's choices were reset. Please choose again.
+                action_failed: ⚠️ Something went wrong with that action. Your battle is fine, so please try again.
+            }
+            notes: {
+                duel_message_deleted: -# The duel message was deleted, so this duel continues in private mode: Fight, Bag and Switch open in panels only you can see.
+                battle_message_deleted: -# The battle message was deleted, so the battle continues here.
+                only_starter_in_dms: -# Only the trainer who started it can fight from DMs.
+            }
+            end: {
+                error: ⚠️ The battle was called off because of an error. Nobody lost anything. Sorry about that!
+                wild_timeout: ⏰ You took too long! Your Pokémon slipped away safely.
+                wild_lost: All of your Pokémon have fainted! You lost the encounter.
+                draw: ⏰ Ran out of time! The battle ended in a draw.
+                boss_won: **{boss}** defeated **{trainers}**{suffix}. Train harder and try again!
+                boss_beaten: 🏆 **{winners}** defeated **{boss}**!
+                winner: 🏆 **{winners}** wins!{suffix}
+                forfeited: ({name} forfeited)
+                ran_out_of_time: (ran out of time)
+                side_ran_out_of_time: ({side} ran out of time)
+                catch_save_failed: ⚠️ Something went wrong saving your catch! Please report this.
+                slain: This Pokémon was slain!
+            }
+            bench: {
+                fainted: fainted
+                hp_level: {hp}/{max_hp} HP{sep}Lv.{level}
+            }
+            item_target: {
+                fainted: Fainted
+                hp: {hp}/{max_hp} HP
+                use_on: Use {item} on...
+                nothing: Nothing to use it on
+            }
+            button: {
+                back: Back
+            }
+            gimmick: {
+                z: Z-Move
+                dynamax: Dynamax
+                tera: Terastallize
+                pending: {label}!
+                used: {label} (already used)
+            }
+            mega: {
+                evolving: Mega Evolving!
+                evolve: Mega Evolve
+                used: Mega Evolve (already used)
+            }
+            move: {
+                category: {
+                    physical: Physical
+                    special: Special
+                    status: Status
+                }
+                power: {power} BP
+                pp: PP {current}/{max}
+                struggle: Struggle
+                no_pp: No PP left!
+                choose: Choose a move...
+                locked_by: Locked by {item}
+                its_item: its item
+                locked: Locked: {move}
+                encore: Encore: {move}
+                encore_turns: {turns} turn(s) remaining
+            }
+            target: {
+                choose: Choose a target...
+            }
+            switch: {
+                to: Switch to...
+            }
+            bag: {
+                use_item: Use an item...
+                none: No items!
+            }
+        }
+    }
+
+    commands: {
+        battle_bridge: {
+            exp_gained: {
+                one: {pokemon} gained **{amount:,}** Exp. Point!
+                other: {pokemon} gained **{amount:,}** Exp. Points!
+            }
+            level_up: {pokemon} grew to Lv. {level}!
+            received_money: Received **₽{amount:,}**!
+            got_away: It got away...
+            caught: This Pokémon was caught!
+            duel_win: They win **₽{amount:,}**.
+            duel_win_each: They win **₽{amount:,}** each.
+        }
+        boss: {
+            set_done: {user} is now a boss battle (**{display_name}**). Use {cmd_mention} to build their team.
+            mon_added: Added **{name}** (Lv.{level} {species}) to **{boss}**'s team, slot {number}/6.
+            Moves\: {moves}
+            reward_rule_removed: Removed rule `{rule_id}`.
+            reward_cleared: {user} no longer grants any rewards.
+            reward_claim_marked: Recorded a claim of `{rule_id}` by {trainer}.
+            not_a_boss: {user} isn't configured as a boss.
+            unset_done: {user} is no longer a boss battle.
+            unset_not_a_boss: {user} wasn't configured as a boss.
+            list_empty: No boss battles are configured.
+            not_set_up: {user} isn't set up as a boss yet. Use {cmd_mention} first.
+            no_species: No species found matching `{species}`.
+            team_full: **{cfg}**'s team is already full (6/6).
+            need_a_move: Give at least one move.
+            evs_too_high: Total EVs can't exceed 510.
+            slot_removed: Removed slot {slot} from {user}'s boss team.
+            slot_empty: {user} doesn't have a Pokémon in slot {slot}.
+            no_team: **{cfg}** doesn't have a team configured yet.
+            reward_need_file_or_json: Give exactly one of `file` or `json`. See {cmd_mention}.
+            no_such_rule: No rule called `{rule_id}`.
+            no_claims: No claims recorded.
+            no_unclaimed_prizes: You have no unclaimed boss prizes.
+            move_unresolved: Couldn't resolve move `{m}`.
+            bad_ability: **{sp}** doesn't have an ability called `{ability}`.
+            invalid_json: Not valid JSON: {e}
+            prize_from: 🏆 Prize from **{name}**:
+            personality_error: {
+                unknown_trait: unknown personality trait {trait!r}; valid traits: {traits}
+                unknown_preset: unknown personality preset {preset!r}; presets: {presets}
+            }
+            bad_personality: Bad personality: {error}
+            preset_random: rolled fresh every fight
+            preset_random_variation: a random variation on {preset}
+            trait_line: `{trait}` {value:.2f}  - {help}
+            ai_random_note: *(personality is `random`: it is rolled fresh each fight; the traits below are one sample)*
+            ai_summary: **{name}** - goodness **{goodness:.2f}**, personality `{personality}`{note}
+            {traits}
+            list_title: Configured Boss Battles
+            list_line: <@{id}> - **{name}** ({count}/6 Pokémon)
+            team_title: {boss}'s Team ({count}/6)
+            team_line: {number}. {emoji} **{name}** · Lv.{level} · {nature}
+            team_line_item: {number}. {emoji} **{name}** · Lv.{level} · {nature} · {held_item}
+            reward_errors: That reward document has problems:
+            {errors}{more}
+            reward_errors_more: ...and {count} more.
+            reward_saved: {
+                one: Saved **{count}** reward rule for {user}.
+                other: Saved **{count}** reward rules for {user}.
+            }
+            reward_rule_added: Added rule **{rule}** ({count} total).
+            reward_rule_replaced: Replaced rule **{rule}** ({count} total).
+            claims_cleared: {
+                one: Cleared {count} claim record for `{rule_id}`.
+                other: Cleared {count} claim records for `{rule_id}`.
+            }
+            claim_line: `{rule_id}` · <@{claimer}> · ×{claims} · last {last}
+            unclaimed: {
+                one: You have **{count}** unclaimed prize:
+                other: You have **{count}** unclaimed prizes:
+            }
+            reward_template: {
+                title: Boss reward documents
+                body: Attach the example below to `/pokeboss reward set` after editing it. Rules run in order for each challenger; `on` is win/loss/any, `when` is a condition, `limit` caps how often it pays, `recipients` is each/first.
+
+                **Reward types\:** `money`, `item`, `boss_pokemon` (mode `choose`/`random`/`all`), `pokemon`, `message`.
+                **Condition ops\:** `== != < <= > >= in not_in contains not_contains`, combined with `all`/`any`/`not`, or `{{"chance"\: 0.25}}`.
+
+                **Facts**
+                {facts}
+            }
+        }
+        cr: {
+            no_pokemon_found: No Pokémon found matching `{pokemon}`.
+            invalid_ball: `{ball_name}` isn't a valid Poké Ball name.
+            title: Catch Odds
+            field: {
+                catch_rate: Catch Rate
+                hp: HP
+                status: Status
+                wild_level: Wild Level
+                reference_level: Your Reference Level
+                catch_value: Catch Value (a)
+                critical_chance: Critical Capture Chance
+            }
+            guaranteed: **100%** — this ball guarantees a catch.
+            overall: **Overall catch probability: `{percent:.2f}%`**
+            normal_check: `{percent:.2f}%` if it's a normal 4-shake check
+            critical_capture: `{percent:.2f}%` if it's a critical capture
+        }
+        duel: {
+            no_practice_vs_boss: Practice battles aren't available against a boss.
+            no_starter: You haven't started your Pokémon journey yet! Use {cmd_mention} first.
+            already_in_battle_self: Finish your current battle first!
+            boss_no_team: **{cfg}** doesn't have a team configured yet.
+            boss_2v2_needs_partner: Doubles 2v2 against a boss needs a valid `your_partner` (a different, non-boss trainer).
+            pick_real_opponent: Pick a real opponent.
+            no_bot_opponent: Challenging a bot account isn't available unless it's set up as a boss battle (see {cmd_mention}).
+            normalize_needs_practice: `normalize_levels`/`normalize_condition` only apply to practice duels. Enable `practice` mode to use them.
+            offer_not_for_you: This offer isn't addressed to you.
+            offer_accepted_waiting: Accepted! Waiting on the others...
+            offer_only_challenger_cancels: Only the person who made the offer can cancel it.
+            partner_no_starter: {u} hasn't started their Pokémon journey yet.
+            trainer_already_in_battle: {u} is already in a battle.
+            boss_needs_healthy: {u} needs at least **{need_each}** healthy Pokémon for this format.
+            opponent_no_starter: {u} hasn't started their Pokémon journey yet! Tell them to use {cmd_mention} first.
+            needs_both_partners: Doubles 2v2 needs both `your_partner` and `opponent_partner` set.
+            four_distinct_trainers: All four trainers must be different, non-bot users.
+            needs_healthy: {u} needs at least **{need_each}** healthy Pokémon on their team for this format.
+            offer: {
+                accept: Accept
+                decline: Decline
+                cancel: Cancel
+                accepted: Offer accepted!
+                declined: Offer declined.
+                cancelled: Offer cancelled.
+            }
+            boss_defy: DEFY
+            boss_back_down: BACK DOWN
+            boss_challenge_line: You will fail.
+            boss_partner_request: {partner}, {user} wants your help against **{boss}**! Do you dare?
+            battle_cancelled_unhealthy: {user} no longer has at least **{count}** healthy Pokémon. Battle cancelled.
+            proposal: {user} is proposing a **{battle}** battle!
+            {mentions}, do you accept?
+            format: {
+                singles: Singles
+                doubles: Doubles
+                doubles_2v2: Doubles 2v2
+                practice: Practice {format}
+            }
+        }
+    }
+
+    dex: {
+        items_repo: {
+            desc: {
+                pokeball: {
+                    poke_ball: A standard Poké Ball.
+                    great_ball: Better catch rate than a Poké Ball.
+                    ultra_ball: Even better catch rate.
+                    master_ball: Always catches. The peak of Poké Ball technology.
+                    safari_ball: Special Safari Zone ball.
+                    fast_ball: 4× vs Pokémon with ≥100 base Speed.
+                    friend_ball: Sets caught Pokémon's friendship to 200.
+                    heavy_ball: Increases catch modifier by +10 (≥100 kg), +20 (≥200 kg), +30 (≥300 kg), −20 if under 10 kg.
+                    level_ball: Up to 8× if your Pokémon outlevels the wild one.
+                    love_ball: 8× vs the same species and opposite gender as your active Pokémon.
+                    lure_ball: 3× vs Water-type Pokémon.
+                    moon_ball: 4× vs Pokémon that evolve with a Moon Stone.
+                    net_ball: 3.5× vs Water or Bug types.
+                    dive_ball: 3.5× on any Pokémon found while hunting in the Ocean or Swamp.
+                    nest_ball: Better rates vs low-level Pokémon (max 4×).
+                    repeat_ball: 3.5× if you've already caught that species.
+                    timer_ball: Grows stronger each turn, up to 4× by turn 11.
+                    luxury_ball: Doubles friendship gained after capture.
+                    premier_ball: Bonus ball. Same as Poké Ball.
+                    dusk_ball: 3.5× at night (8 PM–6 AM) or on Cave hunts.
+                    heal_ball: Fully heals and cures status on capture.
+                    quick_ball: 5× on the first turn of battle.
+                    dream_ball: Guaranteed catch vs sleeping Pokémon.
+                    cherish_ball: Event-exclusive ball.
+                }
+                battle: {
+                    potion: Restores 20 HP.
+                    super_potion: Restores 50 HP.
+                    hyper_potion: Restores 200 HP.
+                    max_potion: Fully restores HP.
+                    full_restore: Fully restores HP and cures status.
+                    revive: Revives a fainted Pokémon to half HP.
+                    max_revive: Revives a fainted Pokémon to full HP.
+                    antidote: Cures poison.
+                    burn_heal: Cures burn.
+                    ice_heal: Cures freeze.
+                    awakening: Cures sleep.
+                    paralyze_heal: Cures paralysis.
+                    full_heal: Cures any status condition.
+                    ether: Restores 10 PP to one move.
+                    max_ether: Fully restores PP of one move.
+                    elixir: Restores 10 PP to all moves.
+                    max_elixir: Fully restores PP of all moves.
+                    x_attack: +1 Attack stage this battle.
+                    x_defense: +1 Defense stage this battle.
+                    x_sp_atk: +1 Sp. Atk stage this battle.
+                    x_sp_def: +1 Sp. Def stage this battle.
+                    x_speed: +1 Speed stage this battle.
+                    x_accuracy: +1 Accuracy stage this battle.
+                    mega_ring: Required to Mega Evolve in battle.
+                    z_power_ring: Required to use Z-Moves in battle (with a Z-Crystal held).
+                    dynamax_band: Required to Dynamax in battle.
+                    tera_orb: Required to Terastallize in battle.
+                }
+                held: {
+                    leftovers: Restores 1/16 max HP at the end of each turn.
+                    choice_band: 1.5× Attack, but locks you into the first move used.
+                    choice_specs: 1.5× Sp. Atk, but locks you into the first move used.
+                    choice_scarf: 1.5× Speed, but locks you into the first move used.
+                    life_orb: 1.3× damage dealt, lose 1/10 max HP after attacking.
+                    rocky_helmet: Contact attackers lose 1/6 of their max HP.
+                    focus_sash: Survive a KO from full HP with 1 HP, once.
+                    focus_band: 10% chance to survive a KO with 1 HP.
+                    sitrus_berry: Restores 1/4 max HP once below half, once.
+                    black_sludge: 1/16 max HP heal for Poison types, 1/8 damage otherwise.
+                    weakness_policy: +2 Atk/Sp.Atk after taking a super-effective hit, once.
+                    expert_belt: 1.2× damage on super-effective hits.
+                    air_balloon: Holder is immune to Ground moves and unaffected by terrain. Pops when hit.
+                    eviolite: 1.5× Def/Sp.Def for Pokémon that can still evolve.
+                    everstone: Suppresses evolution and passes the holder's Nature to any offspring.
+                    destiny_knot: When held by a breeding parent, 5 IVs are passed instead of 3.
+                    guise_charm: Give to a Pokémon before it evolves to keep its current appearance. Consumed on use.
+                    exp_share: Holder earns a portion of Exp. even when it didn't participate in battle.
+                    blue_orb: Triggers Kyogre's Primal Reversion and Primordial Sea when held in battle.
+                    red_orb: Triggers Groudon's Primal Reversion and Desolate Land when held in battle.
+                    griseous_orb: Shifts Giratina into Origin Forme when held.
+                    flame_orb: Inflicts burn on the holder at end of each turn.
+                    toxic_orb: Badly poisons the holder at end of each turn.
+                    white_herb: Restores any lowered stats once, then consumed.
+                    power_herb: Allows skipping the charge turn of two-turn moves once.
+                    mental_herb: Cures Taunt, Encore, Attract, Disable, Torment, or Heal Block once.
+                    red_card: Forces the attacker to switch out when the holder is struck.
+                    eject_button: Holder switches out immediately when hit by a move.
+                    ring_target: Holder loses all type immunities.
+                    assault_vest: 1.5× Sp.Def; holder cannot select status moves.
+                    scope_lens: Raises the critical-hit ratio by 1 stage.
+                    razor_claw: Raises the critical-hit ratio by 1 stage.
+                    bright_powder: Lowers the accuracy of opposing moves by ~10%.
+                    charcoal: Powers up Fire-type moves by 20%.
+                    mystic_water: Powers up Water-type moves by 20%.
+                    miracle_seed: Powers up Grass-type moves by 20%.
+                    magnet: Powers up Electric-type moves by 20%.
+                    never_melt_ice: Powers up Ice-type moves by 20%.
+                    black_belt: Powers up Fighting-type moves by 20%.
+                    poison_barb: Powers up Poison-type moves by 20%.
+                    soft_sand: Powers up Ground-type moves by 20%.
+                    sharp_beak: Powers up Flying-type moves by 20%.
+                    twisted_spoon: Powers up Psychic-type moves by 20%.
+                    silver_powder: Powers up Bug-type moves by 20%.
+                    hard_stone: Powers up Rock-type moves by 20%.
+                    spell_tag: Powers up Ghost-type moves by 20%.
+                    dragon_fang: Powers up Dragon-type moves by 20%.
+                    black_glasses: Powers up Dark-type moves by 20%.
+                    silk_scarf: Powers up Normal-type moves by 20%.
+                    metal_coat: Powers up Steel-type moves by 20%.
+                    razor_fang: May cause the target to flinch when its holder attacks.
+                    sea_incense: Held by a parent to produce Azurill instead of Marill.
+                    lax_incense: Held by a parent to produce Wynaut instead of Wobbuffet.
+                    rose_incense: Held by a parent to produce Budew instead of Roselia.
+                    pure_incense: Held by a parent to produce Chingling instead of Chimecho.
+                    rock_incense: Held by a parent to produce Bonsly instead of Sudowoodo.
+                    odd_incense: Held by a parent to produce Mime Jr. instead of Mr. Mime.
+                    luck_incense: Held by a parent to produce Happiny instead of Chansey.
+                    wave_incense: Held by a parent to produce Mantyke instead of Mantine.
+                    full_incense: Held by a parent to produce Munchlax instead of Snorlax.
+                    pikanium_z: Held by a Catastropika to grant untold and vast cosmic power.
+                    snorlium_z: Held by a Pulverizing to grant untold and vast cosmic power.
+                    mewnium_z: Held by a Genesis to grant untold and vast cosmic power.
+                    eevium_z: Held by a Extreme to grant untold and vast cosmic power.
+                }
+                evolution: {
+                    fire_stone: Evolves Vulpix, Growlithe, Eevee, and others.
+                    water_stone: Evolves Poliwhirl, Shellder, Staryu, Eevee, and others.
+                    thunder_stone: Evolves Pikachu, Eevee, Eelektrik, and others.
+                    leaf_stone: Evolves Gloom, Weepinbell, Exeggcute, Nuzleaf, and others.
+                    moon_stone: Evolves Clefairy, Jigglypuff, Nidorino, Nidorina, Skitty, and others.
+                    sun_stone: Evolves Gloom, Sunkern, Cottonee, Petilil, Helioptile, and others.
+                    shiny_stone: Evolves Togetic, Roselia, Minccino, Floette.
+                    dusk_stone: Evolves Murkrow, Misdreavus, Lampent, Doublade.
+                    dawn_stone: Evolves male Kirlia or female Snorunt.
+                }
+                trade_evolution: {
+                    king_s_rock: Evolves a Slowpoke/Poliwhirl into a Slowking/Politoed upon trade.
+                    metal_coat: Evolves an Onix/Scyther into a Steelix/Scizor upon trade.
+                    dragon_scale: Evolves a Seadra into a Kingdra upon trade.
+                    up_grade: Evolves a Porygon into a Porygon 2 upon trade.
+                    dubious_disc: Evolves a Porygon 2 into a Porygon-Z upon trade.
+                    protector: Evolves a Rhydon into a Rhyperior upon trade.
+                    electirizer: Evolves an Electabuzz into an Electivire upon trade.
+                    magmarizer: Evolves a Magmar into a Magmortar upon trade.
+                    reaper_cloth: Evolves a Dusclops into a Dusknoir upon trade.
+                    deep_sea_tooth: Evolves a Clamperl into a Huntail upon trade.
+                    deep_sea_scale: Evolves a Clamperl into a Gorebyss upon trade.
+                    prism_scale: Evolves a Feebas into a Milotic upon trade.
+                    sachet: Evolves a Spritzee into an Aromatisse upon trade.
+                    whipped_dream: Evolves a Swirlix into a Slurpuff upon trade.
+                }
+                form: {
+                    gracidea: Changes Shaymin to Sky Forme during daytime (4–20h). Consumed on use.
+                    dna_splicers: Fuses Kyurem with a Reshiram or Zekrom you own into White/Black Kyurem, or separates it back.
+                    reveal_glass: Switches Tornadus/Thundurus/Landorus between Incarnate and Therian formes.
+                    prison_bottle: Switches Hoopa between Confined and Unbound formes.
+                    rotom_catalog: Lets Rotom take over any appliance (or go back to normal).
+                    meteorite: Cycles Deoxys between Normal, Attack, Defense, and Speed formes.
+                }
+                arceus_plate: {
+                    flame_plate: Changes Arceus to Fire type.
+                    splash_plate: Changes Arceus to Water type.
+                    zap_plate: Changes Arceus to Electric type.
+                    meadow_plate: Changes Arceus to Grass type.
+                    icicle_plate: Changes Arceus to Ice type.
+                    fist_plate: Changes Arceus to Fighting type.
+                    toxic_plate: Changes Arceus to Poison type.
+                    earth_plate: Changes Arceus to Ground type.
+                    sky_plate: Changes Arceus to Flying type.
+                    mind_plate: Changes Arceus to Psychic type.
+                    insect_plate: Changes Arceus to Bug type.
+                    stone_plate: Changes Arceus to Rock type.
+                    spooky_plate: Changes Arceus to Ghost type.
+                    draco_plate: Changes Arceus to Dragon type.
+                    dread_plate: Changes Arceus to Dark type.
+                    iron_plate: Changes Arceus to Steel type.
+                    pixie_plate: Changes Arceus to Fairy type.
+                }
+                genesect_drive: {
+                    burn_drive: Changes Genesect's subtype; alters Techno Blast.
+                    chill_drive: Changes Genesect's subtype; alters Techno Blast.
+                    douse_drive: Changes Genesect's subtype; alters Techno Blast.
+                    shock_drive: Changes Genesect's subtype; alters Techno Blast.
+                }
+                ev_vitamin: {
+                    hp_up: +10 EVs in HP (max 100/stat).
+                    protein: +10 EVs in Attack (max 100/stat).
+                    iron: +10 EVs in Defense (max 100/stat).
+                    calcium: +10 EVs in Sp. Atk (max 100/stat).
+                    zinc: +10 EVs in Sp. Def (max 100/stat).
+                    carbos: +10 EVs in Speed (max 100/stat).
+                }
+                ev_berry: {
+                    pomeg_berry: -10 EVs in HP.
+                    kelpsy_berry: -10 EVs in Attack.
+                    qualot_berry: -10 EVs in Defense.
+                    hondew_berry: -10 EVs in Sp. Atk.
+                    grepa_berry: -10 EVs in Sp. Def.
+                    tamato_berry: -10 EVs in Speed.
+                }
+                custom_training: {
+                    iv_booster: Grants a pool of 10 IV points you can distribute across stats you choose.
+                    ev_reorganizer: Allows you to redistribute your Pokémon's EVs how you wish.
+                    pp_up: Raises one move's max PP by 1/5 of its base PP (max 3 uses per move).
+                    pp_max: Instantly maxes out a single move's PP, as if it had 3 PP Ups.
+                    nature_capsule: Lets you change the Nature of a Legendary or Mythical Pokémon.
+                    ability_capsule: Swaps a Pokémon between its two standard Abilities.
+                }
+                z_crystal: Held: once per battle, turns a {type}-type move into its Z-Move (needs a Z-Power Ring).
+            }
+            category: {
+                poke_balls: Poké Balls
+                battle_items: Battle Items
+                held_items: Held Items
+                evolution_items: Evolution Items
+                training_items: Training Items
+                mega_stones: Mega Stones
+                tms: TMs
+                miscellaneous: Miscellaneous
+            }
+        }
+        form_rules: {
+            no_effect: {item} has no effect right now.
+            blocked_by_status: It can't change form while affected by that status condition!
+            wrong_hour: {item} has no effect right now. Try again between {start}:00 and {end}:00.
+        }
+    }
+
+
+    -- Pokémon outside battle: collection, items, trading, breeding and server settings.
+    -- Species, move, item, type, ability and nature names are game data and stay in English.
+    config: {
+        channel_set: Pokémon will now only spawn in {channel_mention}.
+        channel_any: Pokémon can now spawn in any channel.
+        illegal_values: Illegal values provided.
+        min_too_low: `min_messages` must be at least **`15`**.
+        chance_too_high: `spawn_chance` cannot be greater than **`1%`**.
+        rate_set: Pokémon will now spawn after **{min_messages}** messages since the last spawn, with a {spawn_chance:.2f}% chance per message.
+        levelling_off: Levelling is not enabled on this server. Enable it first.
+        catchxp_set: Catching a Pokémon now grants **{xp:,} XP**.
+        generation_set: Battles in this server now follow **{generation}** rules.
+        dexcap_set: Only Pokémon up to **{generation}** will spawn/be catchable here now.
+        dexcap_match: The Pokédex cap now matches this server's battle generation.
+        restrict_set: Dex-cap restriction mode set to **{label}**.
+        spawning_on: Pokémon spawning **enabled**.
+        spawning_off: Pokémon spawning **disabled**.
+        mode_spawn_only: Spawn only
+        mode_full: Full
+    }
+
+    trading: {
+        in_battle: Finish your current battle first!
+        owner_hint: `#{their_pokemon_id}` belongs to <@{owner_id}>. Did you mean to choose them as the `user`?
+        self_trade: You can't trade Pokémon with yourself.{owner_hint}
+        not_started: You haven't started your Pokémon journey yet! Use {command} first.
+        partner_not_started: {user_mention} hasn't started their Pokémon journey yet! Tell them to use {command} first.
+        no_match: You don't own any Pokémon matching `{your_pokemon}`.
+        not_theirs: {user} doesn't own that Pokémon.
+        title: Trade Proposal
+        offers: {user} offers
+        gives: {user} gives
+        accepted: Trade accepted!
+        declined: Trade declined.
+        retracted: {user_mention} retracted the trade offer.
+        invalid: This trade is no longer valid.
+        stone_destroyed: ⚠️ The {item} held by the **{sp}** was destroyed!
+    }
+
+    resolve: {
+        choose: Multiple matches found. Choose one...
+        not_yours: This isn't your selection!
+        found: Found **{count:,}** Pokémon matching `{query}`. Which one did you mean?
+    }
+
+    gts: {
+        bad_stat: `{stat}` isn't a valid stat. Use hp/atk/def/spa/spd/spe.
+        bad_iv: IV requests must be between 0 and 31 (got {val} for {stat}).
+        bad_nature: `{nature}` isn't a real nature.
+        bad_gender: Gender must be `male`, `female`, or `genderless`.
+        gender_impossible: **{species}** can't be {gender}; its gender ratio doesn't allow it.
+        ability_impossible: **{species}** can't have the ability **{ability}**.
+        cond_nature: {nature} nature
+        cond_ability: {ability} ability
+        detail_title: {pokemon} ​ · ​ Listing `#{id}`
+        level: Level
+        nature: Nature
+        gender: Gender
+        ability: Ability
+        caught_in: Caught In
+        shiny: Shiny
+        yes: Yes {shiny}
+        no: No
+        held_item: Held Item
+        ivs: IVs (avg {iv:.1f}%)
+        moves: Moves
+        listing_title: GTS Listing `#{id}`
+        listing_wants: {pokemon}
+            <@{lister_id}> wants\: {want}
+        listing_footer: Listing {page}/{count}{more}
+        browser_not_yours: This browser isn't yours!
+        in_battle: Finish your current battle first!
+        no_longer_active: That listing is no longer active.
+        buy_title: Buy GTS Listing `#{id}`
+        buy_owner: {pokemon}
+            <@{lister_id}>'s listing
+        you_give: You give
+        give_nothing: Nothing in particular — the lister isn't asking for anything.
+        you_receive: You receive
+        cant_buy: Can't buy this yet
+        choose_pay: Choose how to pay
+        pick_what: Pick what you'd like to give for it.
+        nothing: Nothing
+        cant_afford: This listing costs **₽{money_cost:,}**, and you don't have enough.
+        none_qualify: None of your Pokémon meet this listing's requirements.
+        pay: Pay ₽{money_cost:,}
+        pay_with: Pay with...
+        confirm_purchase: Confirm purchase
+        change: Change
+        back: Back
+        snapped_up: That listing was snapped up before you could buy it.
+        offer_gone: That Pokémon isn't available to offer any more.
+        bought: 🛒 Bought {pokemon}!
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        mega_stone: Take back the Mega Stone before listing this Pokémon.
+        no_species: Couldn't find a species called `{want_pokemon}`.
+        need_something: You need to ask for *something* in return.
+        listed: Listed {pokemon} on the GTS (`#{listing_id}`), wanting: {wanting}.
+        not_your_listing: That's not an active listing of yours.
+        condition_empty: That condition doesn't ask for anything.
+        condition_added: Added an alternative fulfillment option to listing `#{listing_id}`: {conditions}.
+        no_conditions: This listing has no conditions to remove.
+        bad_index: Invalid index (1–{count}, got '{index}').
+        only_condition: This is the listing's only condition. Use {cancel_command} if you no longer want to ask for anything, or {add_command} first to add a replacement before removing this one.
+        condition_removed: Removed condition #{index} ({conditions}) from listing `#{listing_id}`.
+        no_species_found: No species found matching `{species}`.
+        none_fulfillable: None of the active listings matching your filters are something you can currently fulfill.
+        none_match: No listings match your filters.
+        none_now: No listings match right now.
+        no_listings: You don't have any active listings.
+        your_listings: Your GTS Listings
+        cancelled: Cancelled listing `#{listing_id}`.
+        doesnt_meet: That Pokémon doesn't meet any of this listing's requirements.
+        need_money: You need **₽{money:,}** to fulfill this listing.
+        wants_pokemon: This listing wants a specific Pokémon. Specify `offer_pokemon`.
+        already_closed: This listing was already closed.
+        unavailable: This Pokémon is no longer available.
+        sold_for: Your GTS listing of {pokemon} (`{pokemon_id}`) for a{article} **{offered_name}** was fulfilled!
+        sold: Your GTS listing of {pokemon} (`{pokemon_id}`) was fulfilled!
+        trade_complete: GTS trade `#{listing_id}` complete! <@{lister_id}> ↔ {user_mention}
+        own_listing: You can't fulfill your own listing.
+        no_match_2: You don't own any Pokémon matching `{offer_pokemon}`.
+        cond_species: a **{species}**
+        cond_shiny: shiny
+        anything: anything
+        anything_reasonable: anything reasonable
+        none_moves: *None*
+        details: Details
+        buy: Buy
+        no_conditions_line: *(anything)*
+    }
+
+    item: {
+        give_in_battle: You can't give items to your Pokémon mid-battle.
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        cant_hold: That item doesn't exist or can't be held.
+        not_in_bag: You don't have a{article} {item} in your bag.
+        now_holding: {pokemon} is now holding {item}.
+        returned: (returned the {item} to your bag)
+        take_in_battle: You can't take items from your Pokémon mid-battle.
+        not_holding: {pokemon} isn't holding anything.
+        took: Took the {item} back from {pokemon}.
+        bag_empty: Your bag is empty.
+        bag_title: {user}'s Bag
+        balance: Balance: ₽{balance:,}
+        not_your_shop: This isn't your shop menu!
+        bought_many: Bought **{display}** ×{count} for **₽{total_price:,}**.
+        bought_one: Bought **{display}** for **₽{total_price:,}**.
+        shop_title: Pokémon Shop
+        shop_intro: Pick a category below to browse and buy.
+        locked: 🔒 Unlocked by your Pokédex
+        your_balance: Your balance: ₽{balance:,}
+        browse: Browse a category...
+        back: Back
+        nothing_here: Nothing here yet
+        all_mega: You already own every Mega Stone.
+        choose_mega: Choose a Mega Stone...
+        tms_unavailable: -# TMs aren't available in the shop yet (move data hasn't been loaded). This message should not occur. If you are reading this, please report it.
+        choose_tm_type: Choose a TM type...
+        choose_tm: Choose a {tm_type}-type TM...
+        item_gone: That item is no longer available.
+        need_money: You need **₽{price:,}** but only have **₽{balance:,}**.
+        tm_gone: That TM is no longer available.
+        teach_hint: Use {command} to teach it to a Pokémon.
+        shop_in_battle: You can't shop mid-battle. Use the items you've got.
+        none_in_category: You don't have any {category}.
+        buy_from: Buy from {category}...
+        category_in_sentence: {
+            poke_balls: poké balls
+            battle_items: battle items
+            held_items: held items
+            evolution_items: evolution items
+            tms: tms
+            training_items: training items
+            mega_stones: mega stones
+            miscellaneous: miscellaneous
+        }
+    }
+
+    item_use: {
+        fuse_white: White Kyurem (fuse with Reshiram)
+        fuse_black: Black Kyurem (fuse with Zekrom)
+        form_not_loaded: Kyurem's **{form_name}** form isn't loaded.
+        partner_missing: The required Pokémon couldn't be found.
+        fused: Kyurem fused with **{pname}** into **{form_name}**!
+        choose_nature: Choose a new Nature...
+        not_for_you: This isn't for you!
+        nature_locked: That Pokémon's Nature can't be changed right now.
+        no_capsules: You're out of Nature Capsules.
+        nature_changed: 🌿 {pokemon}'s Nature changed from **{current}** to **{nature}** ({blurb})!
+        choose_appliance: Choose an appliance...
+        rotom_locked: Rotom can't be changed right now.
+        rotom_possessed: 📱 {pokemon} took over **{names}**!
+        absorbed_returned: The absorbed Pokémon has returned!
+        separated: The DNA Splicers separated Kyurem! It reverted to its original form.{suffix}
+        need_partner: DNA Splicers needs Reshiram or Zekrom in your collection to fuse with Kyurem.
+        choose_partner: Both Reshiram and Zekrom are available. Which should Kyurem fuse with?
+        fusion_not_loaded: Kyurem's fused form data isn't loaded.
+        fused_absorbed: 🧬 Kyurem fused with **{pname}** into **{fname} Kyurem**! {pname} has been absorbed.
+        pp_option: Max PP {max_pp} → {boosted_max_pp} ​ · ​ {ups}/3 used
+        no_eligible: No eligible moves
+        choose_move: Choose a move...
+        not_your_pokemon: This isn't your Pokémon!
+        no_eligible_2: No eligible moves.
+        no_longer_have: You no longer have a {item}.
+        pokemon_gone: That Pokémon is no longer available.
+        move_gone: That move is no longer available.
+        move_maxed: That move already has maximum PP Ups.
+        pp_used: Used **{item}**! **{move}**'s max PP rose to **{new_max}** ({new_ups}/3 PP Ups).
+        spend_point: Spend a point ({pool} left)...
+        iv_title: Distributing IV Booster points for {pname}
+        iv_remaining: **Points remaining:** {pool}/10
+        iv_footer: Spend each point on whichever stat needs it most, then press Confirm.
+        no_points: No points left to spend.
+        nothing_spent: You haven't spent any points yet.
+        no_iv_booster: You no longer have an IV Booster.
+        ivs_updated: 🧬 {pname}'s IVs were updated! (Overall: {iv:.1f}%)
+        iv_cancelled: Cancelled — no IV Booster was used.
+        set_evs: Set {stat_label} EVs
+        ev_input: {stat_label} (0-{remaining_room}, currently {current})
+        whole_number: Please enter a whole number.
+        ev_range: Each stat must be between 0 and 255.
+        ev_over_cap: That would put you over the 510 total EV cap. You have **{room}** points free for this stat.
+        choose_stat: Choose a stat to edit...
+        ev_title: Reorganizing EVs for {pname}
+        ev_totals: **Total:** {total_used}/510 ​ · ​ **Free:** {remaining}
+        ev_footer: Pick a stat below to change its value, then press Save.
+        no_reorganizer: You no longer have an EV Reorganizer.
+        ev_exceed: Total EVs can't exceed 510.
+        evs_saved: {pname}'s EVs were saved! ({total_used}/510 used)
+            {breakdown}
+        ev_cancelled: Cancelled — no changes were made.
+        use_in_battle: Finish your current battle first! Items used mid-battle go through the Bag menu there.
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        no_longer_yours: That Pokémon is no longer yours, so the remaining items weren't used.
+        unknown_species: Unknown species data.
+        not_usable: That isn't a usable item.
+        have_none: You have no {item}.
+        rotom_only: The Rotom Catalog only works on Rotom.
+        which_appliance: Which appliance should {pokemon} possess?
+        dont_have: You don't have a {item}.
+        form_changed: **{pokemon}** changed form to **{form_name}**!
+        form_reverted: **{pokemon}** reverted to its base form!
+        no_evolution: {item} don't trigger an evolution for {pokemon}.
+        evolved: 🎉 {old_emoji} {old_name} evolved into {new_sp}!
+        vitamin_maxed: That stat is already maxed at {evs} EVs from vitamins.
+        ev_capped: This Pokémon's total EVs are already capped at 510.
+        vitamin_used: Used {item} on {pokemon}! {stat_label} EVs: **{evs}/100** (Total: {total}/510)
+        no_evs_remove: That stat has no EVs to remove.
+        berry_used: Used {item}! {stat_label} EVs now **{evs}/255**.
+        no_evs_reorganize: {pokemon} has no EVs to reorganize yet.
+        perfect_ivs: This Pokémon already has perfect IVs.
+        capsule_legend_only: Nature Capsules only work on Legendary and Mythical Pokémon. Everything else can be hunted for its Nature.
+        which_nature: Which Nature should {pokemon} have? (Currently **{nature}**)
+        no_second_ability: {pokemon} doesn't have a second standard Ability to switch to.
+        ability_locked: {pokemon}'s current Ability can't be swapped with an Ability Capsule.
+        ability_changed: Used {item} on {pokemon}! Its Ability changed from **{current_ability}** to **{new_ability}**.
+        no_moves_upgrade: This Pokémon has no moves to upgrade.
+        which_move: Which move should receive the **{item_clean}**?
+        not_fainted: That Pokémon hasn't fainted.
+        revived: Used a {item}! {pokemon} revived with **{new_hp}/{mx}** HP.
+        fainted_item: {item} can't be used on a fainted Pokémon. Use a Revive or Max Revive instead.
+        not_outside_battle: {item} can't be used outside of battle.
+        full_hp: Already at full HP.
+        no_cure: {item} does not cure **{status}**.
+        restored_hp: restored **{healed:,}** HP
+        cured_all: cured all status conditions
+        no_moves: {pokemon} has no moves.
+        restored_pp: restored PP to **{move}**
+        restored_pp_all: restored PP to all moves
+        used_on: Used {item} on {pokemon}.
+        used_on_2: Used **{move}** on {pokemon}.
+        cant_use: {item} can't be used this way.
+        in_battle: Finish your current battle first!
+        no_revive: You have no {item}. Check {command}.
+        topped_off: {pokemon} is already topped off.
+        would_overheal: Nothing in your bag can heal {pokemon} without overhealing. Choose an `item` to use one anyway.
+        used_count: Used {count}× {item}
+        used: Used {item}
+        now_at: Now at **{new_hp:,}/{mx:,}** HP
+        no_status: , no status.
+        still_status: , still {new_status}.
+        neutral: Neutral
+        confirm: Confirm
+        cancel: Cancel
+        save: Save
+        reset: Reset
+        all_zero: all zero
+        cured_all_conditions: cured all status conditions
+        cured_one: cured {condition}
+    }
+
+    relearn: {
+        forget: Forget {move}
+        dont_learn: Don't learn {move}
+        replace_which: Replace which move?
+        did_not_learn: **{pokemon_name}** did not learn **{display_name}**.
+        already_knows: **{pokemon_name}** already knows **{move}**!
+        pp_not_recovered: **{move}** hasn't fully recovered its PP yet, so it can't be forgotten right now.
+        forgot_learned: 1, 2, and... Ta-da! **{pokemon_name}** forgot **{move}** and learned **{display_name}**!
+        choose_relearn: Choose a move to relearn...
+        not_your_pokemon: This isn't your Pokémon!
+        cant_afford: You can no longer afford ₽{relearn_cost:,}.
+        pokemon_gone: That Pokémon is no longer available.
+        knows_already: It already knows that move!
+        learned: 1, 2, and... Ta-da! {name} learned **{display_name}**!
+        make_room: {name} already knows 4 moves. Which one should be forgotten to make room for **{display_name}**?
+        pick_move: Pick a move to move...
+        done: Done
+        moves_title: **{title}**'s moves
+        not_for_you: This isn't for you!
+        in_battle: Finish your current battle first!
+        order_saved: Move order saved!
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        need_two: {pokemon} needs at least two moves to reorder them.
+        unknown_species: Unknown species data.
+        nothing_forgotten: **{name}** doesn't have any forgotten level-up moves to relearn.
+        too_poor: The move relearner charges **₽{relearn_cost:,}**, but you only have **₽{balance:,}**.
+        up: Up
+        down: Down
+        relearn_cost_note: , for **₽{cost:,}**
+        offer: The move relearner can teach {pokemon} any move it's forgotten{cost_note}. Which move?
+    }
+
+    hunt: {
+        in_battle: Finish your current battle first!
+        need_starter: You need a starter Pokémon first! Use {command} to get one.
+        all_fainted: All your Pokémon have fainted! Heal them before heading out.
+        resting: You need to rest before hunting again. You can hunt again <t:{timestamp}:R>.
+        encounter: ⚔️ Wild Encounter
+        encounter_in: ⚔️ Wild Encounter in the **{area}**
+    }
+
+    spawn_message_hook: {
+        gone: This Pokémon is already gone.
+        in_battle: Finish your current battle first!
+        need_starter: You need a starter first! Use {command}.
+        already_fighting: Someone is already fighting this Pokémon!
+        team_fainted: All of your team's Pokémon have fainted.
+        start_failed: Something went wrong starting that battle. Try again!
+        wandered_off: The Pokémon wandered off.
+        appeared: A wild Pokémon has appeared!
+        press_battle: Press **Battle!** to take it on. ({fuzzy_level_label})
+        battle: Battle!
+    }
+
+    starter: {
+        generation_line: **Generation {roman}: {gen_name}**
+        choose_region: Choose a Region
+        region_intro: Pick a generation to see its starters.
+        gen_option: Generation {roman} — {gen_name}
+        choose_gen: Choose a generation...
+        not_your_selection: This isn't your selection!
+        option_desc: {types} type ​ · ​ Base Stat Total: {bst}
+        choose_starter: Choose your starter...
+        back: Back
+        starters_title: Gen {gen} ({gen_name}) Starters
+        choose_wisely: Choose your partner wisely!
+        not_loaded: *(data not loaded)*
+        already_chosen: You've already chosen a starter!
+        data_not_loaded: That starter's data isn't loaded yet -- ask a bot admin to check the Pokédex build.
+        its_shiny: **It's shiny!**
+        summary: **Level 5** · {types}
+            **IV\:** {iv\:.1f}% avg · **Nature\:** {nature}
+            **Moves\:** {moves}{shiny_line}
+
+            You also received **8 {poke_ball} Poké Balls**, **{potion_emoji} 5 Potions**, **{revive_emoji} 3 Revives**, and **₽1,500**!
+        chose: You chose {shiny}{name} ({gender})!
+    }
+
+    team: {
+        unavailable: {index}. `#{pokemon_id}` *(unavailable)*
+        title: {user}'s Team ({count}/6)
+        not_your_team: This isn't your team!
+        pick_move: Pick a Pokémon to move...
+        swap_which: Swap with which position?
+        position: Position #{i}
+        back: Back
+        moving: Moving **{short_label}**. Pick who to swap with.
+        swapped: Swapped! Pick another Pokémon to keep reordering.
+        in_battle: Finish your current battle first!
+        full: Your team is full (6/6).
+        all_on_team: All your Pokémon are already on your team.
+        no_other_match: None of your other Pokémon match `{pokemon}`.
+        empty: Your team is empty.
+        no_teammate: None of your teammates match `{pokemon}`.
+        need_two: You need at least 2 Pokémon on your team to reorder.
+        name_too_long: Preset names must be 32 characters or fewer.
+        nothing_to_save: Your team is empty; there is nothing to save.
+        preset_saved: Saved current team as preset **`{name}`** ({count} Pokémon).
+        ambiguous: More than one of your presets matches that name ({names}). Type the exact name, capitalisation included.
+        no_preset: You don't have a preset named **`{name}`**.
+        skipped: ⚠️ {missing} Pokémon from this preset are no longer available and were skipped.
+        preset_loaded: Loaded preset **`{name}`**!{warning}
+        no_presets: You don't have any saved team presets yet.
+        presets_title: {user}'s Team Presets
+        preset_deleted: Deleted preset **`{name}`**.
+        no_preset_2: You don't have a preset named **`{typed_name}`**.
+        fainted: {icon} fainted
+        empty_line: *Empty.*
+        empty_preset: *(empty)*
+    }
+
+    evolution: {
+        yes: Yes, evolve!
+        keep_look: Evolve (keep look)
+        choose: Choose which evolution to allow...
+        choose_keep: ...or evolve into one, keeping current look
+        not_now: Not now
+        congratulations: Congratulations! **{display}** evolved into **{emoji} {new_name}**!
+        charm_gone: The **Guise Charm** is no longer held. Evolving normally.
+        charm_crumbled: The **Guise Charm** crumbled away.
+        cancelled: Evolution cancelled.
+        trying: 🎉 {name} is trying to evolve!
+        wants_to: {name} wants to evolve into **{to_sp}**
+            Allow the evolution?
+        multiple: {name} qualifies for **multiple** evolutions right now:
+            {options_desc}
+
+            Choose which one to allow below, or decline.
+        traded: ✨ {old_name} evolved into **{new_name}** through the magic of trading!
+        learned: {pokemon} learned **{display_name}** ({type_emoji} {type_name}{move_sep}{category}{move_sep}{base_power} BP)!
+        wants_to_learn: {name} wants to learn {display_name}!
+        four_moves: But **{name}** already knows 4 moves. Which one should be forgotten?
+        shedinja: A Poké Ball trembled just as your **{emoji} Nincada** evolved...
+            **{emoji2} Shedinja** appeared!
+    }
+
+    move_lookup: {
+        not_found: Couldn't find a move called `{move}`.
+        not_loaded: Found **{move}**, but its full move data (power/accuracy/effects) hasn't been loaded yet on this bot.
+        type: Type
+        category: Category
+        power: Power
+        accuracy: Accuracy
+        priority: Priority
+        hits: Hits
+        drain_recoil: Drain/Recoil
+        heals: Heals {drain}% of damage dealt
+        recoil: {drain}% recoil
+        healing: Healing
+        healing_value: {healing}% of max HP
+        ailment_chance: Ailment Chance
+        flinch_chance: Flinch Chance
+        stat_chance: ({stat_chance}% chance)
+        stat_changes: Stat Changes
+    }
+
+    dex_progress: {
+        title: {target_name}'s Pokédex
+        summary: You've caught **{seen:,}** out of **{total:,}** Pokémon!
+
+            **Pokédex Entry Milestones**
+        caught: ✅ Caught!
+        not_caught: ❌ Not caught yet!
+        showing: Showing {start}–{end} out of {total:,}
+        trainer_since: Trainer since {joined}
+        pokedex: Pokédex
+        owned: Pokémon Owned
+        shinies: Shinies
+        money: Pokédollars
+        duel_record: Duel Record
+        active_team: ACTIVE TEAM
+        card_failed: Failed to generate trainer card.
+        achievements: Achievements
+        points: {points:,} pts
+    }
+
+    milestones: {
+        unlocked: 🏆 Pokédex Milestone Unlocked: {name}!
+        unlocked_body: You've caught every species from **#{lo}** to **#{hi}**!
+
+            **Rewards\:**
+    }
+
+    collection: {
+        not_a_type: `{part}` isn't a type.
+        two_types: Pokémon only have up to two types.
+        not_egg_group: `{part}` isn't an egg group. They are: {groups}.
+        two_egg_groups: Pokémon only have up to two egg groups.
+        not_a_rarity: `{rarity}` isn't a rarity. They are: {rarities}.
+        unknown_ability: I don't know an ability called `{ability}`.
+        hunt_ready: Your hunting cooldown is over. You can go hunt for a Pokémon again!
+        your_pokemon: Your Pokémon
+        breed_ready: 💞 {name} is rested and ready to breed again!
+        in_battle: Finish your current battle first!
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        nickname_long: Nicknames must be 32 characters or fewer.
+        not_your_id: You don't own a Pokémon with that ID.
+        not_yours: You don't own that Pokémon.
+        favorite_updated: Favorite updated!
+        last_pokemon: You can't release your last Pokémon!
+        released: Released {display}. Farewell!
+        phew: Phew, that was close.
+        confirm_release: Release {display}? This cannot be undone.
+        none_caught: {target_mention} hasn't caught any Pokémon yet.
+        no_species: No species found matching `{species}`.
+        no_filter_match: No Pokémon match those filters.
+        page: Page {n}/{count}
+        nobody_caught: No one here has caught any Pokémon yet.
+        leaderboard: Pokémon Leaderboard
+        leaderboard_failed: Failed to generate leaderboard.
+        no_eggs: You don't have any eggs incubating right now.
+        egg_ready: Ready to hatch any moment now!
+        egg_hatches: Hatches <t:{timestamp}:R>
+        egg_line: {emoji} Egg `#{id}` — {status}
+        eggs_title: {user}'s Eggs
+        give_self: You can't give a Pokémon to yourself.
+        not_started: You haven't started your Pokémon journey yet! Use {command} first.
+        partner_not_started: {user_mention} hasn't started their Pokémon journey yet! Tell them to use {command} first.
+        give_last: You can't give away your last Pokémon!
+        unknown: Unknown
+        gift_accepted: {user_mention} accepted the **{species_name}**!
+        gift_declined: {user_mention} declined the gift.
+        gift_retracted: {user_mention} retracted the gift.
+        gift_offer: {recipient}, {giver} wants to give you their **{emoji} {species_name}** (`#{pokemon_id}`)! Accept?
+        stone_destroyed: ⚠️ The {stone} the Pokémon was holding was destroyed!
+        nickname_set: Nickname for {pokemon} set to **`{nickname}`**.
+        nickname_removed: Nickname for {pokemon} removed.
+        balance_own: Your balance: **₽{balance:,}**
+        balance_other: {user}'s balance: **₽{balance:,}**
+        on: On
+        off: Off
+        hunt_dms: 🎣 Hunt cooldown DMs: **{state}**
+        breed_dms: 💞 Breed cooldown DMs: **{state}**
+        title_filtered: {user}'s Pokémon ({shown:,}/{total:,} shown)
+        title_all: {user}'s Pokémon ({total:,} total)
+        fainted: {icon} fainted
+        caught_count: {count:,} caught
+        shinies: {
+            one: {count:,} shiny
+            other: {count:,} shinies
+        }
+    }
+
+    breeding: {
+        undiscovered: One of these Pokémon cannot breed (Undiscovered egg group).
+        no_shared_group: These two don't share an egg group.
+        need_gender: Both Pokémon need a gender to breed (unless one is Ditto).
+        same_gender: These two are the same gender and can't breed with each other.
+        in_battle: Finish your current battle first!
+        partner_missing: That partner Pokémon doesn't exist.
+        on_gts: That Pokémon is currently listed on the GTS and can't be bred.
+        no_partner_match: Couldn't find a Pokémon of yours matching `{partner_pokemon}`.
+            To breed with another trainer's Pokémon, use its specific ID number instead of a name.
+        many_matches: Found **{count:,}** of your Pokémon matching `{partner_pokemon}`. Which one did you mean?
+            To breed with another trainer's Pokémon, use its specific ID number instead of a name.
+        no_match: You don't own any Pokémon matching `{your_pokemon}`.
+        your_pokemon: Your Pokémon
+        that_pokemon: That Pokémon
+        needs_rest: {label} needs to rest before breeding again. Ready <t:{timestamp}:R>.
+        unknown_species: Unknown species data.
+        yours_fainted: Your Pokémon can't breed while it's fainted!
+        theirs_fainted: That Pokémon can't breed while it's fainted!
+        too_poor: Breeding these two would produce a **{predicted_sp}** egg, costing **₽{predicted_cost:,}**. You only have **₽{balance:,}**.
+        accepted: Breeding accepted! 💖
+        cancelled: Breeding cancelled.
+        confirm: Breed {pokemon} with {pokemon2} for **~₽{predicted_cost:,}**{discount_note}? You'll receive the **{emoji} {predicted_sp}** egg.
+        cant_afford_now: You can no longer afford the **₽{predicted_cost:,}** breeding fee.
+        paid: 💖 Paid **₽{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.
+        declined: Declined.
+        request: <@{owner_id}>, {requester} wants to breed their {pokemon} with your {pokemon2}! This will cost {requester} ~**₽{predicted_cost:,}**{discount_note}. Do you accept?
+        no_longer_possible: Either the breeding fee is no longer affordable, or one of the Pokémon involved has been released and is no longer eligible for breeding.
+        conceived: 💖 Paid **₽{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.
+        ot_discount: ({discount:.0%} off for different Original Trainers)
+    }
+
+    species_info: {
+        genderless: Genderless
+        male_only: {male} Male only
+        female_only: {female} Female only
+        trade: Trade
+        bond: Bond ≥{min_happiness}
+        knows_move: knows {move}
+        knows_type: knows a {known_move_type}-type move
+        female: Female
+        male: Male
+        no_evolution: Does not evolve.
+        se_reduced: Super-effective hits ×0.75
+        se_only: Only super-effective hits do damage
+        tag_evo: Evo
+        tag_egg: Egg
+        no_move_data: *No move data loaded.*
+        learnable: {emoji} {species} · Learnable Moves
+        learnable_footer: Page {page}/{count}  ·  {evolution_count:,} evolution  ·  {level_count:,} level-up  ·  {egg_count:,} egg  ·  {other_count:,} TM/tutor
+        no_ability_data: No ability data available.
+        abilities_title: {emoji} {species} ​ · ​ Abilities
+        hidden_ability: *(Hidden Ability)*
+        type: Type
+        base_stats: Base Stats (BST: {bst:,})
+        abilities: Abilities
+        ability: Ability
+        required_stone: Required Stone
+        rarity_line: *{genus}* ​ · ​ {rarity_emoji} {rarity} ​ · ​ Generation {generation}
+        unknown: Unknown
+        height_weight: **Height** {height_m:,.1f} m ​ · ​ **Weight** {weight_kg:,.1f} kg
+        catch_rate: **Catch Rate** {catch_rate}/255 (`{catch_pct:.1f}%` Poké Ball, full HP)
+        friendship_growth: **Base Friendship** {base_friendship} ​ · ​ **Growth Rate** {growth_rate}
+        gender: **Gender** {gender}
+        eggs: **Egg Groups** {egg_grps} ​ · ​ **Egg Cycles** {hatch_counter:,} (~{hours:,} h)
+        ev_yield: **EV Yield** {yields} ​ · ​ **Base Exp.** {base_experience:,}
+        base_stats_bold: **Base Stats (BST: {bst:,})**
+        evolution_chain: **Evolution Chain**
+        type_chart_ability: **Type Chart** (**{move}**: *{ability_effect_summary}*)
+        type_chart: **Type Chart**
+        no_effect: No effect
+        chart_select: Type chart with ability...
+        species_not_found: No Pokémon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like **`25`**.
+        gender_line: **Gender** {symbol} {gender}
+        nature_line: **Nature** {nature}
+        bond_line: **Bond** {bond}
+        status_line: **Status** {emoji} {status}
+        held_line: **Held Item** {item}
+        ability_line: **Ability**: {move}
+        fainted_since: {fainted} **fainted** <t:{timestamp}:R>
+        base_stats_bold_2: **Base Stats (BST: {display_bst:,})**
+        mega_name: Mega {species}
+        mega_block: **Mega Evolution**
+            {form_str}
+            {stone_str}
+        caught_line: -# **Caught {caught_str} ​ · ​ ID `#{id}`**
+        no_match: You don't own any Pokémon matching `{pokemon}`.
+        trade_with: Trade + {item}
+        unnamed: Unnamed
+        hidden_short: (Hidden)
+        hidden_tag: *(Hidden)*
+        abilities_bold: **Abilities**
+        mega_title: {
+            one: **Mega Evolution**
+            other: **Mega Evolutions**
+        }
+        moves_bold: **Moves**
+        moves_none: *None assigned yet*
+        evolutions_bold: **Evolutions**
+        move_list: Move List
+        ability_info: Ability Info
+        alt_forms: Alternate Forms
+        mega_evolutions: Mega Evolutions
+        species_button: Species Info
+    }
+
+    pickup: {
+        nugget: **{b}**'s Pickup found a Nugget worth **₽{reward:,}**!
+        found: **{b}**'s Pickup found a **{item}**!
+    }
+
+    moveset: {
+        target: **Target:** {targets}
+    }
+
+    boss_rewards: {
+        err_object: {path}: must be an object
+        err_combined: {path}: "{key}" can't be combined with other keys
+        err_list: {path}.{key}: must be a non-empty list
+        err_not_combined: {path}: "not" can't be combined with other keys
+        err_chance: {path}.chance: must be a number from 0 to 1
+        err_fact: {path}.fact: unknown fact "{fact}" (known: {known})
+        err_op: {path}.op: must be one of {options}
+        err_no_value: {path}: missing "value"
+        err_needs_list: {path}.value: "{op}" needs a list
+        err_is_number: {path}.value: "{fact}" is a number
+        err_is_list: {path}.op: "{fact}" is a list, so use contains / not_contains
+        err_expected: {path}: expected one of all / any / not / chance / fact
+        err_minmax: {path}: min and max must both be whole numbers >= 0
+        err_min_gt_max: {path}: min can't be higher than max
+        err_give: {path}: give "{key}" or both "min" and "max"
+        err_whole0: {path}.{key}: must be a whole number >= 0
+        err_type: {path}.type: must be one of {options}
+        err_item: {path}.item: unknown item "{item}"
+        err_mode: {path}.mode: must be one of {options}
+        err_count: {path}.count: must be a whole number >= 1
+        err_slots: {path}.slots: must be a list of team slot numbers (1-6)
+        err_level: {path}.level: must be a whole number from 1 to 255
+        err_species: {path}.species: unknown species "{species}"
+        err_moves: {path}.moves: must be a list of 1-4 moves
+        err_move: {path}.moves: couldn't resolve move "{m}"
+        err_held: {path}.held_item: unknown item "{held}"
+        err_ability: {path}.ability: {species} can't have "{ability}"
+        err_text: {path}.text: must be some text
+        err_id: {path}.id: must be a short, unique text id
+        rule_path: rule "{rid}"
+        err_on: {path}.on: must be one of {options}
+        err_recipients: {path}.recipients: must be one of {options}
+        err_limit: {path}.limit: must be an object
+        err_scope: {path}.limit.scope: must be one of {options}
+        err_max: {path}.limit.max: must be a whole number >= 1
+        err_days: {path}.limit.per_days: must be a number > 0
+        err_rewards: {path}.rewards: must be a non-empty list
+        err_json: Not valid JSON: {msg} (line {lineno}, column {colno})
+        err_document: The document must be an object with a "rules" list (or just a list of rules).
+        err_duplicate: rule "{rid}": duplicate id
+        choose_many: Choose {count} Pokémon...
+        choose_one: Choose your Pokémon...
+        not_your_prize: This prize isn't yours to claim!
+        collected: This prize has already been collected.
+        level_note: All of them are adjusted to be **Level {level}**.
+        prize: 🏆 You earned a prize for defeating **{boss_name}**! Choose {count} of its Pokémon to keep.{level_note}
+        choice_phrase: a choice of {count} of **{boss_name}**'s Pokémon (check your DMs)
+        gets_one: 🎁 {who} receives: {rewards}.
+        gets_each: 🎁 {who} receive each: {rewards}.
+        joins_he: He joins your team!
+        joins_she: She joins your team!
+        joins_it: It joins your team!
+        join_many: They join your team!
+        fact: {
+            outcome: "win" or "loss" for the challengers
+            turns: how many turns the battle lasted
+            format: "singles", "doubles" or "doubles 2v2"
+            challenger_count: how many trainers challenged the boss together
+            team_size: how many Pokémon the challengers brought
+            fainted: how many of the challengers' Pokémon fainted
+            survivors: how many of the challengers' Pokémon were still standing
+            items_used: how many bag items the challengers used
+            min_level: lowest level on the challengers' team
+            max_level: highest level on the challengers' team
+            avg_level: average level of the challengers' team
+            team_species: species names on the challengers' team
+            team_types: every type on the challengers' team
+            boss_fainted: how many of the boss's Pokémon were knocked out
+            boss_team_size: how many Pokémon the boss has
+            boss_defeats: how many times anyone beat this boss before this battle
+            boss_attempts: how many times anyone fought this boss before this battle
+            trainer_defeats: how many times this trainer beat this boss before this battle
+            trainer_attempts: how many times this trainer fought this boss before this battle
+            weekday: "monday" .. "sunday" (the bot's local time)
+            hour: hour of day, 0-23 (the bot's local time)
+        }
+    }
+
+    common: {
+        male: male
+        female: female
+        genderless: genderless
+    }
+
+    shop: {
+        requirement: {
+            cherish_ball: completing any regional Pokédex
+            dream_ball: completing the Unovan Pokédex
+            master_ball: completing the National Pokédex
+        }
+    }
 }
 
 -- <<< pokemon (Half A) <<<
@@ -2033,5 +3594,141 @@ help: {
             heading: Moving to a new server
             body: {cmd_migrate} copies Contore's data for a server you administer into the server you run it in: levelling settings and XP, achievements, tags, role automation, birthday and leave-message settings, and the other per-server toggles. Run it in the **new** server and pick the old one as the source; you must be an administrator of both, and Contore has to still be in the old one. Roles and channels are matched between the two servers by name, so create the ones you want carried over first. Anything that can't be matched, or that would overwrite something already set up in the new server, is listed up front and you're asked whether to continue before anything changes. The old server's data is left untouched. Personal data like birthdays, family, proxies and Pokémon belongs to you rather than a server, so it already works everywhere.
         }
+    }
+}
+
+-- Owner-only tools (cogs/admin_tools.py). They are written in the language of whoever runs them, which is the owner.
+admin: {
+    -- an owner-only command that somebody else got to run
+    not_allowed: nuh
+
+    git: {
+        fetch_failed: `git fetch` failed:
+            ```
+            {error}
+            ```
+        no_branch: Couldn't determine the current branch:
+            ```
+            {error}
+            ```
+        reset_failed: `git reset` failed:
+            ```
+            {error}
+            ```
+        up_to_date: Already up to date with `origin/{branch}`.
+        updated: Updated `{branch}` → `origin/{branch}`:
+            ```
+            {summary}
+            ```
+    }
+
+    backup: {
+        done: Database backup:
+        failed: ❌ Backup failed: `{error}`
+        no_pg_dump: ❌ `pg_dump` isn't available in this environment.
+    }
+
+    sql: {
+        no_rows: ✅ Query returned no rows.
+        total_rows: ... ({count:,} total rows)
+        executed: ✅ Executed. `{status}`
+        error: ❌ SQL Error: `{error}`
+    }
+
+    update: {
+        failed: ❌ {message}
+        restarting: ✅ {message}
+            Restarting...
+    }
+
+    open: {
+        starting: Starting {filename}...
+    }
+
+    install: {
+        done: ✅ Installed `{package}`.
+        failed: ❌ Failed:
+            ```
+            {error}
+            ```
+        error: Failed: {error}
+    }
+
+    stop: {
+        exiting: Exiting...
+    }
+
+    terminate: {
+        starting: Starting termination sweep...
+    }
+}
+
+-- Git-based deployment (cogs/admin_deploy.py, deploy/update_command.py)
+deploy: {
+    busy: ⏳ Another deploy is already in progress.
+    error_attached: *(full error attached)*
+
+    check: {
+        up_to_date: ✅ Up to date. 0 commits behind origin/{branch}
+        invalid_branch: `{branch}` is not a valid branch name
+        fetch_failed: ❌ git fetch failed:
+            {error}
+        behind: {
+            one: 🔔 {count} commit behind origin/{branch}
+            other: 🔔 {count} commits behind origin/{branch}
+        }
+    }
+
+    pull: {
+        invalid_branch: ❌ `{branch}` is not a valid branch name.
+        fetch_failed: ❌ `git fetch` failed.
+        missing_branch: ❌ `origin/{branch}` doesn't exist.
+    }
+
+    rollback: {
+        invalid_commit: ❌ Give a commit hash (4-40 hex characters).
+        unknown_commit: ❌ `{commit}` isn't a known commit.
+        -- fills {label} in the messages under apply
+        label: a manual rollback
+    }
+
+    -- why the new process was judged unhealthy
+    start: {
+        exited_after_ready: The new process reported ready but exited with code {code} within {seconds:.0f}s.
+        exited_early: The new process exited with code {code} before it finished starting.
+        timed_out: The new process did not report ready within {seconds:.0f}s and was stopped.
+        no_output: (the process produced no output)
+    }
+
+    restore: {
+        failed: ⚠️ Rolling back with `git reset --hard {previous}` also failed:
+            ```
+            {error}
+            ```
+        dependencies_restored: Dependencies were restored.
+        dependencies_failed: Restoring dependencies failed:
+            ```
+            {error}
+            ```
+        done: ↩️ **Rolled back to `{commit}`** (last known good).
+    }
+
+    -- {label} is a branch name or rollback.label; {header} is the "old → new on …" line
+    apply: {
+        no_head: ❌ Couldn't read the current commit.
+        up_to_date: ✅ Already up to date at `{commit}` on {label}. Nothing to deploy.
+        reset_failed: ❌ `git reset` failed on {label}; nothing was changed.
+        on: `{commit}` on {label}
+        restarted: `{commit}` on {label} (restarted)
+        and_more: and {count} more
+        more_commits: … and {count} more
+        discarded: ⚠️ Discarded local edits to {files}.
+        install_failed: Installing the new `requirements.txt` failed
+        start_failed: The new version failed to start
+        deployed: ✅ Deployed {header}. The new process started cleanly; this one is shutting down.
+        failed_no_rollback: ❌ {title} ({header}). No automatic rollback for this command.
+        failed_rolled_back: ❌ {title} ({header}).
+            {restored}
+            The bot that is still running is the previous version.
     }
 }

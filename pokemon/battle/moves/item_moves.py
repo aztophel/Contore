@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ...dex.gamedata import item_move_data
 from ..ability_util import attacker_breaks_mold, lose_held_item
@@ -10,12 +11,16 @@ from ..status import inflict_status
 from ..volatile import try_flinch
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context
 
-def _failed(ctx) -> None:
+
+def _failed(ctx: Context) -> None:
     ctx.log(bt("common.but_failed"))
 
 
-def can_take_item(ctx: MoveContext, holder, taker) -> bool:
+def can_take_item(ctx: MoveContext, holder: Battler, taker: Battler) -> bool:
     item = holder.identity.held_item
     if not item:
         return False
@@ -27,7 +32,7 @@ def can_take_item(ctx: MoveContext, holder, taker) -> bool:
     return True
 
 
-def set_item(ctx: MoveContext, mon, item: str | None) -> None:
+def set_item(ctx: MoveContext, mon: Battler, item: str | None) -> None:
     if item:
         mon.identity.held_item = item
         mon.unburden_active = False
@@ -37,11 +42,12 @@ def set_item(ctx: MoveContext, mon, item: str | None) -> None:
 
 
 class _Swap(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         mine, yours = user.identity.held_item, target.identity.held_item
         if (not mine and not yours) or (mine and not can_take_item(ctx, user, user)) or (yours and not can_take_item(ctx, target, user)):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         set_item(ctx, target, mine)
         set_item(ctx, user, yours)
         ctx.log(bt("moves.item_moves.user_switched_items_target", user=user.name))
@@ -59,10 +65,11 @@ class SwitcherooMove(_Swap):
 
 @register_move("bestow")
 class BestowMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if target.identity.held_item or not can_take_item(ctx, user, user):
-            _failed(ctx); return
+            _failed(ctx)
+            return
         item = user.identity.held_item
         set_item(ctx, target, item)
         set_item(ctx, user, None)
@@ -70,7 +77,7 @@ class BestowMove(Move):
 
 
 class _Stealer(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         await super().on_hit(ctx, target)
         user = ctx.user
         if user.identity.held_item or user.fainted or ctx.hit_blocked or ctx.hits_on_target <= 0:
@@ -93,11 +100,9 @@ class CovetMove(_Stealer):
     pass
 
 
-
-
 @register_move("fling")
 class FlingMove(BasicMove):
-    async def on_try_use(self, ctx: MoveContext):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
         user = ctx.user
         item = user.identity.held_item
         data = item_move_data(item, "fling", ctx.ruleset.number) if item and user.effective_item() else None
@@ -115,16 +120,16 @@ class FlingMove(BasicMove):
         if ctx.fling_defer:
             lose_held_item(ctx.user, ctx)
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return ctx.fling[1]["bp"]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         await super().on_hit(ctx, target)
         if ctx.hit_blocked or ctx.hits_on_target <= 0 or target.fainted:
             return
         _, data = ctx.fling
         if data.get("status"):
-            await inflict_status(ctx, target, {"psn": "poison", "tox": "bad_poison", "brn": "burn", "par": "paralysis", "slp": "sleep", "frz": "freeze"}[data["status"]])
+            await inflict_status(ctx, target, { "psn": "poison", "tox": "bad_poison", "brn": "burn", "par": "paralysis", "slp": "sleep", "frz": "freeze" }[data["status"]])
         elif data.get("volatile") == "flinch":
             if not target.acted_this_turn:
                 await try_flinch(ctx, target)
@@ -132,7 +137,7 @@ class FlingMove(BasicMove):
 
 @register_move("natural-gift")
 class NaturalGiftMove(BasicMove):
-    async def on_try_use(self, ctx: MoveContext):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
         user = ctx.user
         item = user.identity.held_item
         data = item_move_data(item, "natural_gift", ctx.ruleset.number) if item and user.effective_item() else None
@@ -142,8 +147,8 @@ class NaturalGiftMove(BasicMove):
         lose_held_item(user, ctx)
         return None
 
-    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, type_name: str) -> str | None:
         return ctx.natural_gift.get("type")
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return ctx.natural_gift["bp"]

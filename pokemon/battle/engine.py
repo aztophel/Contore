@@ -29,7 +29,8 @@ from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Impr
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
 from .targeting import needs_target_prompt
-from .gimmicks import (gimmick_status, perform_dynamax, perform_terastallize, powered_move, tick_dynamax, z_option)
+from .gimmick_actions import perform_dynamax, powered_move
+from .gimmicks import gimmick_status, perform_terastallize, tick_dynamax, z_option
 from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, Torment
 from .volatile_base import EndureActive, GastroAcid
 from .text import bt, in_battle_language
@@ -340,7 +341,9 @@ class BattleEngine:
             return None
         return next((s for s in self.sides if last in s.roster), None)
 
-    def trainer_name(self, trainer_id: int | str | None, default: str = "The trainer") -> str:
+    def trainer_name(self, trainer_id: int | str | None, default: str | None = None) -> str:
+        if default is None:
+            default = bt("engine.the_trainer")
         if trainer_id is None:
             return default
         name = self.trainer_names.get(trainer_id)
@@ -1037,8 +1040,14 @@ class BattleEngine:
         await self._do_switch_in(battle_ctx, side, slot, replacement)
 
     def _deliver_slot_condition(self, side: Side, slot: int, mon: Battler) -> None:
+        if mon.fainted:
+            return
+        if slot in side.healreplacement_slots:
+            del side.healreplacement_slots[slot]
+            healed = mon.heal(mon.vitals.max_hp)
+            self.log.append(bt("engine.z_replacement_healed", pokemon=mon.name, hp=healed))
         kind = side.slot_conditions.get(slot)
-        if kind is None or mon.fainted:
+        if kind is None:
             return
         v = mon.vitals
         needs_pp = kind == "lunar-dance" and any(m.pp < m.max_pp for m in mon.moves.slots)
@@ -1050,7 +1059,7 @@ class BattleEngine:
             for m in mon.moves.slots:
                 m.pp = m.max_pp
         del side.slot_conditions[slot]
-        self.log.append(bt("engine.mon_became_cloaked_mystical", mon=mon.name) if kind == bt("engine.lunar_dance")
+        self.log.append(bt("engine.mon_became_cloaked_mystical", mon=mon.name) if kind == "lunar-dance"
                         else bt("engine.healing_wish_came_true", mon=mon.name))
 
     async def _do_switch_in(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler) -> None:
@@ -1061,6 +1070,8 @@ class BattleEngine:
             self._left_slot[id(leaving)] = (side, slot)
         side.place(slot, replacement)
         self.sync_ability_and_item(replacement)
+        if battle_ctx.ruleset.mechanics.sleep_counter_resets_on_switch and replacement.vitals.status == "sleep":
+            replacement.vitals.status_turns = replacement.vitals.status_turns_start
         replacement.protean_used = False
         replacement.move_actions = 0
         for s in replacement.moves.slots:

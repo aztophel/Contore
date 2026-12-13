@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
@@ -6,6 +7,9 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import Stockpile, release_stockpile
 from ..text import bt
+
+if TYPE_CHECKING:
+    from ..battler import Battler
 
 
 @register_move("stockpile")
@@ -16,7 +20,7 @@ class StockpileMove(Move):
             return bt("common.but_failed")
         return None
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         sp = target.get(Stockpile)
         if sp is None:
             sp = Stockpile()
@@ -30,7 +34,7 @@ class SpitUpMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         return None if ctx.user.has(Stockpile) else bt("common.but_failed")
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         sp = ctx.user.get(Stockpile)
         return sp.layers * 100 if sp is not None else None
 
@@ -45,7 +49,7 @@ class SwallowMove(Move):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         return None if ctx.user.has(Stockpile) else bt("common.but_failed")
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         sp = target.get(Stockpile)
         layers = sp.layers if sp is not None else 1
         amount = int(target.vitals.max_hp * self._FRACTION[layers - 1])

@@ -14,10 +14,10 @@ from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import MoveContext
+    from ..context import Context, MoveContext
 
 
-def _defender_ability_suppressed(ctx) -> bool:
+def _defender_ability_suppressed(ctx: Context) -> bool:
     return attacker_breaks_mold(ctx)
 
 
@@ -28,7 +28,7 @@ _CONTACT_STATUS = {
 }
 
 
-def _contact_status_proc(slug: str):
+def _contact_status_proc(slug: str) -> type[Ability]:
     status, chance = _CONTACT_STATUS[slug]
 
     @register_ability(slug)
@@ -67,7 +67,7 @@ class EffectSpore(Ability):
         await inflict_status(ctx, attacker, status, from_foe=True)
 
 
-def _contact_recoil(slug: str, display: str, fraction: int):
+def _contact_recoil(slug: str, display: str, fraction: int) -> type[Ability]:
     @register_ability(slug)
     class _ContactRecoil(Ability):
         async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
@@ -159,7 +159,7 @@ class CuteCharm(Ability):
         ag, dg = attacker.identity.gender, owner.identity.gender
         if attacker.infatuated or ag == "genderless" or dg == "genderless" or ag == dg:
             return
-        if random.random() < 0.30:
+        if random() < 0.30:
             attacker.infatuated = True
             ctx.log(bt("abilities.contact_abilities.owner_cute_charm_caused", owner=owner.name))
 

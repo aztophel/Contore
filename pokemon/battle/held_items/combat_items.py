@@ -12,11 +12,13 @@ from .end_of_turn import _consume
 from ..text import bt
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..battler import Battler
     from ..context import Context, BattleContext, MoveContext
 
 
-def _choice_item(item_name: str, stat: str, hook_name: str):
+def _choice_item(item_name: str, stat: str, hook_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _ChoiceItem(HeldItem):
         async def _boost(self, ctx: Context, owner: Battler, value: int) -> int | None:
@@ -59,7 +61,7 @@ class LifeOrb(HeldItem):
 
 @register_item("Shell Bell")
 class ShellBell(HeldItem):
-    async def on_after_move_self(self, ctx, owner) -> None:
+    async def on_after_move_self(self, ctx: MoveContext, owner: Battler) -> None:
         total = ctx.result.total_damage
         if owner is not ctx.user or owner.fainted or total <= 0:
             return
@@ -157,7 +159,7 @@ class AssaultVest(HeldItem):
         return int(value * 1.5)
 
 
-def _crit_stage_item(item_name: str):
+def _crit_stage_item(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _CritStageItem(HeldItem):
         async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
@@ -172,10 +174,10 @@ ScopeLens = _crit_stage_item("Scope Lens")
 RazorClaw = _crit_stage_item("Razor Claw")
 
 
-def _accuracy_item(item_name: str, *, holder_is_target: bool, chain: int, legacy: float, legacy_gen3: float | None = None, needs_target_moved: bool = False):
+def _accuracy_item(item_name: str, *, holder_is_target: bool, chain: int, legacy: float, legacy_gen3: float | None = None, needs_target_moved: bool = False) -> type[HeldItem]:
     @register_item(item_name)
     class _AccuracyItem(HeldItem):
-        def _applies(self, ctx, owner) -> bool:
+        def _applies(self, ctx: MoveContext, owner: Battler) -> bool:
             if holder_is_target:
                 return owner in ctx.targets
             if owner is not ctx.user:
@@ -214,7 +216,7 @@ TYPE_BOOST_ITEMS = {
 _GEN3_PHYSICAL_TYPES = frozenset({ "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel" })
 
 
-def _type_boost_item(item_name: str, move_type: str, gen3_stat: bool = True, gen3_mult: int = 4505):
+def _type_boost_item(item_name: str, move_type: str, gen3_stat: bool = True, gen3_mult: int = 4505) -> type[HeldItem]:
     @register_item(item_name)
     class _TypeBoostItem(HeldItem):
         async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
@@ -243,7 +245,7 @@ for _item_name, _move_type in (("Wave Incense", "Water"), ("Odd Incense", "Psych
     _type_boost_item(_item_name, _move_type, gen3_stat=False)
 
 
-def _arceus_plate(item_name: str, move_type: str):
+def _arceus_plate(item_name: str, move_type: str) -> type[HeldItem]:
     return _type_boost_item(item_name, move_type, gen3_stat=False)
 
 
@@ -259,7 +261,7 @@ for _item_name in PLATE_NAMES:
     _arceus_plate(_item_name, _PLATE_TYPES[_item_name])
 
 
-def _genesect_drive(item_name: str):
+def _genesect_drive(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _GenesectDrive(HeldItem):
         pass
@@ -271,7 +273,7 @@ for _item_name in DRIVE_NAMES:
     _genesect_drive(_item_name)
 
 
-def _power_item(item_name: str, applies, mult: int):
+def _power_item(item_name: str, applies: Callable[[MoveContext, Battler], bool], mult: int) -> type[HeldItem]:
     @register_item(item_name)
     class _PowerItem(HeldItem):
         async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
@@ -282,7 +284,7 @@ def _power_item(item_name: str, applies, mult: int):
     return _PowerItem
 
 
-def _is_category(name: str):
+def _is_category(name: str) -> Callable[[MoveContext, Battler], bool]:
     return lambda ctx, owner: ctx.move.spec.category.value == name
 
 
@@ -290,7 +292,7 @@ _power_item("Muscle Band", _is_category("physical"), 4505)
 _power_item("Wise Glasses", _is_category("special"), 4505)
 
 
-def _species_type_item(item_name: str, species_ids: frozenset[int], move_types: frozenset[str]):
+def _species_type_item(item_name: str, species_ids: frozenset[int], move_types: frozenset[str]) -> type[HeldItem]:
     return _power_item(item_name, lambda ctx, owner: owner.identity.species_id in species_ids and ctx.move.spec.type_name in move_types, 4915)
 
 
@@ -339,10 +341,10 @@ class LightBall(HeldItem):
         return value * 2 if self._is_pikachu(owner) else None
 
 
-def _speed_halving_item(item_name: str):
+def _speed_halving_item(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _SpeedHalver(HeldItem):
-        async def on_modify_spe(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
+        async def on_modify_spe(self, ctx: Context, owner: Battler, value: int) -> int | None:
             return int(value * 0.5)
     _SpeedHalver.__name__ = item_name.replace(" ", "") + "Item"
     return _SpeedHalver
@@ -360,7 +362,7 @@ _RESIST_BERRIES = {
 }
 
 
-def _resist_berry(item_name: str, move_type: str):
+def _resist_berry(item_name: str, move_type: str) -> type[HeldItem]:
     @register_item(item_name)
     class _ResistBerry(HeldItem):
         async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
@@ -379,7 +381,7 @@ for _n, _t in _RESIST_BERRIES.items():
     _resist_berry(_n, _t)
 
 
-def _flinch_chance_item(item_name: str):
+def _flinch_chance_item(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _FlinchChanceItem(HeldItem):
         async def on_modify_secondary_chance(self, ctx: MoveContext, owner: Battler, chance: int) -> int | None:
@@ -477,7 +479,7 @@ class EjectButton(HeldItem):
         eng._pending_pivot = {"user": owner, "kind": "switch"}
 
 
-def _crit_boost_item(item_name: str):
+def _crit_boost_item(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _CritBoostItem(HeldItem):
         async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:

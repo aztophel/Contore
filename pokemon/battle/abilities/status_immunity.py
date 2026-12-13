@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ..battler import Battler
     from ..context import Context
 
-def _fixed_status_immunity(slug: str, display: str):
+def _fixed_status_immunity(slug: str, display: str) -> type[Ability]:
     statuses = ABILITY_STATUS_IMMUNITY[slug]
 
     @register_ability(slug)

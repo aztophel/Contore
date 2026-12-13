@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..context import MoveContext
 from ..move import Move
@@ -6,10 +7,13 @@ from ..registry import register_move
 from ..side_conditions import Spikes, StickyWeb, ToxicSpikes
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 @register_move("spikes")
 class SpikesMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         side = ctx.target_side(target)
         existing = side.get(Spikes)
         if existing is not None:
@@ -24,7 +28,7 @@ class SpikesMove(Move):
 
 @register_move("toxic-spikes")
 class ToxicSpikesMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         side = ctx.target_side(target)
         existing = side.get(ToxicSpikes)
         if existing is not None:
@@ -39,7 +43,7 @@ class ToxicSpikesMove(Move):
 
 @register_move("sticky-web")
 class StickyWebMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         side = ctx.target_side(target)
         if side.has(StickyWeb):
             ctx.log(bt("common.but_failed"))

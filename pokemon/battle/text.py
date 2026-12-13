@@ -49,3 +49,15 @@ def in_battle_language(fn: F) -> F:
         with battle_language(self.lang):
             return fn(self, *args, **kwargs)
     return wrapper
+
+
+STAT_KEYS = frozenset({ "atk", "def", "spa", "spd", "spe", "acc", "eva" })
+STATUS_KEYS = frozenset({ "burn", "freeze", "paralysis", "poison", "bad_poison", "sleep" })
+
+
+def stat_name(key: str) -> str:
+    return bt(f"stats.name.{key}") if key in STAT_KEYS else key.upper()
+
+
+def status_name(status: str) -> str:
+    return bt(f"status.name.{status}") if status in STATUS_KEYS else status.replace("_", " ").title()

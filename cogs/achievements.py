@@ -39,6 +39,9 @@ _MATCH_DESC = {
     "regex": "matches the regex"
 }
 
+_ROLE_MENTION_RE = re.compile(r"<@&(\d+)>")
+
+
 ACHIEVEMENT_PRESETS: dict[str, list[dict]] = {
     "Engagement Pack": [
         { "achievement_id": "casual_typer", "name": "Casual Typer", "icon": "📝", "points": 10, "rarity": "COMMON", "trigger": { "type": "messages", "count": 100 }},
@@ -197,8 +200,7 @@ def get_condition_description(trigger: dict, lang: str = i18n.DEFAULT_LANGUAGE) 
         descs = [get_condition_description(c, lang) for c in children]
         if gate == "NOT":
             return f"NOT ({descs[0]})" if descs else i18n.tr(lang, "achievements.cond.not_nothing")
-        sep = {"AND": " **AND** ", "OR": " **OR** ", "XOR": " **XOR** ", "XAND": " **XAND** "}.get(gate, " **AND** ")
-        return "(" + sep.join(descs) + ")"
+        return f"({f' **{gate.upper()}** '.join(descs)})"
     if t == "messages":
         n = trigger.get("count", 0)
         return i18n.tr(lang, "achievements.cond.messages.one" if n == 1 else "achievements.cond.messages.other", count=n)
@@ -226,7 +228,7 @@ def get_condition_description(trigger: dict, lang: str = i18n.DEFAULT_LANGUAGE) 
             (False, False): "achievements.cond.command",
             (True, False): "achievements.cond.command_count",
             (False, True): "achievements.cond.command_match",
-            (True, True): "achievements.cond.command_count_match",
+            (True, True): "achievements.cond.command_count_match"
         }[has_count, has_match]
         return i18n.tr(lang, key, user=trigger.get("user_id", 0), command=trigger.get("command", "UNKNOWN"),
                        count=trigger.get("count"), match=_match_desc(lang, trigger.get("match_type", "contains")),
@@ -309,18 +311,20 @@ async def _sync_achievement_roles(guild: Guild, user_id: int, guild_id: int, ext
     to_add = [r for rid in (desired - current_ids) if (r := guild.get_role(rid))]
     to_remove = [r for rid in ((reward_role_ids & current_ids) - desired) if (r := guild.get_role(rid))]
 
+    reason = await i18n.t_guild(guild_id, "achievements.audit.role_reward")
     try:
         if to_add:
-            await member.add_roles(*to_add, reason="Achievement role reward")
+            await member.add_roles(*to_add, reason=reason)
         if to_remove:
-            await member.remove_roles(*to_remove, reason="Achievement role reward")
+            await member.remove_roles(*to_remove, reason=reason)
     except Exception:
         pass
 
 
-async def grant_achievement(bot: commands.Bot, guild_id: int, user_id: int, ach_def: dict,
-                             announce_channel: Messageable = None, default_channel: Messageable = None,
-                             send_function: Callable = None) -> bool:
+async def grant_achievement(
+    bot: commands.Bot, guild_id: int, user_id: int, ach_def: dict, announce_channel: Messageable = None,
+    default_channel: Messageable = None, send_function: Callable = None
+) -> bool:
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
     if not await db.db_grant_achievement(guild_id, user_id, ach_def["achievement_id"], timestamp):
         return False
@@ -348,9 +352,6 @@ async def _grant_achievement_xp(bot: commands.Bot, guild_id: int, user_id: int, 
         await award_xp(guild_id, user_id, float(xp_reward), channel, member, "achievement")
 
 
-_ROLE_MENTION_RE = re.compile(r"<@&(\d+)>")
-
-
 def spell_out_role_mentions(text: str | None, guild, lang: str = i18n.DEFAULT_LANGUAGE) -> str | None:
     if not text:
         return text
@@ -361,8 +362,10 @@ def spell_out_role_mentions(text: str | None, guild, lang: str = i18n.DEFAULT_LA
     return _ROLE_MENTION_RE.sub(_name, text)
 
 
-async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id: int, user_id: int, ach_def: dict,
-                                default_channel: Messageable, send_function: Callable = None):
+async def announce_achievement(
+    bot: commands.Bot, channel: Messageable, guild_id: int, user_id: int, ach_def: dict,
+    default_channel: Messageable, send_function: Callable = None
+):
     guild = bot.get_guild(guild_id)
     if not guild:
         return
@@ -426,8 +429,10 @@ async def announce_achievement(bot: commands.Bot, channel: Messageable, guild_id
                 pass
 
 
-async def check_automated_achievements(bot: commands.Bot, guild_id: int, user_id: int, channel: Messageable = None,
-                                        roles: list[Role] = None, context: dict = None):
+async def check_automated_achievements(
+    bot: commands.Bot, guild_id: int, user_id: int, channel: Messageable = None,
+    roles: list[Role] = None, context: dict = None
+):
     ach_defs = await db.db_get_achievement_defs(guild_id)
     if not ach_defs:
         return
@@ -541,10 +546,9 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
         await guild.chunk(cache=True)
 
     ach_defs = await db.db_get_achievement_defs(guild_id)
-    checkable = [d for d in ach_defs if d.get("trigger")
-                 and not _has_runtime_trigger(d["trigger"])]
+    checkable = [d for d in ach_defs if d.get("trigger") and not _has_runtime_trigger(d["trigger"])]
     if not checkable:
-        return {"checked": 0, "granted": 0, "grants": {}, "dry_run": dry_run}
+        return { "checked": 0, "granted": 0, "grants": {}, "dry_run": dry_run }
 
     default_channel = await get_default_channel(bot, guild_id)
     members = [m for m in guild.members if not m.bot]
@@ -552,9 +556,9 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
     grants: dict[int, list[str]] = {}
     lock, sem = asyncio.Lock(), asyncio.Semaphore(concurrency)
 
-    async def _check_member(member):
+    async def _check_member(member: Member):
         nonlocal checked, granted
-        context = {"roles": member.roles}
+        context = { "roles": member.roles }
         local: list[str] = []
         async with sem:
             for ach_def in checkable:
@@ -565,8 +569,7 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
                         continue
                     if dry_run:
                         local.append(ach_def["name"])
-                    elif await grant_achievement(bot, guild_id, member.id, ach_def,
-                                                  default_channel if announce else None, default_channel):
+                    elif await grant_achievement(bot, guild_id, member.id, ach_def, default_channel if announce else None, default_channel):
                         local.append(ach_def["name"])
                 except Exception:
                     pass
@@ -595,7 +598,7 @@ class AchievementsCog(commands.Cog):
         achievement_id="Unique ID for the achievement (no spaces)", name="Display name of the achievement",
         description="Description of the achievement",
         icon="Emoji icon for the achievement", points="Points awarded for this achievement",
-        rarity="Rarity level of the achievement", secret="Hide this achievement until earned",
+        rarity="Rarity level of the achievement", secret="Hide this achievement until earned"
     )
     async def achievement_create(
         self, ctx: Interaction, achievement_id: str, name: str, description: str = None,
@@ -767,7 +770,7 @@ class AchievementsCog(commands.Cog):
                 (False, False): "achievements.auto.command",
                 (True, False): "achievements.auto.command_count",
                 (False, True): "achievements.auto.command_match",
-                (True, True): "achievements.auto.command_count_match",
+                (True, True): "achievements.auto.command_count_match"
             }[bool(count), bool(content_match)], user=user.mention, command=command_name, count=count,
                 match=_match_desc(lang, match_type), content=content_match)
 
@@ -803,7 +806,7 @@ class AchievementsCog(commands.Cog):
     @describe(
         achievement_id="The achievement ID",
         condition_json="JSON condition tree (leave blank if uploading condition_file instead)",
-        condition_file="Upload a .json file with the condition tree instead of typing it",
+        condition_file="Upload a .json file with the condition tree instead of typing it"
     )
     async def achievement_setcondition(self, ctx: Interaction, achievement_id: str, condition_json: str = None, condition_file: Attachment = None):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -878,12 +881,12 @@ class AchievementsCog(commands.Cog):
         trigger_type="The type of the new condition to append", count="Count threshold (for messages / reactions / custom)",
         minutes="Minutes threshold (for voice_minutes)", role="Role (for role condition)",
         level="Level threshold (for level condition)", xp="XP threshold (for xp condition)",
-        custom_metric="Custom metric name (for custom condition)",
+        custom_metric="Custom metric name (for custom condition)"
     )
     async def achievement_addcondition(
         self, ctx: Interaction, achievement_id: str, gate: Literal["AND", "OR", "XOR", "XAND"],
         trigger_type: Literal["messages", "reactions", "voice_minutes", "role", "level", "xp", "custom"],
-        count: int = None, minutes: int = None, role: Role = None, level: int = None, xp: int = None, custom_metric: str = None,
+        count: int = None, minutes: int = None, role: Role = None, level: int = None, xp: int = None, custom_metric: str = None
     ):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1137,12 +1140,12 @@ class AchievementsCog(commands.Cog):
         achievement_id="The ID of the achievement to edit", name="New name (leave blank to keep current)",
         description="New description (leave blank to keep current)",
         icon="New icon (leave blank to keep current)", points="New point value (leave blank to keep current)",
-        rarity="New rarity (leave blank to keep current)", secret="Change secret status (leave blank to keep current)",
+        rarity="New rarity (leave blank to keep current)", secret="Change secret status (leave blank to keep current)"
     )
     async def achievement_edit(
         self, ctx: Interaction, achievement_id: str, name: str = None, description: str = None,
         icon: str = None, points: int = None,
-        rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = None, secret: bool = None,
+        rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = None, secret: bool = None
     ):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1192,8 +1195,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(preset="Choose a preset achievement pack")
-    async def achievement_bulkimport(self, ctx: Interaction,
-                                      preset: Literal["Engagement Pack", "Levelling Pack", "Role-Based Pack", "Voice Activity Pack", "Pokémon Pack"]):
+    async def achievement_bulkimport(self, ctx: Interaction, preset: Literal["Engagement Pack", "Levelling Pack", "Role-Based Pack", "Voice Activity Pack", "Pokémon Pack"]):
         if not ctx.permissions.manage_guild:
             return
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1261,28 +1263,25 @@ class AchievementsCog(commands.Cog):
         user="The user whose metric to update",
         metric="Metric name: messages_sent · reactions_added · voice_minutes · a_<achievement_id> (per-achievement counter)",
         value="The value to assign (or the amount to add/subtract when relative = True)",
-        relative="Add this amount to the existing value instead of replacing it",
+        relative="Add this amount to the existing value instead of replacing it"
     )
     @is_owner()
     async def achievement_setmetric(self, ctx: Interaction, user: User, metric: str, value: float, relative: bool = False):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("Only the bot owner can use this command.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "achievements.setmetric.owner_only"), ephemeral=True)
             return
 
         metric = metric.strip()
 
         if metric not in _BUILTIN_METRICS and not metric.startswith("a_"):
-            await ctx.response.send_message(
-                "**Invalid metric.** Accepted values:\n- `messages_sent`\n- `reactions_added`\n- `voice_minutes`\n"
-                "- `a_<achievement_id>` - per-achievement progress counter", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "achievements.setmetric.invalid"), ephemeral=True)
             return
 
         if metric.startswith("a_"):
             linked_id = metric[2:]
             if not await db.db_get_achievement_def(ctx.guild_id, linked_id):
-                await ctx.response.send_message(
-                    f"No achievement with ID `{linked_id}` exists in this server.\n"
-                    "Per-achievement counters must reference a valid achievement ID.", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "achievements.setmetric.no_such_achievement", id=linked_id), ephemeral=True)
                 return
 
         all_progress = await db.db_get_all_progress(ctx.guild_id, user.id)
@@ -1290,23 +1289,22 @@ class AchievementsCog(commands.Cog):
         new_value = old_value + value if relative else value
 
         if new_value < 0:
-            await ctx.response.send_message(
-                f"Resulting value would be `{new_value:g}`, which is negative. Metric values cannot go below zero.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "achievements.setmetric.negative", value=f"{new_value:g}"), ephemeral=True)
             return
 
         await db.db_set_progress(ctx.guild_id, user.id, metric, new_value)
 
-        embed = Embed(title="Metric Updated", color=0x2ECC71)
-        embed.add_field(name="User", value=user.mention, inline=True)
-        embed.add_field(name="Metric", value=f"`{metric}`", inline=True)
+        embed = Embed(title=i18n.tr(lang, "achievements.setmetric.updated"), color=0x2ECC71)
+        embed.add_field(name=i18n.tr(lang, "achievements.setmetric.user"), value=user.mention, inline=True)
+        embed.add_field(name=i18n.tr(lang, "achievements.setmetric.metric"), value=f"`{metric}`", inline=True)
         embed.add_field(name="\u200b", value="\u200b", inline=True)
-        embed.add_field(name="Old Value", value=f"`{old_value:g}`", inline=True)
+        embed.add_field(name=i18n.tr(lang, "achievements.setmetric.old_value"), value=f"`{old_value:g}`", inline=True)
 
         if relative:
             delta_str = f"+{value:g}" if value >= 0 else f"{value:g}"
-            embed.add_field(name="Change", value=delta_str, inline=True)
+            embed.add_field(name=i18n.tr(lang, "achievements.setmetric.change"), value=delta_str, inline=True)
 
-        embed.add_field(name="New Value", value=f"`{new_value:g}`", inline=True)
+        embed.add_field(name=i18n.tr(lang, "achievements.setmetric.new_value"), value=f"`{new_value:g}`", inline=True)
 
         await ctx.response.send_message(embed=embed, ephemeral=True)
 

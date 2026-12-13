@@ -4,6 +4,7 @@ import discord
 from discord import Interaction, app_commands
 
 from config import HOME_GUILD_ID
+from core import i18n
 from core.db import db_get_levelling_config
 from pokemon.commands import repository
 from pokemon.commands.groups import config_group
@@ -26,23 +27,25 @@ async def _has_levelling_enabled(guild_id: int) -> bool:
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def config_enable(ctx: Interaction, enabled: bool):
+    lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["enabled"] = enabled
     await repository.save_pokemon_config(ctx.guild_id, cfg)
     await ctx.response.send_message(
-        f"Pokémon spawning **{'enabled' if enabled else 'disabled'}**.", ephemeral=True)
+        i18n.tr(lang, "pokemon.config.spawning_on" if enabled else "pokemon.config.spawning_off"), ephemeral=True)
 
 
 @config_group.command(name="channel", description="Restrict spawns to a single channel (leave blank for any)")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def config_channel(ctx: Interaction, channel: discord.TextChannel | None = None):
+    lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["spawn_channel"] = channel.id if channel else None
     await repository.save_pokemon_config(ctx.guild_id, cfg)
     await ctx.response.send_message(
-        f"Pokémon will now only spawn in {channel.mention}." if channel
-        else "Pokémon can now spawn in any channel.",
+        i18n.tr(lang, "pokemon.config.channel_set", channel_mention=channel.mention) if channel
+        else i18n.tr(lang, "pokemon.config.channel_any"),
         ephemeral=True)
 
 
@@ -54,37 +57,37 @@ async def config_channel(ctx: Interaction, channel: discord.TextChannel | None =
     spawn_chance="Chance for a Pokémon to spawn on any given message (0-1%)"
 )
 async def config_rate(ctx: Interaction, min_messages: int, spawn_chance: float):
+    lang = await i18n.get_user_language(ctx.user.id)
     unthrottled = ctx.guild_id == _UNTHROTTLED_GUILD_ID
     if min_messages < 1 or spawn_chance < 0 or spawn_chance > 100:
-        await ctx.response.send_message("Illegal values provided.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.config.illegal_values"), ephemeral=True)
         return
     if min_messages < 15 and not unthrottled:
-        await ctx.response.send_message("`min_messages` must be at least **`15`**.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.config.min_too_low"), ephemeral=True)
         return
     if spawn_chance > 1 and not unthrottled:
-        await ctx.response.send_message("`spawn_chance` cannot be greater than **`1%`**.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.config.chance_too_high"), ephemeral=True)
         return
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["spawn_min"] = min_messages
     cfg["spawn_chance"] = spawn_chance / 100.0
     await repository.save_pokemon_config(ctx.guild_id, cfg)
-    await ctx.response.send_message(
-        f"Pokémon will now spawn after **{min_messages}** messages since the last spawn, "
-        f"with a {spawn_chance:.2f}% chance per message.", ephemeral=True)
+    await ctx.response.send_message(i18n.tr(lang, "pokemon.config.rate_set", min_messages=min_messages, spawn_chance=spawn_chance), ephemeral=True)
 
 
 @config_group.command(name="catchxp", description="Set how much levelling XP a catch grants (0 to disable)")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def config_catchxp(ctx: Interaction, xp: int):
+    lang = await i18n.get_user_language(ctx.user.id)
     if not await _has_levelling_enabled(ctx.guild_id):
         await ctx.response.send_message(
-            "Levelling is not enabled on this server. Enable it first.", ephemeral=True)
+            i18n.tr(lang, "pokemon.config.levelling_off"), ephemeral=True)
         return
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["catch_xp"] = xp
     await repository.save_pokemon_config(ctx.guild_id, cfg)
-    await ctx.response.send_message(f"Catching a Pokémon now grants **{xp:,} XP**.", ephemeral=True)
+    await ctx.response.send_message(i18n.tr(lang, "pokemon.config.catchxp_set", xp=xp), ephemeral=True)
 
 
 @config_group.command(name="generation", description="Set which generation's rules govern battles here")
@@ -92,11 +95,11 @@ async def config_catchxp(ctx: Interaction, xp: int):
 @app_commands.guild_only()
 @app_commands.choices(generation=_GENERATION_CHOICES)
 async def config_generation(ctx: Interaction, generation: app_commands.Choice[int]):
+    lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["generation"] = generation.value
     await repository.save_pokemon_config(ctx.guild_id, cfg)
-    await ctx.response.send_message(
-        f"Battles in this server now follow **{generation.name}** rules.", ephemeral=True)
+    await ctx.response.send_message(i18n.tr(lang, "pokemon.config.generation_set", generation=generation.name), ephemeral=True)
 
 
 @config_group.command(
@@ -107,15 +110,16 @@ async def config_generation(ctx: Interaction, generation: app_commands.Choice[in
 @app_commands.guild_only()
 @app_commands.choices(generation=_GENERATION_CHOICES)
 async def config_dexcap(ctx: Interaction, generation: app_commands.Choice[int] | None = None):
+    lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["dex_cap_generation"] = generation.value if generation else None
     await repository.save_pokemon_config(ctx.guild_id, cfg)
     if generation:
         await ctx.response.send_message(
-            f"Only Pokémon up to **{generation.name}** will spawn/be catchable here now.", ephemeral=True)
+            i18n.tr(lang, "pokemon.config.dexcap_set", generation=generation.name), ephemeral=True)
     else:
         await ctx.response.send_message(
-            "The Pokédex cap now matches this server's battle generation.", ephemeral=True)
+            i18n.tr(lang, "pokemon.config.dexcap_match"), ephemeral=True)
 
 
 @config_group.command(
@@ -132,8 +136,9 @@ async def config_restrictmode(ctx: Interaction, mode: app_commands.Choice[str]):
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["restrict_mode"] = mode.value
     await repository.save_pokemon_config(ctx.guild_id, cfg)
-    label = "Spawn only" if mode.value == RestrictMode.SPAWN_ONLY.value else "Full"
-    await ctx.response.send_message(f"Dex-cap restriction mode set to **{label}**.", ephemeral=True)
+    lang = await i18n.get_user_language(ctx.user.id)
+    label = i18n.tr(lang, "pokemon.config.mode_spawn_only" if mode.value == RestrictMode.SPAWN_ONLY.value else "pokemon.config.mode_full")
+    await ctx.response.send_message(i18n.tr(lang, "pokemon.config.restrict_set", label=label), ephemeral=True)
 
 
 async def setup(bot) -> None:

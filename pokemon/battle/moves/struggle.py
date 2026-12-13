@@ -1,10 +1,14 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
 from ..registry import register_move
 from ..volatile import Substitute
 from ..text import bt
+
+if TYPE_CHECKING:
+    from ..battler import Battler
 
 
 def struggle_recoil(gen: int, max_hp: int, damage_dealt: int) -> int:
@@ -24,7 +28,7 @@ class StruggleMove(BasicMove):
             ctx.engine.log.append(bt("moves.struggle.user_has_no_moves", user=ctx.user.name))
         return await super().on_try_use(ctx)
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         sub = target.get(Substitute)
         sub_hp = sub.hp if sub is not None else 0
         await super().on_hit(ctx, target)
@@ -47,5 +51,5 @@ class StruggleMove(BasicMove):
             ctx.log(bt("common.user_fainted", user=user.name))
 
 
-def base_max_hp(battler) -> int:
+def base_max_hp(battler: Battler) -> int:
     return getattr(battler, "undynamaxed_max_hp", None) or battler.vitals.max_hp

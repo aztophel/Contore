@@ -1,7 +1,8 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
-import random as _random
-from dataclasses import dataclass
+from random import randint
+from dataclasses import dataclass, field
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
@@ -12,14 +13,22 @@ from ..volatile import Binding, LeechSeed, ProtectionActive
 from ..volatile_base import Volatile
 from ..text import bt
 
+if TYPE_CHECKING:
+    from typing import Any
 
-def _landed(ctx: MoveContext, target) -> bool:
+    from ..battler import Battler
+    from ..context import BattleContext
+    from ..field import Side
+    from ..move import Move
+
+
+def _landed(ctx: MoveContext, target: Battler) -> bool:
     return not ctx.hit_blocked and ctx.hits_on_target >= 0
 
 
 @register_move("rapid-spin")
 class RapidSpinMove(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         await super().on_hit(ctx, target)
         if ctx.hit_blocked:
             return
@@ -38,10 +47,10 @@ class RapidSpinMove(BasicMove):
             ctx.log(bt("moves.damaging_effects.user_broke_free", user=user.name))
 
 
-def _screen_breaker(slug: str):
+def _screen_breaker(slug: str) -> type[Move]:
     @register_move(slug)
     class _ScreenBreaker(BasicMove):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             side = ctx.battle.field.side_of(target)
             for cond in (Reflect, LightScreen, AuroraVeil):
                 if side.remove(cond, ctx.engine.events) is not None:
@@ -57,7 +66,7 @@ PsychicFangsMove = _screen_breaker("psychic-fangs")
 
 @register_move("clear-smog")
 class ClearSmogMove(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         await super().on_hit(ctx, target)
         if ctx.hit_blocked or ctx.hits_on_target <= 0 or target.fainted:
             return
@@ -69,7 +78,7 @@ class ClearSmogMove(BasicMove):
 
 @register_move("hyperspace-fury")
 class HyperspaceFuryMove(BasicMove):
-    async def on_try_use(self, ctx: MoveContext):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
         if "unbound" not in ctx.user.identity.species_name.lower():
             return bt("common.but_failed")
         return None
@@ -77,7 +86,7 @@ class HyperspaceFuryMove(BasicMove):
 
 @register_move("synchronoise")
 class SynchronoiseMove(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if not set(target.effective_types()) & set(ctx.user.effective_types()):
             ctx.log(bt("common.doesnt_affect_target_2", target=target.name))
             ctx.hit_blocked = True
@@ -90,15 +99,15 @@ class SynchronoiseMove(BasicMove):
 @dataclass
 class FutureMoveTracker(Volatile):
     slug: str = "futuremove"
-    pending: dict = None
+    pending: dict[int, dict[str, Any]] = field(default_factory=dict)
     residual_order = (3, 0)
     residual_order_gen4 = (10, 11)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.pending is None:
             self.pending = {}
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:  # type: ignore[override]  # lives on a Side, not a Battler
         for slot in list(self.pending):
             entry = self.pending[slot]
             entry["turns"] -= 1
@@ -109,7 +118,7 @@ class FutureMoveTracker(Volatile):
             source = entry["source"]
             if target is None or target.fainted or target is source:
                 continue
-            ctx.log(f"**{target.name}** took the {entry['display']} attack!")
+            ctx.log(bt("moves.damaging_effects.target_took_future_attack", target=target.name, attack=entry['display']))
             move = ctx.engine.moves.get(entry["slug"])
             mctx = _MC(battle=ctx, move=move, user=source)
             mctx.future_hit = True
@@ -117,16 +126,16 @@ class FutureMoveTracker(Volatile):
             await ctx.engine._resolve_move(mctx, move, source, entry["slug"], [target])
 
 
-def _delayed_move(slug: str):
+def _delayed_move(slug: str) -> type[Move]:
     @register_move(slug)
     class _Delayed(BasicMove):
         def never_crits(self, ctx: MoveContext) -> bool:
             return ctx.ruleset.number <= 4
 
-        async def on_modify_type(self, ctx: MoveContext, target, current_type: str) -> str | None:
+        async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
             return "???" if ctx.ruleset.number <= 4 and ctx.future_hit else None
 
-        async def on_try_use(self, ctx: MoveContext):
+        async def on_try_use(self, ctx: MoveContext) -> str | None:
             if ctx.future_hit:
                 return None
             targets = await self.get_targets(ctx)
@@ -156,9 +165,9 @@ DoomDesireMove = _delayed_move("doom-desire")
 
 @register_move("magnitude")
 class MagnitudeMove(BasicMove):
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         if ctx.magnitude_power is None:
-            i = _random.randint(0, 99)
+            i = randint(0, 99)
             level, power = next((m, p) for lim, m, p in ((5, 4, 10), (15, 5, 30), (35, 6, 50), (65, 7, 70), (85, 8, 90), (95, 9, 110), (100, 10, 150)) if i < lim)
             ctx.magnitude_power = power
             ctx.log(bt("moves.damaging_effects.magnitude_level", level=level))
@@ -167,8 +176,8 @@ class MagnitudeMove(BasicMove):
 
 @register_move("present")
 class PresentMove(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
-        r = _random.randint(0, 9)
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        r = randint(0, 9)
         if r < 2:
             ctx.hit_blocked = True
             amount = (2 * target.vitals.max_hp + 4) // 8 if ctx.ruleset.number >= 5 else target.vitals.max_hp // 4
@@ -178,7 +187,7 @@ class PresentMove(BasicMove):
         ctx.present_power = 40 if r < 6 else 80 if r < 9 else 120
         await super().on_hit(ctx, target)
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return ctx.present_power
 
 
@@ -192,23 +201,23 @@ class BeatUpMove(BasicMove):
             ctx.beat_up_allies = [b for b in party if (user_counts and b is ctx.user) or (not b.fainted and not b.vitals.status)]
         return ctx.beat_up_allies
 
-    def _hit_ally(self, ctx: MoveContext):
+    def _hit_ally(self, ctx: MoveContext) -> Battler:
         allies = self._allies(ctx)
         return allies[min(ctx.current_hit_index, len(allies) - 1)]
 
     async def on_hit_count(self, ctx: MoveContext) -> int | None:
         return len(self._allies(ctx))
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         if ctx.ruleset.number <= 4:
             return 10
         stats = self._hit_ally(ctx).identity.base_stats
         return 5 + stats.get("attack", stats.get("atk", 50)) // 10
 
-    async def on_modify_type(self, ctx: MoveContext, target, current_type: str) -> str | None:
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
         return "???" if ctx.ruleset.number <= 4 else None
 
-    async def on_modify_stats(self, ctx: MoveContext, target, atk: int, dfe: int):
+    async def on_modify_stats(self, ctx: MoveContext, target: Battler, atk: int, dfe: int) -> tuple[int, int] | None:
         if ctx.ruleset.number > 4:
             return None
         mine, theirs = self._hit_ally(ctx).identity.base_stats, target.identity.base_stats
@@ -217,7 +226,7 @@ class BeatUpMove(BasicMove):
 
 @register_move("feint")
 class FeintMove(BasicMove):
-    async def on_try_use(self, ctx: MoveContext):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
         if ctx.ruleset.number <= 4:
             targets = await self.get_targets(ctx)
             if not any(t.has(ProtectionActive) for t in targets):

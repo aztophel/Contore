@@ -6,6 +6,8 @@ from random import choice, randint
 from discord import ButtonStyle, Embed, Interaction, SelectOption
 from discord.ui import Button, Select, View
 
+from core import i18n
+
 from pokemon.commands import repository, transfer
 from pokemon.commands.display import POTION_EMOJI, REVIVE_EMOJI, SHINY, gender_str, poketypes, species_emoji
 from pokemon.commands.groups import pokemon_group
@@ -31,43 +33,46 @@ STARTER_INFO: dict[int, dict] = {
 _ROMAN = ["O", "I", "II", "III", "IV", "V", "VI"]
 
 
-def build_region_embed() -> Embed:
+def build_region_embed(lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:
     lines = [
-        f"**Generation {_ROMAN[g]}: {info['gen_name']}**\n"
+        i18n.tr(lang, "pokemon.starter.generation_line", roman=_ROMAN[g], gen_name=info['gen_name']) + "\n"
         + " · ".join(f"{species_emoji(sid)} {name}" for sid, name in zip(info["ids"], info["names"]))
         for g, info in STARTER_INFO.items()
     ]
-    return Embed(title="Choose a Region", description="Pick a generation to see its starters.\n\n" + "\n\n".join(lines), color=0xF52754)
+    return Embed(title=i18n.tr(lang, "pokemon.starter.choose_region"), description=i18n.tr(lang, "pokemon.starter.region_intro") + "\n\n" + "\n\n".join(lines), color=0xF52754)
 
 
 class StarterGenView(View):
-    def __init__(self, user_id: int):
+    def __init__(self, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         self.user_id = user_id
+        self.lang = lang
         options = [
-            SelectOption(label=f"Generation {_ROMAN[g]} — {info['gen_name']}", value=str(g))
+            SelectOption(label=i18n.tr(self.lang, "pokemon.starter.gen_option", roman=_ROMAN[g], gen_name=info['gen_name']), value=str(g))
             for g, info in STARTER_INFO.items()
         ]
-        sel = Select(placeholder="Choose a generation...", options=options)
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.starter.choose_gen"), options=options)
         sel.callback = self._on_gen
         self.add_item(sel)
 
     async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message("This isn't your selection!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.not_your_selection"), ephemeral=True)
             return False
         return True
 
     async def _on_gen(self, ctx: Interaction):
         gen = int(ctx.data["values"][0])
-        view = StarterPickView(self.user_id, gen, STARTER_INFO[gen])
+        view = StarterPickView(self.user_id, gen, STARTER_INFO[gen], self.lang)
         await ctx.response.edit_message(embed=await view.build_embed(), view=view)
 
 
 class StarterPickView(View):
-    def __init__(self, user_id: int, gen: int, info: dict):
+    def __init__(self, user_id: int, gen: int, info: dict, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         self.user_id = user_id
+        self.lang = lang
         self.gen = gen
         self.info = info
         species_repo = get_species_repo()
@@ -78,11 +83,11 @@ class StarterPickView(View):
             bst = sp.bst if sp else "?"
             options.append(SelectOption(
                 label=name, value=str(i), emoji=species_emoji(sid),
-                description=f"{types} type \u200b · \u200b Base Stat Total: {bst}"
+                description=i18n.tr(self.lang, "pokemon.starter.option_desc", types=types, bst=bst)
             ))
-        sel = Select(placeholder="Choose your starter...", options=options)
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.starter.choose_starter"), options=options)
         sel.callback = self._on_pick
-        back = Button(label="Back", style=ButtonStyle.gray, emoji="↩️")
+        back = Button(label=i18n.tr(self.lang, "pokemon.starter.back"), style=ButtonStyle.gray, emoji="↩️")
         back.callback = self._back
         self.add_item(sel)
         self.add_item(back)
@@ -90,12 +95,12 @@ class StarterPickView(View):
     async def build_embed(self) -> Embed:
         species_repo = get_species_repo()
         embed = Embed(
-            title=f"Gen {self.gen} ({self.info['gen_name']}) Starters",
-            description="Choose your partner wisely!", color=0x2ECC71)
+            title=i18n.tr(self.lang, "pokemon.starter.starters_title", gen=self.gen, gen_name=self.info['gen_name']),
+            description=i18n.tr(self.lang, "pokemon.starter.choose_wisely"), color=0x2ECC71)
         for sid, name in zip(self.info["ids"], self.info["names"]):
             sp = species_repo.get(sid)
             if not sp:
-                embed.add_field(name=name, value="*(data not loaded)*", inline=False)
+                embed.add_field(name=name, value=i18n.tr(self.lang, "pokemon.starter.not_loaded"), inline=False)
                 continue
             bs = sp.base_stats
             embed.add_field(
@@ -106,17 +111,19 @@ class StarterPickView(View):
         return embed
 
     async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message("This isn't your selection!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.not_your_selection"), ephemeral=True)
             return False
         return True
 
     async def _back(self, ctx: Interaction):
-        await ctx.response.edit_message(embed=build_region_embed(), view=StarterGenView(self.user_id))
+        await ctx.response.edit_message(embed=build_region_embed(self.lang), view=StarterGenView(self.user_id, self.lang))
 
     async def _on_pick(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         if await repository.has_starter(ctx.user.id):
-            await ctx.response.send_message("You've already chosen a starter!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.already_chosen"), ephemeral=True)
             return
 
         idx = int(ctx.data["values"][0])
@@ -124,9 +131,7 @@ class StarterPickView(View):
         name = self.info["names"][idx]
         species: Species | None = get_species_repo().get(species_id)
         if not species:
-            await ctx.response.send_message(
-                "That starter's data isn't loaded yet -- ask a bot admin to check the Pokédex build.",
-                ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.data_not_loaded"), ephemeral=True)
             return
 
         shiny = randint(1, STARTER_SHINY_CHANCE) == 1
@@ -139,7 +144,8 @@ class StarterPickView(View):
         pid = await repository.add_pokemon(
             ctx.user.id, species_id, 5, ivs, nature,
             shiny=shiny, caught_guild_id=ctx.guild_id if ctx.guild else None, ball_type="Poké Ball",
-            initial_moves=initial_moves, gender=gender, friendship=species.base_friendship)
+            initial_moves=initial_moves, gender=gender, friendship=species.base_friendship
+        )
 
         await repository.set_pokemon_favorite(ctx.user.id, pid)
         await repository.add_item(ctx.user.id, "Poké Ball", 8)
@@ -157,26 +163,35 @@ class StarterPickView(View):
             await repository.sync_achievement_progress(ctx.client, ctx.guild_id, ctx.user.id)
 
         gender_txt = gender_str(gender)
-        shiny_line = "\n**It's shiny!**" if shiny else ""
+        shiny_line = "\n" + i18n.tr(lang, "pokemon.starter.its_shiny") if shiny else ""
         embed = Embed(
-            title=f"You chose {SHINY + ' ' if shiny else ''}{name} ({gender_txt or 'Genderless'})!",
-            description=(
-                f"**Level 5** · {poketypes(species.types)}\n"
-                f"**IV:** {iv_avg_percent(ivs):.1f}% avg · **Nature:** {nature}\n"
-                f"**Moves:** {', '.join(move_display_name(m.name) for m in initial_moves)}{shiny_line}\n\n"
-                f"You also received **8 {POKEBALL_EMOJI['Poké Ball']} Poké Balls**, "
-                f"**{POTION_EMOJI} 5 Potions**, **{REVIVE_EMOJI} 3 Revives**, and **₽1,500**!"
+            title=i18n.tr(
+                lang, "pokemon.starter.chose", shiny=SHINY + " " if shiny else "", name=name,
+                gender=gender_txt or i18n.tr(lang, "pokemon.species_info.genderless")
             ),
-            color=0xF7B71E if shiny else 0x2ECC71)
+            description=i18n.tr(
+                lang, "pokemon.starter.summary",
+                types=poketypes(species.types),
+                iv=iv_avg_percent(ivs),
+                nature=nature,
+                moves=', '.join(move_display_name(m.name) for m in initial_moves),
+                shiny_line=shiny_line,
+                poke_ball=POKEBALL_EMOJI['Poké Ball'],
+                potion_emoji=POTION_EMOJI,
+                revive_emoji=REVIVE_EMOJI
+            ),
+            color=0xF7B71E if shiny else 0x2ECC71
+        )
         await ctx.response.edit_message(embed=embed, view=None)
 
 
 @pokemon_group.command(name="starter", description="Pick your starter Pokémon (one-time)")
 async def pokemon_starter(ctx: Interaction):
+    lang = await i18n.get_user_language(ctx.user.id)
     if await repository.has_starter(ctx.user.id):
-        await ctx.response.send_message("You've already chosen a starter!", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.already_chosen"), ephemeral=True)
         return
-    await ctx.response.send_message(embed=build_region_embed(), view=StarterGenView(ctx.user.id), ephemeral=True)
+    await ctx.response.send_message(embed=build_region_embed(lang), view=StarterGenView(ctx.user.id, lang), ephemeral=True)
 
 
 async def setup(bot) -> None:

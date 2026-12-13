@@ -200,7 +200,7 @@ def _build_battle_bg(
         if OWNER_ID in trainer_ids:
             scene = "alfred"
         else:
-            n = duel_bg_idx or random.randint(1, 8)
+            n = duel_bg_idx or scene_rng.randint(1, 8)
             scene = f"fight{n}"
         return _scaled_bg("duel", scene, w, h, (60, 60, 60, 255)), "duel", scene
 

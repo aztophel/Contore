@@ -20,63 +20,65 @@ from pokemon.ui.battle_registry import ACTIVE_BATTLES
 @pokemon_group.command(name="trade", description="Offer one of your Pokémon in exchange for one of theirs")
 @app_commands.describe(your_pokemon="Pokémon ID, nickname, or species name", their_pokemon_id="Pokémon ID")
 async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_pokemon_id: int):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.in_battle"), ephemeral=True)
         return
     if user.id == ctx.user.id:
         owner_hint = ""
         other = await repository.get_pokemon(their_pokemon_id)
         if other and other["owner_id"] != ctx.user.id:
-            owner_hint = f" `#{their_pokemon_id}` belongs to <@{other['owner_id']}>. Did you mean to choose them as the `user`?"
-        await ctx.response.send_message(f"You can't trade Pokémon with yourself.{owner_hint}", ephemeral=True, allowed_mentions=AllowedMentions.none())
+            owner_hint = " " + i18n.tr(lang, "pokemon.trading.owner_hint", their_pokemon_id=their_pokemon_id, owner_id=other['owner_id'])
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.self_trade", owner_hint=owner_hint), ephemeral=True, allowed_mentions=AllowedMentions.none())
         return
 
     if not await repository.has_starter(ctx.user.id):
         await ctx.response.send_message(
-            f"You haven't started your Pokémon journey yet! Use {cmd_mention('pokemon starter')} first.",
+            i18n.tr(lang, "pokemon.trading.not_started", command=cmd_mention('pokemon starter')),
             ephemeral=True
         )
         return
     if not await repository.has_starter(user.id):
         await ctx.response.send_message(
-            f"{user.mention} hasn't started their Pokémon journey yet! Tell them to use "
-            f"{cmd_mention('pokemon starter')} first.", ephemeral=True
+            i18n.tr(lang, "pokemon.trading.partner_not_started", user_mention=user.mention, command=cmd_mention('pokemon starter')), ephemeral=True
         )
         return
 
     mine = await resolve_owned_pokemon(ctx, your_pokemon)
     if not mine or mine["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(f"You don't own any Pokémon matching `{your_pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.no_match", your_pokemon=your_pokemon), ephemeral=True)
         return
     your_pokemon_id = mine["id"]
 
     theirs = await repository.get_pokemon(their_pokemon_id)
     if not theirs or theirs["owner_id"] != user.id:
-        await respond(ctx, f"{user.display_name} doesn't own that Pokémon.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.trading.not_theirs", user=user.display_name), ephemeral=True)
         return
 
+    public = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
     species_repo = get_species_repo()
     mine_sp = species_repo.get(mine["species_id"])
     theirs_sp = species_repo.get(theirs["species_id"])
     mine_name = mine_sp.name if mine_sp else "?"
     theirs_name = theirs_sp.name if theirs_sp else "?"
 
-    embed = Embed(title="Trade Proposal", color=0xF52754)
+    embed = Embed(title=i18n.tr(public, "pokemon.trading.title"), color=0xF52754)
     embed.add_field(
-        name=f"{ctx.user.display_name} offers",
+        name=i18n.tr(public, "pokemon.trading.offers", user=ctx.user.display_name),
         value=f"{pokedisplay(mine)} ({mine_name}) \u200b · \u200b Lv.{mine['level']}"
     )
     embed.add_field(
-        name=f"{user.display_name} gives",
+        name=i18n.tr(public, "pokemon.trading.gives", user=user.display_name),
         value=f"{pokedisplay(theirs)} ({theirs_name}) \u200b · \u200b Lv.{theirs['level']}"
     )
 
     yes = Yes(
+        lang=public,
         users=[user.id],
-        confirm={"embed": Embed(description="Trade accepted!", colour=0xFFD500)},
-        deny={"embed": Embed(description="Trade declined.", colour=0xFF0000)},
+        confirm={"embed": Embed(description=i18n.tr(public, "pokemon.trading.accepted"), colour=0xFFD500)},
+        deny={"embed": Embed(description=i18n.tr(public, "pokemon.trading.declined"), colour=0xFF0000)},
         allow_cancel=True, cancel_users=[ctx.user.id],
-        cancel={"embed": Embed(colour=0x888888, description=f"{ctx.user.mention} retracted the trade offer.")},
+        cancel={"embed": Embed(colour=0x888888, description=i18n.tr(public, "pokemon.trading.retracted", user_mention=ctx.user.mention))},
         timeout=None
     )
     await respond(ctx, user.mention, embed=embed, view=yes, allowed_mentions=AllowedMentions(users=True))
@@ -87,7 +89,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
     mine = await repository.get_pokemon(your_pokemon_id)
     theirs = await repository.get_pokemon(their_pokemon_id)
     if not mine or mine["owner_id"] != ctx.user.id or not theirs or theirs["owner_id"] != user.id:
-        await respond(ctx, "This trade is no longer valid.")
+        await respond(ctx, i18n.tr(public, "pokemon.trading.invalid"))
         return
 
     base_friendship_mine = mine_sp.base_friendship if mine_sp else 70
@@ -114,7 +116,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
             if await repository.has_item(new_owner_id, stone_name, exclude_pokemon_id=pid):
                 await repository.set_held_item(pid, None)
                 sp = species_repo.get(p_check["species_id"])
-                await ctx.followup.send(f"⚠️ The {item_display(stone_name)} held by the **{sp.name if sp else '?'}** was destroyed!")
+                await ctx.followup.send(i18n.tr(public, "pokemon.trading.stone_destroyed", item=item_display(stone_name), sp=sp.name if sp else '?'))
 
     await transfer.auto_add_received_to_team(user.id, your_pokemon_id)
     await transfer.auto_add_received_to_team(ctx.user.id, their_pokemon_id)

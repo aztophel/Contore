@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from discord import Embed, Interaction, app_commands
 
+from core import i18n
+
 from pokemon.commands import repository
 from pokemon.commands.catching import exact_catch_result
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
@@ -29,8 +31,8 @@ _BALL_NAMES = tuple(POKEBALL_DATA.keys())
 @app_commands.autocomplete(pokemon=species_autocomplete)
 @app_commands.choices(
     ball=[app_commands.Choice(name=n, value=n) for n in _BALL_NAMES],
-    status=[app_commands.Choice(name=n, value=n) for n in
-            ("None", "Burn", "Poison", "Bad Poison", "Paralysis", "Sleep", "Freeze")])
+    status=[app_commands.Choice(name=n, value=n) for n in ("None", "Burn", "Poison", "Bad Poison", "Paralysis", "Sleep", "Freeze")]
+)
 async def pokemon_cr(
     ctx: Interaction,
     pokemon: str,
@@ -43,17 +45,17 @@ async def pokemon_cr(
     level: int | None = None,
     already_caught: bool | None = None,
     my_active_pokemon: str | None = None,
-    use_my_team_level: bool = True,
+    use_my_team_level: bool = True
 ):
     species = resolve_species(pokemon)
     if species is None:
-        await ctx.response.send_message(f"No Pokémon found matching `{pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.cr.no_pokemon_found", pokemon=pokemon), ephemeral=True)
         return
 
     ball_name = ball.value if ball else "Poké Ball"
     ball_data = POKEBALL_DATA.get(ball_name)
     if ball_data is None:
-        await ctx.response.send_message(f"`{ball_name}` isn't a valid Poké Ball name.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.cr.invalid_ball", ball_name=ball_name), ephemeral=True)
         return
 
     status_key = None if not status or status.value == "None" else status.value.lower().replace(" ", "_")
@@ -83,27 +85,34 @@ async def pokemon_cr(
         my_gender=my_pokemon.get("gender") if my_pokemon else None,
         dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, habitat=(area or "").strip().lower() or None, my_ref_level=my_ref_level, wild_level=level)
 
+    lang = await i18n.get_user_language(ctx.user.id)
+
+    def t(key: str, /, **fmt) -> str:
+        return i18n.tr(lang, f"pokemon.commands.cr.{key}", **fmt)
+
     embed = Embed(
-        title=f"Catch Odds \u200b · \u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b · \u200b {species.name}",
-        color=0x2ECC71 if result["overall_prob"] >= 0.5 else 0xE67E22 if result["overall_prob"] >= 0.15 else 0xE74C3C)
-    embed.add_field(name="Catch Rate", value=f"{species.catch_rate}/255", inline=True)
-    embed.add_field(name="HP", value=f"{hp_percent:.0f}%", inline=True)
-    embed.add_field(name="Status", value=status.value if status and status.value != "None" else "—", inline=True)
+        title=f"{t('title')} \u200b · \u200b {POKEBALL_EMOJI.get(ball_name, '🔴')} {ball_name} \u200b · \u200b {species.name}",
+        color=0x2ECC71 if result["overall_prob"] >= 0.5 else 0xE67E22 if result["overall_prob"] >= 0.15 else 0xE74C3C
+    )
+    embed.add_field(name=t("field.catch_rate"), value=f"{species.catch_rate}/255", inline=True)
+    embed.add_field(name=t("field.hp"), value=f"{hp_percent:.0f}%", inline=True)
+    embed.add_field(name=t("field.status"), value=status.value if status and status.value != "None" else "—", inline=True)
     if level is not None:
-        embed.add_field(name="Wild Level", value=str(level), inline=True)
+        embed.add_field(name=t("field.wild_level"), value=str(level), inline=True)
         if my_ref_level is not None:
-            embed.add_field(name="Your Reference Level", value=str(my_ref_level), inline=True)
+            embed.add_field(name=t("field.reference_level"), value=str(my_ref_level), inline=True)
 
     if result["guaranteed"]:
-        embed.description = "**100%** — this ball guarantees a catch."
+        embed.description = t("guaranteed")
     else:
         crit_pct = result["crit_odds_256"] / 256 * 100
-        embed.add_field(name="Catch Value (a)", value=f"{result['a']:.2f}", inline=True)
-        embed.add_field(name="Critical Capture Chance", value=f"{crit_pct:.2f}%", inline=True)
+        embed.add_field(name=t("field.catch_value"), value=f"{result['a']:.2f}", inline=True)
+        embed.add_field(name=t("field.critical_chance"), value=f"{crit_pct:.2f}%", inline=True)
         embed.description = (
-            f"**Overall catch probability: `{result['overall_prob'] * 100:.2f}%`**\n"
-            f"-# `{result['normal_prob'] * 100:.2f}%` if it's a normal 4-shake check \u200b · \u200b "
-            f"`{result['crit_prob'] * 100:.2f}%` if it's a critical capture")
+            f"{t('overall', percent=result['overall_prob'] * 100)}\n"
+            f"-# {t('normal_check', percent=result['normal_prob'] * 100)} \u200b · \u200b "
+            f"{t('critical_capture', percent=result['crit_prob'] * 100)}"
+        )
     await ctx.response.send_message(embed=embed, ephemeral=True)
 
 

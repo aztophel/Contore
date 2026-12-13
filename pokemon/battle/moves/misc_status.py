@@ -1,7 +1,8 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..abilities.field_effects import Terrain
 from ..ability_util import ally_blocks, weather_suppressed
@@ -21,12 +22,17 @@ from .call_moves import _data
 from .field_effects import _FieldMove
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..context import BattleContext
+    from ..field import Side
+    from ..context import Context
 
-def _failed(ctx) -> None:
+
+def _failed(ctx: Context) -> None:
     ctx.log(bt("common.but_failed"))
 
 
-def _can_set_type(mon: Battler, ctx) -> bool:
+def _can_set_type(mon: Battler, ctx: Context) -> bool:
     name = mon.identity.species_name.lower()
     if ctx.ruleset.number >= 5 and (name.startswith("arceus") or name.startswith("silvally")):
         return False
@@ -35,11 +41,11 @@ def _can_set_type(mon: Battler, ctx) -> bool:
     return True
 
 
-def _move_type(ctx, slug: str) -> str:
+def _move_type(ctx: Context, slug: str) -> str:
     return ctx.engine.moves.get(slug).spec.type_name
 
 
-def _alive_allies(ctx, user) -> list:
+def _alive_allies(ctx: MoveContext, user: Battler) -> list[Battler]:
     side = ctx.battle.field.side_of(user)
     return [b for b in side.active if b is not None and not b.fainted and b is not user]
 
@@ -47,14 +53,14 @@ def _alive_allies(ctx, user) -> list:
 @dataclass
 class WishTracker(Volatile):
     slug: str = "wish"
-    pending: dict = None
+    pending: dict[int, list[int]] = field(default_factory=dict)
     residual_order = (4, 0)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.pending is None:
             self.pending = {}
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:
         for slot in list(self.pending):
             self.pending[slot][0] -= 1
             if self.pending[slot][0] > 0:
@@ -69,7 +75,7 @@ class WishTracker(Volatile):
 
 @register_move("wish")
 class WishMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         side = ctx.battle.field.side_of(user)
         slot = side.active.index(user)
@@ -84,7 +90,7 @@ class WishMove(Move):
         ctx.log(bt("moves.misc_status.user_made_wish", user=user.name))
 
 
-def _swap_atk_def_overrides(mon) -> None:
+def _swap_atk_def_overrides(mon: Battler) -> None:
     ov = mon.get(_PowerSplitOverride)
     if ov is not None:
         a, d = ov.values.pop("atk", None), ov.values.pop("def", None)
@@ -96,7 +102,7 @@ def _swap_atk_def_overrides(mon) -> None:
 
 @register_move("power-trick")
 class PowerTrickMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.get(_PowerTrickMarker) is not None:
             user.remove(_PowerTrickMarker, ctx.engine.events)
@@ -106,9 +112,9 @@ class PowerTrickMove(Move):
         ctx.log(bt("moves.misc_status.user_switched_attack_defense", user=user.name))
 
 
-def _split(stats: tuple[str, ...], label: str):
+def _split(stats: tuple[str, ...], label: str) -> type[Move]:
     class _Split(Move):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             user = ctx.user
             for key in stats:
                 avg = (int(user._raw_stat(key)) + int(target._raw_stat(key))) // 2
@@ -129,10 +135,10 @@ PowerSplitMove = register_move("power-split")(_split(("atk", "spa"), "power"))
 
 @register_move("camouflage")
 class CamouflageMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user, gen = ctx.user, ctx.ruleset.number
         if gen >= 6:
-            new = {"electric": "Electric", "grassy": "Grass", "misty": "Fairy", "psychic": "Psychic"}.get(ctx.field.terrain, "Normal")
+            new = { "electric": "Electric", "grassy": "Grass", "misty": "Fairy", "psychic": "Psychic" }.get(ctx.field.terrain or "", "Normal")
             if user.effective_types() == [new] or not _can_set_type(user, ctx):
                 _failed(ctx)
                 return
@@ -152,7 +158,7 @@ class CamouflageMove(Move):
 
 @register_move("conversion")
 class ConversionMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user, gen = ctx.user, ctx.ruleset.number
         slugs = [s.move_slug for s in user.moves.slots]
         if gen >= 6:
@@ -161,7 +167,7 @@ class ConversionMove(Move):
                 _failed(ctx)
                 return
         else:
-            banned = {3: {"curse"}, 4: {"conversion", "curse"}, 5: {"conversion"}}[max(3, gen)]
+            banned = { 3: { "curse" }, 4: { "conversion", "curse" }, 5: { "conversion" }}[max(3, gen)]
             options = [t for t in (_move_type(ctx, s) for s in slugs if s not in banned) if t not in user.effective_types()]
             if not options or not _can_set_type(user, ctx):
                 _failed(ctx)
@@ -173,7 +179,7 @@ class ConversionMove(Move):
 
 @register_move("reflect-type")
 class ReflectTypeMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         types = [t for t in target.effective_types() if t != "???"]
         if not _can_set_type(user, ctx) or not types:
@@ -183,10 +189,10 @@ class ReflectTypeMove(Move):
         ctx.log(bt("moves.misc_status.user_type_changed_match", user=user.name, target=target.name))
 
 
-def _add_type_move(slug: str, new: str):
+def _add_type_move(slug: str, new: str) -> type[Move]:
     @register_move(slug)
     class _AddType(Move):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             types = list(target.effective_types())
             if new in types:
                 _failed(ctx)
@@ -205,7 +211,7 @@ class _GrassFieldMove(_FieldMove):
     boosts: tuple = ()
     needs_grounded: bool = False
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         targets = [b for b in ctx.battle.field.all_battlers()
                    if not b.fainted and "Grass" in b.effective_types() and (not self.needs_grounded or b.is_grounded(field=ctx.field))]
         if not targets:
@@ -229,7 +235,7 @@ class RototillerMove(_GrassFieldMove):
 
 @register_move("magnetic-flux")
 class MagneticFluxMove(_FieldMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         side = ctx.battle.field.side_of(ctx.user)
         targets = [b for b in side.active if b is not None and not b.fainted and b.effective_ability() in ("plus", "minus")]
         if not targets:
@@ -242,7 +248,7 @@ class MagneticFluxMove(_FieldMove):
 
 @register_move("venom-drench")
 class VenomDrenchMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if target.vitals.status not in ("poison", "bad_poison"):
             _failed(ctx)
             return
@@ -255,18 +261,18 @@ class AromaticMistMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
         return _alive_allies(ctx, ctx.user)[:1]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         await apply_stat_change(ctx, target, "spd", 1)
 
 
-async def _residual_heal(ctx, owner, why: str) -> None:
+async def _residual_heal(ctx: Context, owner: Battler, message: str) -> None:
     if owner.fainted:
         return
     amount = max(1, owner.vitals.max_hp // 16)
     amount = await owner.consult_reduce("on_modify_incoming_drain", ctx, amount)
     healed = owner.heal(amount)
     if healed:
-        ctx.log(f"**{owner.name}** {why} (+**{healed:,}** HP)")
+        ctx.log(bt(message, owner=owner.name, healed=healed))
 
 
 @dataclass
@@ -275,8 +281,8 @@ class IngrainTick(Volatile):
     traps_switching: bool = True
     residual_order = (7, 0)
 
-    async def on_end_turn(self, ctx, owner) -> None:
-        await _residual_heal(ctx, owner, "absorbed nutrients with its roots!")
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
+        await _residual_heal(ctx, owner, "moves.misc_status.ingrain_heal")
 
 
 @dataclass
@@ -284,8 +290,8 @@ class AquaRing(Volatile):
     slug: str = "aqua-ring"
     residual_order = (6, 0)
 
-    async def on_end_turn(self, ctx, owner) -> None:
-        await _residual_heal(ctx, owner, "restored a little HP using Aqua Ring!")
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
+        await _residual_heal(ctx, owner, "moves.misc_status.aqua_ring_heal")
 
 
 @dataclass
@@ -294,7 +300,7 @@ class MagnetRiseTick(Volatile):
     turns_remaining: int = 5
     residual_order = (18, 0)
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(MagnetRiseTick, ctx.engine.events)
@@ -305,7 +311,7 @@ class MagnetRiseTick(Volatile):
 
 @register_move("ingrain")
 class IngrainMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(IngrainTick):
             _failed(ctx)
@@ -317,7 +323,7 @@ class IngrainMove(Move):
 
 @register_move("aqua-ring")
 class AquaRingMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(AquaRing):
             _failed(ctx)
@@ -328,7 +334,7 @@ class AquaRingMove(Move):
 
 @register_move("magnet-rise")
 class MagnetRiseMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(MagnetRiseTick) or user.get(_Ingrain) is not None or user.has(SmackedDown) or ctx.field.gravity:
             _failed(ctx)
@@ -340,7 +346,7 @@ class MagnetRiseMove(Move):
 
 @register_move("captivate")
 class CaptivateMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         pair = {ctx.user.identity.gender, target.identity.gender}
         if pair != { "male", "female" }:
             _failed(ctx)
@@ -348,11 +354,9 @@ class CaptivateMove(Move):
         await apply_stat_change(ctx, target, "spa", -2)
 
 
-
-
 @register_move("tri-attack")
 class TriAttackMove(BasicMove):
-    async def on_secondary_effect(self, ctx: MoveContext, target) -> None:
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
         await super().on_secondary_effect(ctx, target)
         if await ctx.events.first("on_suppress_secondary_effect", ctx):
             return
@@ -367,7 +371,7 @@ class AcupressureMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
         return [ctx.user]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         options = [k for k in ("atk", "def", "spa", "spd", "spe") if target.stages.get(k, 0) < 6]
         if not options:
             _failed(ctx)
@@ -375,29 +379,30 @@ class AcupressureMove(Move):
         await apply_stat_change(ctx, target, random.choice(options), 2)
 
 
+# TODO: centralize this somewhere since it's referenced a lot
 _ALL_STAGES = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 
 
-def _swap_move(slug: str, keys: tuple[str, ...], label: str):
+def _swap_move(slug: str, keys: tuple[str, ...], message: str) -> type[Move]:
     @register_move(slug)
     class _Swap(Move):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             user = ctx.user
             for k in keys:
                 user.stages[k], target.stages[k] = target.stages.get(k, 0), user.stages.get(k, 0)
-            ctx.log(bt("moves.misc_status.user_switched_label_target", user=user.name, label=label))
+            ctx.log(bt(message, user=user.name))
     _Swap.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _Swap
 
 
-GuardSwapMove = _swap_move("guard-swap", ("def", "spd"), "all changes to its defensive stats")
-PowerSwapMove = _swap_move("power-swap", ("atk", "spa"), "all changes to its offensive stats")
-HeartSwapMove = _swap_move("heart-swap", _ALL_STAGES, "stat changes")
+GuardSwapMove = _swap_move("guard-swap", ("def", "spd"), "moves.misc_status.guard_swap")
+PowerSwapMove = _swap_move("power-swap", ("atk", "spa"), "moves.misc_status.power_swap")
+HeartSwapMove = _swap_move("heart-swap", _ALL_STAGES, "moves.misc_status.heart_swap")
 
 
 @register_move("psych-up")
 class PsychUpMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         for k in _ALL_STAGES:
             user.stages[k] = target.stages.get(k, 0)
@@ -410,7 +415,7 @@ class PsychUpMove(Move):
 
 @register_move("topsy-turvy")
 class TopsyTurvyMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         changed = False
         for k in _ALL_STAGES:
             v = target.stages.get(k, 0)
@@ -420,15 +425,9 @@ class TopsyTurvyMove(Move):
         ctx.log(bt("moves.misc_status.all_target_stat_changes", target=target.name) if changed else bt("common.but_failed"))
 
 
-_TYPE_ORDER = tuple(sorted(("Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy")))
-
-
-_TYPE_ORDER_OLD = ("Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy")
-
-
 @register_move("conversion-2")
 class Conversion2Move(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         last = target.last_move_slug
         if not last or not _can_set_type(user, ctx):
@@ -455,7 +454,7 @@ class ImprisonMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
         return [ctx.user]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         if user.has(Imprison):
             _failed(ctx)
@@ -466,7 +465,7 @@ class ImprisonMove(Move):
 
 @register_move("defog")
 class DefogMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         gen, user, events = ctx.ruleset.number, ctx.user, ctx.engine.events
         success = False
         if not target.has(Substitute) or (gen >= 6 and await ctx.events.first("on_bypass_substitute", ctx)):
@@ -497,7 +496,7 @@ class EmbargoTick(Volatile):
     turns_remaining: int = 5
     residual_order = (21, 0)
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
         self.turns_remaining -= 1
         marker = owner.get(_EmbargoMarker)
         if marker is not None:
@@ -511,7 +510,7 @@ class EmbargoTick(Volatile):
 
 @register_move("embargo")
 class EmbargoMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if target.has(EmbargoTick):
             _failed(ctx)
             return
@@ -526,7 +525,7 @@ class TelekinesisTick(Volatile):
     turns_remaining: int = 3
     residual_order = (19, 0)
 
-    async def on_end_turn(self, ctx, owner) -> None:
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(TelekinesisTick, ctx.engine.events)
@@ -537,7 +536,7 @@ class TelekinesisTick(Volatile):
 
 @register_move("telekinesis")
 class TelekinesisMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         name = target.identity.species_name.lower()
         if (ctx.field.gravity or target.has(TelekinesisTick) or any(name.startswith(n) for n in ("diglett", "dugtrio", "sandygast", "palossand", "gengar-mega"))
                 or target.has(SmackedDown) or target.get(_Ingrain) is not None):
@@ -553,7 +552,7 @@ class GrowthMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
         return [ctx.user]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         gen = ctx.ruleset.number
         if gen < 5:
             await apply_stat_change(ctx, ctx.user, "spa", 1)
@@ -572,7 +571,7 @@ EmbargoTick.residual_order_gen4 = (10, 18)
 
 @register_move("secret-power")
 class SecretPowerMove(BasicMove):
-    async def on_secondary_effect(self, ctx: MoveContext, target) -> None:
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
         terrain = ctx.field.terrain
         if terrain not in ("grassy", "misty", "psychic") or ctx.ruleset.number < 6:
             await super().on_secondary_effect(ctx, target)
@@ -596,13 +595,13 @@ class FollowMeActive(Volatile):
     powder: bool = False
 
 
-def _redirector(slug: str, powder: bool):
+def _redirector(slug: str, powder: bool) -> type[Move]:
     @register_move(slug)
     class _Redirector(Move):
         async def get_targets(self, ctx: MoveContext) -> list:
             return [ctx.user]
 
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             ctx.user.add(FollowMeActive(powder=powder), ctx.engine.events)
             ctx.log(bt("moves.misc_status.user_became_center_attention", user=ctx.user.name))
     _Redirector.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
@@ -618,7 +617,7 @@ class HelpingHandActive(Volatile):
     slug: str = "helping-hand"
     multiplier: float = 1.5
 
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user:
             return None
         return modify_raw(power, int(self.multiplier * 4096))
@@ -629,7 +628,7 @@ class HelpingHandMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
         return _alive_allies(ctx, ctx.user)[:1]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         existing = target.get(HelpingHandActive)
         if existing is not None:
             existing.multiplier *= 1.5
@@ -640,7 +639,7 @@ class HelpingHandMove(Move):
 
 @register_move("torment")
 class TormentMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:torment"):
             return
         if target.has(Torment):

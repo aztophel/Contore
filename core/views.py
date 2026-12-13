@@ -71,8 +71,11 @@ class Yes(View):
 
 
 class MultiAcceptView(View):
-    def __init__(self, required_ids: list[int], *, accept_label: str = "Accept", decline_label: str = "Decline"):
+    def __init__(self, required_ids: list[int], *, accept_label: str | None = None, decline_label: str | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=90)
+        self.lang = lang
+        accept_label = accept_label or i18n.tr(lang, "views.accept")
+        decline_label = decline_label or i18n.tr(lang, "views.decline")
         self.required = set(required_ids)
         self.accepted: set[int] = set()
         self.declined = False
@@ -92,15 +95,15 @@ class MultiAcceptView(View):
         self.accepted.add(ctx.user.id)
         if self.accepted >= self.required:
             self.stop()
-            await ctx.response.edit_message(content="✅ Everyone's in! Starting the battle...", view=None)
+            await ctx.response.edit_message(content=i18n.tr(self.lang, "views.multi.all_in"), view=None)
         else:
             remaining = ", ".join(f"<@{u}>" for u in self.required - self.accepted)
-            await ctx.response.edit_message(content=f"{ctx.user.mention} is in! Still waiting on: {remaining}", view=self)
+            await ctx.response.edit_message(content=i18n.tr(self.lang, "views.multi.waiting", user=ctx.user.mention, remaining=remaining), view=self)
 
     async def _decline(self, ctx: Interaction):
         self.declined = True
         self.stop()
-        await ctx.response.edit_message(content=f"❌ {ctx.user.mention} declined. Battle cancelled.", view=None)
+        await ctx.response.edit_message(content=i18n.tr(self.lang, "views.multi.declined", user=ctx.user.mention), view=None)
 
     async def on_timeout(self):
         self.declined = True

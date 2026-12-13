@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from json import loads
 
@@ -11,12 +12,16 @@ from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..volatile import Confusion
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context, MoveContext
+
 PINCH_ABILITY_TYPE = { "blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug" }
 
 
 @register_ability("adaptability")
 class Adaptability(Ability):
-    async def on_modify_stab(self, ctx, owner, stab: float) -> float | None:
+    async def on_modify_stab(self, ctx: MoveContext, owner: Battler, stab: float) -> float | None:
         if owner is not ctx.user or stab <= 1.0:
             return None
         return 2.25 if stab >= 2.0 else 2.0
@@ -24,7 +29,7 @@ class Adaptability(Ability):
 
 @register_ability("sharpness")
 class Sharpness(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or MoveFlag.SLICING not in ctx.move.spec.flags:
             return None
         return modify(power, 1.5)
@@ -32,18 +37,18 @@ class Sharpness(Ability):
 
 @register_ability("technician")
 class Technician(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not (0 < power <= 60):
             return None
         return int(power * 1.5)
 
 
-def _pinch_power(slug: str):
+def _pinch_power(slug: str) -> type[Ability]:
     boosted_type = PINCH_ABILITY_TYPE[slug]
 
     @register_ability(slug)
     class _PinchPower(Ability):
-        async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
             if owner is not ctx.user or ctx.move.spec.type_name != boosted_type:
                 return None
             if owner.vitals.hp > owner.vitals.max_hp // 3:
@@ -70,15 +75,15 @@ class SheerForce(Ability):
             cls._MOVES = frozenset(loads(path.read_text(encoding="utf-8")))
         return cls._MOVES
 
-    def _has_secondary(self, ctx) -> bool:
+    def _has_secondary(self, ctx: MoveContext) -> bool:
         return ctx.move.spec.slug in self._sheer_force_moves()
 
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not self._has_secondary(ctx):
             return None
         return modify_raw(power, 5325)
 
-    async def on_suppress_secondary_effect(self, ctx, owner) -> bool | None:
+    async def on_suppress_secondary_effect(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner is not ctx.user or not self._has_secondary(ctx):
             return None
         return True
@@ -86,7 +91,7 @@ class SheerForce(Ability):
 
 @register_ability("iron-fist")
 class IronFist(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not ctx.move.has_flag(MoveFlag.PUNCH):
             return None
         return modify_raw(power, 4915)
@@ -94,7 +99,7 @@ class IronFist(Ability):
 
 @register_ability("strong-jaw")
 class StrongJaw(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not ctx.move.has_flag(MoveFlag.BITE):
             return None
         return int(power * 1.5)
@@ -102,7 +107,7 @@ class StrongJaw(Ability):
 
 @register_ability("reckless")
 class Reckless(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or ctx.move.spec.drain >= 0:
             return None
         return modify_raw(power, 4915)
@@ -110,7 +115,7 @@ class Reckless(Ability):
 
 @register_ability("rock-head")
 class RockHead(Ability):
-    async def on_indirect_damage(self, ctx, owner, damage: int, source: str = "") -> int | None:
+    async def on_indirect_damage(self, ctx: Context, owner: Battler, damage: int, source: str = "") -> int | None:
         if source != "recoil":
             return None
         return 0
@@ -118,7 +123,7 @@ class RockHead(Ability):
 
 @register_ability("tough-claws")
 class ToughClaws(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not makes_contact(ctx):
             return None
         return modify_raw(power, 5325)
@@ -126,16 +131,16 @@ class ToughClaws(Ability):
 
 @register_ability("mega-launcher")
 class MegaLauncher(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user or not ctx.move.has_flag(MoveFlag.PULSE):
             return None
         return int(power * 1.5)
 
 
-def _aura(slug: str, move_type: str):
+def _aura(slug: str, move_type: str) -> type[Ability]:
     @register_ability(slug)
     class _Aura(Ability):
-        async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
             if ctx.move.spec.type_name != move_type:
                 return None
             if owner not in (ctx.user, *ctx.targets):
@@ -161,7 +166,7 @@ class AuraBreak(Ability):
 
 @register_ability("rivalry")
 class Rivalry(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user:
             return None
         target = next(iter(ctx.targets), None)
@@ -172,7 +177,7 @@ class Rivalry(Ability):
 
 @register_ability("analytic")
 class Analytic(Ability):
-    async def on_modify_power(self, ctx, owner, power: int) -> int | None:
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
         if owner is not ctx.user:
             return None
         for other in ctx.battle.field.all_battlers():
@@ -183,7 +188,7 @@ class Analytic(Ability):
 
 @register_ability("tinted-lens")
 class TintedLens(Ability):
-    async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner is not ctx.user or ctx.result.effectiveness >= 1.0:
             return None
         return modify(damage, 2.0)
@@ -191,16 +196,16 @@ class TintedLens(Ability):
 
 @register_ability("neuroforce")
 class Neuroforce(Ability):
-    async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner is not ctx.user or ctx.result.effectiveness <= 1.0:
             return None
         return modify(damage, 1.25)
 
 
-def _defender_mult_reduction(slug: str, display: str):
+def _defender_mult_reduction(slug: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _DefenderReduction(Ability):
-        async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
+        async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
             if ctx.fixed_damage or owner not in ctx.targets or attacker_breaks_mold(ctx) or ctx.result.effectiveness <= 1.0:
                 return None
             return modify(damage, 0.75)
@@ -215,16 +220,16 @@ PrismArmor = _defender_mult_reduction("prism-armor", "Prism Armor")
 
 @register_ability("multiscale")
 class Multiscale(Ability):
-    async def on_modify_damage_taken(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if ctx.fixed_damage or owner not in ctx.targets or attacker_breaks_mold(ctx) or owner.vitals.hp != owner.vitals.max_hp:
             return None
         return damage // 2
 
 
-def _crit_immune(slug: str, display: str):
+def _crit_immune(slug: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _CritImmune(Ability):
-        async def on_check_crit_immune(self, ctx, owner) -> bool | None:
+        async def on_check_crit_immune(self, ctx: MoveContext, owner: Battler) -> bool | None:
             if owner not in ctx.targets or attacker_breaks_mold(ctx):
                 return None
             return True
@@ -238,7 +243,7 @@ ShellArmor = _crit_immune("shell-armor", "Shell Armor")
 
 @register_ability("sniper")
 class Sniper(Ability):
-    async def on_modify_damage(self, ctx, owner, damage: int) -> int | None:
+    async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner is not ctx.user or not ctx.result.critical:
             return None
         return max(1, modify_raw(damage, 6144))
@@ -246,7 +251,7 @@ class Sniper(Ability):
 
 @register_ability("merciless")
 class Merciless(Ability):
-    async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
+    async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
         if owner is not ctx.user:
             return None
         target = next(iter(ctx.targets), None)
@@ -257,7 +262,7 @@ class Merciless(Ability):
 
 @register_ability("skill-link")
 class SkillLink(Ability):
-    async def on_modify_hits(self, ctx, owner, min_hits: int, max_hits: int) -> tuple[int, int] | None:
+    async def on_modify_hits(self, ctx: MoveContext, owner: Battler, min_hits: int, max_hits: int) -> tuple[int, int] | None:
         if owner is not ctx.user or max_hits <= 1:
             return None
         return (max_hits, max_hits)
@@ -270,13 +275,13 @@ class ParentalBond(Ability):
         "fling", "future-sight", "doom-desire", "mirror-coat", "metal-burst"
     })
 
-    def applies(self, ctx, owner) -> bool:
+    def applies(self, ctx: MoveContext, owner: Battler) -> bool:
         return (owner is ctx.user and ctx.move.category is not MoveCategory.STATUS and ctx.move.slug not in self.EXCLUDED_MOVES and ctx.move.spec.max_hits <= 1)
 
 
 @register_ability("no-guard")
 class NoGuard(Ability):
-    async def on_check_accuracy(self, ctx, owner) -> bool | None:
+    async def on_check_accuracy(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner is ctx.user:
             return True
         if owner in ctx.targets and not attacker_breaks_mold(ctx):
@@ -286,7 +291,7 @@ class NoGuard(Ability):
 
 @register_ability("infiltrator")
 class Infiltrator(Ability):
-    async def on_bypass_substitute(self, ctx, owner) -> bool | None:
+    async def on_bypass_substitute(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner is ctx.user:
             return True
         return None
@@ -294,7 +299,7 @@ class Infiltrator(Ability):
 
 @register_ability("compound-eyes")
 class CompoundEyes(Ability):
-    async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
         if owner is not ctx.user:
             return None
         return chain_mod(mod, 5324 if ctx.ruleset.number <= 4 else 5325)
@@ -302,7 +307,7 @@ class CompoundEyes(Ability):
 
 @register_ability("victory-star")
 class VictoryStar(Ability):
-    async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
         if owner is not ctx.user:
             return None
         return chain_mod(mod, 4506)
@@ -310,12 +315,12 @@ class VictoryStar(Ability):
 
 @register_ability("hustle")
 class Hustle(Ability):
-    async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
+    async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if owner is not ctx.user:
             return None
         return int(value * 1.5)
 
-    async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
         gen = ctx.ruleset.number
         if owner is not ctx.user:
             return None
@@ -330,7 +335,7 @@ class Hustle(Ability):
 
 @register_ability("tangled-feet")
 class TangledFeet(Ability):
-    async def on_accuracy_modifier(self, ctx, owner, mod: int) -> int | None:
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, mod: int) -> int | None:
         if owner not in ctx.targets or attacker_breaks_mold(ctx):
             return None
         if not owner.has(Confusion):
@@ -340,7 +345,7 @@ class TangledFeet(Ability):
 
 @register_ability("super-luck")
 class SuperLuck(Ability):
-    async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
+    async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
         if owner is not ctx.user:
             return None
         return stage + 1
@@ -348,7 +353,7 @@ class SuperLuck(Ability):
 
 @register_ability("wonder-skin")
 class WonderSkin(Ability):
-    async def on_set_accuracy(self, ctx, owner, value: float) -> float | None:
+    async def on_set_accuracy(self, ctx: MoveContext, owner: Battler, value: float) -> float | None:
         if owner not in ctx.targets or attacker_breaks_mold(ctx) or ctx.move.category is not MoveCategory.STATUS:
             return None
         return 50.0
@@ -356,7 +361,7 @@ class WonderSkin(Ability):
 
 @register_ability("pressure")
 class Pressure(Ability):
-    async def on_modify_pp_cost(self, ctx, owner, cost: int) -> int | None:
+    async def on_modify_pp_cost(self, ctx: MoveContext, owner: Battler, cost: int) -> int | None:
         if owner not in ctx.targets:
             return None
         return cost + 1

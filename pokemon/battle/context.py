@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..ecs.events import EventBus
 from ..generations.ruleset import GenerationRuleset
@@ -78,6 +78,8 @@ class MoveContext:
     beat_up_allies: list[Battler] | None = None
     after_secondary_targets: list[Battler] | None = None
     natural_gift: dict = field(default_factory=dict)
+    fling: tuple[str, dict[str, Any]] = field(init=False, repr=False, compare=False)
+    gen1_first_hit: tuple[bool, int] | None = None
 
     result: MoveResult = field(default_factory=MoveResult)
 

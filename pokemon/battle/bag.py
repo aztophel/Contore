@@ -21,8 +21,8 @@ if TYPE_CHECKING:
     from .engine import BattleEngine
 
 
-_NUM_WORDS = {0: "zero", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
-_CURES = {"poison": {"poison", "bad_poison"}}
+_NUM_WORDS = frozenset({ 0, 2, 3, 4, 5, 6 })
+_CURES = { "poison": { "poison", "bad_poison" }}
 
 
 @dataclass
@@ -52,7 +52,8 @@ class BagItem(ABC):
         return False
 
 
-NO_EFFECT = "It won't have any effect."
+def _a(name: str) -> str:
+    return "an" if name[:1].lower() in "aeiou" else "a"
 
 
 def _rejoin_bench(side: Side, mon: Battler) -> None:
@@ -72,7 +73,7 @@ class HealItem(BagItem):
             return bt("bag.target_has_fainted", target=target.name)
         v = target.vitals
         if v.hp >= v.max_hp and not (self.full_cure and v.status):
-            return NO_EFFECT
+            return bt("bag.no_effect")
         return None
 
     async def use(self, engine, ctx, side, action):
@@ -80,12 +81,12 @@ class HealItem(BagItem):
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         healed = target.heal(self.data["hp"])
-        text = f"Used a **{self.name}** on **{target.name}**!"
+        text = bt("bag.used_item_on_target", article=_a(self.name), item=self.name, target=target.name)
         if healed:
-            text += f" (+**{healed:,}** HP)"
+            text += " " + bt("bag.healed_suffix", healed=healed)
         if self.full_cure and target.vitals.status:
             target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
-            text += " Status cured."
+            text += " " + bt("bag.status_cured_suffix")
         engine.log.append(text)
         return True
 
@@ -94,7 +95,7 @@ class ReviveItem(BagItem):
     category, target_kind = "medicine", "fainted_ally"
 
     def blocked_reason(self, engine, side, target):
-        return None if target.fainted else NO_EFFECT
+        return None if target.fainted else bt("bag.no_effect")
 
     async def use(self, engine, ctx, side, action):
         target = action.target or action.user
@@ -104,7 +105,7 @@ class ReviveItem(BagItem):
         v.hp = v.max_hp if self.data["type"] == "max_revive" else max(1, v.max_hp // 2)
         v.status, v.status_turns, v.toxic_counter = None, 0, 0
         _rejoin_bench(side, target)
-        engine.log.append(bt("bag.used_name_target_hp", name=self.name, target=target.name, hp=v.hp))
+        engine.log.append(bt("bag.used_name_target_hp", article=_a(self.name), name=self.name, target=target.name, hp=v.hp))
         return True
 
 
@@ -118,38 +119,56 @@ class CureItem(BagItem):
     def blocked_reason(self, engine, side, target):
         if target.fainted:
             return bt("bag.target_has_fainted", target=target.name)
-        return None if self._cures(target.vitals.status) else NO_EFFECT
+        return None if self._cures(target.vitals.status) else bt("bag.no_effect")
 
     async def use(self, engine, ctx, side, action):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
-        engine.log.append(bt("bag.used_name_target_status", name=self.name, target=target.name))
+        engine.log.append(bt("bag.used_name_target_status", article=_a(self.name), name=self.name, target=target.name))
         return True
 
 
 class PPItem(BagItem):
     category, target_kind = "medicine", "alive_ally"
 
-    def _slots(self, target):
+    @property
+    def needs_move_choice(self) -> bool:
+        return self.data["type"] == "pp"
+
+    def _slots(self, target, move_slug: str | None = None):
         slots = [s for s in target.moves.slots if s.pp < s.max_pp]
-        if self.data["type"] == "pp" and slots:
-            slots = [min(slots, key=lambda s: s.pp)]
+        if self.needs_move_choice:
+            if move_slug is not None:
+                return [s for s in slots if s.move_slug == move_slug]
+            if slots:
+                return [min(slots, key=lambda s: s.pp)]
         return slots
 
     def blocked_reason(self, engine, side, target):
         if target.fainted:
             return bt("bag.target_has_fainted", target=target.name)
-        return None if self._slots(target) else NO_EFFECT
+        return None if self._slots(target) else bt("bag.no_effect")
 
     async def use(self, engine, ctx, side, action):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
-        for s in self._slots(target):
-            s.pp = min(s.max_pp, s.pp + self.data["pp"])
-        engine.log.append(bt("bag.used_name_target", name=self.name, target=target.name))
+        slots = self._slots(target, action.move_slug)
+        if not slots:
+            return self._refuse(engine, bt("bag.no_effect"))
+        restored: list[str] = []
+        for s in slots:
+            gained = min(s.max_pp, s.pp + self.data["pp"]) - s.pp
+            s.pp += gained
+            restored.append(bt("bag.pp_gain", move=engine.moves.spec(s.move_slug).display_name, pp=gained))
+        text = bt("bag.used_name_target", article=_a(self.name), name=self.name, target=target.name)
+        if self.needs_move_choice:
+            text += " " + bt("bag.pp_restored_one", move=restored[0])
+        else:
+            text += " " + bt("bag.pp_restored_all", moves=", ".join(restored))
+        engine.log.append(text)
         return True
 
 
@@ -157,14 +176,14 @@ class StatItem(BagItem):
     category = "battle"
 
     def blocked_reason(self, engine, side, target):
-        return NO_EFFECT if target.stages[self.data["stat"]] >= 6 else None
+        return bt("bag.no_effect") if target.stages[self.data["stat"]] >= 6 else None
 
     async def use(self, engine, ctx, side, action):
         target = action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         mctx = MoveContext(battle=ctx, move=None, user=target)
-        engine.log.append(bt("bag.used_name_target_2", name=self.name, target=target.name))
+        engine.log.append(bt("bag.used_name_target_2", article=_a(self.name), name=self.name, target=target.name))
         await apply_stat_change(mctx, target, self.data["stat"], self.data["stages"])
         engine.log.extend(mctx.result.messages)
         return True
@@ -180,11 +199,11 @@ class PokeBall(BagItem):
             if hook:
                 await hook(1.2, False)
             return
-        words = ("once", "twice", "three times")
+        words = tuple(bt(f"bag.shake_{w}") for w in ("once", "twice", "three_times"))
         idx = len(engine.log)
         engine.log.append(bt("bag.pok_ball_shook"))
         for i in range(min(max(shakes, 0), 3)):
-            engine.log[idx] = "The Poké Ball shook " + "... ".join(words[:i + 1]) + "..."
+            engine.log[idx] = bt("bag.ball_shook", shakes="... ".join(words[:i + 1]))
             if hook:
                 await hook(0.5, True)
 
@@ -193,9 +212,9 @@ class PokeBall(BagItem):
         foe_side = next(s for s in engine.sides if s is not side)
         foes = [b for b in foe_side.active if b is not None and not b.fainted]
         if len(foes) != 1:
-            return self._refuse(engine, f"It's impossible to aim when there are {_NUM_WORDS.get(len(foes), len(foes))} Pokémon!")
+            return self._refuse(engine, bt("bag.cant_aim", count=bt(f"bag.number.{len(foes)}") if len(foes) in _NUM_WORDS else len(foes)))
 
-        engine.log.append(f"Used {POKEBALL_EMOJI.get(self.name, '')} {self.name}...")
+        engine.log.append(bt("bag.used_ball", emoji=POKEBALL_EMOJI.get(self.name, ''), name=self.name))
         enc = foe_side.wild_encounter
         if enc is None:
             engine.log.append(bt("bag.name_trainer_knocked_ball", name=foes[0].name))
@@ -223,7 +242,7 @@ class PokeBall(BagItem):
 
         await self._animate_shakes(engine, shakes, critical)
         if caught:
-            engine.log.append((bt("bag.critical_capture") if critical else "") +
+            engine.log.append((bt("bag.critical_capture") + " " if critical else "") +
                               bt("bag.gotcha_wild_caught", wild=wild.name))
             wild.caught_ball = self.name
             engine.catch = CatchOutcome(self.name, wild, critical, shakes)

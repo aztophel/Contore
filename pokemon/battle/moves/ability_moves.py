@@ -38,7 +38,7 @@ async def _give_ability(ctx: Context, target: Battler, new_slug: str, *, announc
     await _end_ability(ctx, target)
     set_ability(ctx, target, new_slug)
     if announce:
-        ctx.log(f"**{target.name}**'s ability became **{_pretty(new_slug)}**!")
+        ctx.log(bt("moves.ability_moves.ability_became", target=target.name, ability=_pretty(new_slug)))
     await _start_ability(ctx, target)
     return True
 

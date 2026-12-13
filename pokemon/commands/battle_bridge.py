@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-import random
-
 from datetime import datetime
 from json import loads
-from random import randint, uniform
+from random import choice, randint, uniform
 
 from cogs.levelling import award_xp
+from core import i18n
+from core.i18n import DEFAULT_LANGUAGE
+
 from pokemon.battle.bag import usable_bag_names
 from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot, Vitals
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
-from pokemon.battle.gimmicks import GEAR
+from pokemon.battle.gimmicks import GEAR, end_dynamax
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
 from pokemon.commands.display import pokedisplay, species_emoji
@@ -127,15 +128,16 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Ba
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
     rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level)
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
-    battler.tera_type = random.choice(list(species.types)) if species.types else None
+    battler.tera_type = choice(list(species.types)) if species.types else None
     return battler
 
 
-def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncounter, ruleset: GenerationRuleset):
+def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncounter, ruleset: GenerationRuleset, *, lang: str = DEFAULT_LANGUAGE):
     field = Field("trainer", "wild", side_a_trainer=user.id, side_b_trainer=None)
     usable = [p for p in team if not p["fainted_at"]]
     for i, p in enumerate(usable):
         b = battler_from_owned(f"trainer:{p['id']}", p)
+        b.owner_id = user.id
         if i == 0:
             field.side_a.place(0, b)
         else:
@@ -148,7 +150,7 @@ def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncount
     field.side_b.wild_encounter = encounter
     engine = BattleEngine(
         field, abilities=bot.pokemon_registries.abilities, moves=bot.pokemon_registries.moves,
-        items=bot.pokemon_registries.items, ruleset=ruleset)
+        items=bot.pokemon_registries.items, ruleset=ruleset, lang=lang)
     return engine, field.side_a, field.side_b
 
 
@@ -169,7 +171,7 @@ def _populate_pvp_side(side, rosters: dict[int, list[dict]], user_ids: list[int]
 
 def build_pvp_battle_engine(
     bot, rosters: dict[int, list[dict]], side_a_ids: list[int], side_b_ids: list[int],
-    ruleset: GenerationRuleset, *, format: str,
+    ruleset: GenerationRuleset, *, format: str, lang: str = DEFAULT_LANGUAGE
 ):
     active_per_user = 2 if format == "Doubles" else 1
     field = Field("side_a", "side_b", side_a_trainer=side_a_ids[0], side_b_trainer=side_b_ids[0])
@@ -178,13 +180,13 @@ def build_pvp_battle_engine(
 
     engine = BattleEngine(
         field, abilities=bot.pokemon_registries.abilities, moves=bot.pokemon_registries.moves,
-        items=bot.pokemon_registries.items, ruleset=ruleset)
+        items=bot.pokemon_registries.items, ruleset=ruleset, lang=lang)
     return engine, field.side_a, field.side_b
 
 
 def build_boss_battle_engine(
     bot, rosters: dict[int, list[dict]], challenger_ids: list[int], boss_user_id: int,
-    boss_team: list[dict], ruleset: GenerationRuleset, *, format: str,
+    boss_team: list[dict], ruleset: GenerationRuleset, *, format: str, lang: str = DEFAULT_LANGUAGE
 ):
     is_doubles = format in ("Doubles", "Doubles 2v2")
     active_per_user = 2 if format == "Doubles" else 1
@@ -203,7 +205,8 @@ def build_boss_battle_engine(
 
     engine = BattleEngine(
         field, abilities=bot.pokemon_registries.abilities, moves=bot.pokemon_registries.moves,
-        items=bot.pokemon_registries.items, ruleset=ruleset)
+        items=bot.pokemon_registries.items, ruleset=ruleset, lang=lang
+    )
     return engine, field.side_a, field.side_b
 
 
@@ -214,10 +217,9 @@ def _owned_pokemon_id(battler: Battler) -> int | None:
 
 
 async def persist_battle_result(*sides) -> None:
-    from pokemon.battle.gimmicks import end_dynamax
     for side in sides:
         for b in side.roster:
-            end_dynamax(None, b)   # a Pokemon still Dynamaxed at the end goes home at its normal HP
+            end_dynamax(None, b)
             pid = _owned_pokemon_id(b)
             if pid is None:
                 continue
@@ -293,7 +295,11 @@ def calc_wild_reward(species: Species, level: int, my_level: int, *, defeated: b
     return max(1, int(reward))
 
 
-async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friendship: int = 0) -> None:
+def _t(lang: str, key: str, /, **fmt) -> str:
+    return i18n.tr(lang, f"pokemon.commands.battle_bridge.{key}", **fmt)
+
+
+async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friendship: int = 0, lang: str = DEFAULT_LANGUAGE) -> None:
     old_level, new_level = await award_pokemon_xp(pid, amount)
     p = await get_pokemon(pid)
     if p is None:
@@ -301,9 +307,9 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friend
     if friendship:
         await adjust_friendship(pid, friendship * (2 if p.get("ball_type") == "Luxury Ball" else 1))
 
-    engine_log.append(f"{pokedisplay(p)} gained **{amount:,}** Exp. Point{'s' if abs(amount) != 1 else ''}!")
+    engine_log.append(_t(lang, "exp_gained.one" if abs(amount) == 1 else "exp_gained.other", pokemon=pokedisplay(p), amount=amount))
     if new_level > old_level:
-        engine_log.append(f"{pokedisplay(p)} grew to Lv. {new_level}!")
+        engine_log.append(_t(lang, "level_up", pokemon=pokedisplay(p), level=new_level))
         await handle_level_up(bot, pid, old_level, new_level, engine_log)
         species = get_species_repo().get(p["species_id"])
         if species and p.get("current_hp") is not None and not p.get("fainted_at"):
@@ -329,9 +335,9 @@ class XpLedger:
         self.xp[battler] = self.xp.get(battler, 0) + xp
         self.friendship[battler] = self.friendship.get(battler, 0) + friendship
 
-    async def pay(self, bot, log: list[str]) -> None:
+    async def pay(self, bot, log: list[str], lang: str = DEFAULT_LANGUAGE) -> None:
         for battler, xp in self.xp.items():
-            await _grant_xp(bot, _owned_pokemon_id(battler), xp, log, friendship=self.friendship.get(battler, 0))
+            await _grant_xp(bot, _owned_pokemon_id(battler), xp, log, friendship=self.friendship.get(battler, 0), lang=lang)
 
 
 def collect_xp_for_record(
@@ -370,7 +376,7 @@ async def award_trainer_battle_xp(bot, engine) -> list[str]:
             if record.fainted.side is not side and record.fainted.side.wild_encounter is None:
                 collect_xp_for_record(ledger, side, record, trainer_battle=True, friendship_gain=2)
 
-    await ledger.pay(bot, log)
+    await ledger.pay(bot, log, engine.lang)
     return log
 
 
@@ -420,17 +426,17 @@ async def award_wild_defeat_rewards(bot, engine, my_side, wild: Battler, species
     my_level = mine.identity.level if mine else wild.identity.level
     gain = calc_wild_reward(species, wild.identity.level, my_level, defeated=True, shiny=shiny)
     await add_pokedollars(my_side.trainer_id, gain)
-    log.append(f"Received **₽{gain:,}**!")
+    log.append(_t(engine.lang, "received_money", amount=gain))
 
     record = next((r for r in engine.faint_records if r.fainted is wild), None) or engine.make_faint_record(wild)
     ledger = XpLedger()
     fighters = collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=3)
-    await ledger.pay(bot, log)
+    await ledger.pay(bot, log, engine.lang)
     if not fighters and mine is not None and _owned_pokemon_id(mine) is not None:
         fighters = [mine]
     for b in fighters:
         await award_pokemon_evs(_owned_pokemon_id(b), species.effort_yield)
-    log.extend(await try_pickup(my_side))
+    log.extend(await try_pickup(my_side, engine.lang))
 
     if hunt_trainer_id is not None:
         await reduce_hunt_cooldown(bot, hunt_trainer_id, my_side.moves_used)
@@ -445,7 +451,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     log: list[str] = []
 
     if spawn is not None and spawn.get("claimed"):
-        return ["It got away..."]
+        return [_t(engine.lang, "got_away")]
 
     if species.rarity in ("legendary", "mythical"):
         await record_legendary_catch(uid, species.id)
@@ -475,12 +481,12 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     my_level = my_active.identity.level if my_active else enc.level
     gain = calc_wild_reward(species, enc.level, my_level, defeated=True, shiny=enc.shiny)
     await add_pokedollars(uid, gain)
-    log.append(f"Received **₽{gain:,}**!")
+    log.append(_t(engine.lang, "received_money", amount=gain))
     record = engine.make_faint_record(wild)
     if record is not None:
         ledger = XpLedger()
         collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=2)
-        await ledger.pay(bot, log)
+        await ledger.pay(bot, log, engine.lang)
 
     if guild_id:
         cfg = await get_pokemon_config(guild_id)
@@ -491,7 +497,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
             await award_xp(guild_id, uid, float(scaled), None, member, "pokemon_catch")
 
     if spawn is not None:
-        await update_wild_spawn_embed(channel_id, spawn.get("message_id"), spawn, "This Pokémon was caught!")
+        await update_wild_spawn_embed(channel_id, spawn.get("message_id"), spawn, _t(engine.lang, "caught"))
     return log
 
 
@@ -507,7 +513,7 @@ async def award_duel_win_rewards(bot, engine, winner_side, loser_uid: int) -> li
     if winner_side.trainer_id is not None:
         await add_pokedollars(winner_side.trainer_id, gain)
         await add_pokedollars(loser_uid, -gain)
-        each = " each" if sum(1 for b in winner_side.active if b is not None) > 1 else ""
-        log.append(f"They win **₽{gain:,}**{each}.")
+        each = sum(1 for b in winner_side.active if b is not None) > 1
+        log.append(_t(engine.lang, "duel_win_each" if each else "duel_win", amount=gain))
     log.extend(await award_trainer_battle_xp(bot, engine))
     return log

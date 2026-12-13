@@ -661,3 +661,5 @@ FodyWeavers.xsd
 .git-credentials
 
 docs/
+logs/
+.boss_lab/

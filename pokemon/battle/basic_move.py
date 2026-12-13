@@ -7,7 +7,7 @@ from .confusion import apply_confusion
 from .context import MoveContext
 from .damage import calculate_and_apply_damage
 from .move import Move
-from .move_spec import MoveCategory, _self_boost_moves
+from .move_spec import MoveCategory, StatChange, _self_boost_moves
 from .stats import apply_stat_change
 from .status import inflict_status
 from .volatile import FocusPunchCharge, try_flinch
@@ -47,23 +47,38 @@ class BasicMove(Move):
                     if not target.has(FocusPunchCharge):
                         await try_flinch(ctx, target)
 
+    def _stat_changes(self, ctx: MoveContext) -> tuple[StatChange, ...]:
+        changes = self.spec.stat_changes
+        if not ctx.ruleset.mechanics.unified_special:
+            return changes
+        seen: set[int] = set()
+        kept: list[StatChange] = []
+        for sc in changes:
+            if sc.stat in ("special-attack", "special-defense", "spa", "spd"):
+                if sc.change in seen:
+                    continue
+                seen.add(sc.change)
+            kept.append(sc)
+        return tuple(kept)
+
     async def _apply_stat_changes(self, ctx: MoveContext, target: Battler, on_body: bool = True, hit_index: int = 0) -> None:
         spec = self.spec
         if not spec.stat_changes:
             return
+        stat_changes = self._stat_changes(ctx)
         if spec.slug in _self_boost_moves():
-            for sc in spec.stat_changes:
+            for sc in stat_changes:
                 await apply_stat_change(ctx, ctx.user, sc.stat, sc.change)
             return
         if await ctx.events.first("on_suppress_secondary_effect", ctx):
             return
         if spec.stat_chance and self.category is not MoveCategory.STATUS:
-            ctx.secondary_on_user = self.category is not MoveCategory.STATUS and all(sc.change > 0 for sc in spec.stat_changes)
+            ctx.secondary_on_user = self.category is not MoveCategory.STATUS and all(sc.change > 0 for sc in stat_changes)
             chance = await ctx.events.reduce("on_modify_secondary_chance", ctx, spec.stat_chance)
             ctx.secondary_on_user = False
             if random.randint(1, 100) > chance:
                 return
-        for sc in spec.stat_changes:
+        for sc in stat_changes:
             recipient = ctx.user if sc.change > 0 and self.category is not MoveCategory.STATUS else target
             if recipient is target and not on_body:
                 continue

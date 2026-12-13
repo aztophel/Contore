@@ -17,6 +17,7 @@ class Side(Entity):
         self.roster: list[Battler] = []
         self.fainted_last_turn: bool = False
         self.slot_conditions: dict[int, str] = {}
+        self.healreplacement_slots: dict[int, str] = {}
         self.bags: dict[int, dict[str, int]] = {}
         self.bag_used: dict[tuple[int, str], int] = {}
         self.items_used_total: int = 0
@@ -63,8 +64,10 @@ GRAVITY_BANNED_MOVES = frozenset({
 
 
 class Field(Entity):
-    def __init__(self, side_a_id: str = "side_a", side_b_id: str = "side_b",
-                 side_a_trainer: int | str | None = None, side_b_trainer: int | str | None = None):
+    def __init__(
+        self, side_a_id: str = "side_a", side_b_id: str = "side_b",
+        side_a_trainer: int | str | None = None, side_b_trainer: int | str | None = None
+    ):
         super().__init__("field")
         self.side_a = Side(side_a_id, side_a_trainer)
         self.side_b = Side(side_b_id, side_b_trainer)
@@ -184,13 +187,13 @@ class Field(Entity):
         if w is not None and w.turns_remaining is not None:
             w.turns_remaining -= 1
             if w.turns_remaining <= 0:
-                msgs.append(f"The {w.kind.replace('_', ' ')} subsided.")
+                msgs.append(bt(f"weather.end.{w.kind}") if w.kind in ("rain", "sun", "sand", "hail", "snow") else bt("weather.end.other", kind=w.kind.replace('_', ' ')))
                 self.remove(Weather)
         t = self.get(Terrain)
         if t is not None:
             t.turns_remaining -= 1
             if t.turns_remaining <= 0:
-                msgs.append(f"The {t.kind} terrain faded.")
+                msgs.append(bt(f"terrain.end.{t.kind}") if t.kind in ("electric", "grassy", "psychic", "misty") else bt("terrain.end.other", kind=t.kind))
                 self.remove(Terrain)
         return msgs
 

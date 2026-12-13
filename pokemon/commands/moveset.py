@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from core import i18n
+
 from pokemon.dex.moves_repo import get_move_text
 from pokemon.dex.gamedata import MOVES_PATH
 from pokemon.battle.move_spec import MoveCategory
@@ -58,13 +60,13 @@ def move_summary(move_slug: str) -> dict:
         }
 
 
-def move_description_lines(move_slug: str) -> list[str]:
+def move_description_lines(move_slug: str, lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     text = get_move_text(move_slug)
     lines = []
     if text.description:
         lines.append(f"*{text.description}*")
     if text.targets:
-        lines.append(f"**Target:** {text.targets}")
+        lines.append(i18n.tr(lang, "pokemon.moveset.target", targets=text.targets))
     return lines
 
 

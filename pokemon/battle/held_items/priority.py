@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from random import random
 
@@ -6,10 +7,14 @@ from ..items import HeldItem, register_item
 from .end_of_turn import _consume, pinch_limit
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import MoveContext
+
 
 @register_item("Custap Berry")
 class CustapBerry(HeldItem):
-    async def on_fractional_priority(self, ctx, owner, bonus: float, priority: int) -> float | None:
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
         if owner is not ctx.user or owner.fainted or priority > 0:
             return None
         if owner.vitals.hp > pinch_limit(ctx, owner):
@@ -22,7 +27,7 @@ class CustapBerry(HeldItem):
 
 @register_item("Quick Claw")
 class QuickClaw(HeldItem):
-    async def on_fractional_priority(self, ctx, owner, bonus: float, priority: int) -> float | None:
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
         if owner is not ctx.user or owner.fainted or priority > 0:
             return None
         if random() >= 0.2:
@@ -32,7 +37,7 @@ class QuickClaw(HeldItem):
 
 
 class _MovesLast(HeldItem):
-    async def on_fractional_priority(self, ctx, owner, bonus: float, priority: int) -> float | None:
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
         if owner is not ctx.user or owner.fainted:
             return None
         return -0.1

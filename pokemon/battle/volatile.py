@@ -4,13 +4,13 @@ import random
 from dataclasses import dataclass
 
 from .ability_util import makes_contact, set_ability
-from .gimmicks import DYNAMAX_IMMUNE_TO, MAX_GUARD_BYPASS
+from .gimmick_data import MAX_GUARD_BYPASS
 from .battler import Battler, MoveSlot
 from .context import Context, BattleContext, MoveContext
 from .move_spec import MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
 from .stats import apply_stat_change
 from .status import inflict_status
-from .volatile_base import UproarActive, Volatile
+from .volatile_base import DynamaxState, UproarActive, Volatile
 from .text import bt
 
 
@@ -86,19 +86,6 @@ class Flinch(Volatile):
     slug: str = "flinch"
 
 
-@dataclass
-class DynamaxState(Volatile):
-    slug: str = "dynamax"
-
-    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
-        if ctx.user is owner:
-            return None
-        if ctx.move.slug in DYNAMAX_IMMUNE_TO or ctx.move.spec.is_ohko:
-            ctx.log(bt("volatile.owner_dynamaxed_unaffected", owner=owner.name))
-            return True
-        return None
-
-
 async def try_flinch(ctx: MoveContext, target: Battler) -> bool:
     if target.dynamax_turns or await target.consult_first("on_check_flinch_immune", ctx):
         return False
@@ -130,7 +117,7 @@ class ProtectionActive(Volatile):
             owner.remove(ProtectionActive, ctx.engine.events)
             if ctx.ruleset.number >= 6 and hasattr(owner, "protect_consecutive_uses"):
                 owner.protect_consecutive_uses = 0
-            ctx.log(f"**{owner.name if hasattr(owner, 'name') else 'The team'}** fell for the {move.spec.display_name}!")
+            ctx.log(bt("volatile.owner_fell_for_move", owner=owner.name, move=move.spec.display_name) if hasattr(owner, "name") else bt("volatile.team_fell_for_move", move=move.spec.display_name))
             return None
 
         if self.kind == "max_guard" and move.slug in MAX_GUARD_BYPASS:
@@ -138,7 +125,7 @@ class ProtectionActive(Volatile):
 
         powered = getattr(move, "powered", None)
         if powered and self.kind != "max_guard" and move.category is not MoveCategory.STATUS:
-            ctx.log(f"**{owner.name if hasattr(owner, 'name') else 'The team'}** couldn't fully protect itself and got hurt!")
+            ctx.log(bt("volatile.owner_couldnt_fully_protect", owner=owner.name) if hasattr(owner, "name") else bt("volatile.team_couldnt_fully_protect"))
             ctx.__dict__["protect_broken"] = True
             return None
 
@@ -154,7 +141,7 @@ class ProtectionActive(Volatile):
             return None
 
         display_name = owner.name if hasattr(owner, "name") else str(owner.trainer_id)
-        ctx.log(bt("volatile.display_name_protected_itself", display_name=display_name) if self.kind == bt("volatile.protect")
+        ctx.log(bt("volatile.display_name_protected_itself", display_name=display_name) if self.kind == "protect"
                  else bt("volatile.display_name_protected_against", display_name=display_name, title=self.kind.replace('_', ' ').title()))
         if self.kind in ("spiky_shield", "king_shield", "baneful_bunker") and makes_contact(ctx):
             user = ctx.user
@@ -221,7 +208,7 @@ class Torment(Volatile):
     slug: str = "torment"
 
 
-_BREAKS_PROTECT = {"feint": 4, "shadow-force": 5, "phantom-force": 6, "hyperspace-hole": 6, "hyperspace-fury": 6}
+_BREAKS_PROTECT = { "feint": 4, "shadow-force": 5, "phantom-force": 6, "hyperspace-hole": 6, "hyperspace-fury": 6 }
 
 
 @dataclass
@@ -443,8 +430,8 @@ _MINIMIZE_BASE = frozenset({
     "stomp", "body-slam", "steamroller", "dragon-rush", "flying-press",
     "heat-crash", "heavy-slam", "malicious-moonsault", "supercell-slam"
 })
-_MINIMIZE_GEN6_AND_OLDER = frozenset({"phantom-force", "shadow-force"})
-_MINIMIZE_GEN3_ONLY = frozenset({"astonish", "extrasensory", "needle-arm"})
+_MINIMIZE_GEN6_AND_OLDER = frozenset({ "phantom-force", "shadow-force" })
+_MINIMIZE_GEN3_ONLY = frozenset({ "astonish", "extrasensory", "needle-arm" })
 
 
 def minimize_flagged(move_slug: str, gen: int) -> bool:

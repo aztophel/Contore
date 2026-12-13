@@ -32,7 +32,7 @@ def _type_boost(gen: int) -> int:
     return 5325 if gen <= 6 else 4915
 
 
-def _type_convert(slug: str, display: str):
+def _type_convert(slug: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _TypeConvert(Ability):
         def _converts(self, ctx: MoveContext) -> bool:

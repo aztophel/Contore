@@ -10,7 +10,7 @@ from ..status import inflict_status
 from ..text import bt
 
 
-def _status_ailment_move(slug: str, status: str):
+def _status_ailment_move(slug: str, status: str) -> type[Move]:
     @register_move(slug)
     class _StatusAilmentMove(Move):
         async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
@@ -44,7 +44,7 @@ PoisonGasMove = _status_ailment_move("poison-gas", "poison")
 
 @register_move("dark-void")
 class DarkVoidMove(Move):
-    async def on_try_use(self, ctx: MoveContext):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
         if ctx.ruleset.number >= 7 and not ctx.user.identity.species_name.lower().startswith("darkrai"):
             return bt("common.but_failed")
         return None
@@ -63,9 +63,7 @@ class ToxicMove(Move):
             ctx.log(bt("common.but_failed"))
 
 
-
-
-def _confusion_move(slug: str, *, target_boost: tuple[str, int] | None = None):
+def _confusion_move(slug: str, *, target_boost: tuple[str, int] | None = None) -> type[Move]:
     @register_move(slug)
     class _ConfusionMove(Move):
         async def on_hit(self, ctx: MoveContext, target: Battler) -> None:

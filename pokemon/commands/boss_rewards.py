@@ -10,6 +10,8 @@ from typing import Any
 from discord import AllowedMentions, Embed, Interaction, SelectOption
 from discord.ui import Select, View
 
+from core import i18n
+
 from pokemon.commands import repository, spawning
 from pokemon.commands.display import species_emoji
 from pokemon.commands.dex_search import resolve_species
@@ -55,69 +57,73 @@ FACTS: dict[str, tuple[str, str]] = {
 }
 
 
+def fact_description(name: str, lang: str) -> str:
+    return i18n.tr(lang, f"pokemon.boss_rewards.fact.{name}")
+
+
 def _norm_op(op: Any) -> str | None:
     op = str(op).strip().lower()
     op = _OP_ALIASES.get(op, op)
     return op if op in OPS else None
 
 
-def validate_condition(cond: Any, path: str = "when") -> list[str]:
+def validate_condition(cond: Any, path: str = "when", lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     if not isinstance(cond, dict):
-        return [f"{path}: must be an object"]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_object", path=path)]
 
     errors: list[str] = []
     keys = set(cond)
     if "all" in keys or "any" in keys:
         key = "all" if "all" in keys else "any"
         if keys - {key}:
-            errors.append(f"{path}: \"{key}\" can't be combined with other keys")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_combined", path=path, key=key))
         items = cond[key]
         if not isinstance(items, list) or not items:
-            return errors + [f"{path}.{key}: must be a non-empty list"]
+            return errors + [i18n.tr(lang, "pokemon.boss_rewards.err_list", path=path, key=key)]
         for i, sub in enumerate(items):
-            errors += validate_condition(sub, f"{path}.{key}[{i}]")
+            errors += validate_condition(sub, f"{path}.{key}[{i}]", lang)
     elif "not" in keys:
         if keys - {"not"}:
-            errors.append(f"{path}: \"not\" can't be combined with other keys")
-        errors += validate_condition(cond["not"], f"{path}.not")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_not_combined", path=path))
+        errors += validate_condition(cond["not"], f"{path}.not", lang)
     elif "chance" in keys:
         chance = cond["chance"]
         if not isinstance(chance, (int, float)) or isinstance(chance, bool) or not 0 <= chance <= 1:
-            errors.append(f"{path}.chance: must be a number from 0 to 1")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_chance", path=path))
     elif "fact" in keys:
         fact = str(cond["fact"]).lower()
         if fact not in FACTS:
-            errors.append(f"{path}.fact: unknown fact \"{cond['fact']}\" (known: {', '.join(FACTS)})")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_fact", path=path, fact=cond['fact'], known=', '.join(FACTS)))
         if _norm_op(cond.get("op", "")) is None:
-            errors.append(f"{path}.op: must be one of {', '.join(sorted(OPS))}")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_op", path=path, options=', '.join(sorted(OPS))))
         if "value" not in cond:
-            errors.append(f"{path}: missing \"value\"")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_no_value", path=path))
         elif fact in FACTS:
             kind, op = FACTS[fact][0], _norm_op(cond.get("op", ""))
             if op in ("in", "not_in") and not isinstance(cond["value"], list):
-                errors.append(f"{path}.value: \"{op}\" needs a list")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_needs_list", path=path, op=op))
             elif kind in ("int", "num") and op in ("<", "<=", ">", ">=", "==", "!=") and (
                     not isinstance(cond["value"], (int, float)) or isinstance(cond["value"], bool)):
-                errors.append(f"{path}.value: \"{fact}\" is a number")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_is_number", path=path, fact=fact))
             elif kind == "list" and op not in ("contains", "not_contains"):
-                errors.append(f"{path}.op: \"{fact}\" is a list, so use contains / not_contains")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_is_list", path=path, fact=fact))
     else:
-        errors.append(f"{path}: expected one of all / any / not / chance / fact")
+        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_expected", path=path))
 
     return errors
 
 
-def _check_amount(spec: dict, path: str, key: str, *, default: int | None = None) -> list[str]:
+def _check_amount(spec: dict, path: str, key: str, *, default: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     if "min" in spec or "max" in spec:
         lo, hi = spec.get("min"), spec.get("max")
         if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (lo, hi)):
-            return [f"{path}: min and max must both be whole numbers >= 0"]
-        return [f"{path}: min can't be higher than max"] if lo > hi else []
+            return [i18n.tr(lang, "pokemon.boss_rewards.err_minmax", path=path)]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_min_gt_max", path=path)] if lo > hi else []
     if key not in spec:
-        return [] if default is not None else [f"{path}: give \"{key}\" or both \"min\" and \"max\""]
+        return [] if default is not None else [i18n.tr(lang, "pokemon.boss_rewards.err_give", path=path, key=key)]
     value = spec[key]
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-        return [f"{path}.{key}: must be a whole number >= 0"]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_whole0", path=path, key=key)]
     return []
 
 
@@ -133,124 +139,124 @@ def resolve_item_name(name: str) -> str | None:
     return None
 
 
-def validate_reward(reward: Any, path: str) -> list[str]:
+def validate_reward(reward: Any, path: str, lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     if not isinstance(reward, dict):
-        return [f"{path}: must be an object"]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_object", path=path)]
 
     kind = str(reward.get("type", "")).lower()
     if kind not in REWARD_TYPES:
-        return [f"{path}.type: must be one of {', '.join(REWARD_TYPES)}"]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_type", path=path, options=', '.join(REWARD_TYPES))]
 
     errors: list[str] = []
     if kind == "money":
-        errors += _check_amount(reward, path, "amount")
+        errors += _check_amount(reward, path, "amount", lang=lang)
     elif kind == "item":
         item = reward.get("item")
         if not isinstance(item, str) or resolve_item_name(item) is None:
-            errors.append(f"{path}.item: unknown item \"{item}\"")
-        errors += _check_amount(reward, path, "qty", default=1)
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_item", path=path, item=item))
+        errors += _check_amount(reward, path, "qty", default=1, lang=lang)
     elif kind == "boss_pokemon":
         if str(reward.get("mode", "choose")).lower() not in POKEMON_MODES:
-            errors.append(f"{path}.mode: must be one of {', '.join(POKEMON_MODES)}")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_mode", path=path, options=', '.join(POKEMON_MODES)))
         count = reward.get("count", 1)
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-            errors.append(f"{path}.count: must be a whole number >= 1")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_count", path=path))
         slots = reward.get("slots")
         if slots is not None and (not isinstance(slots, list) or not slots or not all(
                 isinstance(s, int) and 1 <= s <= 6 for s in slots)):
-            errors.append(f"{path}.slots: must be a list of team slot numbers (1-6)")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_slots", path=path))
         level = reward.get("level")
         if level is not None and (not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 255):
-            errors.append(f"{path}.level: must be a whole number from 1 to 255")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_level", path=path))
     elif kind == "pokemon":
         species = resolve_species(str(reward.get("species", ""))) if reward.get("species") else None
         if species is None:
-            errors.append(f"{path}.species: unknown species \"{reward.get('species')}\"")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_species", path=path, species=reward.get('species')))
         level = reward.get("level", 5)
         if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 255:
-            errors.append(f"{path}.level: must be a whole number from 1 to 255")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_level", path=path))
         moves = reward.get("moves")
         if moves is not None:
             if not isinstance(moves, list) or not 1 <= len(moves) <= 4:
-                errors.append(f"{path}.moves: must be a list of 1-4 moves")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_moves", path=path))
             else:
                 for m in moves:
                     if not isinstance(m, str) or _resolve_move_slug(m) is None:
-                        errors.append(f"{path}.moves: couldn't resolve move \"{m}\"")
+                        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_move", path=path, m=m))
         held = reward.get("held_item")
         if held is not None and (not isinstance(held, str) or resolve_item_name(held) is None):
-            errors.append(f"{path}.held_item: unknown item \"{held}\"")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_held", path=path, held=held))
         if species is not None and reward.get("ability"):
             wanted = str(reward["ability"]).strip().lower().replace(" ", "-")
             if wanted not in {a.name for a in species.abilities}:
-                errors.append(f"{path}.ability: {species.name} can't have \"{reward['ability']}\"")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_ability", path=path, species=species.name, ability=reward['ability']))
     elif kind == "message":
         if not isinstance(reward.get("text"), str) or not reward["text"].strip():
-            errors.append(f"{path}.text: must be some text")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_text", path=path))
 
     return errors
 
 
-def validate_rule(rule: Any, path: str = "rules[?]") -> list[str]:
+def validate_rule(rule: Any, path: str = "rules[?]", lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     if not isinstance(rule, dict):
-        return [f"{path}: must be an object"]
+        return [i18n.tr(lang, "pokemon.boss_rewards.err_object", path=path)]
 
     errors: list[str] = []
     rid = rule.get("id")
     if not isinstance(rid, str) or not rid.strip() or len(rid) > 64:
-        errors.append(f"{path}.id: must be a short, unique text id")
+        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_id", path=path))
     else:
-        path = f"rule \"{rid}\""
+        path = i18n.tr(lang, "pokemon.boss_rewards.rule_path", rid=rid)
 
     if str(rule.get("on", "win")).lower() not in OUTCOMES:
-        errors.append(f"{path}.on: must be one of {', '.join(OUTCOMES)}")
+        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_on", path=path, options=', '.join(OUTCOMES)))
     if str(rule.get("recipients", "each")).lower() not in RECIPIENTS:
-        errors.append(f"{path}.recipients: must be one of {', '.join(RECIPIENTS)}")
+        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_recipients", path=path, options=', '.join(RECIPIENTS)))
     if "when" in rule:
-        errors += validate_condition(rule["when"], f"{path}.when")
+        errors += validate_condition(rule["when"], f"{path}.when", lang)
 
     limit = rule.get("limit")
     if limit is not None:
         if not isinstance(limit, dict):
-            errors.append(f"{path}.limit: must be an object")
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_limit", path=path))
         else:
             if str(limit.get("scope", "boss")).lower() not in SCOPES:
-                errors.append(f"{path}.limit.scope: must be one of {', '.join(SCOPES)}")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_scope", path=path, options=', '.join(SCOPES)))
             mx = limit.get("max")
             if mx is not None and (not isinstance(mx, int) or isinstance(mx, bool) or mx < 1):
-                errors.append(f"{path}.limit.max: must be a whole number >= 1")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_max", path=path))
             days = limit.get("per_days")
             if days is not None and (not isinstance(days, (int, float)) or isinstance(days, bool) or days <= 0):
-                errors.append(f"{path}.limit.per_days: must be a number > 0")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_days", path=path))
 
     rewards = rule.get("rewards")
     if not isinstance(rewards, list) or not rewards:
-        errors.append(f"{path}.rewards: must be a non-empty list")
+        errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_rewards", path=path))
     else:
         for i, reward in enumerate(rewards):
-            errors += validate_reward(reward, f"{path}.rewards[{i}]")
+            errors += validate_reward(reward, f"{path}.rewards[{i}]", lang)
     return errors
 
 
-def parse_document(raw: str | dict | list) -> tuple[list[dict], list[str]]:
+def parse_document(raw: str | dict | list, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[list[dict], list[str]]:
     try:
         doc = loads(raw) if isinstance(raw, str) else raw
     except JSONDecodeError as e:
-        return [], [f"Not valid JSON: {e.msg} (line {e.lineno}, column {e.colno})"]
+        return [], [i18n.tr(lang, "pokemon.boss_rewards.err_json", msg=e.msg, lineno=e.lineno, colno=e.colno)]
 
     if isinstance(doc, list):
         doc = {"rules": doc}
     if not isinstance(doc, dict) or not isinstance(doc.get("rules"), list):
-        return [], ["The document must be an object with a \"rules\" list (or just a list of rules)."]
+        return [], [i18n.tr(lang, "pokemon.boss_rewards.err_document")]
 
     errors: list[str] = []
     seen: set[str] = set()
     for i, rule in enumerate(doc["rules"]):
-        errors += validate_rule(rule, f"rules[{i}]")
+        errors += validate_rule(rule, f"rules[{i}]", lang)
         rid = rule.get("id") if isinstance(rule, dict) else None
         if isinstance(rid, str):
             if rid in seen:
-                errors.append(f"rule \"{rid}\": duplicate id")
+                errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_duplicate", rid=rid))
             seen.add(rid)
     return doc["rules"], errors
 
@@ -386,8 +392,9 @@ def _snap_label(snap: dict) -> str:
 
 
 class BossPokemonChoiceView(View):
-    def __init__(self, pending_id: int, trainer_id: int, boss_user_id: int, snapshots: list[dict], count: int):
+    def __init__(self, pending_id: int, trainer_id: int, boss_user_id: int, snapshots: list[dict], count: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        self.lang = lang
         self.pending_id, self.trainer_id, self.boss_user_id = pending_id, trainer_id, boss_user_id
         self.snapshots, self.count = snapshots, min(count, len(snapshots))
         options = []
@@ -399,23 +406,25 @@ class BossPokemonChoiceView(View):
             ))
 
         select = Select(
-            placeholder=f"Choose {self.count} Pokémon..." if self.count > 1 else "Choose your Pokémon...",
+            placeholder=i18n.tr(self.lang, "pokemon.boss_rewards.choose_many", count=self.count) if self.count > 1 else i18n.tr(self.lang, "pokemon.boss_rewards.choose_one"),
             options=options, min_values=self.count, max_values=self.count, custom_id=f"bossreward:{pending_id}"
         )
         select.callback = self._on_pick
         self.add_item(select)
 
     async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != self.trainer_id:
-            await ctx.response.send_message("This prize isn't yours to claim!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.boss_rewards.not_your_prize"), ephemeral=True)
             return False
         return True
 
     async def _on_pick(self, ctx: Interaction) -> None:
+        lang = await i18n.get_user_language(ctx.user.id)
         picks = [self.snapshots[int(v)] for v in ctx.data["values"]]
         row = await repository.take_pending_boss_reward(self.pending_id)
         if row is None:
-            await ctx.response.edit_message(content="This prize has already been collected.", embed=None, view=None)
+            await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.boss_rewards.collected"), embed=None, view=None)
             self.stop()
             return
 
@@ -424,8 +433,8 @@ class BossPokemonChoiceView(View):
             await grant_pokemon(self.trainer_id, snap, original_trainer_id=self.boss_user_id)
             lines.append(f"{species_emoji(snap['species_id'], bool(snap['shiny']))} **{_snap_label(snap)}** (Lv.{snap['level']})")
         fgen = picks[0].get("gender")
-        pronoun = "He" if fgen == "Male" else "She" if fgen == "Female" else "It"
-        embed = Embed(title="🏆 " + ("They join" if len(picks) > 1 else f"{pronoun} joins") + " your team!", description="\n".join(lines), color=0xF7B71E)
+        who = "he" if fgen == "Male" else "she" if fgen == "Female" else "it"
+        embed = Embed(title="🏆 " + i18n.tr(lang, "pokemon.boss_rewards.join_many" if len(picks) > 1 else f"pokemon.boss_rewards.joins_{who}"), description="\n".join(lines), color=0xF7B71E)
 
         await ctx.response.edit_message(content=None, embed=embed, view=None)
         self.stop()
@@ -434,7 +443,8 @@ class BossPokemonChoiceView(View):
 def view_for_pending(row: dict) -> BossPokemonChoiceView | None:
     try:
         spec = loads(row["spec"])
-        return BossPokemonChoiceView(row["id"], row["trainer_id"], row["boss_user_id"], spec["choices"], spec.get("count", 1))
+        return BossPokemonChoiceView(row["id"], row["trainer_id"], row["boss_user_id"], spec["choices"], spec.get("count", 1),
+                                     spec.get("lang", i18n.DEFAULT_LANGUAGE))
     except Exception:
         log.exception("could not rebuild pending boss reward %s", row.get("id"))
         return None
@@ -452,7 +462,7 @@ async def restore_pending_boss_rewards(bot) -> None:
 
 
 async def _deliver_choice(bot, row_id: int, trainer_id: int, boss_user_id: int, channel_id: int | None, spec: dict) -> None:
-    view = BossPokemonChoiceView(row_id, trainer_id, boss_user_id, spec["choices"], spec["count"])
+    view = BossPokemonChoiceView(row_id, trainer_id, boss_user_id, spec["choices"], spec["count"], spec["lang"])
     bot.add_view(view)
     text = spec["message"]
     try:
@@ -471,7 +481,7 @@ async def _deliver_choice(bot, row_id: int, trainer_id: int, boss_user_id: int, 
 
 async def _grant_reward(
     bot, reward: dict, *, rule: dict, trainer_id: int, boss_user_id: int, boss_name: str, boss_team: list[dict],
-    channel_id: int | None, rolls: dict[int, int], index: int
+    channel_id: int | None, rolls: dict[int, int], index: int, public: str
 ) -> list[str]:
     kind = str(reward["type"]).lower()
     if kind == "money":
@@ -494,6 +504,7 @@ async def _grant_reward(
         await grant_pokemon(trainer_id, snap)
         return [f"**{_snap_label(snap)}** (Lv.{snap['level']})"]
 
+    lang = await i18n.get_user_language(trainer_id)
     mode = str(reward.get("mode", "choose")).lower()
     slots = reward.get("slots")
     pool = [p for i, p in enumerate(boss_team) if not slots or (i + 1) in slots]
@@ -507,14 +518,14 @@ async def _grant_reward(
     elif mode == "random":
         picks = random.sample(snaps, count)
     else:
-        level_note = f" All of them are adjusted to be **Level {reward['level']}**." if reward.get("level") else ""
-        default = (f"🏆 You earned a prize for defeating **{boss_name}**! Choose {count} of its Pokémon to keep.{level_note}")
+        level_note = " " + i18n.tr(lang, "pokemon.boss_rewards.level_note", level=reward['level']) if reward.get("level") else ""
+        default = (i18n.tr(lang, "pokemon.boss_rewards.prize", boss_name=boss_name, count=count, level_note=level_note))
         text = str(reward.get("message") or default).replace("{boss}", boss_name).replace("{count}", str(count)) \
             .replace("{level}", str(reward.get("level", "")))
-        spec = {"choices": snaps, "count": count, "message": text}
+        spec = {"choices": snaps, "count": count, "message": text, "lang": lang}
         row_id = await repository.add_pending_boss_reward(boss_user_id, trainer_id, rule["id"], channel_id, spec)
         await _deliver_choice(bot, row_id, trainer_id, boss_user_id, channel_id, spec)
-        return [f"a choice of {count} of **{boss_name}**'s Pokémon (check your DMs)"]
+        return [i18n.tr(public, "pokemon.boss_rewards.choice_phrase", count=count, boss_name=boss_name)]
 
     for snap in picks:
         await grant_pokemon(trainer_id, snap, original_trainer_id=boss_user_id)
@@ -525,6 +536,9 @@ async def run_boss_rewards(
     bot, *, boss_user_id: int, boss_name: str, summary: BattleSummary, boss_team: list[dict], channel_id: int | None
 ) -> list[str]:
     lines: list[str] = []
+    channel = bot.get_channel(channel_id) if channel_id else None
+    guild = getattr(channel, "guild", None)
+    public = await i18n.get_public_language(guild.id if guild else None, summary.challenger_ids[0] if summary.challenger_ids else boss_user_id)
     try:
         raw = await repository.get_boss_rewards_doc(boss_user_id)
         rules, errors = parse_document(raw)
@@ -565,7 +579,7 @@ async def run_boss_rewards(
                     for i, reward in enumerate(rule["rewards"]):
                         got += await _grant_reward(
                             bot, reward, rule=rule, trainer_id=trainer_id, boss_user_id=boss_user_id,
-                            boss_name=boss_name, boss_team=boss_team, channel_id=channel_id, rolls=rolls, index=i)
+                            boss_name=boss_name, boss_team=boss_team, channel_id=channel_id, rolls=rolls, index=i, public=public)
                     phrases_by_trainer[trainer_id] = got
                 except Exception:
                     log.exception("boss reward rule %r failed for trainer %s", rule["id"], trainer_id)
@@ -578,8 +592,8 @@ async def run_boss_rewards(
                     groups.setdefault(tuple(got), []).append(trainer_id)
             for got, trainers in groups.items():
                 who = " & ".join(f"<@{t}>" for t in trainers)
-                lines.append(f"🎁 {who} receive{'s' if len(trainers) == 1 else ''}"
-                             f"{' each' if len(trainers) > 1 else ''}: " + ", ".join(got) + ".")
+                lines.append(i18n.tr(public, "pokemon.boss_rewards.gets_one" if len(trainers) == 1 else "pokemon.boss_rewards.gets_each",
+                                     who=who, rewards=", ".join(got)))
             if phrases_by_trainer:
                 lines.extend(extra)
     except Exception:

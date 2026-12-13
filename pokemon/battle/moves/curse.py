@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..context import MoveContext
 from ..move import Move
@@ -9,6 +10,9 @@ from ..targeting import resolve_targets
 from ..volatile import Curse
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 @register_move("curse")
 class CurseMove(Move):
@@ -17,7 +21,7 @@ class CurseMove(Move):
             return resolve_targets(MoveTarget.SELECTED_POKEMON, ctx)
         return [ctx.user]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if "ghost" not in (t.lower() for t in ctx.user.effective_types()):
             await apply_stat_change(ctx, target, "speed", -1)
             await apply_stat_change(ctx, target, "attack", 1)

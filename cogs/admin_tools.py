@@ -16,6 +16,7 @@ from discord.ext import commands
 import core.db as db
 from cogs.levelling import clear_voice_tracking
 from config import DATABASE_URL, HOME_GUILD_ID, OWNER_ID, PERMS
+from core import i18n
 from core.permissions import is_owner
 
 SHUTDOWN_HOOKS: list[Callable[[], Awaitable[None]]] = []
@@ -27,14 +28,14 @@ async def _run(*args: str) -> tuple[int, str, str]:
     return proc.returncode, out.decode(errors="ignore"), err.decode(errors="ignore")
 
 
-async def _run_git_update() -> tuple[bool, str]:
+async def _run_git_update(lang: str) -> tuple[bool, str]:
     rc, _, err = await _run("git", "fetch", "--quiet")
     if rc != 0:
-        return False, f"`git fetch` failed:\n```\n{err[:1500]}\n```"
+        return False, i18n.tr(lang, "admin.git.fetch_failed", error=err[:1500])
 
     rc, branch_out, err = await _run("git", "rev-parse", "--abbrev-ref", "HEAD")
     if rc != 0:
-        return False, f"Couldn't determine the current branch:\n```\n{err[:1500]}\n```"
+        return False, i18n.tr(lang, "admin.git.no_branch", error=err[:1500])
     branch = branch_out.strip()
 
     rc, log_out, _ = await _run("git", "log", f"HEAD..origin/{branch}", "--oneline")
@@ -42,12 +43,12 @@ async def _run_git_update() -> tuple[bool, str]:
 
     rc, _, err = await _run("git", "reset", "--hard", f"origin/{branch}")
     if rc != 0:
-        return False, f"`git reset` failed:\n```\n{err[:1500]}\n```"
+        return False, i18n.tr(lang, "admin.git.reset_failed", error=err[:1500])
 
     if up_to_date:
-        return True, f"Already up to date with `origin/{branch}`."
+        return True, i18n.tr(lang, "admin.git.up_to_date", branch=branch)
     summary = log_out.strip()[:1500]
-    return True, f"Updated `{branch}` → `origin/{branch}`:\n```\n{summary}\n```"
+    return True, i18n.tr(lang, "admin.git.updated", branch=branch, summary=summary)
 
 
 async def _graceful_shutdown(bot: commands.Bot):
@@ -71,22 +72,23 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def get_database(self, ctx: Interaction):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
         await ctx.response.defer(ephemeral=True)
+        lang = await i18n.get_user_language(ctx.user.id)
 
         dump_path = f"/tmp/contore_backup_{int(time.time())}.sql"
         try:
             rc, _, err = await _run("pg_dump", DATABASE_URL, "-f", dump_path, "--no-owner", "--no-privileges")
             if rc != 0 or not os.path.isfile(dump_path) or os.path.getsize(dump_path) == 0:
-                await ctx.followup.send(f"❌ Backup failed: `{err[:1500]}`", ephemeral=True)
+                await ctx.followup.send(i18n.tr(lang, "admin.backup.failed", error=err[:1500]), ephemeral=True)
                 return
             await ctx.followup.send(
-                "Database backup:",
+                i18n.tr(lang, "admin.backup.done"),
                 file=File(dump_path, filename=f"contore_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql"),
                 ephemeral=True)
         except FileNotFoundError:
-            await ctx.followup.send("❌ `pg_dump` isn't available in this environment.", ephemeral=True)
+            await ctx.followup.send(i18n.tr(lang, "admin.backup.no_pg_dump"), ephemeral=True)
         finally:
             try:
                 os.remove(dump_path)
@@ -99,14 +101,15 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def sql_execute(self, ctx: Interaction, query: str):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         is_select = query.strip().lower().startswith(("select", "with", "show", "explain"))
         try:
             if is_select:
                 rows = await db.get_pool().fetch(query)
                 if not rows:
-                    await ctx.response.send_message("✅ Query returned no rows.", ephemeral=True)
+                    await ctx.response.send_message(i18n.tr(lang, "admin.sql.no_rows"), ephemeral=True)
                     return
                 cols = list(rows[0].keys())
                 header = " | ".join(cols)
@@ -114,13 +117,13 @@ class AdminToolsCog(commands.Cog):
                                   for row in rows[:15])
                 result = f"{header}\n{'-' * min(len(header), 60)}\n{body}"
                 if len(rows) > 15:
-                    result += f"\n... ({len(rows):,} total rows)"
+                    result += "\n" + i18n.tr(lang, "admin.sql.total_rows", count=len(rows))
                 await ctx.response.send_message(f"```\n{result[:1900]}\n```", ephemeral=True)
             else:
                 status = await db.get_pool().execute(query)
-                await ctx.response.send_message(f"✅ Executed. `{status}`", ephemeral=True)
+                await ctx.response.send_message(i18n.tr(lang, "admin.sql.executed", status=status), ephemeral=True)
         except Exception as e:
-            await ctx.response.send_message(f"❌ SQL Error: `{e}`", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "admin.sql.error", error=e), ephemeral=True)
 
     @app_commands.command(name="update", description="Pull the latest code from git and restart")
     @guilds(HOME_GUILD_ID)
@@ -128,28 +131,29 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def update(self, ctx: Interaction):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
         await ctx.response.defer(ephemeral=True)
+        lang = await i18n.get_user_language(ctx.user.id)
 
-        ok, message = await _run_git_update()
+        ok, message = await _run_git_update(lang)
         if not ok:
-            await ctx.followup.send(f"❌ {message}")
+            await ctx.followup.send(i18n.tr(lang, "admin.update.failed", message=message))
             return
 
-        await ctx.followup.send(f"✅ {message}\nRestarting...")
+        await ctx.followup.send(i18n.tr(lang, "admin.update.restarting", message=message))
         await _graceful_shutdown(self.bot)
         os.execv(sys.executable, [sys.executable] + sys.argv)
 
-    @app_commands.command(name="open", description="Download and run an arbitrary Python file (dev tool, not part of the bot itself)")
+    @app_commands.command(name="open", description="Download and run an arbitrary Python file")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
     @is_owner()
     async def open_python(self, ctx: Interaction, program: Attachment):
         if ctx.user.id != OWNER_ID or not program.filename.endswith(".py"):
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
-        await ctx.response.send_message(f"Starting {program.filename}...", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.open.starting", filename=program.filename), ephemeral=True)
         await program.save(program.filename)
         if sys.platform.startswith("win"):
             subprocess.Popen(
@@ -164,17 +168,18 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def install(self, ctx: Interaction, package: str):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
         await ctx.response.defer(ephemeral=True)
+        lang = await i18n.get_user_language(ctx.user.id)
         try:
             rc, out, err = await _run(sys.executable, "-m", "pip", "install", package)
             if rc == 0:
-                await ctx.followup.send(f"✅ Installed `{package}`.")
+                await ctx.followup.send(i18n.tr(lang, "admin.install.done", package=package))
             else:
-                await ctx.followup.send(f"❌ Failed:\n```\n{err[:1500]}\n```")
+                await ctx.followup.send(i18n.tr(lang, "admin.install.failed", error=err[:1500]))
         except Exception as e:
-            await ctx.followup.send(f"Failed: {e}")
+            await ctx.followup.send(i18n.tr(lang, "admin.install.error", error=e))
 
     @app_commands.command(name="stop", description="Kill Contore")
     @guilds(HOME_GUILD_ID)
@@ -182,9 +187,9 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def stop(self, ctx: Interaction):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
-        await ctx.response.send_message("Exiting...", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.stop.exiting"), ephemeral=True)
         await _graceful_shutdown(self.bot)
         sys.exit()
 
@@ -194,14 +199,15 @@ class AdminToolsCog(commands.Cog):
     @is_owner()
     async def terminate(self, ctx: Interaction):
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message("nuh", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.not_allowed"), ephemeral=True)
             return
-        await ctx.response.send_message("Starting termination sweep...")
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "admin.terminate.starting"))
         try:
             current_pid = os.getpid()
             terminal_names = (
                 ["cmd.exe", "powershell.exe", "pwsh.exe"] if os.name == "nt"
-                else ["python", "bash", "sh", "zsh", "fish", "xterm", "gnome-terminal-server", "konsole"])
+                else ["python", "bash", "sh", "zsh", "fish", "xterm", "gnome-terminal-server", "konsole"]
+            )
             for process in psutil.process_iter(attrs=["pid", "name"]):
                 try:
                     pid, name = process.info["pid"], process.info["name"]

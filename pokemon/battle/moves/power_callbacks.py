@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import random
 
@@ -12,19 +13,23 @@ from ..volatile import FuryCutter
 from .fixed_damage import _check_type_immunity, apply_fixed_damage
 from ..text import bt
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from ..battler import Battler
 
-def _positive_boosts(battler) -> int:
+
+def _positive_boosts(battler: Battler) -> int:
     return sum(v for v in battler.stages.values() if v > 0)
 
 
-def _double_when(slug: str, predicate, *, cure: str | None = None):
+def _double_when(slug: str, predicate: Callable[[MoveContext, Battler], bool], *, cure: str | None = None) -> type[Move]:
     @register_move(slug)
     class _DoubleWhen(BasicMove):
-        async def on_base_power(self, ctx: MoveContext, target) -> int | None:
-            return self.spec.base_power * 2 if predicate(ctx, target) else None
+        async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+            return (self.spec.base_power or 0) * 2 if predicate(ctx, target) else None
 
         if cure is not None:
-            async def on_hit(self, ctx: MoveContext, target) -> None:
+            async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
                 await super().on_hit(ctx, target)
                 if not ctx.result.failed and target.vitals.status == cure and not target.fainted:
                     target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
@@ -32,7 +37,7 @@ def _double_when(slug: str, predicate, *, cure: str | None = None):
     return _DoubleWhen
 
 
-def _hit_by_target_this_turn(ctx: MoveContext, target) -> bool:
+def _hit_by_target_this_turn(ctx: MoveContext, target: Battler) -> bool:
     user = ctx.user
     return (user.last_damage_from is target
             and user.last_damage_turn == ctx.engine.turn_number)
@@ -43,29 +48,26 @@ AvalancheMove = _double_when("avalanche", _hit_by_target_this_turn)
 RevengeMove = _double_when("revenge", _hit_by_target_this_turn)
 BrineMove = _double_when("brine", lambda ctx, t: t.vitals.hp * 2 <= t.vitals.max_hp)
 SmellingSaltsMove = _double_when("smelling-salts", lambda ctx, t: t.vitals.status == "paralysis", cure="paralysis")
-WakeUpSlapMove = _double_when(
-    "wake-up-slap", lambda ctx, t: t.vitals.status == "sleep" or t.effective_ability() == "comatose", cure="sleep")
-FusionBoltMove = _double_when(
-    "fusion-bolt", lambda ctx, t: ctx.engine.last_successful_move_this_turn == "fusion-flare")
-FusionFlareMove = _double_when(
-    "fusion-flare", lambda ctx, t: ctx.engine.last_successful_move_this_turn == "fusion-bolt")
+WakeUpSlapMove = _double_when("wake-up-slap", lambda ctx, t: t.vitals.status == "sleep" or t.effective_ability() == "comatose", cure="sleep")
+FusionBoltMove = _double_when("fusion-bolt", lambda ctx, t: ctx.engine.last_successful_move_this_turn == "fusion-flare")
+FusionFlareMove = _double_when("fusion-flare", lambda ctx, t: ctx.engine.last_successful_move_this_turn == "fusion-bolt")
 
 
 @register_move("punishment")
 class PunishmentMove(BasicMove):
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return min(200, 60 + 20 * _positive_boosts(target))
 
 
 @register_move("stored-power")
 class StoredPowerMove(BasicMove):
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
-        return self.spec.base_power + 20 * _positive_boosts(ctx.user)
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        return (self.spec.base_power or 0) + 20 * _positive_boosts(ctx.user)
 
 
 @register_move("trump-card")
 class TrumpCardMove(BasicMove):
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         slot = next((s for s in ctx.user.moves.slots if s.move_slug == self.slug), None)
         if slot is None:
             return 40
@@ -83,13 +85,13 @@ class EchoedVoiceMove(BasicMove):
             f.echoed_voice_mult = min(5, f.echoed_voice_mult + 1)
         return None
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
-        return self.spec.base_power * max(1, ctx.field.echoed_voice_mult)
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        return (self.spec.base_power or 0) * max(1, ctx.field.echoed_voice_mult)
 
 
 @register_move("fury-cutter")
 class FuryCutterMove(BasicMove):
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         v = ctx.user.get(FuryCutter)
         if v is None:
             v = FuryCutter()
@@ -98,29 +100,30 @@ class FuryCutterMove(BasicMove):
             if v.multiplier < 4:
                 v.multiplier <<= 1
             v.turns_left = 2
-        return max(1, min(160, self.spec.base_power * v.multiplier))
+        return max(1, min(160, (self.spec.base_power or 0) * v.multiplier))
 
 
-_WEATHER_BALL_TYPE = {"sun": "Fire", "harsh-sun": "Fire", "rain": "Water", "heavy-rain": "Water",
-                      "sand": "Rock", "hail": "Ice", "snow": "Ice"}
+_WEATHER_BALL_TYPE = {
+    "sun": "Fire", "harsh-sun": "Fire", "rain": "Water", "heavy-rain": "Water",
+    "sand": "Rock", "hail": "Ice", "snow": "Ice"
+}
 
 
 @register_move("weather-ball")
 class WeatherBallMove(BasicMove):
-    async def on_modify_type(self, ctx: MoveContext, target, current_type: str) -> str | None:
-        return _WEATHER_BALL_TYPE.get(ctx.field.get_weather())
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
+        return _WEATHER_BALL_TYPE.get(ctx.field.get_weather() or "")
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
-        return self.spec.base_power * 2 if ctx.field.get_weather() in _WEATHER_BALL_TYPE else None
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        return (self.spec.base_power or 0) * 2 if ctx.field.get_weather() in _WEATHER_BALL_TYPE else None
 
-    async def on_modify_category(self, ctx: MoveContext, target, category):
-        if ctx.ruleset.number == 3 and _WEATHER_BALL_TYPE.get(ctx.field.get_weather()) in ("Fire", "Water", "Ice"):
+    async def on_modify_category(self, ctx: MoveContext, target: Battler, category: MoveCategory) -> MoveCategory | None:
+        if ctx.ruleset.number == 3 and _WEATHER_BALL_TYPE.get(ctx.field.get_weather() or "") in {"Fire", "Water", "Ice"}:
             return MoveCategory.SPECIAL
         return None
 
 
-_HP_TYPES = ("Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
-             "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark")
+_HP_TYPES = ("Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark")
 _HP_STAT_ORDER = ("hp", "atk", "def", "spe", "spa", "spd")
 
 
@@ -136,25 +139,27 @@ def hidden_power_bp(ivs: dict[str, int]) -> int:
 
 @register_move("hidden-power")
 class HiddenPowerMove(BasicMove):
-    async def on_modify_type(self, ctx: MoveContext, target, current_type: str) -> str | None:
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
         return hidden_power_type(ctx.user.identity.ivs)
 
-    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return hidden_power_bp(ctx.user.identity.ivs) if ctx.ruleset.number <= 5 else None
 
 
-_PLATES = {"Draco Plate": "Dragon", "Dread Plate": "Dark", "Earth Plate": "Ground", "Fist Plate": "Fighting",
-           "Flame Plate": "Fire", "Icicle Plate": "Ice", "Insect Plate": "Bug", "Iron Plate": "Steel",
-           "Meadow Plate": "Grass", "Mind Plate": "Psychic", "Pixie Plate": "Fairy", "Sky Plate": "Flying",
-           "Splash Plate": "Water", "Spooky Plate": "Ghost", "Stone Plate": "Rock", "Toxic Plate": "Poison",
-           "Zap Plate": "Electric"}
-_DRIVES = {"Burn Drive": "Fire", "Chill Drive": "Ice", "Douse Drive": "Water", "Shock Drive": "Electric"}
+_PLATES = {
+    "Draco Plate": "Dragon", "Dread Plate": "Dark", "Earth Plate": "Ground", "Fist Plate": "Fighting",
+    "Flame Plate": "Fire", "Icicle Plate": "Ice", "Insect Plate": "Bug", "Iron Plate": "Steel",
+    "Meadow Plate": "Grass", "Mind Plate": "Psychic", "Pixie Plate": "Fairy", "Sky Plate": "Flying",
+    "Splash Plate": "Water", "Spooky Plate": "Ghost", "Stone Plate": "Rock", "Toxic Plate": "Poison",
+    "Zap Plate": "Electric"
+}
+_DRIVES = { "Burn Drive": "Fire", "Chill Drive": "Ice", "Douse Drive": "Water", "Shock Drive": "Electric" }
 
 
-def _item_typed_move(slug: str, table: dict[str, str]):
+def _item_typed_move(slug: str, table: dict[str, str]) -> type[Move]:
     @register_move(slug)
     class _ItemTyped(BasicMove):
-        async def on_modify_type(self, ctx: MoveContext, target, current_type: str) -> str | None:
+        async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
             return table.get(ctx.user.effective_item())
     _ItemTyped.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _ItemTyped
@@ -166,7 +171,7 @@ TechnoBlastMove = _item_typed_move("techno-blast", _DRIVES)
 
 @register_move("psywave")
 class PsywaveMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         await apply_fixed_damage(ctx, target, max(1, ctx.user.identity.level * random.randint(50, 150) // 100))
@@ -220,7 +225,7 @@ class HighJumpKickMove(_CrashDamageMove):
 
 @register_move("freeze-dry")
 class FreezeDryMove(BasicMove):
-    async def on_modify_type_effectiveness(self, ctx: MoveContext, target, eff: float) -> float | None:
+    async def on_modify_type_effectiveness(self, ctx: MoveContext, target: Battler, eff: float) -> float | None:
         out = 1.0
         for t in target.effective_types():
             out *= 2.0 if t == "Water" else single_type_effectiveness("Ice", t, ruleset=ctx.ruleset)
@@ -229,7 +234,7 @@ class FreezeDryMove(BasicMove):
 
 @register_move("flying-press")
 class FlyingPressMove(BasicMove):
-    async def on_modify_type_effectiveness(self, ctx: MoveContext, target, eff: float) -> float | None:
+    async def on_modify_type_effectiveness(self, ctx: MoveContext, target: Battler, eff: float) -> float | None:
         out = 1.0
         for t in target.effective_types():
             out *= (single_type_effectiveness("Fighting", t, ruleset=ctx.ruleset)

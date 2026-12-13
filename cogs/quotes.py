@@ -33,7 +33,15 @@ for _t in ("dark", "light", "transparent"):
 for _k in PALETTES:
     _WORDS[_k] = ("palette", _k)
 
-_WORDS.update({"colour": ("palette", "color"), "colours": ("palette", "color"), "colors": ("palette", "color"), "grey": ("palette", "bw"), "gray": ("palette", "bw"), "blackwhite": ("palette", "bw"), "inverted": ("palette", "invert")})
+_WORDS.update({
+    "colour": ("palette", "color"),
+    "colours": ("palette", "color"),
+    "colors": ("palette", "color"),
+    "grey": ("palette", "bw"),
+    "gray": ("palette", "bw"),
+    "blackwhite": ("palette", "bw"),
+    "inverted": ("palette", "invert")
+})
 
 for _f in FONTS:
     _WORDS[_f] = ("font", _f)
@@ -429,7 +437,6 @@ class QuotePageMessage(View):
 
 
 class QuotesCog(commands.Cog):
-
     quotes_group = Group(name="quotes", description="Quote commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     def __init__(self, bot: commands.Bot):

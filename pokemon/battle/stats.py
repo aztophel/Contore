@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pokemon.dex.stat_keys import STAGE_ALIASES
 
+from .text import bt
 from .battler import Battler
 from .context import MoveContext
 from .side_conditions import Mist
@@ -18,7 +19,7 @@ async def apply_stat_change(
     if from_foe:
         side = ctx.target_side(recipient)
         if side.has(Mist):
-            msg = f"**{recipient.name}** is protected by Mist!"
+            msg = bt("stats.protected_by_mist", recipient=recipient.name)
             ctx.log(msg)
             return msg
 

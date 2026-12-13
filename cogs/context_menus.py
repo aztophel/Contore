@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import random
+import logging
+from random import uniform
 
 from discord import Embed, Interaction, Message, User
 from discord.app_commands import ContextMenu
@@ -40,6 +41,7 @@ class ContextMenusCog(commands.Cog):
         try:
             translated_text, src = await translate_to_english(clean)
         except Exception:
+            logging.getLogger(__name__).exception("Translate context menu failed")
             await ctx.followup.send(await i18n.t(ctx.user.id, "context_menus.translate.failed"), ephemeral=True)
             return
 
@@ -48,9 +50,7 @@ class ContextMenusCog(commands.Cog):
             return
 
         emoji = "<:trans:1513006648195809310>" if ctx.user.id == OWNER_ID else "<:translate:1513006606521077862>"
-        await ctx.followup.send(
-            f"{translated_text}\n" + await i18n.t(ctx.user.id, "context_menus.translate.footer", emoji=emoji, language=language_name(src)),
-            ephemeral=True)
+        await ctx.followup.send(f"{translated_text}\n" + await i18n.t(ctx.user.id, "context_menus.translate.footer", emoji=emoji, language=language_name(src)), ephemeral=True)
 
     async def sentiment_analysis(self, ctx: Interaction, msg: Message):
         text = msg.system_content
@@ -62,14 +62,16 @@ class ContextMenusCog(commands.Cog):
         result = await classify(text)
         await ctx.followup.send(
             f"`{exp_falloff_choice(sorted(result, key=lambda x: x['score']))['label'].capitalize()}` "
-            f"({(result[0]['score'] + random.uniform(-0.05, 0.05)) * 100:.2f}%)")
+            f"({(result[0]['score'] + uniform(-0.05, 0.05)) * 100:.2f}%)"
+        )
 
     async def get_avatar(self, ctx: Interaction, user: User):
-        embed = Embed(title=f"{user.display_name}'s Avatar", color=custom_hash(user.id))
+        lang = await i18n.get_user_language(ctx.user.id)
+        embed = Embed(title=i18n.tr(lang, "context_menus.avatar.title", name=user.display_name), color=custom_hash(user.id))
         embed.set_image(url=user.display_avatar.with_size(1024).url)
         if getattr(user, "guild_avatar", None):
             embed.set_thumbnail(url=user.avatar.with_size(1024).url if user.avatar else user.default_avatar.url)
-            embed.set_footer(text="Thumbnail = global avatar  ·  Large image = server avatar")
+            embed.set_footer(text=i18n.tr(lang, "context_menus.avatar.footer"))
         await ctx.response.send_message(embed=embed, ephemeral=True)
 
 

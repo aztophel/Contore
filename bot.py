@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from importlib import import_module
 from traceback import print_exception
@@ -11,6 +12,7 @@ from discord.ext.commands import Bot, when_mentioned
 
 import config
 from core import i18n
+from core.command_i18n import HylTranslator, payload_size
 from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
 from core.imaging import close_http_session
@@ -49,6 +51,7 @@ class ContoreBot(Bot):
 
         await self._load_pokemon_subsystem()
         self.tree.on_error = self._on_app_command_error
+        await self.tree.set_translator(HylTranslator(self.tree, guild_ids=[config.HOME_GUILD_ID]))
 
     async def _on_app_command_error(self, interaction: Interaction, error: AppCommandError):
         original = getattr(error, "original", error)
@@ -80,26 +83,19 @@ class ContoreBot(Bot):
             await close_http_session()
             await close_sprite_session()
 
-    def _print_command_sizes(self):
-        def size(d) -> int:
-            if isinstance(d, list):
-                return sum(size(i) for i in d if isinstance(i, (dict, list)))
-            total = 0
-            for k, v in d.items():
-                if k in ("name", "description", "value") and isinstance(v, str):
-                    total += len(v)
-                elif k.endswith("_localizations") and v:
-                    total += sum(len(x) for x in v.values())
-                elif isinstance(v, (dict, list)):
-                    total += size(v)
-            return total
+    async def _print_command_sizes(self):
+        translator = self.tree.translator
+
+        async def size(cmd) -> int:
+            # with the translations in, as Discord counts them
+            return payload_size(await cmd.get_translated_payload(self.tree, translator) if translator else cmd.to_dict(self.tree))
 
         cmds = self.tree.get_commands()
         print(f"[size] {len(cmds)} global top-level commands")
         rows = []
         for cmd in cmds:
             try:
-                rows.append((size(cmd.to_dict(self.tree)), cmd))
+                rows.append((await size(cmd), cmd))
             except Exception as e:
                 print(f"[size] /{cmd.name}: FAILED ({e.__class__.__name__}: {e})")
 
@@ -108,7 +104,7 @@ class ContoreBot(Bot):
             print(f"[size] /{cmd.name}: {total}{flag}")
             if isinstance(cmd, Group) and total > 5000:
                 for sub in cmd.commands:
-                    print(f"         {sub.name}: {size(sub.to_dict(self.tree))}")
+                    print(f"         {sub.name}: {await size(sub)}")
 
     async def _load_pokemon_subsystem(self) -> None:
         await ensure_schema()
@@ -134,6 +130,16 @@ class ContoreBot(Bot):
         start_auto_heal_loops()
         start_egg_hatch_loop(self)
 
+    @staticmethod
+    def _signal_deploy_ready() -> None:
+        # /deploy pull starts this process and waits for this file before retiring the old version
+        ready_file = os.environ.get("DEPLOY_READY_FILE")
+        if ready_file:
+            try:
+                open(ready_file, "w").close()
+            except OSError as exc:
+                print(f"[bot] couldn't write the deploy ready marker: {exc}")
+
     async def on_ready(self):
         if self._synced:
             print(f"{self.user.display_name} has reconnected to Discord.")
@@ -143,11 +149,12 @@ class ContoreBot(Bot):
             global_cmds = await self.tree.sync()
             guild_cmds = await self.tree.sync(guild=Object(config.HOME_GUILD_ID))
         except CommandSyncFailure:
-            self._print_command_sizes()
+            await self._print_command_sizes()
             raise
         register_synced_commands(global_cmds + guild_cmds)
 
         self._synced = True
+        self._signal_deploy_ready()
         asyncio.create_task(restore_pending_reminders(self))
         asyncio.create_task(restore_pending_boss_rewards(self))
         print(f"{self.user.display_name} has connected to Discord! ({len(global_cmds)} global, {len(guild_cmds)} guild-scoped commands synced)")

@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 
 from ..ecs.component import Effect
 from .context import BattleContext, MoveContext
+from .gimmick_data import DYNAMAX_IMMUNE_TO
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -60,3 +62,16 @@ class EndureActive(Volatile):
 @dataclass
 class UproarActive(Volatile):
     slug: str = "uproar"
+
+
+@dataclass
+class DynamaxState(Volatile):
+    slug: str = "dynamax"
+
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if ctx.user is owner:
+            return None
+        if ctx.move.slug in DYNAMAX_IMMUNE_TO or ctx.move.spec.is_ohko:
+            ctx.log(bt("volatile.owner_dynamaxed_unaffected", owner=owner.name))
+            return True
+        return None

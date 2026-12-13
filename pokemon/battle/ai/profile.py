@@ -5,23 +5,27 @@ import random
 import re
 from dataclasses import dataclass, field, replace
 
+from core import i18n
+
 TRAITS: tuple[str, ...] = (
     "aggression", "caution", "switchiness", "setup", "status", "hazards", "risk", "unpredictability",
     "foresight", "read"
 )
 
-TRAIT_HELP: dict[str, str] = {
-    "aggression": "values damage dealt (and trades) over staying healthy; favours attacking over setting up",
-    "caution": "values its own HP and bulk; favours recovery and safe plays",
-    "switchiness": "readiness to switch out of bad matchups and to anticipate the opponent doing so",
-    "setup": "how much it likes boosting stats (Swords Dance, Calm Mind...) and sweeping",
-    "status": "how much it likes status and disruption (burn, paralysis, sleep, taunt...)",
-    "hazards": "how much it likes entry hazards, screens and field control",
-    "risk": "appetite for gambles - low accuracy moves, coin flips, high-variance lines",
-    "unpredictability": "how much it mixes between near-equal options instead of always taking the top one",
-    "foresight": "search depth / breadth: how many turns ahead it plans",
-    "read": "how much it assumes the opponent will make the obvious greedy play versus a perfect reply"
-}
+
+
+class PersonalityError(ValueError):
+    def __init__(self, message: str, key: str, **params: str) -> None:
+        super().__init__(message)
+        self.key = key
+        self.params = params
+
+
+def trait_help(trait: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
+    return i18n.tr(lang, f"pokemon.battle.ai.profile.trait_help.{trait}")
+
+
+TRAIT_HELP: dict[str, str] = {t: trait_help(t) for t in TRAITS}
 
 
 @dataclass(frozen=True)
@@ -83,7 +87,7 @@ def _parse_overrides(text: str) -> dict[str, float]:
         key = key.replace("_", "")
         key = { "unpredictable": "unpredictability", "predictability": "unpredictability", "hazard": "hazards", "switch": "switchiness", "depth": "foresight" }.get(key, key)
         if key not in TRAITS:
-            raise ValueError(f"unknown personality trait {key!r}; valid traits: {', '.join(TRAITS)}")
+            raise PersonalityError(f"unknown personality trait {key!r}; valid traits: {', '.join(TRAITS)}", "unknown_trait", trait=key, traits=", ".join(TRAITS))
         out[key] = float(val)
     return out
 
@@ -122,7 +126,7 @@ def parse_personality(text: str | Personality | dict | None, rng: random.Random 
             continue
         key = _ALIASES.get(tok, tok)
         if key not in PRESETS:
-            raise ValueError(f"unknown personality preset {tok!r}; presets: {', '.join(PRESETS)}")
+            raise PersonalityError(f"unknown personality preset {tok!r}; presets: {', '.join(PRESETS)}", "unknown_preset", preset=tok, presets=", ".join(PRESETS))
         base = PRESETS[key]
     p = random_personality(rng or random.Random(), base) if want_random else base
     over = _parse_overrides(" ".join(rest))

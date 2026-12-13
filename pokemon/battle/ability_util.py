@@ -35,8 +35,8 @@ MOLD_BREAKER_SUPPRESSED: frozenset[str] = frozenset({
 ABILITY_CANT_BE_GIVEN: frozenset[str] = frozenset({
     "flower-gift", "forecast", "illusion", "imposter", "trace", "multitype",
     "rks-system", "stance-change", "schooling", "comatose", "shields-down",
-    "disguise", "battle-bond", "power-construct", "zen-mode", "power-of-alchemy"
-    "receiver",
+    "disguise", "battle-bond", "power-construct", "zen-mode", "power-of-alchemy",
+    "receiver"
 })
 
 ABILITY_CANT_BE_OVERWRITTEN: frozenset[str] = frozenset({
@@ -44,24 +44,22 @@ ABILITY_CANT_BE_OVERWRITTEN: frozenset[str] = frozenset({
     "disguise", "stance-change", "battle-bond", "power-construct", "zen-mode"
 })
 
-WEATHER_SUPPRESSING_SLUGS: frozenset[str] = frozenset({"air-lock", "cloud-nine"})
+WEATHER_SUPPRESSING_SLUGS: frozenset[str] = frozenset({ "air-lock", "cloud-nine" })
 
 ABILITY_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
-    "immunity": frozenset({"poison", "bad_poison"}),
-    "insomnia": frozenset({"sleep"}),
-    "vital-spirit": frozenset({"sleep"}),
-    "limber": frozenset({"paralysis"}),
-    "water-veil": frozenset({"burn"}),
-    "magma-armor": frozenset({"freeze"}),
+    "immunity": frozenset({ "poison", "bad_poison" }),
+    "insomnia": frozenset({ "sleep" }),
+    "vital-spirit": frozenset({ "sleep" }),
+    "limber": frozenset({ "paralysis" }),
+    "water-veil": frozenset({ "burn" }),
+    "magma-armor": frozenset({ "freeze" }),
     "own-tempo": frozenset(),
-    "sweet-veil": frozenset({"sleep"}),
-    "pastel-veil": frozenset({"poison", "bad_poison"}),
-    "comatose": frozenset({"sleep", "poison", "bad_poison", "burn", "paralysis", "freeze"})
+    "sweet-veil": frozenset({ "sleep" }),
+    "pastel-veil": frozenset({ "poison", "bad_poison" }),
+    "comatose": frozenset({ "sleep", "poison", "bad_poison", "burn", "paralysis", "freeze" })
 }
 
-FULL_STAT_DROP_IMMUNITY_SLUGS: frozenset[str] = frozenset({
-    "clear-body", "white-smoke", "full-metal-body"
-})
+FULL_STAT_DROP_IMMUNITY_SLUGS: frozenset[str] = frozenset({ "clear-body", "white-smoke", "full-metal-body" })
 
 PER_STAT_DROP_IMMUNITY: dict[str, str] = {
     "atk": "hyper-cutter",
@@ -69,8 +67,8 @@ PER_STAT_DROP_IMMUNITY: dict[str, str] = {
     "acc": "keen-eye"
 }
 
-def attacker_breaks_mold(ctx: MoveContext) -> bool:
-    user = ctx.user
+def attacker_breaks_mold(ctx: Context) -> bool:
+    user = ctx.user if isinstance(ctx, MoveContext) else None
     if user is None:
         return False
     if user.has(GastroAcid):
@@ -91,7 +89,7 @@ def weather_suppressed(field: Field) -> bool:
     )
 
 
-def set_ability(ctx: MoveContext, owner: Battler, new_slug: str) -> None:
+def set_ability(ctx: Context, owner: Battler, new_slug: str) -> None:
     engine = ctx.engine
     registry = engine.abilities
     events = engine.events
@@ -109,7 +107,7 @@ def set_ability(ctx: MoveContext, owner: Battler, new_slug: str) -> None:
     owner.add(new_instance, events)
 
 
-def lose_held_item(owner: Battler, ctx: MoveContext = None, taken: bool = False) -> None:
+def lose_held_item(owner: Battler, ctx: Context | None = None, taken: bool = False) -> None:
     if owner.identity.ability_slug == "unburden":
         owner.unburden_active = True
     item = owner.identity.held_item
@@ -123,7 +121,7 @@ def lose_held_item(owner: Battler, ctx: MoveContext = None, taken: bool = False)
             _symbiosis(owner, ctx)
 
 
-def _symbiosis(user: Battler, ctx: MoveContext) -> None:
+def _symbiosis(user: Battler, ctx: Context) -> None:
     if ctx.ruleset.number < 6:
         return
     eng = ctx.engine

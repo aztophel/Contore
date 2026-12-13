@@ -6,7 +6,9 @@ from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
+from core import i18n
 from core.text import cmd_mention
+
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, pokedisplay
 from pokemon.commands.groups import item_group, pokemon_group
@@ -16,6 +18,7 @@ from pokemon.commands.resolve import resolve_owned_pokemon, respond, strip_item_
 from pokemon.dex.form_rules import resolve_held_item_form
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.items_repo import (
+    item_desc, shop_category_label,
     ARCEUS_PLATES,
     BATTLE_ITEMS,
     CUSTOM_TRAINING_ITEMS,
@@ -30,7 +33,7 @@ from pokemon.dex.items_repo import (
     POKEBALL_EMOJI,
     SHOP_CATEGORIES,
     TM_EMOJIS,
-    TRADE_EVOLUTION_ITEMS,
+    TRADE_EVOLUTION_ITEMS
 )
 from pokemon.dex.tm_shop import compute_tm_shop_moves, tm_price
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
@@ -41,7 +44,7 @@ TYPE_ORDER = [
     "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug",
     "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
 ]
-TYPE_RANK = {t: i for i, t in enumerate(TYPE_ORDER)}
+TYPE_RANK = { t: i for i, t in enumerate(TYPE_ORDER) }
 
 _tm_pool: list[str] | None = None
 
@@ -85,37 +88,46 @@ def _bag_category_items(category: str) -> dict[str, dict]:
     if category == "Held Items":
         return HELD_ITEMS
     if category == "Evolution Items":
-        return {**EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS}
+        return { **EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS }
     if category == "Training Items":
-        return {**EV_VITAMINS, **EV_BERRIES, **CUSTOM_TRAINING_ITEMS}
+        return { **EV_VITAMINS, **EV_BERRIES, **CUSTOM_TRAINING_ITEMS }
     if category == "Mega Stones":
         return MEGA_STONES
     if category == "Miscellaneous":
-        return {**FORM_ITEMS, **{k: HELD_ITEMS[k] for k in ("Blue Orb", "Red Orb", "Griseous Orb")},
-                **ARCEUS_PLATES, **GENESECT_DRIVES}
+        return {
+            **FORM_ITEMS, **{k: HELD_ITEMS[k] for k in ("Blue Orb", "Red Orb", "Griseous Orb")},
+            **ARCEUS_PLATES, **GENESECT_DRIVES
+        }
     return {}
 
 
 def _shop_category_items(category: str) -> dict[str, dict]:
     if category == "Poké Balls":
-        return {n: d for n, d in POKEBALL_DATA.items() if d.get("price") is not None}
+        return { n: d for n, d in POKEBALL_DATA.items() if d.get("price") is not None }
     if category == "Battle Items":
-        return {n: d for n, d in BATTLE_ITEMS.items() if d.get("price") is not None}
+        return { n: d for n, d in BATTLE_ITEMS.items() if d.get("price") is not None }
     if category == "Held Items":
-        return {n: {"price": d["price"], "desc": d["desc"], "emoji": d.get("emoji", "🎒")}
-                for n, d in HELD_ITEMS.items() if d.get("price") is not None}
+        return {
+            n: { **d, "emoji": d.get("emoji", "🎒") }
+            for n, d in HELD_ITEMS.items()
+            if d.get("price") is not None
+        }
     if category == "Evolution Items":
-        return {n: {"price": d["price"], "desc": d["desc"], "emoji": d.get("emoji", "🔮")}
-                for n, d in {**EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS}.items()}
+        return {
+            n: { **d, "emoji": d.get("emoji", "🔮") }
+            for n, d in { **EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS }.items()
+        }
     if category == "Training Items":
         merged = {}
         for src, emoji_fallback in ((EV_VITAMINS, "💊"), (EV_BERRIES, "🍒"), (CUSTOM_TRAINING_ITEMS, "🧬")):
             for n, d in src.items():
-                merged[n] = {"price": d["price"], "desc": d["desc"], "emoji": d.get("emoji", emoji_fallback)}
+                merged[n] = { **d, "emoji": d.get("emoji", emoji_fallback) }
         return merged
     if category == "Miscellaneous":
-        return {**FORM_ITEMS, **{k: HELD_ITEMS[k] for k in ("Blue Orb", "Red Orb", "Griseous Orb")},
-                **ARCEUS_PLATES, **GENESECT_DRIVES}
+        return {
+            **FORM_ITEMS, **{ k: HELD_ITEMS[k] for k in ("Blue Orb", "Red Orb", "Griseous Orb") },
+            **ARCEUS_PLATES, **GENESECT_DRIVES
+        }
     return {}
 
 
@@ -169,12 +181,13 @@ async def _apply_held_item_form(pokemon_id: int, held_item: str | None) -> None:
 @app_commands.describe(pokemon="The Pokémon to give the item to (ID, nickname, or species name)", item="The item to give")
 @app_commands.autocomplete(item=held_item_autocomplete)
 async def item_give(ctx: Interaction, pokemon: str, item: str):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("You can't give items to your Pokémon mid-battle.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.give_in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 
@@ -182,10 +195,14 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
     item = strip_item_label(item)
     matched = next((n for n in all_holdable if n.lower() == item.lower()), None)
     if not matched:
-        await respond(ctx, "That item doesn't exist or can't be held.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.cant_hold"), ephemeral=True)
         return
     if await repository.get_item_qty(ctx.user.id, matched) <= 0:
-        await respond(ctx, f"You don't have a{'n' if matched[0].lower() in 'aeiou' else ''} {item_display(matched)} in your bag.", ephemeral=True)
+        await respond(ctx, i18n.tr(
+            lang, "pokemon.item.not_in_bag",
+            article='n' if matched[0].lower() in 'aeiou' else '',
+            item=item_display(matched)
+        ), ephemeral=True)
         return
 
     current = p.get("held_item")
@@ -196,48 +213,52 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
     await _apply_held_item_form(pokemon_id, matched)
 
     await respond(
-        ctx, f"{pokedisplay(p)} is now holding {item_display(matched)}."
-        + (f" (returned the {item_display(current)} to your bag)" if current else ""),
-        ephemeral=True)
+        ctx, i18n.tr(lang, "pokemon.item.now_holding", pokemon=pokedisplay(p), item=item_display(matched))
+        + (" " + i18n.tr(lang, "pokemon.item.returned", item=item_display(current)) if current else ""),
+        ephemeral=True
+    )
 
 
 @item_group.command(name="take", description="Take the held item back from one of your Pokémon")
 @app_commands.describe(pokemon="The Pokémon to take the item from (ID, nickname, or species name)")
 async def item_take(ctx: Interaction, pokemon: str):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("You can't take items from your Pokémon mid-battle.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.take_in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 
     current = p.get("held_item")
 
     if not current:
-        await respond(ctx, f"{pokedisplay(p)} isn't holding anything.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.not_holding", pokemon=pokedisplay(p)), ephemeral=True)
         return
     await repository.add_item(ctx.user.id, current, 1)
     await repository.set_held_item(pokemon_id, None)
     await _apply_held_item_form(pokemon_id, None)
-    await respond(ctx, f"Took the {item_display(current)} back from {pokedisplay(p)}.", ephemeral=True)
+    await respond(ctx, i18n.tr(lang, "pokemon.item.took", item=item_display(current), pokemon=pokedisplay(p)), ephemeral=True)
 
 
 @pokemon_group.command(name="bag", description="View the items in your bag")
 @app_commands.describe(category="Only show one category (leave blank to show everything you own)")
-@app_commands.choices(category=[Choice(name=c, value=c) for c in
-                                 ("Poké Balls", "Battle Items", "Held Items", "Evolution Items",
-                                  "TMs", "Training Items", "Mega Stones", "Miscellaneous")])
+@app_commands.choices(category=[
+    Choice(name=c, value=c)
+    for c in ("Poké Balls", "Battle Items", "Held Items", "Evolution Items", "TMs", "Training Items", "Mega Stones", "Miscellaneous")
+])
 async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
+    lang = await i18n.get_user_language(ctx.user.id)
     qties = await repository.get_item_qties(ctx.user.id)
     owned = {name: qty for name, qty in qties.items() if qty > 0}
     if not owned:
-        await ctx.response.send_message("Your bag is empty.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.bag_empty"), ephemeral=True)
         return
 
     cat_value = category.value if category else None
-    embed = Embed(title=f"{ctx.user.display_name}'s Bag", color=0xF52754)
+    embed = Embed(title=i18n.tr(lang, "pokemon.item.bag_title", user=ctx.user.display_name), color=0xF52754)
     shown_any = False
     for cat in ([cat_value] if cat_value else BAG_CATEGORIES):
         cat_items = _bag_category_items(cat)
@@ -248,7 +269,7 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         if not lines:
             continue
         shown_any = True
-        _add_chunked_field(embed, cat, lines)
+        _add_chunked_field(embed, shop_category_label(cat, lang), lines)
 
     if not cat_value or cat_value == "TMs":
         tm_owned = {n: q for n, q in owned.items() if n.startswith("TM: ")}
@@ -258,22 +279,23 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
             for n, q in sorted(tm_owned.items()):
                 spec = _tm_spec(n[4:])
                 tm_lines.append(f"**{_tm_emoji(spec) if spec else '·'} {move_display_name(n[4:])}** ×{q}")
-            _add_chunked_field(embed, "TMs", tm_lines)
+            _add_chunked_field(embed, shop_category_label("TMs", lang), tm_lines)
 
     if not shown_any:
-        msg = f"You don't have any {cat_value.lower()}." if cat_value else "Your bag is empty."
+        msg = i18n.tr(lang, "pokemon.item.none_in_category", category=i18n.tr(lang, "pokemon.item.category_in_sentence." + cat_value.lower().replace("é", "e").replace(" ", "_"))) if cat_value else i18n.tr(lang, "pokemon.item.bag_empty")
         await ctx.response.send_message(msg, ephemeral=True)
         return
 
     balance = await repository.get_pokedollars(ctx.user.id)
-    embed.set_footer(text=f"Balance: ₽{balance:,}")
+    embed.set_footer(text=i18n.tr(lang, "pokemon.item.balance", balance=balance))
     await ctx.response.send_message(embed=embed, ephemeral=True)
 
 
 class ShopView(View):
-    def __init__(self, user_id: int):
+    def __init__(self, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         self.user_id = user_id
+        self.lang = lang
         self.category: str | None = None
         self.tm_type: str | None = None
         self.page = 0
@@ -281,8 +303,9 @@ class ShopView(View):
         self._show_categories()
 
     async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message("This isn't your shop menu!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.not_your_shop"), ephemeral=True)
             return False
         return True
 
@@ -299,32 +322,33 @@ class ShopView(View):
         lines = []
         for display, count, total_price in self.purchase_log[-10:]:
             if count > 1:
-                lines.append(f"Bought **{display}** ×{count} for **₽{total_price:,}**.")
+                lines.append(i18n.tr(self.lang, "pokemon.item.bought_many", display=display, count=count, total_price=total_price))
             else:
-                lines.append(f"Bought **{display}** for **₽{total_price:,}**.")
+                lines.append(i18n.tr(self.lang, "pokemon.item.bought_one", display=display, total_price=total_price))
         return "\n".join(lines)
 
     async def render_embed(self) -> Embed:
         balance = await repository.get_pokedollars(self.user_id)
-        embed = Embed(title="Pokémon Shop", color=0xF7B71E, description="Pick a category below to browse and buy.")
+        embed = Embed(title=i18n.tr(self.lang, "pokemon.item.shop_title"), color=0xF7B71E, description=i18n.tr(self.lang, "pokemon.item.shop_intro"))
         if self.category == "Poké Balls":
             unlocked = dex_ball_prices(await repository.get_pokedex_seen(self.user_id))
-            locked = [f"{POKEBALL_EMOJI[n]} **{n}** — {rule['requirement']}" for n, rule in DEX_BALL_UNLOCKS.items() if n not in unlocked]
+            locked = [f"{POKEBALL_EMOJI[n]} **{n}** — {i18n.tr(self.lang, 'pokemon.shop.requirement.' + n.lower().replace(' ', '_'))}" for n in DEX_BALL_UNLOCKS if n not in unlocked]
             if locked:
-                embed.add_field(name="🔒 Unlocked by your Pokédex", value="\n".join(locked), inline=False)
-        embed.set_footer(text=f"Your balance: ₽{balance:,}")
+                embed.add_field(name=i18n.tr(self.lang, "pokemon.item.locked"), value="\n".join(locked), inline=False)
+        embed.set_footer(text=i18n.tr(self.lang, "pokemon.item.your_balance", balance=balance))
         return embed
 
     def _show_categories(self):
         self.clear_items()
-        sel = Select(placeholder="Browse a category...",
-            options=[SelectOption(label=c, value=c, emoji=emoji) for c, emoji, _ in SHOP_CATEGORIES]
-        )
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.browse"), options=[
+            SelectOption(label=shop_category_label(c, self.lang), value=c, emoji=emoji)
+            for c, emoji, _ in SHOP_CATEGORIES
+        ])
         sel.callback = self._on_category
         self.add_item(sel)
 
     def _back_button(self) -> Button:
-        back = Button(label="Back", style=ButtonStyle.gray, emoji="↩️")
+        back = Button(label=i18n.tr(self.lang, "pokemon.item.back"), style=ButtonStyle.gray, emoji="↩️")
 
         async def _cb(ctx: Interaction):
             self.page = 0
@@ -370,12 +394,13 @@ class ShopView(View):
         page = pages[min(self.page, len(pages) - 1)]
         self.clear_items()
         options = [
-            SelectOption(label=n[:25], value=n,
-                         description=f"{items[n].get('desc', '')} \u200b · \u200b ₽{items[n]['price']:,}"[:100],
-                         emoji=items[n].get("emoji", "🛍️"))
-            for n in page
-        ] or [SelectOption(label="Nothing here yet", value="__none__")]
-        sel = Select(placeholder=f"Buy from {self.category}...", options=options)
+            SelectOption(
+                label=n[:25], value=n,
+                description=f"{item_desc(items[n], self.lang)} \u200b · \u200b ₽{items[n]['price']:,}"[:100],
+                emoji=items[n].get("emoji", "🛍️")
+            ) for n in page
+        ] or [SelectOption(label=i18n.tr(self.lang, "pokemon.item.nothing_here"), value="__none__")]
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.buy_from", category=shop_category_label(self.category or "", self.lang)), options=options)
         sel.callback = self._buy_simple
         self.add_item(sel)
         if len(pages) > 1:
@@ -389,17 +414,19 @@ class ShopView(View):
         if not usable:
             self.add_item(self._back_button())
             await ctx.response.edit_message(
-                content=(self._log_content() or "") + "\nYou already own every Mega Stone.",
-                embed=await self.render_embed(), view=self)
+                content=(self._log_content() or "") + "\n" + i18n.tr(self.lang, "pokemon.item.all_mega"),
+                embed=await self.render_embed(), view=self
+            )
             return
         pages = [usable[i:i + 24] for i in range(0, len(usable), 24)]
         page = pages[min(self.page, len(pages) - 1)]
         options = [
-            SelectOption(label=name[:25], value=name, description=f"₽{MEGA_STONES[name]['price']:,}"[:100],
-                         emoji=MEGA_STONES[name].get("emoji", "💎"))
-            for name in page
+            SelectOption(
+                label=name[:25], value=name, description=f"₽{MEGA_STONES[name]['price']:,}"[:100],
+                emoji=MEGA_STONES[name].get("emoji", "💎")
+            ) for name in page
         ]
-        sel = Select(placeholder="Choose a Mega Stone...", options=options)
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.choose_mega"), options=options)
         sel.callback = self._buy_simple
         self.add_item(sel)
         if len(pages) > 1:
@@ -414,7 +441,7 @@ class ShopView(View):
             self.add_item(self._back_button())
             await ctx.response.edit_message(
                 content=(self._log_content() or "")
-                + "\n-# TMs aren't available in the shop yet (move data hasn't been loaded). This message should not occur. If you are reading this, please report it.",
+                + "\n" + i18n.tr(self.lang, "pokemon.item.tms_unavailable"),
                 embed=await self.render_embed(), view=self
             )
             return
@@ -429,7 +456,7 @@ class ShopView(View):
                 SelectOption(label=t, value=t, emoji=TM_EMOJIS.get(t, TM_EMOJIS["Normal"]))
                 for t in sorted(by_type, key=lambda t: (TYPE_RANK.get(t, len(TYPE_ORDER)), t))
             ]
-            sel = Select(placeholder="Choose a TM type...", options=options)
+            sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.choose_tm_type"), options=options)
 
             async def _pick_type(ctx2: Interaction):
                 self.tm_type = ctx2.data["values"][0]
@@ -453,12 +480,12 @@ class ShopView(View):
                 description=(f"{spec.type_name} \u200b · \u200b {spec.category.value.title()} \u200b · \u200b "
                              f"{spec.base_power or '—'} BP \u200b · \u200b ₽{tm_price(spec):,}")[:100],
                 emoji=_tm_emoji(spec)))
-        sel = Select(placeholder=f"Choose a {self.tm_type}-type TM...", options=options)
+        sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.choose_tm", tm_type=self.tm_type), options=options)
         sel.callback = self._buy_tm
         self.add_item(sel)
         if len(pages) > 1:
             self._add_pager(len(pages))
-        back = Button(label="Back", style=ButtonStyle.gray, emoji="↩️")
+        back = Button(label=i18n.tr(self.lang, "pokemon.item.back"), style=ButtonStyle.gray, emoji="↩️")
 
         async def _back_types(ctx2: Interaction):
             self.tm_type = None
@@ -470,18 +497,19 @@ class ShopView(View):
         await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
     async def _buy_simple(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         item_name = ctx.data["values"][0]
         if item_name == "__none__":
             await ctx.response.defer()
             return
         d = MEGA_STONES.get(item_name) if self.category == "Mega Stones" else (await _shop_items_for(self.user_id, self.category)).get(item_name)
         if not d:
-            await ctx.response.send_message("That item is no longer available.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.item_gone"), ephemeral=True)
             return
         price = d["price"]
         balance = await repository.get_pokedollars(self.user_id)
         if balance < price:
-            await ctx.response.send_message(f"You need **₽{price:,}** but only have **₽{balance:,}**.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=balance), ephemeral=True)
             return
         await repository.add_pokedollars(self.user_id, -price)
         await repository.add_item(self.user_id, item_name, 1)
@@ -490,31 +518,34 @@ class ShopView(View):
         await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
     async def _buy_tm(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         move_name = ctx.data["values"][0]
         spec = _tm_spec(move_name)
         if spec is None or move_name not in tm_shop_moves():
-            await ctx.response.send_message("That TM is no longer available.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.tm_gone"), ephemeral=True)
             return
         price = tm_price(spec)
         balance = await repository.get_pokedollars(self.user_id)
         if balance < price:
-            await ctx.response.send_message(f"You need **₽{price:,}** but only have **₽{balance:,}**.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=balance), ephemeral=True)
             return
         await repository.add_pokedollars(self.user_id, -price)
         await repository.add_item(self.user_id, f"TM: {move_name}", 1)
         self._log_purchase(f"{_tm_emoji(spec)} {spec.display_name} (TM)", price)
         await ctx.response.edit_message(
-            content=(self._log_content() or "") + f"\nUse {cmd_mention('pokemon item use')} to teach it to a Pokémon.",
-            embed=await self.render_embed(), view=self)
+            content=(self._log_content() or "") + "\n" + i18n.tr(self.lang, "pokemon.item.teach_hint", command=cmd_mention('pokemon item use')),
+            embed=await self.render_embed(), view=self
+        )
 
 
 @pokemon_group.command(name="shop", description="Browse and buy items for your Pokémon journey")
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_shop(ctx: Interaction):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("You can't shop mid-battle. Use the items you've got.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.shop_in_battle"), ephemeral=True)
         return
-    view = ShopView(ctx.user.id)
+    view = ShopView(ctx.user.id, lang)
     await ctx.response.send_message(embed=await view.render_embed(), view=view, ephemeral=True)
 
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..basic_move import BasicMove
 from ..battler import _Ingrain
@@ -8,8 +9,11 @@ from ..volatile import Charging, Substitute
 from ..volatile_base import SmackedDown
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
 
-def _smack_down_applies(target, ctx: MoveContext) -> bool:
+
+def _smack_down_applies(target: Battler, ctx: MoveContext) -> bool:
     airborne = "Flying" in target.effective_types() or target.effective_ability() == "levitate"
     forced_down = (target.effective_item() == "Iron Ball" or ctx.field.gravity
                    or target.get(_Ingrain) is not None)
@@ -18,7 +22,7 @@ def _smack_down_applies(target, ctx: MoveContext) -> bool:
 
 @register_move("smack-down")
 class SmackDownMove(BasicMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         had_sub = target.has(Substitute)
         await super().on_hit(ctx, target)
         if ctx.result.failed or target.fainted or had_sub or target.has(SmackedDown):

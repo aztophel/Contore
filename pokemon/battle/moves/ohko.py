@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..context import MoveContext
 from ..move import Move
@@ -6,11 +7,14 @@ from ..registry import register_move
 from .fixed_damage import _check_type_immunity, apply_fixed_damage
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
 
-def _ohko_move(slug: str):
+
+def _ohko_move(slug: str) -> type[Move]:
     @register_move(slug)
     class _OHKOMove(Move):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             if await _check_type_immunity(ctx, self, target):
                 return
             await apply_fixed_damage(ctx, target, target.vitals.max_hp)

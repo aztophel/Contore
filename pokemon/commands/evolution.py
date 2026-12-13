@@ -6,7 +6,9 @@ from json import loads
 from discord import ButtonStyle, Embed, Interaction, SelectOption
 from discord.ui import Button, Select, View
 
+from core import i18n
 from core.scheduling import spawn_task
+
 from pokemon.commands import repository
 from pokemon.commands.display import TYPE_EMOJI, pokedisplay, pokedisplay_naked, pokemon_display_name, species_emoji
 from pokemon.commands.milestones import check_and_notify_milestones
@@ -26,8 +28,10 @@ from pokemon.dex.time_slot import time_slot
 
 
 _MOVE_SEP = " \u17b5 · \u17b5 "
-_UNSUPPORTED_LEVEL_CONDITIONS = ("location", "needs_rain", "party_species", "party_type", "near_special_rock",
-                                 "min_beauty", "min_steps", "min_damage_taken", "min_move_count")
+_UNSUPPORTED_LEVEL_CONDITIONS = (
+    "location", "needs_rain", "party_species", "party_type", "near_special_rock",
+    "min_beauty", "min_steps", "min_damage_taken", "min_move_count"
+)
 
 
 async def check_item_evolution(pokemon: dict, item_name: str):
@@ -125,9 +129,12 @@ async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int,
 
 
 class EvolutionView(View):
-    def __init__(self, bot, pokemon_id: int, conds: list, *, has_guise_charm: bool = False,
-                 resume_level: int | None = None, resume_to: int | None = None):
+    def __init__(
+        self, bot, pokemon_id: int, conds: list, *, has_guise_charm: bool = False,
+        resume_level: int | None = None, resume_to: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE
+    ):
         super().__init__(timeout=None)
+        self.lang = lang
         self.bot = bot
         self.pokemon_id = pokemon_id
         self.conds = conds
@@ -136,29 +143,32 @@ class EvolutionView(View):
         repo = get_species_repo()
 
         if len(conds) == 1:
-            yes_btn = Button(label="Yes, evolve!", style=ButtonStyle.green, emoji="✅")
+            yes_btn = Button(label=i18n.tr(self.lang, "pokemon.evolution.yes"), style=ButtonStyle.green, emoji="✅")
             yes_btn.callback = self._single_yes
             self.add_item(yes_btn)
             if has_guise_charm:
-                keep_btn = Button(label="Evolve (keep look)", style=ButtonStyle.blurple, emoji="🪬")
+                keep_btn = Button(label=i18n.tr(self.lang, "pokemon.evolution.keep_look"), style=ButtonStyle.blurple, emoji="🪬")
                 keep_btn.callback = self._single_keep
                 self.add_item(keep_btn)
         else:
             options = [
-                SelectOption(label=(repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name)[:25],
-                             value=str(c.to_id), emoji=species_emoji(c.to_id, False, None))
-                for c in conds
+                SelectOption(
+                    label=(repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name)[:25],
+                    value=str(c.to_id), emoji=species_emoji(c.to_id, False, None)
+                ) for c in conds
             ]
-            sel = Select(placeholder="Choose which evolution to allow...", options=options, custom_id="evo:choose")
+            sel = Select(placeholder=i18n.tr(self.lang, "pokemon.evolution.choose"), options=options, custom_id="evo:choose")
             sel.callback = self._multi_select
             self.add_item(sel)
             if has_guise_charm:
-                sel2 = Select(placeholder="...or evolve into one, keeping current look", options=options,
-                              custom_id="evo:choose_keep")
+                sel2 = Select(
+                    placeholder=i18n.tr(self.lang, "pokemon.evolution.choose_keep"), options=options,
+                    custom_id="evo:choose_keep"
+                )
                 sel2.callback = self._multi_select_keep
                 self.add_item(sel2)
 
-        no_btn = Button(label="Not now", style=ButtonStyle.gray, emoji="❌")
+        no_btn = Button(label=i18n.tr(self.lang, "pokemon.evolution.not_now"), style=ButtonStyle.gray, emoji="❌")
         no_btn.callback = self._no
         self.add_item(no_btn)
 
@@ -175,17 +185,22 @@ class EvolutionView(View):
         return sp.name if sp else "?"
 
     async def _finish(self, ctx: Interaction, p: dict, to_species_id: int, *, keep_look: bool = False) -> None:
+        lang = await i18n.get_user_language(ctx.user.id)
         display = pokemon_display_name(p)
         crumbled = False
         if keep_look and p.get("held_item") == "Guise Charm":
             await repository.set_pokemon_held_and_cosmetic(self.pokemon_id, p["species_id"], p.get("form"))
             crumbled = True
-        text = (f"Congratulations! **{display}** evolved into "
-                f"**{species_emoji(to_species_id, bool(p['shiny']), None)} {self._new_name(to_species_id)}**!")
+        text = i18n.tr(
+            lang, "pokemon.evolution.congratulations",
+            display=display,
+            emoji=species_emoji(to_species_id, bool(p['shiny']), None),
+            new_name=self._new_name(to_species_id)
+        )
         if keep_look and not crumbled:
-            text = "The **Guise Charm** is no longer held. Evolving normally.\n" + text
+            text = i18n.tr(lang, "pokemon.evolution.charm_gone") + "\n" + text
         if crumbled:
-            text += " The **Guise Charm** crumbled away."
+            text += " " + i18n.tr(lang, "pokemon.evolution.charm_crumbled")
         await evolve_pokemon(self.bot, self.pokemon_id, to_species_id)
         await ctx.response.edit_message(content=text, embed=None, view=None)
         await self._resume(to_species_id)
@@ -204,30 +219,31 @@ class EvolutionView(View):
         await self._finish(ctx, await repository.get_pokemon(self.pokemon_id), int(ctx.data["values"][0]), keep_look=True)
 
     async def _no(self, ctx: Interaction):
-        await ctx.response.edit_message(content="Evolution cancelled.", embed=None, view=None)
+        lang = await i18n.get_user_language(ctx.user.id)
+        await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.evolution.cancelled"), embed=None, view=None)
         if self.resume_level is not None and self.resume_to is not None:
             p = await repository.get_pokemon(self.pokemon_id)
             if p:
                 await _teach_moves_for_level(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level)
-                asyncio.create_task(process_level_up(
-                    self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level, self.resume_to))
+                asyncio.create_task(process_level_up(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level, self.resume_to))
         self.stop()
 
 
 async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | None = None,
                           resume_to: int | None = None) -> None:
     owner_id = pokemon["owner_id"]
+    lang = await i18n.get_user_language(owner_id)
     try:
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         name = pokedisplay(pokemon)
         repo = get_species_repo()
         view = EvolutionView(bot, pokemon["id"], conds, has_guise_charm=pokemon.get("held_item") == "Guise Charm",
-                             resume_level=resume_level, resume_to=resume_to)
+                             resume_level=resume_level, resume_to=resume_to, lang=lang)
         if len(conds) == 1:
             to_sp = repo.get(conds[0].to_id)
             embed = Embed(
-                title=f"🎉 {name} is trying to evolve!",
-                description=f"{name} wants to evolve into **{to_sp.name if to_sp else conds[0].to_name}**\nAllow the evolution?",
+                title=i18n.tr(lang, "pokemon.evolution.trying", name=name),
+                description=i18n.tr(lang, "pokemon.evolution.wants_to", name=name, to_sp=to_sp.name if to_sp else conds[0].to_name),
                 color=0xF7B71E
             )
             embed.set_thumbnail(url=sprite_url(conds[0].to_id, bool(pokemon["shiny"])))
@@ -236,9 +252,8 @@ async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | N
                 f"• **{species_emoji(c.to_id, pokemon['shiny'], None)} {repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name}**"
                 for c in conds)
             embed = Embed(
-                title=f"🎉 {name} is trying to evolve!",
-                description=(f"{name} qualifies for **multiple** evolutions right now:\n{options_desc}\n\n"
-                             "Choose which one to allow below, or decline."),
+                title=i18n.tr(lang, "pokemon.evolution.trying", name=name),
+                description=(i18n.tr(lang, "pokemon.evolution.multiple", name=name, options_desc=options_desc)),
                 color=0xF7B71E
             )
         await user.send(embed=embed, view=view)
@@ -255,6 +270,7 @@ async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id
         return
 
     async def _do_evolve():
+        lang = await i18n.get_user_language(p["owner_id"])
         old_name = pokedisplay(p)
         if cond.held_item:
             await repository.set_held_item(pokemon_id, None)
@@ -263,7 +279,7 @@ async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id
         new_name = new_sp.name if new_sp else cond.to_name
         try:
             user = bot.get_user(p["owner_id"]) or await bot.fetch_user(p["owner_id"])
-            await user.send(f"✨ {old_name} evolved into **{new_name}** through the magic of trading!")
+            await user.send(i18n.tr(lang, "pokemon.evolution.traded", old_name=old_name, new_name=new_name))
         except Exception:
             pass
 
@@ -275,6 +291,7 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
     if not p or p["owner_id"] != owner_id:
         return False
 
+    lang = await i18n.get_user_language(owner_id)
     summary = move_summary(move_name)
     moves = loads(p.get("moves") or "[]")
     if any(m["name"] == move_name for m in moves):
@@ -286,11 +303,16 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
         await sync_keldeo_form(pokemon_id)
         try:
             user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
-            await user.send(
-                f"{pokedisplay(p)} learned **{summary['display_name']}** "
-                f"({TYPE_EMOJI.get(summary['type_name'], '❔')} {summary['type_name']}{_MOVE_SEP}{summary['category'].title()}"
-                f"{_MOVE_SEP}{summary['base_power'] or '—'} BP)!"
-            )
+            await user.send(i18n.tr(
+                lang, "pokemon.evolution.learned",
+                pokemon=pokedisplay(p),
+                display_name=summary['display_name'],
+                type_emoji=TYPE_EMOJI.get(summary['type_name'], '❔'),
+                type_name=summary['type_name'],
+                move_sep=_MOVE_SEP,
+                category=summary['category'].title(),
+                base_power=summary['base_power'] or '—'
+            ))
         except Exception:
             pass
         return True
@@ -298,17 +320,18 @@ async def _offer_move_learn(bot, pokemon_id: int, owner_id: int, move_name: str)
     try:
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         name = pokedisplay_naked(p)
-        view = MoveLearningView(pokemon_id, name, moves, move_name, summary, require_max_pp=False)
+        view = MoveLearningView(pokemon_id, name, moves, move_name, summary, require_max_pp=False, lang=lang)
         embed = Embed(
-            title=f"{name} wants to learn {summary['display_name']}!",
+            title=i18n.tr(lang, "pokemon.evolution.wants_to_learn", name=name, display_name=summary['display_name']),
             description=(
                 f"**{summary['display_name']}** — {TYPE_EMOJI.get(summary['type_name'], '❔')} {summary['type_name']}"
                 f"{_MOVE_SEP}{summary['category'].title()}{_MOVE_SEP}{summary['base_power'] or '—'} BP"
                 f"{_MOVE_SEP}{summary['pp']} PP\n"
-                + "".join(f"{line}\n" for line in move_description_lines(move_name))
-                + f"\nBut **{name}** already knows 4 moves. Which one should be forgotten?\n"
+                + "".join(f"{line}\n" for line in move_description_lines(move_name, lang))
+                + "\n" + i18n.tr(lang, "pokemon.evolution.four_moves", name=name) + "\n"
                 + "\n".join(f"`{i + 1}.` {move_display_name(m['name'])} ({m['pp']}/{m['max_pp']} PP)"
-                            for i, m in enumerate(moves))),
+                            for i, m in enumerate(moves))
+            ),
             color=0xF52754
         )
         await user.send(embed=embed, view=view)
@@ -351,11 +374,11 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
         await repository.set_pokedex_seen(owner_id, dex)
         await check_and_notify_milestones(bot, owner_id, dex)
 
+    lang = await i18n.get_user_language(owner_id)
     try:
         user = bot.get_user(owner_id) or await bot.fetch_user(owner_id)
         await user.send(
-            f"A Poké Ball trembled just as your **{species_emoji(290, shiny)} Nincada** evolved...\n"
-            f"**{species_emoji(292, shiny)} Shedinja** appeared!"
+            i18n.tr(lang, "pokemon.evolution.shedinja", emoji=species_emoji(290, shiny), emoji2=species_emoji(292, shiny))
         )
     except Exception:
         pass

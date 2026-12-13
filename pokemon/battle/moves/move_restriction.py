@@ -1,6 +1,7 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
-import random
+from random import randint
 
 from ..ability_util import ally_blocks
 from ..context import MoveContext
@@ -9,17 +10,20 @@ from ..registry import register_move
 from ..volatile import Disable, Encore, Taunt
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 @register_move("taunt")
 class TauntMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:taunt"):
             return
         if target.has(Taunt):
             ctx.log(bt("common.but_failed"))
             return
         gen = ctx.ruleset.number
-        turns = 2 if gen <= 3 else random.randint(3, 5) if gen == 4 else 3
+        turns = 2 if gen <= 3 else randint(3, 5) if gen == 4 else 3
         if gen >= 5 and target.acted_this_turn:
             turns += 1
         target.add(Taunt(turns_remaining=turns), ctx.events)
@@ -28,7 +32,7 @@ class TauntMove(Move):
 
 @register_move("disable")
 class DisableMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:disable"):
             return
         last_slug = target.last_move_slug
@@ -40,7 +44,7 @@ class DisableMove(Move):
             ctx.log(bt("common.but_failed"))
             return
         gen, acted = ctx.ruleset.number, target.acted_this_turn
-        turns = (5 if acted else 4) if gen >= 5 else (random.randint(4, 7) if gen == 4 else random.randint(2, 5)) + (1 if acted else 0)
+        turns = (5 if acted else 4) if gen >= 5 else (randint(4, 7) if gen == 4 else randint(2, 5)) + (1 if acted else 0)
         target.add(Disable(move_slug=last_slug, turns_remaining=turns), ctx.events)
         ctx.log(bt("moves.move_restriction.target_spec_disabled", target=target.name, spec=ctx.engine.moves.spec(last_slug).display_name))
 
@@ -49,10 +53,10 @@ class DisableMove(Move):
 class EncoreMove(Move):
     _FAIL_ENCORE = frozenset({
         "assist", "copycat", "encore", "me-first", "metronome", "mimic",
-        "mirror-move", "nature-power", "sketch", "sleep-talk", "transform",
+        "mirror-move", "nature-power", "sketch", "sleep-talk", "transform"
     })
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:encore"):
             return
         last_slug = target.last_move_slug
@@ -64,7 +68,7 @@ class EncoreMove(Move):
             ctx.log(bt("common.but_failed"))
             return
         gen = ctx.ruleset.number
-        turns = 3 if gen >= 5 else (random.randint(4, 8) if gen == 4 else random.randint(3, 6))
+        turns = 3 if gen >= 5 else (randint(4, 8) if gen == 4 else randint(3, 6))
         if gen >= 5 and target.acted_this_turn:
             turns += 1
         target.add(Encore(move_slug=last_slug, turns_remaining=turns), ctx.events)

@@ -13,11 +13,13 @@ from .status_immunity import SweetVeil
 from ..text import bt
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from ..battler import Battler
     from ..context import Context, BattleContext, MoveContext
 
 
-def _allies(ctx: MoveContext, mon: Battler) -> list:
+def _allies(ctx: Context, mon: Battler) -> list[Battler]:
     side = ctx.field.side_of(mon)
     return [b for b in side.active if b is not None and not b.fainted and b is not mon]
 
@@ -43,7 +45,7 @@ class Telepathy(Ability):
         return None
 
 
-def _plus_minus(slug: str):
+def _plus_minus(slug: str) -> type[Ability]:
     @register_ability(slug)
     class _PlusMinus(Ability):
         async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
@@ -74,8 +76,8 @@ class Healer(Ability):
                 ally.vitals.status_turns = 0
 
 
-def _ally_veil(kinds: frozenset, label: str):
-    async def on_ally_block(self, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
+def _ally_veil(kinds: frozenset[str], label: str) -> Callable[[Ability, Context, Battler, Battler, str], Awaitable[bool | None]]:
+    async def on_ally_block(self: Ability, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
         if kind in kinds and not attacker_breaks_mold(ctx):
             ctx.log(bt("abilities.ally_abilities.target_protected_label", target=target.name, label=label))
             return True
@@ -83,5 +85,5 @@ def _ally_veil(kinds: frozenset, label: str):
     return on_ally_block
 
 
-AromaVeil.on_ally_block = _ally_veil(frozenset({"volatile:attract", "volatile:disable", "volatile:encore", "volatile:taunt", "volatile:torment", "volatile:healblock"}), "Aroma Veil")
-SweetVeil.on_ally_block = _ally_veil(frozenset({"status:sleep", "volatile:yawn"}), "Sweet Veil")
+setattr(AromaVeil, "on_ally_block", _ally_veil(frozenset({ "volatile:attract", "volatile:disable", "volatile:encore", "volatile:taunt", "volatile:torment", "volatile:healblock" }), "Aroma Veil" ))
+setattr(SweetVeil, "on_ally_block", _ally_veil(frozenset({ "status:sleep", "volatile:yawn" }), "Sweet Veil" ))

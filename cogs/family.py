@@ -20,7 +20,7 @@ from core.permissions import is_owner
 from core.views import Yes
 
 _MIU_ID = 1094378607046041803
-_MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID, 1037170273897689189)
+_MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID)
 
 
 def _download_image_from_url(url: str) -> str:
@@ -74,8 +74,7 @@ async def _check_restrictions(actor_id: int, target_id: int) -> bool:
     return True
 
 
-async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_lines=False, show_usernames=False,
-                              lang: str = i18n.DEFAULT_LANGUAGE) -> Digraph:
+async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_lines=False, show_usernames=False, lang: str = i18n.DEFAULT_LANGUAGE) -> Digraph:
     g = Digraph("FamilyTree", format="png")
     g.attr(bgcolor="transparent", dpi="300")
     g.attr("graph", splines="true", nodesep="0.5", ranksep="0.75")
@@ -218,16 +217,15 @@ class FamilyCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    family_group = Group(name="family", description="Family commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-    restriction_group = Group(name="restriction", description="Restriction commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    family_group = Group(name="family", description="", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    restriction_group = Group(name="restriction", description="", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
-    @family_group.command(name="tree", description="View your (or someone's) family tree")
+    @family_group.command(name="tree", description="View your (or someone else's) family tree")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def family_tree(self, ctx: Interaction, user: User = None, straight_lines: bool = False, show_usernames: bool = False):
         user = user or ctx.user
         await ctx.response.defer()
-        g = await _build_family_graph(self.bot, ctx.guild.id if ctx.guild else None, user.id, straight_lines, show_usernames,
-                                      await i18n.get_user_language(ctx.user.id))
+        g = await _build_family_graph(self.bot, ctx.guild.id if ctx.guild else None, user.id, straight_lines, show_usernames, await i18n.get_user_language(ctx.user.id))
         await ctx.followup.send(file=File(_render_graph_image(g), filename="family_tree.png"))
 
     @app_commands.command(name="marry", description="Propose marriage to someone")
@@ -243,9 +241,11 @@ class FamilyCog(commands.Cog):
         elif await db.db_is_family_partner(ctx.user.id, user.id):
             await ctx.response.send_message(i18n.tr(lang, "family.marry.already", user=user.mention), allowed_mentions=AllowedMentions.none())
         elif not user.bot:
-            yes = Yes(users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention, lang=lang,
-                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.marry.accepted", user=user.mention))},
-                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.declined", user=user.mention))})
+            yes = Yes(
+                users=[user.id], confirm_text=ctx.user.mention, deny_text=ctx.user.mention, lang=lang,
+                confirm={ "embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.marry.accepted", user=user.mention)) },
+                deny={ "embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.declined", user=user.mention)) }
+            )
             await ctx.response.send_message(user.mention, embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.marry.proposal", user=user.mention, proposer=ctx.user.mention)), view=yes)
             await yes.wait()
             if yes.value:
@@ -262,9 +262,11 @@ class FamilyCog(commands.Cog):
         if not await db.db_is_family_partner(ctx.user.id, user.id):
             await ctx.response.send_message(i18n.tr(lang, "family.divorce.not_married", user=user.mention), allowed_mentions=AllowedMentions.none())
         else:
-            yes = Yes(users=[ctx.user.id], confirm_text="", deny_text="", lang=lang,
-                      confirm={"embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.divorce.done", user=user.mention))},
-                      deny={"embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.divorce.kept"))})
+            yes = Yes(
+                users=[ctx.user.id], confirm_text="", deny_text="", lang=lang,
+                confirm={ "embed": Embed(colour=0xffd500, description=i18n.tr(lang, "family.divorce.done", user=user.mention)) },
+                deny={ "embed": Embed(colour=0xff0000, description=i18n.tr(lang, "family.divorce.kept")) }
+            )
             await ctx.response.send_message(embed=Embed(colour=0x24ab38, description=i18n.tr(lang, "family.divorce.confirm", user=user.mention)), view=yes)
             await yes.wait()
             if yes.value:
@@ -422,10 +424,11 @@ class FamilyCog(commands.Cog):
     @is_owner()
     async def forcedivorce(self, ctx: Interaction, user1: User, user2: User):
         if not await db.db_is_family_partner(user1.id, user2.id):
-            await ctx.response.send_message("These users are not married.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.not_married"))
             return
         await db.db_remove_family_partner(user1.id, user2.id)
-        await ctx.response.send_message(f"Force-divorced {user1.mention} and {user2.mention}.", allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.divorced", user1=user1.mention, user2=user2.mention),
+                                        allowed_mentions=AllowedMentions.none())
 
     @app_commands.command(name="forceseparate", description="Force-remove a parent-child bond (owner only)")
     @guilds(HOME_GUILD_ID)
@@ -433,10 +436,11 @@ class FamilyCog(commands.Cog):
     @is_owner()
     async def forceseparate(self, ctx: Interaction, parent: User, child: User):
         if not await db.db_is_family_child(parent.id, child.id):
-            await ctx.response.send_message("These users are not in a parent-child relationship.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.not_parent_child"))
             return
         await db.db_remove_family_child(parent.id, child.id)
-        await ctx.response.send_message(f"Removed bond between {parent.mention} and {child.mention}.", allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.separated", parent=parent.mention, child=child.mention),
+                                        allowed_mentions=AllowedMentions.none())
 
     @app_commands.command(name="forcemarry", description="Force-marry two users (owner only)")
     @guilds(HOME_GUILD_ID)
@@ -444,10 +448,11 @@ class FamilyCog(commands.Cog):
     @is_owner()
     async def forcemarry(self, ctx: Interaction, user1: User, user2: User):
         if await db.db_is_family_partner(user1.id, user2.id):
-            await ctx.response.send_message("These users are already married.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.already_married"))
             return
         await db.db_add_family_partner(user1.id, user2.id)
-        await ctx.response.send_message(f"Forcefully married {user1.mention} and {user2.mention}.", allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.married", user1=user1.mention, user2=user2.mention),
+                                        allowed_mentions=AllowedMentions.none())
 
     @app_commands.command(name="forceadopt", description="Force-create parent-child bond (owner only)")
     @guilds(HOME_GUILD_ID)
@@ -455,10 +460,11 @@ class FamilyCog(commands.Cog):
     @is_owner()
     async def forceadopt(self, ctx: Interaction, parent: User, child: User):
         if await db.db_is_family_child(parent.id, child.id):
-            await ctx.response.send_message("These users are already in a parent-child relationship.")
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.already_parent_child"))
             return
         await db.db_add_family_child(parent.id, child.id)
-        await ctx.response.send_message(f"Forcefully created parent-child bond between {parent.mention} and {child.mention}.", allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.adopted", parent=parent.mention, child=child.mention),
+                                        allowed_mentions=AllowedMentions.none())
 
 
 async def setup(bot: commands.Bot):

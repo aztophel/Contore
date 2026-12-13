@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import math
 
@@ -8,10 +9,14 @@ from ..items import HeldItem, register_item
 from ..move_spec import MoveFlag
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context, BattleContext, MoveContext
+
 
 @register_item("Big Root")
 class BigRoot(HeldItem):
-    async def on_modify_incoming_drain(self, ctx, owner, amount: int) -> int | None:
+    async def on_modify_incoming_drain(self, ctx: MoveContext, owner: Battler, amount: int) -> int | None:
         if ctx.ruleset.number <= 4:
             return math.floor(amount * 1.3)
         return modify_raw(amount, 5324)
@@ -24,7 +29,7 @@ class PowerHerb(HeldItem):
 
 @register_item("Covert Cloak")
 class CovertCloak(HeldItem):
-    async def on_modify_secondary_chance(self, ctx, owner, chance: int) -> int | None:
+    async def on_modify_secondary_chance(self, ctx: MoveContext, owner: Battler, chance: int) -> int | None:
         if owner not in ctx.targets or ctx.secondary_on_user:
             return None
         return 0
@@ -32,14 +37,14 @@ class CovertCloak(HeldItem):
 
 @register_item("Clear Amulet")
 class ClearAmulet(HeldItem):
-    async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
+    async def on_stat_drop_immunity(self, ctx: Context, owner: Battler, stat_key: str) -> bool | None:
         ctx.log(bt("held_items.misc_items.owner_clear_amulet_prevents", owner=owner.name))
         return True
 
 
 @register_item("Throat Spray")
 class ThroatSpray(HeldItem):
-    async def on_after_move_self(self, ctx, owner) -> None:
+    async def on_after_move_self(self, ctx: MoveContext, owner: Battler) -> None:
         if owner is not ctx.user or owner.fainted or not ctx.move.has_flag(MoveFlag.SOUND):
             return
         msg = await owner.clamp_stage(ctx, "spa", 1)
@@ -48,10 +53,10 @@ class ThroatSpray(HeldItem):
         lose_held_item(owner, ctx)
 
 
-def _terrain_seed(item_name: str, terrain: str, stat: str):
+def _terrain_seed(item_name: str, terrain: str, stat: str) -> type[HeldItem]:
     @register_item(item_name)
     class _Seed(HeldItem):
-        async def on_update(self, ctx, owner) -> None:
+        async def on_update(self, ctx: BattleContext, owner: Battler) -> None:
             if owner.fainted or ctx.field.terrain != terrain:
                 return
             msg = await owner.clamp_stage(ctx, stat, 1)
@@ -65,10 +70,10 @@ for _n, _t, _s in (("Electric Seed", "electric", "def"), ("Grassy Seed", "grassy
     _terrain_seed(_n, _t, _s)
 
 
-def _hit_booster(item_name: str, move_type: str, stat: str):
+def _hit_booster(item_name: str, move_type: str, stat: str) -> type[HeldItem]:
     @register_item(item_name)
     class _HitBooster(HeldItem):
-        async def on_after_damaged(self, ctx, owner, damage: int) -> None:
+        async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
             if owner not in ctx.targets or owner.fainted or damage <= 0 or ctx.move.spec.type_name != move_type:
                 return
             msg = await owner.clamp_stage(ctx, stat, 1)

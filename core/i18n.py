@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from config import OWNER_ID
+
 import core.db as db
 from core import hyl
 
@@ -19,6 +21,7 @@ class Language:
     native: str
     flag: str
     font: str = "latin"  # latin | greek | cyrillic | cjk | hangul
+    discord_locales: tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
@@ -27,17 +30,17 @@ class Language:
 
 LANGUAGES: dict[str, Language] = {l.code: l for l in [
     Language("en", "English", "English", "🇬🇧"),
-    Language("es", "Spanish", "Español", "🇪🇸"),
-    Language("fr", "French", "Français", "🇫🇷"),
-    Language("de", "German", "Deutsch", "🇩🇪"),
-    Language("no", "Norwegian", "Norsk", "🇳🇴"),
-    Language("sv", "Swedish", "Svenska", "🇸🇪"),
-    Language("nl", "Dutch", "Nederlands", "🇳🇱"),
-    Language("ru", "Russian", "Русский", "🇷🇺", font="cyrillic"),
-    Language("el", "Greek", "Ελληνικά", "🇬🇷", font="greek"),
-    Language("zh", "Chinese (Simplified)", "简体中文", "🇨🇳", font="cjk"),
-    Language("ja", "Japanese", "日本語", "🇯🇵", font="cjk"),
-    Language("ko", "Korean", "한국어", "🇰🇷", font="hangul"),
+    Language("es", "Spanish", "Español", "🇪🇸", discord_locales=("es-ES", "es-419")),
+    Language("fr", "French", "Français", "🇫🇷", discord_locales=("fr",)),
+    Language("de", "German", "Deutsch", "🇩🇪", discord_locales=("de",)),
+    Language("no", "Norwegian", "Norsk", "🇳🇴", discord_locales=("no",)),
+    Language("sv", "Swedish", "Svenska", "🇸🇪", discord_locales=("sv-SE",)),
+    Language("nl", "Dutch", "Nederlands", "🇳🇱", discord_locales=("nl",)),
+    Language("ru", "Russian", "Русский", "🇷🇺", font="cyrillic", discord_locales=("ru",)),
+    Language("el", "Greek", "Ελληνικά", "🇬🇷", font="greek", discord_locales=("el",)),
+    Language("zh", "Chinese (Simplified)", "简体中文", "🇨🇳", font="cjk", discord_locales=("zh-CN",)),
+    Language("ja", "Japanese", "日本語", "🇯🇵", font="cjk", discord_locales=("ja",)),
+    Language("ko", "Korean", "한국어", "🇰🇷", font="hangul", discord_locales=("ko",)),
     Language("leet", "l337 sp34k", "l337 sp34k", "💾"),
     Language("shakespeare", "Shakespearean", "Shakespearean", "🎭"),
     Language("lolcat", "LOLCATS", "LOLCATS", "🐱"),
@@ -88,6 +91,14 @@ def tr(code: str, key: str, /, **fmt: Any) -> str:
     except (IndexError, KeyError, ValueError):
         _warn_once(code, key, "bad placeholders in")
         return text
+
+
+def lookup(code: str, key: str, /) -> str | None:
+    return _catalog(code).get(key)
+
+
+def catalog_keys(code: str) -> list[str]:
+    return [*_catalog(code), *_lists[code]]
 
 
 def tr_list(code: str, key: str, /) -> list[str]:
@@ -161,6 +172,14 @@ async def get_public_language(guild_id: int | None, user_id: int | None = None) 
 
 async def t_guild(guild_id: int | None, key: str, /, **fmt: Any) -> str:
     return tr(await get_guild_language(guild_id), key, **fmt)
+
+
+async def get_owner_language() -> str:
+    return await get_user_language(OWNER_ID)
+
+
+async def t_owner(key: str, /, **fmt: Any) -> str:
+    return tr(await get_owner_language(), key, **fmt)
 
 
 async def set_user_language(user_id: int, code: str) -> None:

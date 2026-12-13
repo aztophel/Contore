@@ -3,25 +3,32 @@ from __future__ import annotations
 import dataclasses
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING, TypeVar
 
 from .ability import Ability
 from .basic_move import BasicMove
 from .move import Move
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget, StatChange
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+_M = TypeVar("_M", bound=Move)
+_A = TypeVar("_A", bound=Ability)
+
 _move_classes: dict[str, type[Move]] = {}
 _ability_classes: dict[str, type[Ability]] = {}
 
 
-def register_move(slug: str):
-    def deco(cls: type[Move]):
+def register_move(slug: str) -> Callable[[type[_M]], type[_M]]:
+    def deco(cls: type[_M]) -> type[_M]:
         _move_classes[slug] = cls
         return cls
     return deco
 
 
-def register_ability(slug: str):
-    def deco(cls: type[Ability]):
+def register_ability(slug: str) -> Callable[[type[_A]], type[_A]]:
+    def deco(cls: type[_A]) -> type[_A]:
         _ability_classes[slug] = cls
         return cls
     return deco

@@ -12,6 +12,7 @@ from discord.ui import Button
 from discord.utils import MISSING
 from PIL import Image, ImageDraw, ImageFont
 
+from core import i18n
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
 
@@ -168,13 +169,13 @@ def catch_prob_pokeball_fullhp(catch_rate: int) -> float:
     return min(100.0, (b / 65_536.0) ** 4 * 100.0)
 
 
-def gender_display(gender_rate: int | None) -> str:
+def gender_display(gender_rate: int | None, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     if gender_rate is None or gender_rate == -1:
-        return "Genderless"
+        return i18n.tr(lang, "pokemon.species_info.genderless")
     if gender_rate == 0:
-        return f"{MALE} Male only"
+        return i18n.tr(lang, "pokemon.species_info.male_only", male=MALE)
     if gender_rate == 8:
-        return f"{FEMALE} Female only"
+        return i18n.tr(lang, "pokemon.species_info.female_only", female=FEMALE)
     f_pct = gender_rate * 12.5
     return f"{MALE} {100 - f_pct:.4g}% · {FEMALE} {f_pct:.4g}%"
 
@@ -184,31 +185,32 @@ def ev_yield_display(effort_yield: dict) -> str:
     return "  ".join(parts) or "—"
 
 
-def evo_condition_desc(e: EvolutionCondition) -> str:
+def evo_condition_desc(e: EvolutionCondition, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     parts: list[str] = []
     if e.min_level:
         parts.append(f"Lv. {e.min_level}")
     elif e.trigger == "trade":
         held = e.held_item
-        parts.append("Trade" + (f" + {held.replace('-', ' ').title()}" if held else ""))
+        parts.append(i18n.tr(lang, "pokemon.species_info.trade_with", item=held.replace("-", " ").title()) if held
+                     else i18n.tr(lang, "pokemon.species_info.trade"))
     elif e.item:
         parts.append(e.item.replace("-", " ").title())
     if e.min_happiness:
-        parts.append(f"Bond ≥{e.min_happiness}")
+        parts.append(i18n.tr(lang, "pokemon.species_info.bond", min_happiness=e.min_happiness))
     if e.time_of_day:
         parts.append(e.time_of_day.title())
     if e.known_move:
-        parts.append(f"knows {move_display_name(e.known_move)}")
+        parts.append(i18n.tr(lang, "pokemon.species_info.knows_move", move=move_display_name(e.known_move)))
     if e.known_move_type:
-        parts.append(f"knows a {e.known_move_type.title()}-type move")
+        parts.append(i18n.tr(lang, "pokemon.species_info.knows_type", known_move_type=e.known_move_type.title()))
     if e.gender == 1:
-        parts.append("Female")
+        parts.append(i18n.tr(lang, "pokemon.species_info.female"))
     elif e.gender == 2:
-        parts.append("Male")
+        parts.append(i18n.tr(lang, "pokemon.species_info.male"))
     return ", ".join(parts) or (e.trigger or "").replace("-", " ").title()
 
 
-def evo_chain_text(species_id: int, shiny: bool = False) -> str:
+def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     species_repo = get_species_repo()
     evo_repo = get_evolution_repo()
 
@@ -234,10 +236,10 @@ def evo_chain_text(species_id: int, shiny: bool = False) -> str:
         suffix = f" \u200b *({cond})*" if cond else ""
         lines.append(f"{pad} \u200b \u200b └ {em} {hi}{name}{hi}{suffix}")
         for evo in evo_repo.evolutions_from(sid):
-            _walk(evo.to_id, depth + 1, evo_condition_desc(evo))
+            _walk(evo.to_id, depth + 1, evo_condition_desc(evo, lang))
 
     _walk(base, 0)
-    return "\n".join(lines) if len(lines) > 1 else "Does not evolve."
+    return "\n".join(lines) if len(lines) > 1 else i18n.tr(lang, "pokemon.species_info.no_evolution")
 
 
 def _stat_col(v: int, max_val: int) -> int:
@@ -530,11 +532,11 @@ def sorted_abilities(species: Species) -> list:
     return sorted(species.abilities, key=lambda a: a.is_hidden)
 
 
-def _ability_effect_summary(name: str) -> str:
+def _ability_effect_summary(name: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     mods = ABILITY_TYPE_MODS.get(name)
     if mods:
         return ", ".join(f"{t} ×{m:g}" for t, m in mods.items())
-    return "Super-effective hits ×0.75" if name != WONDER_GUARD else "Only super-effective hits do damage"
+    return i18n.tr(lang, "pokemon.species_info.se_reduced") if name != WONDER_GUARD else i18n.tr(lang, "pokemon.species_info.se_only")
 
 
 def _gallery(file: File) -> ui.MediaGallery:
@@ -542,8 +544,13 @@ def _gallery(file: File) -> ui.MediaGallery:
 
 
 class SpeciesButtons(ui.ActionRow):
-    def __init__(self, user_id: int, species: Species, shiny: bool = False):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
+        self.lang = lang
+        self.btn_moves.label = i18n.tr(lang, "pokemon.species_info.move_list")
+        self.btn_abilities.label = i18n.tr(lang, "pokemon.species_info.ability_info")
+        self.btn_forms.label = i18n.tr(lang, "pokemon.species_info.alt_forms")
+        self.btn_megas.label = i18n.tr(lang, "pokemon.species_info.mega_evolutions")
         self.user_id = user_id
         self.species = species
         self.shiny = shiny
@@ -554,6 +561,7 @@ class SpeciesButtons(ui.ActionRow):
 
     @ui.button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
     async def btn_moves(self, ctx: Interaction, _: Button):
+        lang = await i18n.get_user_language(ctx.user.id)
         learnset = get_learnsets().get(self.species.id)
 
         def _line(mv_name: str, tag: str) -> str:
@@ -563,9 +571,9 @@ class SpeciesButtons(ui.ActionRow):
             cat_e = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
             return (f"`{tag:<6}` {cat_e} {typ} **{move_display_name(mv_name)}** \u200b · \u200b {power} BP \u200b · \u200b {summary['pp']} PP")
 
-        evo_lines = [_line(mv, "Evo") for lvl, mv in learnset.level_moves if lvl == 0]
+        evo_lines = [_line(mv, i18n.tr(lang, "pokemon.species_info.tag_evo")) for lvl, mv in learnset.level_moves if lvl == 0]
         lv_lines = [_line(mv, f"Lv.{lvl:>3}") for lvl, mv in learnset.level_moves if lvl > 0]
-        egg_lines = [_line(mv, "Egg") for mv in sorted(learnset.egg_moves)]
+        egg_lines = [_line(mv, i18n.tr(lang, "pokemon.species_info.tag_egg")) for mv in sorted(learnset.egg_moves)]
         oth_lines = [_line(mv, "TM") for mv in sorted(set(learnset.tm_moves) | set(learnset.tutor_moves))]
 
         sections = [s for s in (evo_lines, lv_lines, egg_lines, oth_lines) if s]
@@ -574,19 +582,29 @@ class SpeciesButtons(ui.ActionRow):
             if i > 0:
                 all_lines.append("-" * 34)
             all_lines.extend(sec)
-        all_lines = all_lines or ["*No move data loaded.*"]
+        all_lines = all_lines or [i18n.tr(lang, "pokemon.species_info.no_move_data")]
 
         page_size = 18
         chunks = [all_lines[i:i + page_size] for i in range(0, len(all_lines), page_size)] or [[]]
 
         def _embed_for(idx: int) -> Embed:
             return Embed(
-                title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} · Learnable Moves",
-                description="\n".join(chunks[idx]), color=0xF52754,
+                title=i18n.tr(
+                    self.lang, "pokemon.species_info.learnable",
+                    emoji=species_emoji(self.species.id, self.shiny),
+                    species=self.species.name
+                ),
+                description="\n".join(chunks[idx]), color=0xF52754
             ).set_footer(
-                text=f"Page {idx + 1}/{len(chunks)}  ·  {len(evo_lines):,} evolution "
-                    f" ·  {len(lv_lines):,} level-up  ·  {len(egg_lines):,} egg "
-                    f" ·  {len(oth_lines):,} TM/tutor"
+                text=i18n.tr(
+                    self.lang, "pokemon.species_info.learnable_footer",
+                    page=idx + 1,
+                    count=len(chunks),
+                    evolution_count=len(evo_lines),
+                    level_count=len(lv_lines),
+                    egg_count=len(egg_lines),
+                    other_count=len(oth_lines)
+                )
             )
 
         embeds = [_embed_for(i) for i in range(len(chunks))]
@@ -597,18 +615,24 @@ class SpeciesButtons(ui.ActionRow):
 
     @ui.button(label="Ability Info", emoji="✨", style=ButtonStyle.blurple, custom_id="sv:abilities")
     async def btn_abilities(self, ctx: Interaction, _: Button):
+        lang = await i18n.get_user_language(ctx.user.id)
         await ctx.response.defer(ephemeral=True, thinking=True)
         if not sorted_abilities(self.species):
-            await ctx.edit_original_response(content="No ability data available.")
+            await ctx.edit_original_response(content=i18n.tr(lang, "pokemon.species_info.no_ability_data"))
             return
         flavor_repo = get_ability_flavor()
         embed = Embed(
-            title=f"{species_emoji(self.species.id, self.shiny)} {self.species.name} \u200b · \u200b Abilities",
-            color=0x5865F2)
+            title=i18n.tr(
+                self.lang, "pokemon.species_info.abilities_title",
+                emoji=species_emoji(self.species.id, self.shiny),
+                species=self.species.name
+            ),
+            color=0x5865F2
+        )
         for ab in sorted_abilities(self.species):
             label = move_display_name(ab.name)
             if ab.is_hidden:
-                label += "  *(Hidden Ability)*"
+                label += "  " + i18n.tr(self.lang, "pokemon.species_info.hidden_ability")
             embed.add_field(name=label, value=flavor_repo.get(ab.name) or "—", inline=False)
         await ctx.edit_original_response(embed=embed)
 
@@ -617,11 +641,11 @@ class SpeciesButtons(ui.ActionRow):
         embeds = []
         for f in self.species.forms:
             e = Embed(title=f"{species_emoji(self.species.id, self.shiny, f.slug)} {self.species.name} - {f.name}", color=0x5865F2)
-            e.add_field(name="Type", value=poketypes(f.types), inline=True)
-            e.add_field(name=f"Base Stats (BST: {f.bst:,})", value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
+            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.type"), value=poketypes(f.types), inline=True)
+            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.base_stats", bst=f.bst), value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
             abilities = ", ".join(move_display_name(a.name) + (" (H)" if a.is_hidden else "") for a in f.abilities)
             if abilities:
-                e.add_field(name="Abilities", value=abilities, inline=False)
+                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.abilities"), value=abilities, inline=False)
             embeds.append(e)
         await ctx.response.send_message(
             embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
@@ -634,13 +658,13 @@ class SpeciesButtons(ui.ActionRow):
         embeds = []
         for f in self.species.mega_forms:
             e = Embed(title=f"{species_emoji(self.species.id, self.shiny)} {f.name}", color=0x9B59B6)
-            e.add_field(name="Type", value=poketypes(f.types), inline=True)
-            e.add_field(name=f"Base Stats (BST: {f.bst:,})", value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
+            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.type"), value=poketypes(f.types), inline=True)
+            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.base_stats", bst=f.bst), value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
             if f.abilities:
-                e.add_field(name="Ability", value=move_display_name(f.abilities[0].name), inline=True)
+                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.ability"), value=move_display_name(f.abilities[0].name), inline=True)
             stone = next((s for s in stones if MEGA_STONES[s].get("form_suffix", "") in f.slug or len(stones) == 1), None)
             if stone:
-                e.add_field(name="Required Stone", value=f"{MEGA_STONES[stone]['emoji']} {stone}", inline=False)
+                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.required_stone"), value=f"{MEGA_STONES[stone]['emoji']} {stone}", inline=False)
             embeds.append(e)
         await ctx.response.send_message(
             embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
@@ -655,8 +679,9 @@ async def _server_generation(ctx: Interaction) -> int | None:
 
 
 class SpeciesLayout(ui.LayoutView):
-    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        self.lang = lang
         self.user_id, self.species, self.shiny = user_id, species, shiny
         self.generation = generation
         self.ability: str | None = ability
@@ -675,56 +700,79 @@ class SpeciesLayout(ui.LayoutView):
         flavor = (species.flavor_text or "").strip()
         header = [
             f"## #{species.id:03d}  {species_emoji(species.id, shiny)} {species.name}",
-            f"*{species.genus}* \u200b · \u200b {RARITY_EMOJI.get(rarity, '⚪')} {rarity}"
-            f" \u200b · \u200b Generation {_GEN_ROMAN.get(species.generation_introduced, '?')}",
+            i18n.tr(
+                self.lang, "pokemon.species_info.rarity_line",
+                genus=species.genus,
+                rarity_emoji=RARITY_EMOJI.get(rarity, '⚪'),
+                rarity=rarity,
+                generation=_GEN_ROMAN.get(species.generation_introduced, '?')
+            ),
             poketypes(species.types)
         ]
         if flavor:
             header.append(f"*{flavor}*")
         catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
-        egg_grps = ", ".join(egg_group_name(g, self.generation) for g in species.egg_groups) or "Unknown"
+        egg_grps = ", ".join(egg_group_name(g, self.generation) for g in species.egg_groups) or i18n.tr(self.lang, "pokemon.species_info.unknown")
         facts = [
-            f"**Height** {species.height_m:,.1f} m \u200b · \u200b **Weight** {species.weight_kg:,.1f} kg",
-            f"**Catch Rate** {species.catch_rate}/255 (`{catch_pct:.1f}%` Poké Ball, full HP)",
-            f"**Base Friendship** {species.base_friendship} \u200b · \u200b **Growth Rate** {species.growth_rate.replace('-', ' ').title()}",
-            f"**Gender** {gender_display(species.gender_rate)}",
-            f"**Egg Groups** {egg_grps} \u200b · \u200b **Egg Cycles** {species.hatch_counter:,} (~{egg_hatch_hours(species.id):,} h)",
-            f"**EV Yield** {ev_yield_display(species.effort_yield)} \u200b · \u200b **Base Exp.** {species.base_experience:,}"
+            i18n.tr(self.lang, "pokemon.species_info.height_weight", height_m=species.height_m, weight_kg=species.weight_kg),
+            i18n.tr(self.lang, "pokemon.species_info.catch_rate", catch_rate=species.catch_rate, catch_pct=catch_pct),
+            i18n.tr(
+                self.lang, "pokemon.species_info.friendship_growth",
+                base_friendship=species.base_friendship,
+                growth_rate=species.growth_rate.replace('-', ' ').title()
+            ),
+            i18n.tr(self.lang, "pokemon.species_info.gender", gender=gender_display(species.gender_rate, self.lang)),
+            i18n.tr(
+                self.lang, "pokemon.species_info.eggs",
+                egg_grps=egg_grps,
+                hatch_counter=species.hatch_counter,
+                hours=egg_hatch_hours(species.id)
+            ),
+            i18n.tr(
+                self.lang, "pokemon.species_info.ev_yield",
+                yields=ev_yield_display(species.effort_yield),
+                base_experience=species.base_experience
+            )
         ]
         abilities = sorted_abilities(species)
-        ab_lines = [f"**{move_display_name(a.name)}**{'  *(Hidden)*' if a.is_hidden else ''}" for a in abilities]
+        ab_lines = [f"**{move_display_name(a.name)}**{'  ' + i18n.tr(self.lang, 'pokemon.species_info.hidden_tag') if a.is_hidden else ''}" for a in abilities]
 
         container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
         container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(official_artwork_url(species.id, shiny))))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay("\n".join(facts)))
-        container.add_item(ui.TextDisplay("**Abilities**\n" + ("\n".join(ab_lines) or "—")))
-        container.add_item(ui.TextDisplay(f"**Base Stats (BST: {species.bst:,})**"))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.abilities_bold") + "\n" + ("\n".join(ab_lines) or "—")))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.base_stats_bold", bst=species.bst)))
         container.add_item(_gallery(bst_file))
-        container.add_item(ui.TextDisplay("**Evolution Chain**\n" + evo_chain_text(species.id, shiny)))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.evolution_chain") + "\n" + evo_chain_text(species.id, shiny, self.lang)))
         if species.mega_forms:
             stones = _SPECIES_MEGA_STONES.get(species.id, [])
             stone_str = "  ".join(f"{MEGA_STONES[st]['emoji']} **{st}**" for st in stones)
             names = "  /  ".join(f.name for f in species.mega_forms)
-            container.add_item(ui.TextDisplay(f"**Mega Evolution{'s' if len(species.mega_forms) > 1 else ''}**\n{stone_str or names}"))
+            container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.mega_title.other" if len(species.mega_forms) > 1 else "pokemon.species_info.mega_title.one")
+                + f"\n{stone_str or names}"))
         container.add_item(ui.Separator())
         if chart_ability:
-            container.add_item(ui.TextDisplay(f"**Type Chart** (**{move_display_name(chart_ability)}**: *{_ability_effect_summary(chart_ability)}*)"))
+            container.add_item(ui.TextDisplay(i18n.tr(
+            self.lang, "pokemon.species_info.type_chart_ability",
+            move=move_display_name(chart_ability),
+            ability_effect_summary=_ability_effect_summary(chart_ability, self.lang))))
         else:
-            container.add_item(ui.TextDisplay("**Type Chart**"))
+            container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.type_chart")))
         container.add_item(_gallery(chart_file))
         container.add_item(ui.TextDisplay(f"-# **`#{species.id:03d}` {species.name} \u200b · \u200b pika pika**"))
 
         if len(abilities) >= 2 and any(affects_type_chart(a.name) for a in abilities):
             options = [
-                SelectOption(label=move_display_name(a.name) + (" (Hidden)" if a.is_hidden else ""), value=a.name,
-                             description=_ability_effect_summary(a.name)[:100] if affects_type_chart(a.name) else "No effect", default=a.name == self.ability)
-                for a in abilities
+                SelectOption(
+                    label=move_display_name(a.name) + (" " + i18n.tr(self.lang, "pokemon.species_info.hidden_short") if a.is_hidden else ""), value=a.name,
+                    description=_ability_effect_summary(a.name, self.lang)[:100] if affects_type_chart(a.name) else i18n.tr(self.lang, "pokemon.species_info.no_effect"), default=a.name == self.ability
+                ) for a in abilities
             ]
-            select = ui.Select(placeholder="Type chart with ability...", options=options)
+            select = ui.Select(placeholder=i18n.tr(self.lang, "pokemon.species_info.chart_select"), options=options)
             select.callback = self._on_pick_ability
             container.add_item(ui.ActionRow(select))
-        container.add_item(SpeciesButtons(self.user_id, species, shiny))
+        container.add_item(SpeciesButtons(self.user_id, species, shiny, self.lang))
         self.add_item(container)
         return [chart_file, bst_file]
 
@@ -735,13 +783,17 @@ class SpeciesLayout(ui.LayoutView):
 
 
 class SpeciesLinkButtons(ui.ActionRow):
-    def __init__(self, species: Species, shiny: bool = False, ability: str | None = None):
+    def __init__(self, species: Species, shiny: bool = False, ability: str | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
+        self._view_species.label = i18n.tr(lang, "pokemon.species_info.species_button")
         self.species, self.shiny, self.ability = species, shiny, ability
 
     @ui.button(label="Species Info", emoji="📖", style=ButtonStyle.blurple)
     async def _view_species(self, ctx: Interaction, _: Button):
-        layout = SpeciesLayout(ctx.user.id, self.species, self.shiny, ability=self.ability, generation=await _server_generation(ctx))
+        layout = SpeciesLayout(
+            ctx.user.id, self.species, self.shiny, ability=self.ability, generation=await _server_generation(ctx),
+            lang=await i18n.get_user_language(ctx.user.id)
+        )
         files = await layout.build()
         await ctx.response.send_message(view=layout, files=files, ephemeral=True)
 
@@ -753,20 +805,23 @@ class SpeciesLinkButtons(ui.ActionRow):
 )
 @app_commands.autocomplete(query=species_autocomplete)
 async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
+    lang = await i18n.get_user_language(ctx.user.id)
     species = resolve_species(query, fuzzy=True)
     if species is None:
         await ctx.response.send_message(
-            f"No Pokémon found matching **`{query}`**. Try a name like **`Pikachu`** or a dex number like "
-            "**`25`**.", ephemeral=True
+            i18n.tr(lang, "pokemon.species_info.species_not_found", query=query), ephemeral=True
         )
         return
 
-    layout = SpeciesLayout(ctx.user.id, species, shiny=random.randint(1, 4096) == 1, generation=await _server_generation(ctx))
+    layout = SpeciesLayout(
+        ctx.user.id, species, shiny=random.randint(1, 4096) == 1, generation=await _server_generation(ctx),
+        lang=await i18n.get_user_language(ctx.user.id)
+    )
     files = await layout.build()
     await ctx.response.send_message(view=layout, files=files, ephemeral=ephemeral)
 
 
-async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]:
+async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[ui.LayoutView, list[File]]:
     species_repo = get_species_repo()
     species = species_repo.get(p["species_id"])
     if not species:
@@ -792,7 +847,7 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     name = p.get("nickname") or base_name
     header = [
         f"## {ball} {SHINY + ' ' if shiny else ''}{name}",
-        f"{pokemoji(p)} **{p.get('nickname') or 'Unnamed'}** \u200b · \u200b {base_name}",
+        f"{pokemoji(p)} **{p.get('nickname') or i18n.tr(lang, 'pokemon.species_info.unnamed')}** \u200b · \u200b {base_name}",
         poketypes(display_types),
         f"{RARITY_EMOJI.get(rarity, '⚪')} {rarity}"
     ]
@@ -803,21 +858,25 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     line1 = [f"**HP** {0 if p.get('fainted_at') else cur_hp}/{max_hp}"]
     g = gender_str(p.get("gender"))
     if g:
-        line1.append(f"**Gender** {g} {p.get('gender', 'genderless').title()}")
-    line2 = [f"**Nature** {p['nature']}", f"**Bond** {p.get('friendship', 70)}"]
+        line1.append(i18n.tr(lang, "pokemon.species_info.gender_line", symbol=g, gender=i18n.tr(lang, f"pokemon.common.{p.get('gender') or 'genderless'}").capitalize()))
+    line2 = [i18n.tr(lang, "pokemon.species_info.nature_line", nature=p['nature']), i18n.tr(lang, "pokemon.species_info.bond_line", bond=p.get('friendship', 70))]
     line3 = []
     status = p.get("status_cond")
     ability = p.get("ability")
     if status:
-        line3.append(f"**Status** {STATUS_EMOJI.get(status, '')} {status.replace('_', ' ').title()}")
+        line3.append(i18n.tr(
+            lang, "pokemon.species_info.status_line",
+            emoji=STATUS_EMOJI.get(status, ''),
+            status=status.replace('_', ' ').title()
+        ))
     if p.get("held_item"):
-        line3.append(f"**Held Item** {item_display(p['held_item'])}")
+        line3.append(i18n.tr(lang, "pokemon.species_info.held_line", item=item_display(p['held_item'])))
     info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3) if line]
     if ability:
-        info_lines.extend(["\u200b", f"**Ability**: {move_display_name(ability)}"])
+        info_lines.extend(["\u200b", i18n.tr(lang, "pokemon.species_info.ability_line", move=move_display_name(ability))])
     if p.get("fainted_at"):
         dt = datetime.fromisoformat(p["fainted_at"])
-        info_lines.append(f"{FAINTED} **fainted** <t:{int(dt.timestamp())}:R>")
+        info_lines.append(i18n.tr(lang, "pokemon.species_info.fainted_since", fainted=FAINTED, timestamp=int(dt.timestamp())))
 
     moves_raw = loads(p.get("moves") or "[]")
     if moves_raw:
@@ -831,10 +890,11 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
             cat_emoji = "⚔️" if summary["category"] == "physical" else "✨" if summary["category"] == "special" else "🌀"
             move_lines.append(
                 f"{typ} **{move_display_name(mv['name'])}** ({cat_emoji}) \u200b · \u200b {power} BP\n"
-                f"{indent} · \u200b PP {mv['pp']}/{mv['max_pp']}")
-        moves_text = "**Moves**\n" + "\n".join(move_lines)
+                f"{indent} · \u200b PP {mv['pp']}/{mv['max_pp']}"
+            )
+        moves_text = i18n.tr(lang, "pokemon.species_info.moves_bold") + "\n" + "\n".join(move_lines)
     else:
-        moves_text = "**Moves**\n*None assigned yet*"
+        moves_text = i18n.tr(lang, "pokemon.species_info.moves_bold") + "\n" + i18n.tr(lang, "pokemon.species_info.moves_none")
 
     cosmetic_id = p.get("cosmetic_species_id")
     if cosmetic_id and cosmetic_id != p["species_id"]:
@@ -857,18 +917,18 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     if display_stats:
         bst_file = await asyncio.to_thread(render_base_stats, display_stats, p["nature"])
         files.append(bst_file)
-        container.add_item(ui.TextDisplay(f"**Base Stats (BST: {display_bst:,})**"))
+        container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.base_stats_bold_2", display_bst=display_bst)))
         container.add_item(_gallery(bst_file))
 
     evos = get_evolution_repo().evolutions_from(p["species_id"])
     if evos:
-        container.add_item(ui.TextDisplay("**Evolutions**\n" + "\n".join(
-            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e)})" for e in evos)))
+        container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.evolutions_bold") + "\n" + "\n".join(
+            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e, lang)})" for e in evos)))
     stones = _SPECIES_MEGA_STONES.get(p["species_id"], [])
     if stones:
-        form_str = "  /  ".join(f.name for f in species.mega_forms) if species.mega_forms else f"Mega {species.name}"
+        form_str = "  /  ".join(f.name for f in species.mega_forms) if species.mega_forms else i18n.tr(lang, "pokemon.species_info.mega_name", species=species.name)
         stone_str = " / ".join(f"{MEGA_STONES[st]['emoji']} {st}" for st in stones)
-        container.add_item(ui.TextDisplay(f"**Mega Evolution**\n{form_str}\n{stone_str}"))
+        container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.mega_block", form_str=form_str, stone_str=stone_str)))
 
     ivs = repository.parse_ivs(p.get("ivs"))
     evs = repository.parse_evs(p.get("evs") or "{}")
@@ -878,9 +938,9 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
     container.add_item(_gallery(hex_file))
 
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
-    caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else "Unknown"
-    container.add_item(ui.TextDisplay(f"-# **Caught {caught_str} \u200b · \u200b ID `#{p['id']}`**"))
-    container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability")))
+    caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else i18n.tr(lang, "pokemon.species_info.unknown")
+    container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.caught_line", caught_str=caught_str, id=p['id'])))
+    container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability"), lang=lang))
 
     layout = ui.LayoutView(timeout=300)
     layout.add_item(container)
@@ -890,11 +950,12 @@ async def build_pokemon_info_layout(p: dict) -> tuple[ui.LayoutView, list[File]]
 @pokemon_group.command(name="info", description="View detailed info about one of your Pokémon")
 @app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_info(ctx: Interaction, pokemon: str):
+    lang = await i18n.get_user_language(ctx.user.id)
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(f"You don't own any Pokémon matching `{pokemon}`.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.species_info.no_match", pokemon=pokemon), ephemeral=True)
         return
-    layout, files = await build_pokemon_info_layout(p)
+    layout, files = await build_pokemon_info_layout(p, await i18n.get_user_language(ctx.user.id))
     if ctx.response.is_done():
         await ctx.edit_original_response(content=None, embeds=[], view=layout, attachments=files)
     else:

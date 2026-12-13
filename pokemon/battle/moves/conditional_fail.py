@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
@@ -7,13 +8,15 @@ from ..registry import register_move
 from ..volatile import FocusPunchCharge, MustRecharge
 from ..text import bt
 
-FAIL = "But it failed!"
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 
 @register_move("fake-out")
 class FakeOutMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        return FAIL if ctx.user.move_actions > 1 else None
+        return bt("common.but_failed") if ctx.user.move_actions > 1 else None
 
 
 @register_move("sucker-punch")
@@ -26,15 +29,15 @@ class SuckerPunchMove(BasicMove):
         engine = ctx.battle.engine
         queued = engine.will_move(target)
         if queued is None or target.has(MustRecharge):
-            return FAIL
+            return bt("common.but_failed")
         if engine.moves.spec(queued.move_slug).category is MoveCategory.STATUS and queued.move_slug != "me-first":
-            return FAIL
+            return bt("common.but_failed")
         return None
 
 
 @register_move("dream-eater")
 class DreamEaterMove(BasicMove):
-    async def on_try_immunity(self, ctx: MoveContext, target) -> bool:
+    async def on_try_immunity(self, ctx: MoveContext, target: Battler) -> bool:
         return target.vitals.status == "sleep" or target.effective_ability() == "comatose"
 
 
@@ -45,7 +48,7 @@ class SnoreMove(BasicMove):
 
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         u = ctx.user
-        return None if (u.vitals.status == "sleep" or u.effective_ability() == "comatose") else FAIL
+        return None if (u.vitals.status == "sleep" or u.effective_ability() == "comatose") else bt("common.but_failed")
 
 
 @register_move("last-resort")
@@ -53,14 +56,14 @@ class LastResortMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         slots = ctx.user.moves.slots
         if len(slots) < 2:
-            return FAIL
+            return bt("common.but_failed")
         has_self = False
         for s in slots:
             if s.move_slug == "last-resort":
                 has_self = True
             elif not s.used:
-                return FAIL
-        return None if has_self else FAIL
+                return bt("common.but_failed")
+        return None if has_self else bt("common.but_failed")
 
 
 @register_move("focus-punch")

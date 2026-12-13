@@ -2,31 +2,47 @@ from __future__ import annotations
 
 from discord import Embed
 
+from core import i18n
+
 from pokemon.commands import repository
 from pokemon.commands.display import item_display
 
 POKEDEX_MILESTONES: list[dict] = [
-    {"id": 1, "name": "Gen I \u200b · \u200b Kanto", "range": (1, 151), "reward_money": 10000,
-     "rewards": [(1, "Exp. Share"), (3, "Cherish Ball")]},
-    {"id": 2, "name": "Gen II \u200b · \u200b Johto", "range": (152, 251), "reward_money": 10000,
-     "rewards": [(5, "Max Revive"), (3, "Cherish Ball")]},
-    {"id": 3, "name": "Gen III \u200b · \u200b Hoenn", "range": (252, 386), "reward_money": 10000,
-     "rewards": [(2, "Shiny Stone"), (3, "Cherish Ball")]},
-    {"id": 4, "name": "Gen IV \u200b · \u200b Sinnoh", "range": (387, 493), "reward_money": 10000,
-     "rewards": [(1, "IV Booster"), (1, "Gracidea"), (3, "Cherish Ball")]},
-    {"id": 5, "name": "Gen V \u200b · \u200b Unova", "range": (494, 649), "reward_money": 10000,
-     "rewards": [(2, "Dream Ball"), (3, "Cherish Ball")]},
-    {"id": 6, "name": "Gen VI \u200b · \u200b Kalos", "range": (650, 721), "reward_money": 10000,
-     "rewards": [(20, "HP Up"), (20, "Protein"), (20, "Iron"), (3, "Cherish Ball")]},
-    {"id": 0, "name": "National \u200b · \u200b All", "range": (1, 721), "reward_money": 50000,
-     "rewards": [(1, "Master Ball"), (5, "Cherish Ball")]},
+    {
+        "id": 1, "name": "Gen I \u200b · \u200b Kanto", "range": (1, 151), "reward_money": 10000,
+        "rewards": [(1, "Exp. Share"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 2, "name": "Gen II \u200b · \u200b Johto", "range": (152, 251), "reward_money": 10000,
+        "rewards": [(5, "Max Revive"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 3, "name": "Gen III \u200b · \u200b Hoenn", "range": (252, 386), "reward_money": 10000,
+        "rewards": [(2, "Shiny Stone"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 4, "name": "Gen IV \u200b · \u200b Sinnoh", "range": (387, 493), "reward_money": 10000,
+        "rewards": [(1, "IV Booster"), (1, "Gracidea"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 5, "name": "Gen V \u200b · \u200b Unova", "range": (494, 649), "reward_money": 10000,
+        "rewards": [(2, "Dream Ball"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 6, "name": "Gen VI \u200b · \u200b Kalos", "range": (650, 721), "reward_money": 10000,
+        "rewards": [(20, "HP Up"), (20, "Protein"), (20, "Iron"), (3, "Cherish Ball")]
+    },
+    {
+        "id": 0, "name": "National \u200b · \u200b All", "range": (1, 721), "reward_money": 50000,
+        "rewards": [(1, "Master Ball"), (5, "Cherish Ball")]
+    }
 ]
 
 
 DEX_BALL_UNLOCKS: dict[str, dict] = {
-    "Cherish Ball": { "price": 3_000, "milestones": (1, 2, 3, 4, 5, 6), "requirement": "completing any regional Pokédex" },
-    "Dream Ball":   { "price": 70_000, "milestones": (5,), "requirement": "completing the Unovan Pokédex" },
-    "Master Ball":  { "price": 100_000, "milestones": (0,), "requirement": "completing the National Pokédex" },
+    "Cherish Ball": { "price": 3000, "milestones": (1, 2, 3, 4, 5, 6), "requirement": "completing any regional Pokédex" },
+    "Dream Ball":   { "price": 70000, "milestones": (5,), "requirement": "completing the Unovan Pokédex" },
+    "Master Ball":  { "price": 100000, "milestones": (0,), "requirement": "completing the National Pokédex" }
 }
 _MILESTONES_BY_ID = {m["id"]: m for m in POKEDEX_MILESTONES}
 
@@ -73,15 +89,16 @@ async def check_pokedex_milestones(user_id: int, seen: set[int] | None = None) -
 async def notify_milestone_unlocked(bot, user_id: int, milestone: dict) -> None:
     try:
         user = bot.get_user(user_id) or await bot.fetch_user(user_id)
+        lang = await i18n.get_user_language(user_id)
         lo, hi = milestone["range"]
         reward_bits = [f"**₽{milestone['reward_money']:,}**"]
         for qty, item in milestone.get("rewards", []):
             reward_bits.append(f"{qty:,}× {item_display(item)}")
         embed = Embed(
-            title=f"🏆 Pokédex Milestone Unlocked: {milestone['name']}!",
-            description=f"You've caught every species from **#{lo}** to **#{hi}**!\n\n"
-                        f"**Rewards:** " + ", ".join(reward_bits),
-            color=0xF7B71E)
+            title=i18n.tr(lang, "pokemon.milestones.unlocked", name=milestone['name']),
+            description=i18n.tr(lang, "pokemon.milestones.unlocked_body", lo=lo, hi=hi) + " " + ", ".join(reward_bits),
+            color=0xF7B71E
+        )
         await user.send(embed=embed)
     except Exception:
         pass

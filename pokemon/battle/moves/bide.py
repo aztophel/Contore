@@ -1,10 +1,14 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Bide
 from ..text import bt
+
+if TYPE_CHECKING:
+    from ..battler import Battler
 
 
 @register_move("bide")
@@ -20,7 +24,7 @@ class BideMove(Move):
             return bt("moves.bide.user_storing_energy", user=user.name)
         return None
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         bide = user.get(Bide)
         total = bide.total_damage if bide else 0
@@ -37,6 +41,6 @@ class BideMove(Move):
         ctx.log(bt("moves.bide.user_unleashed_fury", user=user.name))
         dealt = min(source.vitals.hp, total * 2)
         source.vitals.hp = max(0, source.vitals.hp - dealt)
-        ctx.log(f"**{source.name}** took **{total * 2:,}** damage!")
+        ctx.log(bt("moves.bide.source_took_damage", source=source.name, damage=total * 2))
         if source.fainted:
             ctx.log(bt("moves.bide.source_fainted", source=source.name))

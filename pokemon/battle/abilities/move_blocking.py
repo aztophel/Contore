@@ -10,10 +10,10 @@ from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import BattleContext, MoveContext
+    from ..context import Context, MoveContext
 
 
-def _flag_blocker(slug: str, flag_name: str, display: str):
+def _flag_blocker(slug: str, flag_name: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _FlagBlocker(Ability):
         async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
@@ -42,11 +42,11 @@ class Overcoat(Ability):
         return None
 
 
-_MENTAL_MOVES_OBLIVIOUS = frozenset({"taunt", "attract", "captivate"})
-_MENTAL_MOVES_AROMA_VEIL = frozenset({"attract", "disable", "encore", "heal-block", "taunt", "torment"})
+_MENTAL_MOVES_OBLIVIOUS = frozenset({ "taunt", "attract", "captivate" })
+_MENTAL_MOVES_AROMA_VEIL = frozenset({ "attract", "disable", "encore", "heal-block", "taunt", "torment" })
 
 
-def _mental_blocker(slug: str, move_set: frozenset[str], display: str):
+def _mental_blocker(slug: str, move_set: frozenset[str], display: str) -> type[Ability]:
     @register_ability(slug)
     class _MentalBlocker(Ability):
         async def on_block_mental_move(self, ctx: MoveContext, owner: Battler, move_slug: str) -> bool | None:
@@ -64,7 +64,7 @@ AromaVeil = _mental_blocker("aroma-veil", _MENTAL_MOVES_AROMA_VEIL, "Aroma Veil"
 
 @register_ability("flower-veil")
 class FlowerVeil(Ability):
-    async def on_stat_drop_immunity(self, ctx: BattleContext, owner: Battler, stat: str) -> bool | None:
+    async def on_stat_drop_immunity(self, ctx: Context, owner: Battler, stat: str) -> bool | None:
         if attacker_breaks_mold(ctx) or "Grass" not in owner.identity.types:
             return None
         ctx.log(bt("abilities.move_blocking.owner_flower_veil_shielded", owner=owner.name))

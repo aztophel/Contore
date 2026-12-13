@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from core import i18n
+
 FORM_CHANGE_RULES: dict[int, list[dict]] = {
     492: [  # Shaymin
         {"from_slug": None, "to_slug": "shaymin-sky", "kind": "item", "item": "Gracidea", "hour_range": (4, 20), "blocked_status": {"freeze"}, "consume_item": True},
@@ -74,22 +76,22 @@ FORM_CHANGE_RULES: dict[int, list[dict]] = {
 
 
 def resolve_item_form_change(
-    species_id: int, current_form: str | None, status: str | None, item_name: str, *, hour: int | None = None,
+    species_id: int, current_form: str | None, status: str | None, item_name: str, *, hour: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE,
 ) -> tuple[str | None, bool, str | None]:
     rules = FORM_CHANGE_RULES.get(species_id, [])
     rule = next(
         (r for r in rules if r.get("kind") == "item" and r["item"] == item_name and r["from_slug"] == current_form),
         None)
     if rule is None:
-        return None, False, f"{item_name} has no effect right now."
+        return None, False, i18n.tr(lang, "pokemon.dex.form_rules.no_effect", item=item_name)
 
     if status in rule.get("blocked_status", set()):
-        return None, False, "It can't change form while affected by that status condition!"
+        return None, False, i18n.tr(lang, "pokemon.dex.form_rules.blocked_by_status")
 
     lo, hi = rule.get("hour_range", (0, 24))
     check_hour = hour if hour is not None else datetime.now().hour
     if not (lo <= check_hour < hi):
-        return None, False, f"{item_name} has no effect right now. Try again between {lo}:00 and {hi}:00."
+        return None, False, i18n.tr(lang, "pokemon.dex.form_rules.wrong_hour", item=item_name, start=lo, end=hi)
 
     return rule["to_slug"], rule.get("consume_item", True), None
 

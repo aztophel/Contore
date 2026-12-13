@@ -17,13 +17,19 @@ def stall_failure(ctx: MoveContext) -> str | None:
         user.protect_consecutive_uses = 0
         return bt("common.but_failed")
     n = user.protect_consecutive_uses
+    if n > 0 and ctx.ruleset.number == 2:
+        counter = int(127 / 2 ** (n - 1)) or 127
+        if random.randrange(255) >= counter:
+            user.protect_consecutive_uses = 0
+            return bt("common.but_failed")
+        return None
     if n > 0 and random.random() >= 1.0 / min(3 ** n, 729):
         user.protect_consecutive_uses = 0
         return bt("common.but_failed")
     return None
 
 
-def _protect_move(slug: str, kind: str):
+def _protect_move(slug: str, kind: str) -> type[Move]:
     @register_move(slug)
     class _ProtectMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
@@ -32,7 +38,7 @@ def _protect_move(slug: str, kind: str):
         async def get_targets(self, ctx: MoveContext) -> list[Battler]:
             return [ctx.user]
 
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             user = ctx.user
             user.protect_consecutive_uses = user.protect_consecutive_uses + 1
             user.add(ProtectionActive(kind=kind), ctx.battle.engine.events)
@@ -47,7 +53,7 @@ KingsShieldMove = _protect_move("kings-shield", "king_shield")
 BanefulBunkerMove = _protect_move("baneful-bunker", "baneful_bunker")
 
 
-def _side_protect_move(slug: str, kind: str, message: str):
+def _side_protect_move(slug: str, kind: str, message: str) -> type[Move]:
     @register_move(slug)
     class _SideProtectMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
@@ -56,19 +62,19 @@ def _side_protect_move(slug: str, kind: str, message: str):
         async def get_targets(self, ctx: MoveContext) -> list[Battler]:
             return [ctx.user]
 
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             user = ctx.user
             user.protect_consecutive_uses = user.protect_consecutive_uses + 1
             ctx.user_side.add(ProtectionActive(kind=kind), ctx.battle.engine.events)
-            ctx.log(message)
+            ctx.log(bt(message, name=user.name))
     _SideProtectMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _SideProtectMove
 
 
-WideGuardMove = _side_protect_move("wide-guard", "wide_guard", "Wide Guard protected the team!")
-QuickGuardMove = _side_protect_move("quick-guard", "quick_guard", "Quick Guard protected the team!")
-CraftyShieldMove = _side_protect_move("crafty-shield", "crafty_shield", "Crafty Shield protected the team!")
-MatBlockMove = _side_protect_move("mat-block", "mat_block", "**{name}** intends to flip up a mat and block incoming attacks!")
+WideGuardMove = _side_protect_move("wide-guard", "wide_guard", "moves.protect.wide_guard")
+QuickGuardMove = _side_protect_move("quick-guard", "quick_guard", "moves.protect.quick_guard")
+CraftyShieldMove = _side_protect_move("crafty-shield", "crafty_shield", "moves.protect.crafty_shield")
+MatBlockMove = _side_protect_move("mat-block", "mat_block", "moves.protect.mat_block")
 
 
 @register_move("endure")
@@ -79,7 +85,7 @@ class EndureMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list[Battler]:
         return [ctx.user]
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         user.protect_consecutive_uses += 1
         user.add(EndureActive(), ctx.events)

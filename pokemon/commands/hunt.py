@@ -6,7 +6,9 @@ from random import betavariate, choice, randint
 from discord import Interaction, app_commands
 from discord.app_commands import Choice
 
+from core import i18n
 from core.text import cmd_mention
+
 from pokemon.commands import repository
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.reminders import schedule_hunt_notification
@@ -19,18 +21,18 @@ from pokemon.ui.battle_view import start_wild_encounter
 
 HUNT_COOLDOWN_SECONDS = 3600
 
-HUNT_AREAS: dict[str, list[str]] = {
-    "forest": ["Bug", "Grass", "Normal", "Poison", "Flying"],
-    "ocean": ["Water", "Flying", "Ice"],
-    "cave": ["Rock", "Ground", "Poison", "Dark", "Ghost"],
-    "mountain": ["Rock", "Ground", "Fighting", "Flying", "Steel"],
-    "plains": ["Normal", "Grass", "Flying", "Bug"],
-    "city": ["Normal", "Electric", "Poison", "Steel", "Psychic"],
-    "volcano": ["Fire", "Rock", "Ground"],
-    "arctic": ["Ice", "Water", "Normal", "Rock"],
-    "swamp": ["Water", "Grass", "Poison", "Bug", "Ground"],
-    "sky": ["Flying", "Dragon", "Psychic"],
-    "ruins": ["Psychic", "Ghost", "Rock", "Steel", "Fairy"]
+HUNT_AREAS: dict[str, tuple[str, ...]] = {
+    "forest": ("Bug", "Grass", "Normal", "Poison", "Flying"),
+    "ocean": ("Water", "Flying", "Ice"),
+    "cave": ("Rock", "Ground", "Poison", "Dark", "Ghost"),
+    "mountain": ("Rock", "Ground", "Fighting", "Flying", "Steel"),
+    "plains": ("Normal", "Grass", "Flying", "Bug"),
+    "city": ("Normal", "Electric", "Poison", "Steel", "Psychic"),
+    "volcano": ("Fire", "Rock", "Ground"),
+    "arctic": ("Ice", "Water", "Normal", "Rock"),
+    "swamp": ("Water", "Grass", "Poison", "Bug", "Ground"),
+    "sky": ("Flying", "Dragon", "Psychic"),
+    "ruins": ("Psychic", "Ghost", "Rock", "Steel", "Fairy")
 }
 
 def _server_ruleset(cfg: dict):
@@ -86,31 +88,30 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset,
     )
 
 
-@pokemon_group.command(
-    name="hunt", description="Go hunting for a Pokémon (1h cooldown). Specify an area to bias the encounter.")
-@app_commands.describe(
-    area="forest · ocean · cave · mountain · plains · city · volcano · arctic · swamp · sky · ruins")
+@pokemon_group.command(name="hunt", description="Go hunting for a Pokémon (1h cooldown).")
+@app_commands.describe(area="forest · ocean · cave · mountain · plains · city · volcano · arctic · swamp · sky · ruins")
 @app_commands.choices(area=[Choice(name=k.title(), value=k) for k in HUNT_AREAS])
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.hunt.in_battle"), ephemeral=True)
         return
     if not await repository.has_starter(ctx.user.id):
-        await ctx.response.send_message(f"You need a starter Pokémon first! Use {cmd_mention('pokemon starter')} to get one.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.hunt.need_starter", command=cmd_mention('pokemon starter')), ephemeral=True)
         return
 
     full_team = await get_battle_team(ctx.user.id)
     usable = [p for p in full_team if not p["fainted_at"]]
     if not usable:
-        await ctx.response.send_message("All your Pokémon have fainted! Heal them before heading out.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.hunt.all_fainted"), ephemeral=True)
         return
 
     now = time.time()
     existing_ready = await repository.get_hunt_cooldown(ctx.user.id)
     if existing_ready and existing_ready > now:
         await ctx.response.send_message(
-            f"You need to rest before hunting again. You can hunt again <t:{int(existing_ready)}:R>.",
+            i18n.tr(lang, "pokemon.hunt.resting", timestamp=int(existing_ready)),
             ephemeral=True
         )
         return
@@ -127,13 +128,12 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     ruleset = _server_ruleset(cfg)
     encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area.value if area else None)
 
-    area_label = f" in the **{area.name}**" if area else ""
     embed, file, view = await start_wild_encounter(
         ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id,
         hunt_trainer_id=ctx.user.id
     )
     if view is None:
-        embed.title = f"⚔️ Wild Encounter{area_label}"
+        embed.title = i18n.tr(lang, "pokemon.hunt.encounter_in", area=area.name) if area else i18n.tr(lang, "pokemon.hunt.encounter")
         message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
         view.message = message
     else:

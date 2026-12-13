@@ -1,18 +1,21 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from ..ecs.component import Effect
-from .context import Context, BattleContext, MoveContext
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from .battler import Battler
+    from .context import BattleContext, Context, MoveContext
 
 
 class HeldItem(Effect):
     is_held_item = True
     slug: str = ""
     consumable: bool = False
+    item_names: frozenset[str]
 
     async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         pass
@@ -32,7 +35,7 @@ class HeldItem(Effect):
     async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         pass
 
-    async def on_modify_spe(self, ctx: BattleContext, owner: Battler, value: int) -> int | None:
+    async def on_modify_spe(self, ctx: Context, owner: Battler, value: int) -> int | None:
         pass
 
     async def on_modify_def(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
@@ -50,7 +53,7 @@ class HeldItem(Effect):
     async def on_modify_damage(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         pass
 
-    async def on_modify_damage_phase2(self, ctx: MoveContext, owner: Battler, damage: float) -> int | None:
+    async def on_modify_damage_phase2(self, ctx: MoveContext, owner: Battler, damage: float) -> float | None:
         pass
 
     async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
@@ -63,9 +66,6 @@ class HeldItem(Effect):
         pass
 
     async def on_stat_drop_immunity(self, ctx: Context, owner: Battler, stat: str) -> bool | None:
-        pass
-
-    async def on_stat_drop_landed(self, ctx: MoveContext, owner, stat: str, diff: int) -> None:
         pass
 
     async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
@@ -113,14 +113,15 @@ class ItemRegistry:
 
 
 _item_classes: dict[str, type[HeldItem]] = {}
+_H = TypeVar("_H", bound=HeldItem)
 
 
 def registered_item_slugs() -> frozenset[str]:
     return frozenset(_item_classes.keys())
 
 
-def register_item(slug: str):
-    def deco(cls: type[HeldItem]):
+def register_item(slug: str) -> Callable[[type[_H]], type[_H]]:
+    def deco(cls: type[_H]) -> type[_H]:
         _item_classes[slug] = cls
         cls.item_names = cls.__dict__.get("item_names", frozenset()) | {slug}
         return cls
@@ -128,13 +129,13 @@ def register_item(slug: str):
 
 
 DRIVE_NAMES: frozenset[str] = frozenset({
-    "Douse Drive", "Shock Drive", "Burn Drive", "Chill Drive",
+    "Douse Drive", "Shock Drive", "Burn Drive", "Chill Drive"
 })
 PLATE_NAMES: frozenset[str] = frozenset({
     "Flame Plate", "Splash Plate", "Zap Plate", "Meadow Plate", "Icicle Plate",
     "Fist Plate", "Toxic Plate", "Earth Plate", "Sky Plate", "Mind Plate",
     "Insect Plate", "Stone Plate", "Spooky Plate", "Draco Plate", "Dread Plate",
-    "Iron Plate", "Pixie Plate",
+    "Iron Plate", "Pixie Plate"
 })
 def is_unstealable(item_name: str | None, mega_stone_names: frozenset[str] = frozenset()) -> bool:
     if not item_name:

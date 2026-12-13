@@ -1,6 +1,7 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
-import random
+from random import random
 from dataclasses import dataclass
 
 from ..basic_move import BasicMove
@@ -10,6 +11,9 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile_base import Volatile
 from ..text import bt
+
+if TYPE_CHECKING:
+    from ..context import Context
 
 
 def _fail(ctx: MoveContext) -> None:
@@ -56,7 +60,7 @@ class RoundMove(BasicMove):
         return await super().on_try_use(ctx)
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
-        return self.spec.base_power * 2 if ctx.source_effect == "round" else None
+        return (self.spec.base_power or 0) * 2 if ctx.source_effect == "round" else None
 
 
 @dataclass
@@ -65,7 +69,7 @@ class AllySwitchStall(Volatile):
     counter: int = 3
     turns_left: int = 2
 
-    async def on_end_turn(self, ctx, owner: Battler) -> None:
+    async def on_end_turn(self, ctx: Context, owner: Battler) -> None:
         self.turns_left -= 1
         if self.turns_left <= 0:
             owner.remove(AllySwitchStall, ctx.engine.events)
@@ -80,7 +84,7 @@ class AllySwitchMove(Move):
         if v is None:
             ctx.user.add(AllySwitchStall(), ctx.engine.events)
             return None
-        if random.random() >= 1.0 / (v.counter or 1):
+        if random() >= 1.0 / (v.counter or 1):
             ctx.user.remove(AllySwitchStall, ctx.engine.events)
             return bt("common.but_failed")
         if v.counter < 729:

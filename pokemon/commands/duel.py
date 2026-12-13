@@ -7,7 +7,10 @@ from typing import Literal
 from discord import AllowedMentions, ButtonStyle, Interaction, User, app_commands
 from discord.ui import Button, View
 
+from core import i18n
+from core.i18n import DEFAULT_LANGUAGE
 from core.text import cmd_mention
+
 from pokemon.commands import repository
 from pokemon.commands.boss import get_boss_team, is_boss, start_boss_battle
 from pokemon.commands.groups import pokemon_group
@@ -81,19 +84,24 @@ def find_cheapest_heal_plan(deficit: int, item_qties: dict[str, int]) -> tuple[f
     return total_cost, plan
 
 
+def _t(lang: str, key: str, /, **fmt) -> str:
+    return i18n.tr(lang, f"pokemon.commands.duel.{key}", **fmt)
+
+
 class DuelOfferView(View):
     def __init__(self, challenger_id: int, required: list[int],
-                 accept_label: str = "Accept", decline_label: str = "Decline"):
+                 accept_label: str | None = None, decline_label: str | None = None, lang: str = DEFAULT_LANGUAGE):
         super().__init__(timeout=120)
+        self.lang = lang
         self.challenger_id = challenger_id
         self.required = set(required)
         self.accepted: set[int] = set()
         self.declined = False
         self.cancelled = False
 
-        accept_btn = Button(label=accept_label, style=ButtonStyle.success, emoji="✅")
-        decline_btn = Button(label=decline_label, style=ButtonStyle.danger, emoji="❌")
-        cancel_btn = Button(label="Cancel", style=ButtonStyle.gray, emoji="🚫")
+        accept_btn = Button(label=accept_label or _t(lang, "offer.accept"), style=ButtonStyle.success, emoji="✅")
+        decline_btn = Button(label=decline_label or _t(lang, "offer.decline"), style=ButtonStyle.danger, emoji="❌")
+        cancel_btn = Button(label=_t(lang, "offer.cancel"), style=ButtonStyle.gray, emoji="🚫")
         accept_btn.callback = self._on_accept
         decline_btn.callback = self._on_decline
         cancel_btn.callback = self._on_cancel
@@ -103,36 +111,36 @@ class DuelOfferView(View):
 
     async def _on_accept(self, ctx: Interaction):
         if ctx.user.id not in self.required:
-            await ctx.response.send_message("This offer isn't addressed to you.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.offer_not_for_you"), ephemeral=True)
             return
         self.accepted.add(ctx.user.id)
         if self.accepted >= self.required:
             for item in self.children:
                 item.disabled = True
-            await ctx.response.edit_message(content="Offer accepted!", view=self)
+            await ctx.response.edit_message(content=_t(self.lang, "offer.accepted"), view=self)
             self.stop()
         else:
-            await ctx.response.send_message("Accepted! Waiting on the others...", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.offer_accepted_waiting"), ephemeral=True)
 
     async def _on_decline(self, ctx: Interaction):
         if ctx.user.id not in self.required:
-            await ctx.response.send_message("This offer isn't addressed to you.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.offer_not_for_you"), ephemeral=True)
             return
         self.declined = True
         for item in self.children:
             item.disabled = True
-        await ctx.response.edit_message(content="Offer declined.", view=self)
+        await ctx.response.edit_message(content=_t(self.lang, "offer.declined"), view=self)
         self.stop()
 
     async def _on_cancel(self, ctx: Interaction):
         if ctx.user.id != self.challenger_id:
-            await ctx.response.send_message("Only the person who made the offer can cancel it.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.offer_only_challenger_cancels"), ephemeral=True)
             return
         self.cancelled = True
         self.declined = True
         for item in self.children:
             item.disabled = True
-        await ctx.response.edit_message(content="Offer cancelled.", view=self)
+        await ctx.response.edit_message(content=_t(self.lang, "offer.cancelled"), view=self)
         self.stop()
 
     async def on_timeout(self):
@@ -140,25 +148,25 @@ class DuelOfferView(View):
 
 
 async def _handle_boss_duel(
-    ctx: Interaction, opponent: User, format: str, your_partner: User | None, practice: bool, allow_items: bool,
+    ctx: Interaction, opponent: User, format: str, your_partner: User | None, practice: bool, allow_items: bool
 ) -> None:
     if practice:
-        await ctx.response.send_message("Practice battles aren't available against a boss.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.no_practice_vs_boss"), ephemeral=True)
         return
     if not await repository.has_starter(ctx.user.id):
         await ctx.response.send_message(
-            f"You haven't started your Pokémon journey yet! Use {cmd_mention('pokemon starter')} first.",
-            ephemeral=True)
+            await i18n.t(ctx.user.id, "pokemon.commands.duel.no_starter", cmd_mention=cmd_mention('pokemon starter')),
+            ephemeral=True
+        )
         return
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.already_in_battle_self"), ephemeral=True)
         return
 
     cfg = await repository.get_boss_config(opponent.id)
     boss_team = await get_boss_team(opponent.id)
     if not boss_team:
-        await ctx.response.send_message(
-            f"**{cfg['display_name']}** doesn't have a team configured yet.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.boss_no_team", cfg=cfg['display_name']), ephemeral=True)
         return
 
     is_doubles = format in ("Doubles", "Doubles 2v2")
@@ -167,20 +175,22 @@ async def _handle_boss_duel(
         and your_partner.id != ctx.user.id and not await is_boss(your_partner.id))
     if format == "Doubles 2v2" and not has_partner:
         await ctx.response.send_message(
-            "Doubles 2v2 against a boss needs a valid `your_partner` (a different, non-boss trainer).",
-            ephemeral=True)
+            await i18n.t(ctx.user.id, "pokemon.commands.duel.boss_2v2_needs_partner"),
+            ephemeral=True
+        )
         return
 
     participants = [ctx.user] + ([your_partner] if has_partner else [])
     for u in participants:
         if not await repository.has_starter(u.id):
             await ctx.response.send_message(
-                f"{u.mention} hasn't started their Pokémon journey yet.", ephemeral=True,
+                await i18n.t(ctx.user.id, "pokemon.commands.duel.partner_no_starter", u=u.mention), ephemeral=True,
                 allowed_mentions=AllowedMentions.none())
             return
         if u.id in ACTIVE_BATTLES:
             await ctx.response.send_message(
-                f"{u.mention} is already in a battle.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+                await i18n.t(ctx.user.id, "pokemon.commands.duel.trainer_already_in_battle", u=u.mention), ephemeral=True, allowed_mentions=AllowedMentions.none()
+            )
             return
 
     need_each = 2 if is_doubles and not has_partner else 1
@@ -188,22 +198,24 @@ async def _handle_boss_duel(
         team = [p for p in await get_battle_team(u.id) if not p["fainted_at"]]
         if len(team) < need_each:
             await ctx.response.send_message(
-                f"{u.mention} needs at least **{need_each}** healthy Pokémon for this format.", ephemeral=True,
-                allowed_mentions=AllowedMentions.none())
+                await i18n.t(ctx.user.id, "pokemon.commands.duel.boss_needs_healthy", u=u.mention, need_each=need_each), ephemeral=True,
+                allowed_mentions=AllowedMentions.none()
+            )
             return
 
     required = [u.id for u in participants if u.id != ctx.user.id]
-    accept_label = cfg.get("accept_label", "DEFY")
-    decline_label = cfg.get("decline_label", "BACK DOWN")
-    view = DuelOfferView(ctx.user.id, required or [ctx.user.id], accept_label, decline_label)
+    lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
+    accept_label = cfg.get("accept_label", _t(lang, "boss_defy"))
+    decline_label = cfg.get("decline_label", _t(lang, "boss_back_down"))
+    view = DuelOfferView(ctx.user.id, required or [ctx.user.id], accept_label, decline_label, lang)
     if required:
         await ctx.response.send_message(
-            f"{your_partner.mention}, {ctx.user.mention} wants your help against **{cfg['display_name']}**! "
-            "Do you dare?",
-            view=view, allowed_mentions=AllowedMentions(users=True))
+            _t(lang, "boss_partner_request", partner=your_partner.mention, user=ctx.user.mention, boss=cfg['display_name']),
+            view=view, allowed_mentions=AllowedMentions(users=True)
+        )
     else:
-        await ctx.response.send_message(
-            cfg.get("challenge_line", "You will fail."), view=view, allowed_mentions=AllowedMentions.none())
+        await ctx.response.send_message(cfg.get("challenge_line", _t(lang, "boss_challenge_line")), view=view, allowed_mentions=AllowedMentions.none())
+
     await view.wait()
     needed = set(required) if required else {ctx.user.id}
     if view.declined or view.accepted < needed:
@@ -214,8 +226,9 @@ async def _handle_boss_duel(
         team = [p for p in await get_battle_team(u.id) if not p["fainted_at"]]
         if len(team) < need_each:
             await ctx.followup.send(
-                f"{u.mention} no longer has at least **{need_each}** healthy Pokémon. Battle cancelled.",
-                allowed_mentions=AllowedMentions.none())
+                _t(lang, "battle_cancelled_unhealthy", user=u.mention, count=need_each),
+                allowed_mentions=AllowedMentions.none()
+            )
             return
         rosters[u.id] = await get_battle_team(u.id)
 
@@ -250,7 +263,7 @@ async def pokemon_duel(
     normalize_levels: bool = False, normalize_condition: bool = False
 ):
     if opponent.id == ctx.user.id:
-        await ctx.response.send_message("Pick a real opponent.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.pick_real_opponent"), ephemeral=True)
         return
 
     if await is_boss(opponent.id):
@@ -258,40 +271,34 @@ async def pokemon_duel(
         return
 
     if opponent.bot:
-        await ctx.response.send_message(
-            "Challenging a bot account isn't available unless it's set up as a boss battle "
-            f"(see {cmd_mention('boss set')}).", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.no_bot_opponent", cmd_mention=cmd_mention('boss set')), ephemeral=True)
         return
     if (normalize_levels or normalize_condition) and not practice:
-        await ctx.response.send_message(
-            "`normalize_levels`/`normalize_condition` only apply to practice duels. Enable `practice` mode to "
-            "use them.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.normalize_needs_practice"), ephemeral=True)
         return
     if not await repository.has_starter(ctx.user.id):
         await ctx.response.send_message(
-            f"You haven't started your Pokémon journey yet! Use {cmd_mention('pokemon starter')} first.",
-            ephemeral=True)
+            await i18n.t(ctx.user.id, "pokemon.commands.duel.no_starter", cmd_mention=cmd_mention('pokemon starter')),
+            ephemeral=True
+        )
         return
 
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.already_in_battle_self"), ephemeral=True)
         return
 
     for u in [opponent] + ([your_partner, opponent_partner] if format == "Doubles 2v2" else []):
         if u and not await repository.has_starter(u.id):
-            await ctx.response.send_message(
-                f"{u.mention} hasn't started their Pokémon journey yet! Tell them to use "
-                f"{cmd_mention('pokemon starter')} first.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.opponent_no_starter", u=u.mention, cmd_mention=cmd_mention('pokemon starter')), ephemeral=True, allowed_mentions=AllowedMentions.none())
             return
 
     if format == "Doubles 2v2":
         if not your_partner or not opponent_partner:
-            await ctx.response.send_message(
-                "Doubles 2v2 needs both `your_partner` and `opponent_partner` set.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.needs_both_partners"), ephemeral=True)
             return
         squad = [ctx.user, opponent, your_partner, opponent_partner]
         if len({u.id for u in squad}) < 4 or any(u.bot for u in squad):
-            await ctx.response.send_message("All four trainers must be different, non-bot users.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.four_distinct_trainers"), ephemeral=True)
             return
         side_a_trainers, side_b_trainers, need_each = [ctx.user, your_partner], [opponent, opponent_partner], 1
     else:
@@ -301,8 +308,7 @@ async def pokemon_duel(
     all_trainers = side_a_trainers + side_b_trainers
     for u in all_trainers:
         if u.id in ACTIVE_BATTLES:
-            await ctx.response.send_message(
-                f"{u.mention} is already in a battle.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.trainer_already_in_battle", u=u.mention), ephemeral=True, allowed_mentions=AllowedMentions.none())
             return
 
     async def _gather_roster(u: User) -> list[dict]:
@@ -317,16 +323,21 @@ async def pokemon_duel(
         team = [p for p in await _gather_roster(u) if not p["fainted_at"]]
         if len(team) < need_each:
             await ctx.response.send_message(
-                f"{u.mention} needs at least **{need_each}** healthy Pokémon on their team for this format.",
-                ephemeral=True, allowed_mentions=AllowedMentions.none())
+                await i18n.t(ctx.user.id, "pokemon.commands.duel.needs_healthy", u=u.mention, need_each=need_each),
+                ephemeral=True, allowed_mentions=AllowedMentions.none()
+            )
             return
 
     required = [u.id for u in all_trainers if u.id != ctx.user.id]
-    view = DuelOfferView(ctx.user.id, required)
+    lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
+    view = DuelOfferView(ctx.user.id, required, lang=lang)
+    battle = _t(lang, f"format.{format.lower().replace(' ', '_')}")
+    if practice:
+        battle = _t(lang, "format.practice", format=battle)
     await ctx.response.send_message(
-        f"{ctx.user.mention} is proposing a **{'Practice ' if practice else ''}{format}** battle!\n"
-        + " ".join(f"<@{u}>" for u in required) + ", do you accept?",
-        view=view, allowed_mentions=AllowedMentions(users=True))
+        _t(lang, "proposal", user=ctx.user.mention, battle=battle, mentions=" ".join(f"<@{u}>" for u in required)),
+        view=view, allowed_mentions=AllowedMentions(users=True)
+    )
     await view.wait()
     if view.declined or view.accepted < set(required):
         return
@@ -337,8 +348,9 @@ async def pokemon_duel(
         team = [p for p in full_team if not p["fainted_at"]]
         if len(team) < need_each:
             await ctx.followup.send(
-                f"{u.mention} no longer has at least **{need_each}** healthy Pokémon. Battle cancelled.",
-                allowed_mentions=AllowedMentions.none())
+                _t(lang, "battle_cancelled_unhealthy", user=u.mention, count=need_each),
+                allowed_mentions=AllowedMentions.none()
+            )
             return
         rosters[u.id] = full_team
 

@@ -11,7 +11,7 @@ from .fixed import chain_mod, modify_raw
 from .gimmicks import stab_multiplier, tera_power_floor
 from .fixed import modify as _modify
 from .move import Move, MoveFlag, MoveSpec
-from .move_spec import MoveCategory, bypasses_substitute_move
+from .move_spec import MoveCategory, MoveTarget, bypasses_substitute_move
 from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute
@@ -20,14 +20,44 @@ from .text import bt
 
 _ALWAYS_CRIT_MOVES = frozenset({ "storm-throw", "frost-breath" })
 _PSYSHOCK_FAMILY = frozenset({ "psyshock", "psystrike", "secret-sword" })
-_THAWS_FROZEN_TARGET = frozenset({"scald", "steam-eruption", "scorching-sands", "matcha-gotcha" })
+_THAWS_FROZEN_TARGET = frozenset({ "scald", "steam-eruption", "scorching-sands", "matcha-gotcha" })
+
+
+_LEGACY_BOOST_TABLE = (1, 4 / 3, 5 / 3, 2, 7 / 3, 8 / 3, 3)
 
 
 _GEN2_CRIT_TABLE = (0, 17, 32, 64, 85, 128)
 
 
+_GEN1_STAGE_TABLE = (25, 28, 33, 40, 50, 66, 100, 150, 200, 250, 300, 350, 400)
+
+
+async def _gen1_check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
+    spec = move.spec
+    if spec.always_hits or spec.accuracy is None:
+        return True
+    if await ctx.events.first("on_check_accuracy", ctx):
+        return True
+    accuracy = spec.accuracy * 255 // 100
+    if not await ctx.events.first("on_ignore_accuracy_boost", ctx):
+        boost = max(-6, min(6, ctx.user.stages.get("acc", 0)))
+        accuracy = accuracy * _GEN1_STAGE_TABLE[boost + 6] // 100
+    if not move.ignores_evasion() and not await ctx.events.first("on_ignore_evasion", ctx):
+        boost = max(-6, min(6, target.stages.get("eva", 0)))
+        accuracy = accuracy * _GEN1_STAGE_TABLE[6 - boost] // 100
+    accuracy = max(1, min(255, accuracy))
+    if spec.target is MoveTarget.USER:
+        accuracy += 1
+    return random.randrange(256) < accuracy
+
+
 async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
     spec = move.spec
+    if ctx.ruleset.mechanics.accuracy_256_scale:
+        if spec.is_ohko and await target.stat_async("spe", ctx) > await ctx.user.stat_async("spe", ctx):
+            return False
+        return await _gen1_check_accuracy(ctx, move, target)
+
     if spec.is_ohko:
         if target.identity.level > ctx.user.identity.level:
             return False
@@ -47,9 +77,6 @@ async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
     if accuracy is None:
         return True
     return random.random() * 100 <= accuracy
-
-
-_LEGACY_BOOST_TABLE = (1, 4 / 3, 5 / 3, 2, 7 / 3, 8 / 3, 3)
 
 
 async def _legacy_accuracy(ctx: MoveContext, move: Move, target: Battler, accuracy: float) -> float | None:
@@ -125,7 +152,8 @@ async def _resolve_hit_count(ctx: MoveContext, move: Move) -> tuple[int, bool]:
     if min_hits == max_hits:
         n_hits = min_hits
     elif min_hits == 2 and max_hits == 5:
-        n_hits = random.choices([2, 3, 4, 5], weights=[35, 35, 15, 15])[0]
+        weights = [3, 3, 1, 1] if ctx.ruleset.number == 1 else [35, 35, 15, 15]
+        n_hits = random.choices([2, 3, 4, 5], weights=weights)[0]
     else:
         n_hits = random.randint(min_hits, max_hits)
 
@@ -292,7 +320,13 @@ async def _resolve_one_hit(
     user = ctx.user
     spec = move.spec
 
-    is_crit = await _crit_roll(ctx, move, target)
+    first_hit = ctx.gen1_first_hit if (ctx.ruleset.number == 1 and hit_i > 0) else None
+    if hit_i == 0:
+        ctx.gen1_first_hit = None
+    if first_hit is not None:
+        is_crit = first_hit[0]
+    else:
+        is_crit = await _crit_roll(ctx, move, target)
     ctx.result.critical = is_crit
 
     move_type = await move.on_modify_type(ctx, target, spec.type_name) or spec.type_name
@@ -304,6 +338,11 @@ async def _resolve_one_hit(
 
     immune = await target.consult_first("on_type_immunity", ctx, move_type)
     if immune:
+        ctx.hit_blocked = True
+        return
+
+    if ctx.ruleset.number == 2 and spec.drain > 0 and target is not user and target.get(Substitute) is not None and not bypasses_substitute:
+        ctx.log(bt("engine.user_attack_missed_target", user=user.name, target=target.name))
         ctx.hit_blocked = True
         return
 
@@ -394,8 +433,10 @@ async def _resolve_one_hit(
     if power > 0:
         rules = ctx.field.terrain_rules
         if rules is not None:
-            mod = rules.base_power_modifier(user, target, move_type, spec.slug, ctx.field, ctx.ruleset.number,
-                                            defender_ignores_ability=attacker_breaks_mold(ctx))
+            mod = rules.base_power_modifier(
+                user, target, move_type, spec.slug, ctx.field, ctx.ruleset.number,
+                defender_ignores_ability=attacker_breaks_mold(ctx)
+            )
             if mod != 4096:
                 power = max(1, modify_raw(power, mod))
         if ctx.field.sport_mult(move_type) != 1.0:
@@ -411,7 +452,7 @@ async def _resolve_one_hit(
     screen_category = "physical" if spec.slug in _PSYSHOCK_FAMILY else spec.category.value
     weather_mult = 1.0 if weather_suppressed else ctx.field.damage_mult(move_type)
     if weather_mult == 0.0:
-        ctx.log(bt("damage.water_type_attack_evaporated") if move_type == bt("damage.water")
+        ctx.log(bt("damage.water_type_attack_evaporated") if move_type == "Water"
                 else bt("damage.fire_type_attack_fizzled"))
         ctx.hit_blocked = True
         return
@@ -421,10 +462,17 @@ async def _resolve_one_hit(
             is_crit=is_crit, stab=stab, eff=eff, weather_mult=weather_mult,
             bypasses_screens=bypasses_screens, gen=gen
         )
+        if gen == 1:
+            if first_hit is not None:
+                damage = first_hit[1]
+            else:
+                ctx.gen1_first_hit = (is_crit, damage)
     elif gen <= 4:
         scr = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens)
-        damage = await _legacy_damage(ctx, spec, user, target, base=d - 2, power_mult=power_mult, is_crit=is_crit, stab=stab,
-                                      eff=eff, weather_mult=weather_mult, scr_mult=scr, gen=gen)
+        damage = await _legacy_damage(
+            ctx, spec, user, target, base=d - 2, power_mult=power_mult, is_crit=is_crit, stab=stab,
+            eff=eff, weather_mult=weather_mult, scr_mult=scr, gen=gen
+        )
     else:
         if ctx.spread_modifier != 1.0:
             d = _modify(d, ctx.spread_modifier)
@@ -469,7 +517,8 @@ async def _resolve_one_hit(
         ctx.sub_absorbed = ctx.sub_absorbed + 1
         if broke:
             target.remove(Substitute, ctx.events)
-        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (bt("common.broke") if broke else ""))
+        # TODO: unhardcode this space somehow (some languages do not use spaces)
+        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (" " + bt("common.broke") if broke else ""))
         return
 
     if target.has(EndureActive) and target.vitals.hp > 0 and damage >= target.vitals.hp:
@@ -489,10 +538,10 @@ async def _resolve_one_hit(
         ctx.log(bt("damage.target_thawed_out", target=target.name))
 
     pct = int(damage * 100 / max(1, target.vitals.max_hp))
-    crit_note = " **Critical hit!**" if is_crit else ""
-    eff_note = (" It's super effective!" if eff > 1.0 else
-                " It's not very effective..." if eff < 1.0 else "")
-    ctx.log(f"**{target.name}** took **{damage:,}** damage (-{pct:,}%)! {crit_note}{eff_note}")
+    crit_note = f" {bt('damage.critical_hit')}" if is_crit else ""
+    eff_note = (f" {bt('damage.super_effective')}" if eff > 1.0 else
+                f" {bt('damage.not_very_effective')}" if eff < 1.0 else "")
+    ctx.log(bt("damage.took_damage", target=target.name, damage=damage, pct=pct) + crit_note + eff_note)
 
     if target.fainted and target not in ctx.result.fainted:
         ctx.result.fainted.append(target)
@@ -501,6 +550,7 @@ async def _resolve_one_hit(
     if dealt > 0:
         target.last_damage_taken = dealt
         target.last_damage_category = spec.category
+        target.last_damage_type = move_type
         target.last_damage_from = user
         target.last_damage_turn = ctx.engine.turn_number
 

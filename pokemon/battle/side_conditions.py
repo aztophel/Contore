@@ -12,15 +12,7 @@ if TYPE_CHECKING:
     from .battler import Battler
     from .field import Side
 
-_SCREEN_EXPIRE_MSG = {
-    "reflect": "Reflect wore off!",
-    "light_screen": "Light Screen wore off!",
-    "aurora_veil": "Aurora Veil wore off!",
-    "tailwind": "The tailwind faded!",
-    "safeguard": "Safeguard wore off!",
-    "mist": "Mist faded!",
-    "lucky_chant": "Lucky Chant wore off!",
-}
+_SCREEN_KINDS = frozenset({ "reflect", "light_screen", "aurora_veil", "tailwind", "safeguard", "mist", "lucky_chant" })
 
 
 @dataclass
@@ -32,7 +24,7 @@ class _TimedScreen(Effect):
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(type(self), ctx.engine.events)
-            ctx.log(_SCREEN_EXPIRE_MSG.get(self.kind, f"{self.kind.replace('_', ' ').title()} wore off!"))
+            ctx.log(bt(f"screen.expire.{self.kind}") if self.kind in _SCREEN_KINDS else bt("screen.expire.other", name=self.kind.replace('_', ' ').title()))
 
 
 @dataclass
@@ -93,19 +85,8 @@ class StickyWeb(Effect):
 
 _SCREEN_TYPES: dict[str, type[_TimedScreen]] = {
     "reflect": Reflect, "light_screen": LightScreen, "aurora_veil": AuroraVeil,
-    "tailwind": Tailwind, "safeguard": Safeguard, "mist": Mist, "lucky_chant": LuckyChant,
+    "tailwind": Tailwind, "safeguard": Safeguard, "mist": Mist, "lucky_chant": LuckyChant
 }
-
-_SCREEN_SET_MSG = {
-    "reflect": "A wall of light was put up to reduce damage!",
-    "light_screen": "A mystical veil was created!",
-    "aurora_veil": "Aurora Veil reduced the damage received by the ally Pokémon!",
-    "tailwind": "A Tailwind started to blow!",
-    "safeguard": "The team became cloaked in a mystical veil!",
-    "mist": "The ally team became shrouded in mist!",
-    "lucky_chant": "The ally team became shielded from critical hits!",
-}
-
 
 def set_screen(side: Side, screen_name: str, turns: int | None = None, bus=None) -> str:
     cls = _SCREEN_TYPES[screen_name]
@@ -113,7 +94,7 @@ def set_screen(side: Side, screen_name: str, turns: int | None = None, bus=None)
         return bt("common.but_failed")
     kwargs = {} if turns is None else {"turns_remaining": turns}
     side.add(cls(**kwargs), bus)
-    return _SCREEN_SET_MSG.get(screen_name, f"{screen_name.replace('_', ' ').title()} activated!")
+    return bt(f"screen.set.{screen_name}") if screen_name in _SCREEN_KINDS else bt("screen.set.other", name=screen_name.replace('_', ' ').title())
 
 
 def screen_mult(side: Side, category: str, *, is_crit: bool = False, bypasses_screens: bool = False) -> float:

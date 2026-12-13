@@ -7,6 +7,8 @@ from discord import Interaction, SelectOption
 from discord.ui import Select, View
 from discord.utils import MISSING
 
+from core import i18n
+
 from pokemon.commands import repository
 from pokemon.commands.display import pokemoji, pokemon_display_name
 from pokemon.dex.species import get_default_repository as get_species_repo
@@ -73,7 +75,7 @@ async def find_pokemon_by_query(
 
 
 class PokemonPickView(View):
-    def __init__(self, user_id: int, matches: list[dict]):
+    def __init__(self, user_id: int, matches: list[dict], lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=60)
         self.user_id = user_id
         self.chosen: dict | None = None
@@ -92,13 +94,14 @@ class PokemonPickView(View):
             )
             for p in matches[:25]
         ]
-        sel = Select(placeholder="Multiple matches found. Choose one...", options=options)
+        sel = Select(placeholder=i18n.tr(lang, "pokemon.resolve.choose"), options=options)
         sel.callback = self._on_pick
         self.add_item(sel)
 
     async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message("This isn't your selection!", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.resolve.not_yours"), ephemeral=True)
             return False
         return True
 
@@ -140,9 +143,11 @@ async def resolve_owned_pokemon(
     if len(matches) == 1:
         return matches[0]
 
-    view = PokemonPickView(ctx.user.id, matches)
+    lang = await i18n.get_user_language(ctx.user.id)
+    view = PokemonPickView(ctx.user.id, matches, lang)
     await respond(
-        ctx, f"Found **{len(matches):,}** Pokémon matching `{query}`. Which one did you mean?",
-        view=view, ephemeral=True)
+        ctx, i18n.tr(lang, "pokemon.resolve.found", count=len(matches), query=query),
+        view=view, ephemeral=True
+    )
     await view.wait()
     return view.chosen

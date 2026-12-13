@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..context import MoveContext
 from ..move import Move
@@ -9,8 +10,11 @@ from ..volatile import Substitute
 from ..volatile_base import EndureActive
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
 
-async def _check_type_immunity(ctx: MoveContext, move: Move, target) -> bool:
+
+async def _check_type_immunity(ctx: MoveContext, move: Move, target: Battler) -> bool:
     if type_effectiveness(move.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
         ctx.log(bt("common.doesnt_affect_target", target=target.name))
         ctx.hit_blocked = True
@@ -22,7 +26,7 @@ async def _check_type_immunity(ctx: MoveContext, move: Move, target) -> bool:
     return False
 
 
-async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
+async def apply_fixed_damage(ctx: MoveContext, target: Battler, amount: int) -> None:
     ctx.fixed_damage = True
     amount = max(1, amount)
     sub_ = target.get(Substitute)
@@ -34,7 +38,7 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
         ctx.hit_substitute = True
         if broke:
             target.remove(Substitute, ctx.events)
-        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (bt("common.broke") if broke else ""))
+        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (" " + bt("common.broke") if broke else ""))
         return
     ctx.hit_substitute = False
     amount = int(await ctx.events.reduce("on_modify_damage_taken", ctx, amount))
@@ -49,6 +53,7 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
     if dealt > 0:
         target.last_damage_taken = dealt
         target.last_damage_category = ctx.move.category
+        target.last_damage_type = None
         target.last_damage_from = ctx.user
         target.last_damage_turn = ctx.engine.turn_number
     if target.fainted and target not in ctx.result.fainted:
@@ -59,7 +64,7 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
 
 @register_move("seismic-toss")
 class SeismicTossMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         await apply_fixed_damage(ctx, target, ctx.user.identity.level)
@@ -67,16 +72,16 @@ class SeismicTossMove(Move):
 
 @register_move("night-shade")
 class NightShadeMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         await apply_fixed_damage(ctx, target, ctx.user.identity.level)
 
 
-def _flat_amount_move(slug: str, amount: int):
+def _flat_amount_move(slug: str, amount: int) -> type[Move]:
     @register_move(slug)
     class _FlatAmountMove(Move):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             if await _check_type_immunity(ctx, self, target):
                 return
             await apply_fixed_damage(ctx, target, amount)
@@ -90,7 +95,7 @@ SonicBoomMove = _flat_amount_move("sonic-boom", 20)
 
 @register_move("super-fang")
 class SuperFangMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         await apply_fixed_damage(ctx, target, max(1, target.vitals.hp // 2))
@@ -98,7 +103,7 @@ class SuperFangMove(Move):
 
 @register_move("natures-madness")
 class NaturesMadnessMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         await apply_fixed_damage(ctx, target, max(1, target.vitals.hp // 2))
@@ -106,7 +111,7 @@ class NaturesMadnessMove(Move):
 
 @register_move("endeavor")
 class EndeavorMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
         if ctx.user.vitals.hp >= target.vitals.hp:
@@ -117,7 +122,7 @@ class EndeavorMove(Move):
 
 @register_move("final-gambit")
 class FinalGambitMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         amount = ctx.user.vitals.hp
         if await _check_type_immunity(ctx, self, target):
             return
@@ -128,7 +133,7 @@ class FinalGambitMove(Move):
 
 @register_move("pain-split")
 class PainSplitMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         average = max(1, (target.vitals.hp + user.vitals.hp) // 2)
         target.vitals.hp = min(target.vitals.max_hp, average)

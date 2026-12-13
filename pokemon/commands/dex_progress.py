@@ -8,9 +8,9 @@ from discord import Embed, File, Interaction, User, app_commands
 from discord.utils import MISSING
 
 
-from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_border
-
 from cogs.achievements import calculate_total_points
+from core import i18n
+from core.imaging import draw_text, fetch_image_bytes, get_font, gradient_ring, gradient_rounded_border
 from core.views import SimplePageView
 
 from pokemon.commands import repository
@@ -22,7 +22,7 @@ from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.sprites import sprite_url
 
 
-def _build_pokedex_embeds(target_name: str, seen: set[int]) -> list[Embed]:
+def _build_pokedex_embeds(target_name: str, seen: set[int], lang: str = i18n.DEFAULT_LANGUAGE) -> list[Embed]:
     PAGE_SIZE = 21
     species_repo = get_species_repo()
     all_species = sorted(species_repo.all(), key=lambda s: s.id)
@@ -32,17 +32,16 @@ def _build_pokedex_embeds(target_name: str, seen: set[int]) -> list[Embed]:
     for n, page in enumerate(pages):
         embed = Embed(color=0x2C2F33)
         if n == 0:
-            embed.title = f"{target_name}'s Pokédex"
+            embed.title = i18n.tr(lang, "pokemon.dex_progress.title", target_name=target_name)
             embed.description = (
-                f"You've caught **{len(seen):,}** out of **{len(all_species):,}** Pokémon!\n\n"
-                "**Pokédex Entry Milestones**\n" + "\n".join(milestone_display_lines(seen)) + "\n\u200b")
+                i18n.tr(lang, "pokemon.dex_progress.summary", seen=len(seen), total=len(all_species)) + "\n" + "\n".join(milestone_display_lines(seen)) + "\n\u200b")
         for sp in page:
             owned = sp.id in seen
-            status = "✅ Caught!" if owned else "❌ Not caught yet!"
+            status = i18n.tr(lang, "pokemon.dex_progress.caught") if owned else i18n.tr(lang, "pokemon.dex_progress.not_caught")
             embed.add_field(name=f"{species_emoji(sp.id)} {sp.name} `#{sp.id}`", value=status, inline=True)
         start = n * PAGE_SIZE + 1
         end = min((n + 1) * PAGE_SIZE, len(all_species))
-        embed.set_footer(text=f"Showing {start}–{end} out of {len(all_species):,}")
+        embed.set_footer(text=i18n.tr(lang, "pokemon.dex_progress.showing", start=start, end=end, total=len(all_species)))
         embeds.append(embed)
     return embeds
 
@@ -51,7 +50,7 @@ def _build_pokedex_embeds(target_name: str, seen: set[int]) -> list[Embed]:
 async def pokedex(ctx: Interaction, user: User = None):
     target = user or ctx.user
     seen = await repository.get_pokedex_seen(target.id)
-    embeds = _build_pokedex_embeds(target.display_name, seen)
+    embeds = _build_pokedex_embeds(target.display_name, seen, await i18n.get_user_language(ctx.user.id))
     await ctx.response.send_message(
         embed=embeds[0],
         view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
@@ -59,17 +58,17 @@ async def pokedex(ctx: Interaction, user: User = None):
     )
 
 
-async def _generate_trainer_card(user: User, stats: dict) -> File:
+async def _generate_trainer_card(user: User, stats: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> File:
     avatar_bytes = await fetch_image_bytes(str(user.display_avatar.with_size(256).url), timeout=5)
     team_sprite_bytes = await asyncio.gather(*(
         fetch_image_bytes(sprite_url(p["species_id"], bool(p["shiny"]), female=p.get("gender") == "female"), timeout=4)
         for p in stats["team"][:6]
     ))
-    return await asyncio.to_thread(_render_trainer_card_sync, user.display_name, stats, avatar_bytes, team_sprite_bytes)
+    return await asyncio.to_thread(_render_trainer_card_sync, user.display_name, stats, avatar_bytes, team_sprite_bytes, lang)
 
 
 def _render_trainer_card_sync(display_name: str, stats: dict, avatar_bytes: bytes | None,
-                              team_sprite_bytes: list[bytes | None]) -> File:
+                              team_sprite_bytes: list[bytes | None], lang: str = i18n.DEFAULT_LANGUAGE) -> File:
     W, H = 900, 500
     img = Image.new("RGBA", (W, H), (22, 23, 26, 255))
     accent = [(52, 152, 219), (231, 76, 60)]
@@ -96,24 +95,24 @@ def _render_trainer_card_sync(display_name: str, stats: dict, avatar_bytes: byte
 
     tx = ax + AV + 30
     draw_text(img, (tx, 50), display_name, f_title, (255, 255, 255), draw)
-    draw_text(img, (tx, 90), f"Trainer since {stats['joined']}", f_body, (170, 170, 178), draw)
+    draw_text(img, (tx, 90), i18n.tr(lang, "pokemon.dex_progress.trainer_since", joined=stats['joined']), f_body, (170, 170, 178), draw)
 
     stat_lines = [
-        ("Pokédex", f"{stats['dex_count']:,}/{stats['dex_total']:,} ({stats['dex_pct']:.1f}%)"),
-        ("Pokémon Owned", f"{stats['owned']:,}"),
-        ("Shinies", f"{stats['shinies']:,}"),
-        ("Pokédollars", f"₽{stats['money']:,}"),
-        ("Duel Record", f"{stats['wins']:,}W — {stats['losses']:,}L ({stats['winrate']:.0f}%)"),
-        ("Achievements", f"{stats['ach_points']:,} pts"),
+        (i18n.tr(lang, "pokemon.dex_progress.pokedex"), f"{stats['dex_count']:,}/{stats['dex_total']:,} ({stats['dex_pct']:.1f}%)"),
+        (i18n.tr(lang, "pokemon.dex_progress.owned"), f"{stats['owned']:,}"),
+        (i18n.tr(lang, "pokemon.dex_progress.shinies"), f"{stats['shinies']:,}"),
+        (i18n.tr(lang, "pokemon.dex_progress.money"), f"₽{stats['money']:,}"),
+        (i18n.tr(lang, "pokemon.dex_progress.duel_record"), f"{stats['wins']:,}W — {stats['losses']:,}L ({stats['winrate']:.0f}%)"),
+        (i18n.tr(lang, "pokemon.dex_progress.achievements"), i18n.tr(lang, "pokemon.dex_progress.points", points=stats['ach_points'])),
     ]
     col_x = [45, 470]
     for i, (label, value) in enumerate(stat_lines):
         cx, cy = col_x[i % 2], 190 + (i // 2) * 70
-        draw.text((cx, cy), label.upper(), fill=(140, 148, 158), font=f_body)
-        draw.text((cx, cy + 20), value, fill=(230, 233, 239), font=f_head)
+        draw_text(img, (cx, cy), label.upper(), f_body, (140, 148, 158), draw)
+        draw_text(img, (cx, cy + 20), value, f_head, (230, 233, 239), draw)
 
     if stats["team"]:
-        draw.text((45, 400), "ACTIVE TEAM", fill=(140, 148, 158), font=f_body)
+        draw_text(img, (45, 400), i18n.tr(lang, "pokemon.dex_progress.active_team"), f_body, (140, 148, 158), draw)
         tsize = 60
         for i, sp_bytes in enumerate(team_sprite_bytes):
             if not sp_bytes:
@@ -132,6 +131,7 @@ def _render_trainer_card_sync(display_name: str, stats: dict, avatar_bytes: byte
 
 @profile_group.command(name="trainer", description="View your (or someone else's) trainer card")
 async def pokemon_trainer_card(ctx: Interaction, user: User = None):
+    lang = await i18n.get_user_language(ctx.user.id)
     target = user or ctx.user
     await ctx.response.defer()
 
@@ -151,13 +151,13 @@ async def pokemon_trainer_card(ctx: Interaction, user: User = None):
         "owned": len(owned), "shinies": sum(1 for p in owned if p["shiny"]), "money": money,
         "wins": wins, "losses": losses, "winrate": (wins / max(1, wins + losses)) * 100,
         "ach_points": ach_points, "team": team,
-        "joined": member.joined_at.strftime("%b %Y") if member and member.joined_at else "—",
+        "joined": member.joined_at.strftime("%b %Y") if member and member.joined_at else "—"
     }
     try:
-        await ctx.followup.send(file=await _generate_trainer_card(target, stats))
+        await ctx.followup.send(file=await _generate_trainer_card(target, stats, lang))
     except Exception as e:
         print(f"[TrainerCard] {e}")
-        await ctx.followup.send("Failed to generate trainer card.")
+        await ctx.followup.send(i18n.tr(lang, "pokemon.dex_progress.card_failed"))
 
 
 async def _achievement_points(guild_id: int, user_id: int) -> int:

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..abilities.trapping_and_field import SELF_DESTRUCT_MOVES
 from ..ability_util import attacker_breaks_mold
@@ -9,6 +10,9 @@ from ..registry import register_move
 from ..stats import apply_stat_change
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 def _faint_user(ctx: MoveContext) -> None:
     if ctx.user.fainted:
@@ -17,7 +21,7 @@ def _faint_user(ctx: MoveContext) -> None:
     ctx.log(bt("common.user_fainted", user=ctx.user.name))
 
 
-def damp_blocker(ctx: MoveContext):
+def damp_blocker(ctx: MoveContext) -> Battler | None:
     if ctx.move.slug not in SELF_DESTRUCT_MOVES or attacker_breaks_mold(ctx):
         return None
     for b in ctx.battle.field.all_battlers():
@@ -61,7 +65,7 @@ class SelfDestructAttack(AlwaysSelfDestructMove):
 
 @register_move("memento")
 class MementoMove(SelfDestructMove):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         before = dict(target.stages)
         await apply_stat_change(ctx, target, "attack", -2)
         await apply_stat_change(ctx, target, "special-attack", -2)
@@ -73,15 +77,15 @@ class _WishMove(SelfDestructMove):
     condition: str = ""
 
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        side = ctx.user.side
+        side = ctx.user.require_side()
         if not side.alive_bench():
             return bt("common.but_failed")
         if side.slot_conditions.get(side.active.index(ctx.user)) == self.condition:
             return bt("common.but_failed")
         return None
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
-        side = ctx.user.side
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        side = ctx.user.require_side()
         side.slot_conditions[side.active.index(ctx.user)] = self.condition
 
 

@@ -9,7 +9,9 @@ from random import choice, randint, random, sample
 from discord import AllowedMentions, Embed, Interaction, app_commands
 from discord.ext import tasks
 
+from core import i18n
 from core.views import Yes
+
 from pokemon.commands import repository
 from pokemon.commands.collection import notify_breed_ready
 from pokemon.commands.display import HOLDING_ITEM, pokedisplay, species_emoji
@@ -98,22 +100,22 @@ def breeding_mother(mine: dict, partner: dict) -> dict | None:
     return None
 
 
-def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless", gender_b: str = "genderless") -> tuple[bool, str]:
+def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless", gender_b: str = "genderless", lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[bool, str]:
     a_grps, b_grps = set(species_a.egg_groups), set(species_b.egg_groups)
     if (species_a.id in _MANAPHY_PHIONE_IDS and "ditto" in b_grps) or \
        (species_b.id in _MANAPHY_PHIONE_IDS and "ditto" in a_grps):
         return True, ""
     if "no-eggs" in a_grps or "no-eggs" in b_grps:
-        return False, "One of these Pokémon cannot breed (Undiscovered egg group)."
+        return False, i18n.tr(lang, "pokemon.breeding.undiscovered")
     is_ditto_a, is_ditto_b = "ditto" in a_grps, "ditto" in b_grps
     if is_ditto_a or is_ditto_b:
         return True, ""
     if not (a_grps & b_grps):
-        return False, "These two don't share an egg group."
+        return False, i18n.tr(lang, "pokemon.breeding.no_shared_group")
     if gender_a == "genderless" or gender_b == "genderless":
-        return False, "Both Pokémon need a gender to breed (unless one is Ditto)."
+        return False, i18n.tr(lang, "pokemon.breeding.need_gender")
     if gender_a == gender_b:
-        return False, "These two are the same gender and can't breed with each other."
+        return False, i18n.tr(lang, "pokemon.breeding.same_gender")
     return True, ""
 
 
@@ -155,7 +157,7 @@ def egg_ball_type(mine: dict, partner: dict) -> str:
         return _clean(mine.get("ball_type"))
 
     if mine["species_id"] == partner["species_id"]:
-        return _clean(random.choice((mine, partner)).get("ball_type"))
+        return _clean(choice((mine, partner)).get("ball_type"))
     if mine.get("gender") == "female":
         return _clean(mine.get("ball_type"))
     if partner.get("gender") == "female":
@@ -329,8 +331,9 @@ def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_t
     partner_pokemon="Your Pokémon (ID/nickname/species), or another trainer's Pokémon ID"
 )
 async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: str):
+    lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message("Finish your current battle first!", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.in_battle"), ephemeral=True)
         return
 
     partner_pokemon = partner_pokemon.strip()
@@ -338,27 +341,24 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     if partner_pokemon.isdigit():
         partner = await repository.get_pokemon(int(partner_pokemon))
         if not partner:
-            await ctx.response.send_message("That partner Pokémon doesn't exist.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.partner_missing"), ephemeral=True)
             return
         if await repository.pokemon_is_gts_listed(partner["id"]):
-            await ctx.response.send_message("That Pokémon is currently listed on the GTS and can't be bred.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.on_gts"), ephemeral=True)
             return
     else:
         matches = await find_pokemon_by_query(ctx.user.id, partner_pokemon)
         if not matches:
             await ctx.response.send_message(
-                f"Couldn't find a Pokémon of yours matching `{partner_pokemon}`.\nTo breed with another "
-                "trainer's Pokémon, use its specific ID number instead of a name.", ephemeral=True
+                i18n.tr(lang, "pokemon.breeding.no_partner_match", partner_pokemon=partner_pokemon), ephemeral=True
             )
             return
         if len(matches) == 1:
             partner = matches[0]
         else:
-            view = PokemonPickView(ctx.user.id, matches)
+            view = PokemonPickView(ctx.user.id, matches, lang)
             await respond(
-                ctx, f"Found **{len(matches):,}** of your Pokémon matching `{partner_pokemon}`. Which one did "
-                "you mean?\nTo breed with another trainer's Pokémon, use its specific ID number instead of a "
-                "name.", view=view, ephemeral=True
+                ctx, i18n.tr(lang, "pokemon.breeding.many_matches", count=len(matches), partner_pokemon=partner_pokemon), view=view, ephemeral=True
             )
             await view.wait()
             partner = view.chosen
@@ -367,44 +367,49 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
 
     mine = await resolve_owned_pokemon(ctx, your_pokemon)
     if not mine or mine["owner_id"] != ctx.user.id:
-        await respond(ctx, f"You don't own any Pokémon matching `{your_pokemon}`.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.no_match", your_pokemon=your_pokemon), ephemeral=True)
         return
 
     now = time.time()
-    for parent, label in ((mine, "Your Pokémon"), (partner, "That Pokémon")):
+    for parent, label in ((mine, i18n.tr(lang, "pokemon.breeding.your_pokemon")), (partner, i18n.tr(lang, "pokemon.breeding.that_pokemon"))):
         ready_at = await repository.get_breed_cooldown(parent["id"])
         if ready_at and ready_at > now:
-            await respond(ctx, f"{label} needs to rest before breeding again. Ready <t:{int(ready_at)}:R>.", ephemeral=True)
+            await respond(ctx, i18n.tr(lang, "pokemon.breeding.needs_rest", label=label, timestamp=int(ready_at)), ephemeral=True)
             return
 
     cross_trainer = partner["owner_id"] != ctx.user.id
     species_repo = get_species_repo()
     sp_a, sp_b = species_repo.get(mine["species_id"]), species_repo.get(partner["species_id"])
     if not sp_a or not sp_b:
-        await respond(ctx, "Unknown species data.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.unknown_species"), ephemeral=True)
         return
-    ok, reason = can_breed(sp_a, sp_b, mine.get("gender", "genderless"), partner.get("gender", "genderless"))
+    ok, reason = can_breed(sp_a, sp_b, mine.get("gender", "genderless"), partner.get("gender", "genderless"), lang)
     if not ok:
         await respond(ctx, reason, ephemeral=True)
         return
     if mine["fainted_at"]:
-        await respond(ctx, "Your Pokémon can't breed while it's fainted!", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.yours_fainted"), ephemeral=True)
         return
     if partner["fainted_at"]:
-        await respond(ctx, "That Pokémon can't breed while it's fainted!", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.theirs_fainted"), ephemeral=True)
         return
 
     predicted_child = determine_egg_species(mine, partner)
     different_ot = different_original_trainers(mine, partner)
     predicted_cost = breed_cost_for_species(predicted_child, different_ot=different_ot)
-    discount_note = f" ({DIFFERENT_OT_DISCOUNT:.0%} off for different Original Trainers)" if different_ot else ""
+    public = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
+    discount_note = " " + i18n.tr(lang, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
+    public_discount_note = " " + i18n.tr(public, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
     predicted_sp = species_repo.get(predicted_child)
 
     balance = await repository.get_pokedollars(ctx.user.id)
     if balance < predicted_cost:
         await respond(
-            ctx, f"Breeding these two would produce a **{predicted_sp.name if predicted_sp else '?'}** egg, "
-            f"costing **₽{predicted_cost:,}**. You only have **₽{balance:,}**.", ephemeral=True
+            ctx, i18n.tr(
+            lang, "pokemon.breeding.too_poor",
+            predicted_sp=predicted_sp.name if predicted_sp else '?',
+            predicted_cost=predicted_cost,
+            balance=balance), ephemeral=True
         )
         return
 
@@ -444,34 +449,48 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
 
     if not cross_trainer:
         yes = Yes(
+            lang=lang,
             users=[ctx.user.id],
-            confirm={"embed": Embed(description="Breeding accepted! 💖", colour=0xFFD500)},
-            deny={"embed": Embed(description="Breeding cancelled.", colour=0xFF0000)}
+            confirm={"embed": Embed(description=i18n.tr(lang, "pokemon.breeding.accepted"), colour=0xFFD500)},
+            deny={"embed": Embed(description=i18n.tr(lang, "pokemon.breeding.cancelled"), colour=0xFF0000)}
         )
         await respond(
-            ctx, f"Breed {_with_held_item(mine)} with {_with_held_item(partner)} for **~₽{predicted_cost:,}**{discount_note}? "
-            f"You'll receive the **{species_emoji(predicted_child)} "
-            f"{predicted_sp.name if predicted_sp else '?'}** egg.", view=yes, ephemeral=True
+            ctx, i18n.tr(
+            lang, "pokemon.breeding.confirm",
+            pokemon=_with_held_item(mine),
+            pokemon2=_with_held_item(partner),
+            predicted_cost=predicted_cost,
+            discount_note=discount_note,
+            emoji=species_emoji(predicted_child),
+            predicted_sp=predicted_sp.name if predicted_sp else '?'), view=yes, ephemeral=True
         )
         await yes.wait()
         if not yes.value:
             return
         result = await make_egg(ctx.user.id, mine["id"], partner["id"])
         if result is None:
-            await respond(ctx, f"You can no longer afford the **₽{predicted_cost:,}** breeding fee.", ephemeral=True)
+            await respond(ctx, i18n.tr(lang, "pokemon.breeding.cant_afford_now", predicted_cost=predicted_cost), ephemeral=True)
             return
         hatch_hours, cost = result
-        await respond(ctx, f"💖 Paid **₽{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.", ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.paid", cost=cost, hatch_hours=hatch_hours), ephemeral=True)
         return
 
     yes = Yes(
+        lang=public,
         users=[partner["owner_id"]],
-        confirm={"embed": Embed(description="Breeding accepted! 💖", colour=0xFFD500)},
-        deny={"embed": Embed(description="Declined.", colour=0xFF0000)}
+        confirm={"embed": Embed(description=i18n.tr(public, "pokemon.breeding.accepted"), colour=0xFFD500)},
+        deny={"embed": Embed(description=i18n.tr(public, "pokemon.breeding.declined"), colour=0xFF0000)}
     )
     await respond(
-        ctx, f"<@{partner['owner_id']}>, {ctx.user.mention} wants to breed their {_with_held_item(mine)} with your "
-        f"{_with_held_item(partner)}! This will cost {ctx.user.mention} ~**₽{predicted_cost:,}**{discount_note}. Do you accept?",
+        ctx, i18n.tr(
+            public, "pokemon.breeding.request",
+            owner_id=partner['owner_id'],
+            requester=ctx.user.mention,
+            pokemon=_with_held_item(mine),
+            pokemon2=_with_held_item(partner),
+            predicted_cost=predicted_cost,
+            discount_note=public_discount_note
+        ),
         view=yes, allowed_mentions=AllowedMentions(users=True)
     )
     await yes.wait()
@@ -481,13 +500,12 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     result = await make_egg(ctx.user.id, mine["id"], partner["id"])
     if result is None:
         await respond(
-            ctx, "Either the breeding fee is no longer affordable, or one of the Pokémon involved has been "
-            "released and is no longer eligible for breeding."
+            ctx, i18n.tr(public, "pokemon.breeding.no_longer_possible")
         )
         return
     hatch_hours, cost = result
     await respond(
-        ctx, f"💖 Paid **₽{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.",
+        ctx, i18n.tr(public, "pokemon.breeding.conceived", cost=cost, hatch_hours=hatch_hours),
         allowed_mentions=AllowedMentions.none()
     )
 

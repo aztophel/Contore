@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import random
 
@@ -10,10 +11,13 @@ from ..registry import register_move
 from ..volatile import Binding, Yawn
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+
 
 @register_move("yawn")
 class YawnMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:yawn"):
             return
         if target.has(Yawn) or target.vitals.status is not None or await target.consult_first("on_status_immunity", ctx, "sleep"):
@@ -28,10 +32,10 @@ class YawnMove(Move):
         ctx.log(bt("moves.binding.target_grew_drowsy", target=target.name))
 
 
-def _binding_move(slug: str):
+def _binding_move(slug: str) -> type[Move]:
     @register_move(slug)
     class _BindingMove(BasicMove):
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             await super().on_hit(ctx, target)
             if ctx.hits_on_target <= 0 or target.fainted or ctx.hit_blocked:
                 return

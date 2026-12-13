@@ -1,14 +1,19 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..ability_util import lose_held_item, weather_suppressed
 from ..basic_move import BasicMove
 from ..context import MoveContext
 from ..registry import register_move
 from ..stats import apply_stat_change
+from ..text import bt
 from ..volatile import Charging
 
+if TYPE_CHECKING:
+    from ..move import Move
 
-def _charge_move(slug: str, charge_message: str, *, weather_skip: str | None = None, charge_boost: tuple[str, int] | None = None):
+
+def _charge_move(slug: str, charge_message: str, *, weather_skip: str | None = None, charge_boost: tuple[str, int] | None = None) -> type[Move]:
     @register_move(slug)
     class _ChargeMove(BasicMove):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
@@ -30,21 +35,21 @@ def _charge_move(slug: str, charge_message: str, *, weather_skip: str | None = N
                     return None
 
             user.add(Charging(move_slug=slug), ctx.battle.engine.events)
-            return charge_message.format(name=user.name)
+            return bt(charge_message, name=user.name)
     _ChargeMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _ChargeMove
 
 
-FlyMove = _charge_move("fly", "**{name}** flew up high!")
-DigMove = _charge_move("dig", "**{name}** dug a hole!")
-DiveMove = _charge_move("dive", "**{name}** hid underwater!")
-BounceMove = _charge_move("bounce", "**{name}** sprang up!")
-PhantomForceMove = _charge_move("phantom-force", "**{name}** vanished instantly!")
-ShadowForceMove = _charge_move("shadow-force", "**{name}** vanished instantly!")
-RazorWindMove = _charge_move("razor-wind", "**{name}** whipped up a whirlwind!")
-SkyAttackMove = _charge_move("sky-attack", "**{name}** is glowing!")
-SolarBeamMove = _charge_move("solar-beam", "**{name}** took in sunlight!", weather_skip="sun")
-SkullBashMove = _charge_move("skull-bash", "**{name}** tucked in its head!", charge_boost=("def", 1))
-FreezeShockMove = _charge_move("freeze-shock", "**{name}** became cloaked in a freezing light!")
-IceBurnMove = _charge_move("ice-burn", "**{name}** became cloaked in freezing air!")
-GeomancyMove = _charge_move("geomancy", "**{name}** is absorbing power!")
+FlyMove = _charge_move("fly", "moves.charging.fly")
+DigMove = _charge_move("dig", "moves.charging.dig")
+DiveMove = _charge_move("dive", "moves.charging.dive")
+BounceMove = _charge_move("bounce", "moves.charging.bounce")
+PhantomForceMove = _charge_move("phantom-force", "moves.charging.phantom_force")
+ShadowForceMove = _charge_move("shadow-force", "moves.charging.shadow_force")
+RazorWindMove = _charge_move("razor-wind", "moves.charging.razor_wind")
+SkyAttackMove = _charge_move("sky-attack", "moves.charging.sky_attack")
+SolarBeamMove = _charge_move("solar-beam", "moves.charging.solar_beam", weather_skip="sun")
+SkullBashMove = _charge_move("skull-bash", "moves.charging.skull_bash", charge_boost=("def", 1))
+FreezeShockMove = _charge_move("freeze-shock", "moves.charging.freeze_shock")
+IceBurnMove = _charge_move("ice-burn", "moves.charging.ice_burn")
+GeomancyMove = _charge_move("geomancy", "moves.charging.geomancy")

@@ -14,6 +14,8 @@ class Component:
 
 class Effect(Component):
     priority: int = 0
+    residual_order: tuple[int, int]
+    residual_order_gen4: tuple[int, int]
 
 
 class Entity:

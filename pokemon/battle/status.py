@@ -7,12 +7,7 @@ from .battler import Battler
 from .context import Context
 from .side_conditions import Safeguard
 from .volatile_base import UproarActive
-from .text import bt
-
-_STATUS_DISPLAY = {
-    "burn": "burned", "freeze": "frozen", "paralysis": "paralyzed",
-    "poison": "poisoned", "bad_poison": "badly poisoned", "sleep": "put to sleep"
-}
+from .text import STATUS_KEYS, bt
 
 _SYNCHRONIZE_STATUSES = frozenset({ "poison", "bad_poison", "burn", "paralysis" })
 
@@ -72,8 +67,8 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
     if status == "sleep":
         mech = ctx.ruleset.mechanics
         lo, hi = mech.sleep_turns_range
-        target.vitals.status_turns = random.randint(lo, hi) + (0 if mech.wake_turn_lost else 1)
-    ctx.log(f"**{target.name}** was {_STATUS_DISPLAY.get(status, status)}!")
+        target.vitals.status_turns = target.vitals.status_turns_start = random.randint(lo, hi) + (0 if mech.wake_turn_lost else 1)
+    ctx.log(bt(f"status.inflicted.{status}", target=target.name) if status in STATUS_KEYS else bt("status.inflicted.other", target=target.name, status=status))
 
     await _try_immediate_cure_berry(ctx, target)
     await target.consult("on_afflicted_with_status", ctx, status)

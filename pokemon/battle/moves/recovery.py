@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from ..ability_util import weather_suppressed
 from ..context import MoveContext
@@ -8,14 +9,18 @@ from ..registry import register_move
 from ..status import inflict_status
 from ..text import bt
 
+if TYPE_CHECKING:
+    from ..battler import Battler
+    from ..context import Context
 
-def _flat_heal(ctx, max_hp: int, num: int = 1, den: int = 2) -> int:
+
+def _flat_heal(ctx: Context, max_hp: int, num: int = 1, den: int = 2) -> int:
     if ctx.ruleset.number >= 5:
         return (2 * max_hp * num + den) // (2 * den)
     return max_hp * num // den
 
 
-def _flat_recovery_move(slug: str, fraction: float = 0.5):
+def _flat_recovery_move(slug: str, fraction: float = 0.5) -> type[Move]:
     @register_move(slug)
     class _FlatRecoveryMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
@@ -23,7 +28,7 @@ def _flat_recovery_move(slug: str, fraction: float = 0.5):
                 return bt("common.but_failed")
             return None
 
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             healed = ctx.user.heal(_flat_heal(ctx, ctx.user.vitals.max_hp))
             ctx.log(bt("moves.recovery.user_restored_healed_hp", user=ctx.user.name, healed=healed) if healed else bt("common.but_failed"))
     _FlatRecoveryMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
@@ -40,14 +45,14 @@ HealOrderMove = _flat_recovery_move("heal-order")
 
 @register_move("heal-pulse")
 class HealPulseMove(Move):
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         max_hp = target.vitals.max_hp
         amount = modify_raw(max_hp, 3072) if ctx.user.effective_ability() == "mega-launcher" else -(-max_hp // 2)
         healed = target.heal(amount)
         ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed) if healed else bt("common.but_failed"))
 
 
-def _weather_recovery_move(slug: str):
+def _weather_recovery_move(slug: str) -> type[Move]:
     @register_move(slug)
     class _WeatherRecoveryMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
@@ -55,7 +60,7 @@ def _weather_recovery_move(slug: str):
                 return bt("common.but_failed")
             return None
 
-        async def on_hit(self, ctx: MoveContext, target) -> None:
+        async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             weather = None if weather_suppressed(ctx.field) else ctx.field.weather
             max_hp = ctx.user.vitals.max_hp
             if ctx.ruleset.number >= 5:
@@ -85,7 +90,7 @@ class RestMove(Move):
             return bt("common.but_failed")
         return None
 
-    async def on_hit(self, ctx: MoveContext, target) -> None:
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
         user.vitals.status = None
         landed = await inflict_status(ctx, user, "sleep", from_foe=False)
@@ -93,6 +98,6 @@ class RestMove(Move):
             if not ctx.result.messages:
                 ctx.log(bt("common.but_failed"))
             return
-        user.vitals.status_turns = 2 if ctx.ruleset.mechanics.wake_turn_lost else 3
+        user.vitals.status_turns = user.vitals.status_turns_start = 2 if ctx.ruleset.mechanics.wake_turn_lost else 3
         user.heal(user.vitals.max_hp)
         ctx.log(bt("moves.recovery.user_went_sleep_became", user=user.name))

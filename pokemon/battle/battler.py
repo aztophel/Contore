@@ -14,10 +14,13 @@ from ..ecs.events import EventBus
 from .context import MoveContext
 from .gimmicks import end_dynamax
 from .side_conditions import Tailwind
+from .text import bt, stat_name
 from .volatile_base import SmackedDown
 
 if TYPE_CHECKING:
-    from .field import Field
+    from .context import Context
+    from .field import Field, Side
+    from .move_spec import MoveCategory
 
 STAGE_KEYS: tuple[str, ...] = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 
@@ -33,11 +36,10 @@ ACC_EVA_MULT: dict[int, float] = {
 _IGNORE_KLUTZ = frozenset({ "Ability Shield", "Macho Brace", "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight" })
 _STAGE_ALIASES = { "accuracy": "acc", "evasion": "eva", "evasiveness": "eva" }
 
-_STAT_CHANGE_LABELS = {
-    1: "rose", 2: "sharply rose", 3: "drastically rose",
-    -1: "fell", -2: "harshly fell", -3: "severely fell"
+_STAT_CHANGE_KEYS = {
+    1: "rose", 2: "sharply_rose", 3: "drastically_rose",
+    -1: "fell", -2: "harshly_fell", -3: "severely_fell"
 }
-_STAT_DISPLAY = { "atk": "Attack", "def": "Defense", "spa": "Sp. Atk", "spd": "Sp. Def", "spe": "Speed", "acc": "Accuracy", "eva": "Evasiveness" }
 
 
 _FAINT_CLOCK = itertools.count(1)
@@ -89,6 +91,7 @@ class Vitals(Component):
     max_hp: int
     status: str | None = None
     status_turns: int = 0
+    status_turns_start: int = field(default=0, repr=False, compare=False)
     toxic_counter: int = 0
     faint_seq: int = field(default=0, repr=False, compare=False)
 
@@ -149,10 +152,10 @@ class Battler(Entity):
         self._pre_transform_slots = None
         self._orig_ability_slug: str | None = None
         self.move_actions: int = 0
-        self.attacked_by: list = []
+        self.attacked_by: list[tuple[Battler, str]] = []
         self.last_item: str | None = None
         self.used_item_this_turn: bool = False
-        self.side: object | None = None
+        self.side: Side | None = None
         self.owner_id: int | None = None
         self.caught_ball: str | None = None
         self.origin_ball: str | None = None
@@ -164,7 +167,9 @@ class Battler(Entity):
         self.last_move_slug: str | None = None
         self.last_damage_from: Battler | None = None
         self.last_damage_turn: int | None = None
-        self.last_damage_category: object | None = None
+        self.last_damage_taken: int = 0
+        self.last_damage_category: MoveCategory | None = None
+        self.last_damage_type: str | None = None
         self.protect_consecutive_uses: int = 0
         self.slow_start_turns: int = 0
         self.lansat_active: bool = False
@@ -176,6 +181,11 @@ class Battler(Entity):
         self.faint_seq_done: int = 0
         self.choice_locked_move: str | None = None
         self.illusion: Battler | None = None
+
+    def require_side(self) -> Side:
+        if self.side is None:
+            raise RuntimeError(f"{self.identity.name} isn't on a side yet")
+        return self.side
 
     @property
     def identity(self) -> Identity:
@@ -255,13 +265,13 @@ class Battler(Entity):
         held = self.effective_item()
         return sorted((e for e in self.effects() if not (getattr(type(e), "item_names", None) and held not in type(e).item_names)), key=lambda e: -e.priority)
 
-    async def consult(self, hook_name: str, ctx: MoveContext, *args) -> None:
+    async def consult(self, hook_name: str, ctx: Context, *args) -> None:
         for effect in self._ordered_effects():
             fn = getattr(effect, hook_name, None)
             if fn is not None:
                 await fn(ctx, self, *args)
 
-    async def consult_first(self, hook_name: str, ctx: MoveContext, *args):
+    async def consult_first(self, hook_name: str, ctx: Context, *args):
         for effect in self._ordered_effects():
             fn = getattr(effect, hook_name, None)
             if fn is not None:
@@ -270,7 +280,7 @@ class Battler(Entity):
                     return result
         return None
 
-    async def consult_reduce(self, hook_name: str, ctx: MoveContext, value, *args):
+    async def consult_reduce(self, hook_name: str, ctx: Context, value, *args):
         for effect in self._ordered_effects():
             fn = getattr(effect, hook_name, None)
             if fn is not None:
@@ -380,10 +390,8 @@ class Battler(Entity):
                 and ctx.engine.ruleset.number >= 9 and ctx.field.get_weather() == "snow"):
             raw = float(int(raw * 1.5))
 
-        hook = {"atk": "on_modify_atk", "def": "on_modify_def", "spa": "on_modify_spa",
-                "spd": "on_modify_spd", "spe": "on_modify_spe"}.get(key)
-        if hook is not None:
-            raw = float(await self.consult_reduce(hook, ctx, int(raw)))
+        if key in ("atk", "def", "spa", "spd", "spe"):
+            raw = float(await self.consult_reduce("on_modify_" + key, ctx, int(raw)))
 
         if key == "spe":
             if self.side is not None and self.side.has(Tailwind):
@@ -393,6 +401,8 @@ class Battler(Entity):
                 if not negated:
                     raw *= ctx.engine.ruleset.mechanics.paralysis_speed_mult
 
+        if ctx.engine.ruleset.mechanics.stat_cap_999:
+            raw = min(raw, 999.0)
         return max(1, int(raw))
 
     def is_grounded(
@@ -418,10 +428,13 @@ class Battler(Entity):
                    for e in self.effects())
 
     async def clamp_stage(
-        self, ctx: MoveContext, key: str, delta: int,
+        self, ctx: Context, key: str, delta: int,
         *, from_foe: bool = False, silent_subject: bool = False
     ) -> str:
         key = _STAGE_ALIASES.get(key, key)
+        unified_special = ctx.ruleset.mechanics.unified_special and key in ("spa", "spd")
+        if unified_special:
+            key = "spa"
 
         for effect in self._ordered_effects():
             fn = getattr(effect, "on_modify_stat_change", None)
@@ -439,17 +452,20 @@ class Battler(Entity):
         old = boosts.stages.get(key, 0)
         boosts.stages[key] = max(-6, min(6, old + delta))
         diff = boosts.stages[key] - old
+        if unified_special:
+            boosts.stages["spd"] = boosts.stages[key]
 
         if from_foe and diff < 0:
             await self.consult("on_stat_lowered", ctx, key, diff)
         if diff < 0:
             await self.consult("on_stat_drop_landed", ctx, key, diff)
 
-        subject = "" if silent_subject else f"**{self.name}**'s "
+        group = "stats.change_bare" if silent_subject else "stats.change"
+        stat = bt("stats.name.special") if unified_special else stat_name(key)
         if diff == 0:
-            return f"{subject}{_STAT_DISPLAY.get(key, key.upper())} won't go {'higher' if delta > 0 else 'lower'}!"
+            return bt(f"{group}.{'cant_go_higher' if delta > 0 else 'cant_go_lower'}", name=self.name, stat=stat)
         mag = max(-3, min(3, diff))
-        return f"{subject}{_STAT_DISPLAY.get(key, key.upper())} {_STAT_CHANGE_LABELS.get(mag, 'changed')}!"
+        return bt(f"{group}.{_STAT_CHANGE_KEYS.get(mag, 'changed')}", name=self.name, stat=stat)
 
     def clear_temp(self, bus: EventBus | None = None) -> None:
         if self.undynamaxed_max_hp is not None:

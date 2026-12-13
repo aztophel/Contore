@@ -494,10 +494,20 @@ async def load_submissions(bot: commands.Bot):
         )
 
 
+_REVIEW_STATUS = {
+    "pending": "tod.review.status.pending",
+    "approved": "tod.review.status.approved",
+    "approved_revised": "tod.review.status.approved_revised",
+    "denied": "tod.review.status.denied",
+    "denied_duplicate": "tod.review.status.denied_duplicate"
+}
+
+
 def build_submission_embed(
     sub: dict,
-    status_label: str = "⏳ Pending review",
-    color: int = 0xFFA500
+    status: str = "pending",
+    color: int = 0xFFA500,
+    lang: str = i18n.DEFAULT_LANGUAGE
 ) -> Embed:
     q = sub["question"]
     if sub["type"] == "Would You Rather" and isinstance(q, (list, tuple)) and len(q) >= 2:
@@ -508,22 +518,22 @@ def build_submission_embed(
         display_q = str(q)
 
     embed = Embed(
-        title=f"Submission - {sub['type']}",
+        title=i18n.tr(lang, "tod.review.title", kind=_kind_name(lang, sub["type"])),
         description=f">>> {display_q}",
         color=color
     )
     embed.add_field(
-        name="Server-only",
-        value="Yes" if sub.get("guild_id") else "No",
+        name=i18n.tr(lang, "tod.review.server_only"),
+        value=i18n.tr(lang, "views.yes" if sub.get("guild_id") else "views.no"),
         inline=True
     )
     embed.add_field(
-        name="Submitted by",
+        name=i18n.tr(lang, "tod.review.submitted_by"),
         value=f"<@{sub['submitter_id']}> ({descape(sub['submitter_name'])})",
         inline=True
     )
-    embed.add_field(name="Status", value=status_label, inline=True)
-    embed.set_footer(text=f"Submission ID: {sub['sub_id']}")
+    embed.add_field(name=i18n.tr(lang, "tod.review.status_title"), value=i18n.tr(lang, _REVIEW_STATUS[status]), inline=True)
+    embed.set_footer(text=i18n.tr(lang, "tod.review.footer", id=sub["sub_id"]))
     return embed
 
 
@@ -596,19 +606,21 @@ def _format_wyr(question: str) -> tuple[str, str] | tuple[str, str, str]:
     return (u1, u2, preamble)
 
 
-def _locked_view(sub_id: str) -> View:
+def _locked_view(sub_id: str, lang: str = i18n.DEFAULT_LANGUAGE) -> View:
     v = View(timeout=None)
-    v.add_item(Button(label="Approve", style=ButtonStyle.green, disabled=True, custom_id=f"sub:locked_a:{sub_id}", emoji="✅"))
-    v.add_item(Button(label="Revise", style=ButtonStyle.blurple, disabled=True, custom_id=f"sub:locked_r:{sub_id}", emoji="✏️"))
-    v.add_item(Button(label="Deny", style=ButtonStyle.danger, disabled=True, custom_id=f"sub:locked_d:{sub_id}", emoji="❌"))
-    v.add_item(Button(label="Toggle Server-Only", style=ButtonStyle.gray, disabled=True, custom_id=f"sub:locked_s:{sub_id}", emoji="🌐"))
+    v.add_item(Button(label=i18n.tr(lang, "tod.review.approve"), style=ButtonStyle.green, disabled=True, custom_id=f"sub:locked_a:{sub_id}", emoji="✅"))
+    v.add_item(Button(label=i18n.tr(lang, "tod.review.revise"), style=ButtonStyle.blurple, disabled=True, custom_id=f"sub:locked_r:{sub_id}", emoji="✏️"))
+    v.add_item(Button(label=i18n.tr(lang, "tod.review.deny"), style=ButtonStyle.danger, disabled=True, custom_id=f"sub:locked_d:{sub_id}", emoji="❌"))
+    v.add_item(Button(label=i18n.tr(lang, "tod.review.toggle_scope"), style=ButtonStyle.gray, disabled=True, custom_id=f"sub:locked_s:{sub_id}", emoji="🌐"))
     return v
 
 
 class SubmissionReviseModal(Modal, title="Revise Submission"):
-    def __init__(self, sub_id: str, current_question):
+    def __init__(self, sub_id: str, current_question, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
         self.sub_id = sub_id
+        self._lang = lang
+        self.title = i18n.tr(lang, "tod.review.revise_modal.title")
 
         if isinstance(current_question, (list, tuple)) and len(current_question) >= 2:
             preamble = current_question[2] if len(current_question) > 2 else ""
@@ -618,24 +630,23 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
             display = str(current_question)
 
         self.question_input = TextInput(
-            label="Revised question",
+            label=i18n.tr(lang, "tod.review.revise_modal.label"),
             style=TextStyle.paragraph,
             default=display,
-            placeholder="Write a question...",
+            placeholder=i18n.tr(lang, "tod.review.revise_modal.placeholder"),
             min_length=1,
             max_length=500
         )
         self.add_item(self.question_input)
 
     async def on_submit(self, ctx: Interaction):
+        lang = self._lang
         sub = await db.db_get_submission(self.sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_found"), ephemeral=True)
             return
         if sub["status"] != "pending":
-            await ctx.response.send_message(
-                "This submission has already been reviewed", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.already_reviewed"), ephemeral=True)
             return
 
         if sub["type"] == "Would You Rather":
@@ -648,8 +659,8 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
         sub["question"] = new_question
 
         await ctx.response.edit_message(
-            embed=build_submission_embed(sub, "✅ Approved (revised)", 0x57F287),
-            view=_locked_view(self.sub_id)
+            embed=build_submission_embed(sub, "approved_revised", 0x57F287, lang),
+            view=_locked_view(self.sub_id, lang)
         )
 
         try:
@@ -676,22 +687,24 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
 
 
 class SubmissionReviewView(View):
-    def __init__(self, sub_id: str):
+    # The instance registered when the bot starts only has to answer to the custom ids, so its labels stay in English.
+    # The views that go out with a review message are built with the owner's language.
+    def __init__(self, sub_id: str, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         approve_btn = Button(
-            label="Approve", style=ButtonStyle.green,
+            label=i18n.tr(lang, "tod.review.approve"), style=ButtonStyle.green,
             custom_id=f"sub:approve:{sub_id}", emoji="✅"
         )
         revise_btn = Button(
-            label="Revise", style=ButtonStyle.blurple,
+            label=i18n.tr(lang, "tod.review.revise"), style=ButtonStyle.blurple,
             custom_id=f"sub:revise:{sub_id}", emoji="✏️"
         )
         deny_btn = Button(
-            label="Deny", style=ButtonStyle.danger,
+            label=i18n.tr(lang, "tod.review.deny"), style=ButtonStyle.danger,
             custom_id=f"sub:deny:{sub_id}", emoji="❌"
         )
         scope_btn = Button(
-            label="Toggle Server-Only", style=ButtonStyle.gray,
+            label=i18n.tr(lang, "tod.review.toggle_scope"), style=ButtonStyle.gray,
             custom_id=f"sub:scope:{sub_id}", emoji="🌐"
         )
         approve_btn.callback = self._handle_approve
@@ -707,20 +720,17 @@ class SubmissionReviewView(View):
     async def _handle_deny(self, ctx: Interaction): await self._review(ctx, approved=False)
 
     async def _handle_revise(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message(
-                "Only **Contore**'s acting owner can review submissions.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.owner_only.review"), ephemeral=True)
             return
         sub_id = ctx.data["custom_id"].split(":", 2)[2]
         sub = await db.db_get_submission(sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_found"), ephemeral=True)
             return
         if sub["status"] != "pending":
-            await ctx.response.send_message(
-                "This submission has already been reviewed.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.already_reviewed"), ephemeral=True)
             return
 
         if sub["type"] == "Would You Rather":
@@ -735,70 +745,64 @@ class SubmissionReviewView(View):
 
             view = ReviewWyrPreviewView(
                 sub_id, option_a, option_b, preamble,
-                ctx.user.id, ctx.message
+                ctx.user.id, ctx.message, lang
             )
-            embed = _build_wyr_preview_embed(option_a, option_b, preamble)
+            embed = _build_wyr_preview_embed(option_a, option_b, preamble, lang)
             await ctx.response.send_message(embed=embed, view=view, ephemeral=True)
             view.message = await ctx.original_response()
         else:
-            await ctx.response.send_modal(SubmissionReviseModal(sub_id, sub["question"]))
+            await ctx.response.send_modal(SubmissionReviseModal(sub_id, sub["question"], lang))
 
     async def _handle_toggle_scope(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message(
-                "Only **Contore**'s acting owner can review submissions.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.owner_only.review"), ephemeral=True)
             return
 
         sub_id = ctx.data["custom_id"].split(":", 2)[2]
         sub = await db.db_get_submission(sub_id)
         if sub is None or sub["status"] != "pending":
-            await ctx.response.send_message("Submission not found or already reviewed.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_found_or_reviewed"), ephemeral=True)
             return
 
         origin = sub.get("origin_guild_id")
         if not origin:
-            await ctx.response.send_message(
-                "This submission wasn't submitted from inside a server, so it can't be made server-specific.",
-                ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_in_server"), ephemeral=True)
             return
 
         new_scope = None if sub.get("guild_id") else origin
         await db.db_update_submission(sub_id, guild_id=new_scope)
         sub["guild_id"] = new_scope
-        await ctx.response.edit_message(embed=build_submission_embed(sub), view=self)
+        # a fresh view rather than `self`: `self` may be the instance registered at startup, with English labels
+        await ctx.response.edit_message(embed=build_submission_embed(sub, lang=lang), view=SubmissionReviewView(sub_id, lang))
 
     async def _review(self, ctx: Interaction, *, approved: bool):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message(
-                "Only **Contore**'s acting owner can review submissions.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.owner_only.review"), ephemeral=True)
             return
         sub_id = ctx.data["custom_id"].split(":", 2)[2]
         sub = await db.db_get_submission(sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_found"), ephemeral=True)
             return
         if sub["status"] != "pending":
-            await ctx.response.send_message(
-                "This submission has already been reviewed.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.already_reviewed"), ephemeral=True)
             return
 
         if approved and _is_duplicate(sub["type"], sub["question"]):
             approved = False
-            status_label, color = "❌ Denied (duplicate)", 0xED4245
+            status, color = "denied_duplicate", 0xED4245
         elif approved:
-            status_label, color = "✅ Approved", 0x57F287
+            status, color = "approved", 0x57F287
         else:
-            status_label, color = "❌ Denied", 0xED4245
+            status, color = "denied", 0xED4245
 
         await db.db_update_submission(sub_id, status="approved" if approved else "denied")
 
         await ctx.response.edit_message(
-            embed=build_submission_embed(sub, status_label, color),
-            view=_locked_view(sub_id)
+            embed=build_submission_embed(sub, status, color, lang),
+            view=_locked_view(sub_id, lang)
         )
 
         try:
@@ -845,8 +849,9 @@ async def _handle_submission(ctx: Interaction, kind: str, question: str, server_
         ctx.client.get_channel(SUBMISSION_REVIEW_CHANNEL_ID)
         or await ctx.client.fetch_channel(SUBMISSION_REVIEW_CHANNEL_ID)
     )
-    view = SubmissionReviewView(sub_id)
-    embed = build_submission_embed(sub)
+    owner_lang = await i18n.get_owner_language()
+    view = SubmissionReviewView(sub_id, owner_lang)
+    embed = build_submission_embed(sub, lang=owner_lang)
     msg = await review_channel.send(embed=embed, view=view)
     sub["message_id"] = msg.id
     await db.db_save_submission(sub)
@@ -974,8 +979,9 @@ class WyrPreviewView(View):
             ctx.client.get_channel(SUBMISSION_REVIEW_CHANNEL_ID)
             or await ctx.client.fetch_channel(SUBMISSION_REVIEW_CHANNEL_ID)
         )
-        review_view = SubmissionReviewView(sub_id)
-        embed = build_submission_embed(sub)
+        owner_lang = await i18n.get_owner_language()
+        review_view = SubmissionReviewView(sub_id, owner_lang)
+        embed = build_submission_embed(sub, lang=owner_lang)
         msg = await review_channel.send(embed=embed, view=review_view)
         sub["message_id"] = msg.id
         await db.db_save_submission(sub)
@@ -1008,8 +1014,10 @@ class WyrPreviewView(View):
 
 
 class ReviewWyrPreviewView(View):
-    def __init__(self, sub_id: str, option_a: str, option_b: str, preamble: str, reviewer_id: int, review_message: Message):
+    def __init__(self, sub_id: str, option_a: str, option_b: str, preamble: str, reviewer_id: int, review_message: Message,
+                 lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=300)
+        self.lang = lang
         self.sub_id = sub_id
         self.option_a = option_a
         self.option_b = option_b
@@ -1018,8 +1026,8 @@ class ReviewWyrPreviewView(View):
         self.review_message = review_message
         self.message: Message | None = None
 
-        confirm_btn = Button(label="Looks good!", style=ButtonStyle.green, emoji="✅")
-        edit_btn = Button(label="Edit", style=ButtonStyle.blurple, emoji="✏️")
+        confirm_btn = Button(label=i18n.tr(lang, "tod.wyr.looks_good"), style=ButtonStyle.green, emoji="✅")
+        edit_btn = Button(label=i18n.tr(lang, "tod.edit"), style=ButtonStyle.blurple, emoji="✏️")
         confirm_btn.callback = self._handle_confirm
         edit_btn.callback = self._handle_edit
         self.add_item(confirm_btn)
@@ -1027,17 +1035,18 @@ class ReviewWyrPreviewView(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id != self.reviewer_id:
-            await ctx.response.send_message("This preview belongs to someone else.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "tod.not_your_preview"), ephemeral=True)
             return False
         return True
 
     async def _handle_confirm(self, ctx: Interaction):
+        lang = self.lang
         sub = await db.db_get_submission(self.sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.not_found"), ephemeral=True)
             return
         if sub["status"] != "pending":
-            await ctx.response.send_message("This submission has already been reviewed.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.already_reviewed"), ephemeral=True)
             return
 
         parsed = (
@@ -1049,7 +1058,7 @@ class ReviewWyrPreviewView(View):
         if _is_duplicate("Would You Rather", parsed):
             await ctx.response.edit_message(
                 embed=Embed(
-                    description="❌ That **Would You Rather** question already exists in the pool.",
+                    description=i18n.tr(lang, "tod.submit.duplicate", kind=_kind_name(lang, "Would You Rather")),
                     color=0xED4245
                 ),
                 view=None
@@ -1065,24 +1074,25 @@ class ReviewWyrPreviewView(View):
             list(original_question) if isinstance(original_question, (list, tuple))
             else original_question
         )
-        status_label = "✅ Approved (revised)" if revised else "✅ Approved"
+        status = "approved_revised" if revised else "approved"
 
         await self.review_message.edit(
-            embed=build_submission_embed(sub, status_label, 0x57F287),
-            view=_locked_view(self.sub_id)
+            embed=build_submission_embed(sub, status, 0x57F287, lang),
+            view=_locked_view(self.sub_id, lang)
         )
         await ctx.response.edit_message(
-            embed=Embed(description="✅ Submission approved.", color=0x57F287),
+            embed=Embed(description=i18n.tr(lang, "tod.review.approved_message"), color=0x57F287),
             view=None
         )
 
         try:
             user = await ctx.client.fetch_user(sub["submitter_id"])
+            dm_lang = await i18n.get_user_language(sub["submitter_id"])
             dm_parts = [
-                "✅ Your **Would You Rather** submission was **approved** and added to the question pool!"
+                i18n.tr(dm_lang, "tod.dm.approved", kind=_kind_name(dm_lang, "Would You Rather"))
             ]
             if revised:
-                dm_parts.append(f"It was lightly edited before approval:\n> {_submission_question_str(sub)}")
+                dm_parts.append(f"{i18n.tr(dm_lang, 'tod.dm.edited')}\n> {_submission_question_str(sub)}")
             else:
                 dm_parts.append(f"> {_submission_question_str(sub)}")
             await user.send("\n".join(dm_parts))
@@ -1093,14 +1103,14 @@ class ReviewWyrPreviewView(View):
 
     async def _handle_edit(self, ctx: Interaction):
         await ctx.response.send_modal(
-            WyrEditModal(self.option_a, self.option_b, self.preamble, self)
+            WyrEditModal(self.option_a, self.option_b, self.preamble, self, self.lang)
         )
 
     async def on_timeout(self):
         if self.message and self.message.embeds and self.message.embeds[0].color.value != 0x57F287:
             try:
                 await self.message.edit(
-                    embed=Embed(description="⏰ Preview timed out.", color=0x808080),
+                    embed=Embed(description=i18n.tr(self.lang, "tod.review.preview_timed_out"), color=0x808080),
                     view=None
                 )
             except Exception:
@@ -1108,11 +1118,13 @@ class ReviewWyrPreviewView(View):
 
 
 class EditApprovedModal(Modal, title="Edit Submission"):
-    def __init__(self, sub_id: str, question: str):
+    def __init__(self, sub_id: str, question: str, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
         self.sub_id = sub_id
+        self._lang = lang
+        self.title = i18n.tr(lang, "tod.review.edit_modal.title")
         self.question_input = TextInput(
-            label="Question",
+            label=i18n.tr(lang, "tod.review.edit_modal.label"),
             style=TextStyle.paragraph,
             default=str(question),
             min_length=1,
@@ -1123,7 +1135,7 @@ class EditApprovedModal(Modal, title="Edit Submission"):
     async def on_submit(self, ctx: Interaction):
         sub = await db.db_get_submission(self.sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(self._lang, "tod.review.not_found"), ephemeral=True)
             return
 
         lst = _TYPE_LISTS[sub["type"]]
@@ -1137,12 +1149,13 @@ class EditApprovedModal(Modal, title="Edit Submission"):
         sub["question"] = new_question
         lst.append(make_submission_entry(sub))
 
-        await ctx.response.send_message("✅ Submission updated.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(self._lang, "tod.review.updated"), ephemeral=True)
 
 
 class EditApprovedWyrView(View):
-    def __init__(self, sub_id: str, option_a: str, option_b: str, preamble: str, editor_id: int):
+    def __init__(self, sub_id: str, option_a: str, option_b: str, preamble: str, editor_id: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=300)
+        self.lang = lang
         self.sub_id = sub_id
         self.option_a = option_a
         self.option_b = option_b
@@ -1150,8 +1163,8 @@ class EditApprovedWyrView(View):
         self.editor_id = editor_id
         self.message: Message | None = None
 
-        save_btn = Button(label="Save changes", style=ButtonStyle.green, emoji="✅")
-        edit_btn = Button(label="Edit", style=ButtonStyle.blurple, emoji="✏️")
+        save_btn = Button(label=i18n.tr(lang, "tod.review.save_changes"), style=ButtonStyle.green, emoji="✅")
+        edit_btn = Button(label=i18n.tr(lang, "tod.edit"), style=ButtonStyle.blurple, emoji="✏️")
         save_btn.callback = self._handle_save
         edit_btn.callback = self._handle_edit
         self.add_item(save_btn)
@@ -1159,14 +1172,14 @@ class EditApprovedWyrView(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id != self.editor_id:
-            await ctx.response.send_message("This preview belongs to someone else.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "tod.not_your_preview"), ephemeral=True)
             return False
         return True
 
     async def _handle_save(self, ctx: Interaction):
         sub = await db.db_get_submission(self.sub_id)
         if sub is None:
-            await ctx.response.send_message("Submission not found.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(self.lang, "tod.review.not_found"), ephemeral=True)
             return
 
         parsed = (
@@ -1187,20 +1200,20 @@ class EditApprovedWyrView(View):
         lst.append(make_submission_entry(sub))
 
         await ctx.response.edit_message(
-            embed=Embed(description="✅ Submission updated.", color=0x57F287),
+            embed=Embed(description=i18n.tr(self.lang, "tod.review.updated"), color=0x57F287),
             view=None
         )
 
     async def _handle_edit(self, ctx: Interaction):
         await ctx.response.send_modal(
-            WyrEditModal(self.option_a, self.option_b, self.preamble, self)
+            WyrEditModal(self.option_a, self.option_b, self.preamble, self, self.lang)
         )
 
     async def on_timeout(self):
         if self.message and self.message.embeds and self.message.embeds[0].color.value != 0x57F287:
             try:
                 await self.message.edit(
-                    embed=Embed(description="⏰ Edit timed out.", color=0x808080),
+                    embed=Embed(description=i18n.tr(self.lang, "tod.review.edit_timed_out"), color=0x808080),
                     view=None
                 )
             except Exception:
@@ -1464,25 +1477,18 @@ class TruthOrDareCog(commands.Cog):
     @submit_group.command(name="edit", description="Edit an approved submission by ID")
     @describe(submission_id="The submission ID shown in the review embed footer")
     async def submission_edit(self, ctx: Interaction, submission_id: str):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message(
-                "Only **Contore**'s acting owner can edit submissions.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.owner_only.edit"), ephemeral=True)
             return
 
         sub = await db.db_get_submission(submission_id)
         if sub is None:
-            await ctx.response.send_message(
-                f"No submission found with ID `{submission_id}`.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.no_such_id", id=submission_id), ephemeral=True)
             return
 
         if sub["status"] != "approved":
-            await ctx.response.send_message(
-                "Only approved submissions can be edited. "
-                "Use the `Revise` button on the review message for pending ones.",
-                ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.only_approved.edit"), ephemeral=True)
             return
 
         if sub["type"] == "Would You Rather":
@@ -1495,35 +1501,28 @@ class TruthOrDareCog(commands.Cog):
                 option_a, option_b = parsed[0], parsed[1]
                 preamble = parsed[2] if len(parsed) > 2 else ""
 
-            view = EditApprovedWyrView(submission_id, option_a, option_b, preamble, ctx.user.id)
-            embed = _build_wyr_preview_embed(option_a, option_b, preamble)
+            view = EditApprovedWyrView(submission_id, option_a, option_b, preamble, ctx.user.id, lang)
+            embed = _build_wyr_preview_embed(option_a, option_b, preamble, lang)
             await ctx.response.send_message(embed=embed, view=view, ephemeral=True)
             view.message = await ctx.original_response()
         else:
-            await ctx.response.send_modal(EditApprovedModal(submission_id, sub["question"]))
+            await ctx.response.send_modal(EditApprovedModal(submission_id, sub["question"], lang))
 
     @submit_group.command(name="delete", description="Delete an approved submission by ID")
     @describe(submission_id="The submission ID shown in the review embed footer")
     async def submission_delete(self, ctx: Interaction, submission_id: str):
+        lang = await i18n.get_user_language(ctx.user.id)
         if ctx.user.id != OWNER_ID:
-            await ctx.response.send_message(
-                "Only **Contore**'s acting owner can delete submissions.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.owner_only.delete"), ephemeral=True)
             return
 
         sub = await db.db_get_submission(submission_id)
         if sub is None:
-            await ctx.response.send_message(
-                f"No submission found with ID `{submission_id}`.", ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.no_such_id", id=submission_id), ephemeral=True)
             return
 
         if sub["status"] != "approved":
-            await ctx.response.send_message(
-                "Only approved submissions can be deleted via this command. "
-                "Use the `Deny` button on the review message for pending ones.",
-                ephemeral=True
-            )
+            await ctx.response.send_message(i18n.tr(lang, "tod.review.only_approved.delete"), ephemeral=True)
             return
 
         lst = _TYPE_LISTS[sub["type"]]
@@ -1535,7 +1534,7 @@ class TruthOrDareCog(commands.Cog):
         await db.db_delete_submission(submission_id)
 
         await ctx.response.send_message(
-            f"✅ Submission `{submission_id}` ({sub['type']}) has been removed from the pool.",
+            i18n.tr(lang, "tod.review.removed", id=submission_id, kind=_kind_name(lang, sub["type"])),
             ephemeral=True
         )
 

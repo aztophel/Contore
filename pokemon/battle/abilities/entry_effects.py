@@ -7,11 +7,14 @@ from ..ability import Ability
 from ..ability_util import ABILITY_CANT_BE_GIVEN, set_ability
 from ..registry import register_ability
 from ..volatile import Substitute, transform_into
-from ..text import bt
+from ..text import bt, stat_name
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..battler import Battler
-    from ..context import BattleContext
+    from ..context import BattleContext, MoveContext
+    from ..field import Side
 
 _STAT_EMOJI = { "atk": "⚔", "spa": "✨" }
 
@@ -49,13 +52,13 @@ class Download(Ability):
         total_def = sum(f.stat_unmodified("def") for f in foes)
         total_spd = sum(f.stat_unmodified("spd") for f in foes)
         if total_def and total_def >= total_spd:
-            stat, label = "spa", "Sp. Atk"
+            stat = "spa"
         elif total_spd:
-            stat, label = "atk", "Attack"
+            stat = "atk"
         else:
             return
         msg = await owner.clamp_stage(ctx, stat, 1)
-        ctx.log(msg if msg else bt("abilities.entry_effects.owner_download_raised_label", owner=owner.name, label=label))
+        ctx.log(msg if msg else bt("abilities.entry_effects.owner_download_raised_label", owner=owner.name, label=stat_name(stat)))
 
 
 @register_ability("trace")
@@ -108,6 +111,40 @@ class Forewarn(Ability):
                 power = spec.base_power or (150 if spec.is_ohko else 0)
                 if power > best_power:
                     best_slug, best_power, best_foe = slot.move_slug, power, foe
-        if best_slug:
+        if best_slug and best_foe is not None:
             move = registry.get(best_slug)
             ctx.log(bt("abilities.entry_effects.owner_forewarn_revealed_best", owner=owner.name, best_foe=best_foe.name, move=move.spec.display_name))
+
+
+def party_order(side: Side) -> list[Battler]:
+    return [b for b in side.active if b is not None] + list(side.bench)
+
+
+def break_illusion(log: Callable[[str], None], owner: Battler) -> None:
+    if owner.illusion is None:
+        return
+    owner.illusion = None
+    log(bt("common.owner_illusion_wore_off", owner=owner.name))
+
+
+@register_ability("illusion")
+class Illusion(Ability):
+    async def on_before_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        owner.illusion = None
+        side = owner.side
+        if side is None:
+            return
+        party = party_order(side)
+        if owner not in party:
+            return
+        for candidate in reversed(party[party.index(owner) + 1:]):
+            if not candidate.fainted:
+                owner.illusion = candidate
+                break
+
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
+        if owner.illusion is not None and owner in ctx.targets and (damage > 0 or owner.fainted):
+            break_illusion(ctx.log, owner)
+
+    async def on_faint(self, ctx: BattleContext, owner: Battler) -> None:
+        owner.illusion = None

@@ -28,6 +28,10 @@ class MechanicsFlags:
     freeze_residual_thaw_chance: float = 0.0
     sleep_turns_range: tuple[int, int] = (1, 3)
     wake_turn_lost: bool = False
+    sleep_counter_resets_on_switch: bool = False
+    unified_special: bool = False
+    accuracy_256_scale: bool = False
+    stat_cap_999: bool = False
     burn_damage_fraction: float = 1 / 8
 
 
@@ -52,24 +56,24 @@ class GenerationRuleset:
 
 
 _GEN2_TO_5_CHART = {
-    ("Ghost", "Steel"): 0.5, ("Dark", "Steel"): 0.5,
+    ("Ghost", "Steel"): 0.5, ("Dark", "Steel"): 0.5
 }
 _GEN1_CHART = {
     **_GEN2_TO_5_CHART,
     ("Bug", "Poison"): 2.0, ("Poison", "Bug"): 2.0,
     ("Ghost", "Psychic"): 0.0,
-    ("Ice", "Fire"): 1.0,
+    ("Ice", "Fire"): 1.0
 }
 
 
 GEN_1 = GenerationRuleset(
     number=1, display_name="Generation I (Kanto)", max_dex_number=151,
-    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_held_items=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, sleep_turns_range=(1, 7), wake_turn_lost=True, burn_damage_fraction=1/16),
+    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_held_items=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, sleep_turns_range=(1, 7), wake_turn_lost=True, burn_damage_fraction=1/16, unified_special=True, accuracy_256_scale=True, stat_cap_999=True),
     type_chart_overrides=_GEN1_CHART
 )
 GEN_2 = GenerationRuleset(
     number=2, display_name="Generation II (Johto)", max_dex_number=251,
-    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, freeze_residual_thaw_chance=25/256, sleep_turns_range=(1, 6)),
+    mechanics=MechanicsFlags(physical_special_split=False, has_abilities=False, has_fairy_type=False, full_paralysis_chance=63/256, freeze_thaw_chance=0.0, freeze_residual_thaw_chance=25/256, sleep_turns_range=(1, 6), stat_cap_999=True),
     type_chart_overrides=_GEN2_TO_5_CHART
 )
 GEN_3 = GenerationRuleset(
@@ -84,7 +88,7 @@ GEN_4 = GenerationRuleset(
 )
 GEN_5 = GenerationRuleset(
     number=5, display_name="Generation V (Unova)", max_dex_number=649,
-    mechanics=MechanicsFlags(has_fairy_type=False, crit_stage_denominators=(16, 8, 4, 3, 2)),
+    mechanics=MechanicsFlags(has_fairy_type=False, crit_stage_denominators=(16, 8, 4, 3, 2), sleep_counter_resets_on_switch=True),
     type_chart_overrides=_GEN2_TO_5_CHART
 )
 GEN_6 = GenerationRuleset(

@@ -40,6 +40,7 @@ class ItemAction:
     item_name: str
     target: Battler | None = None
     trainer_id: int | None = None
+    move_slug: str | None = None
 
 
 @dataclass(frozen=True)

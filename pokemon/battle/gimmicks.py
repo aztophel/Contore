@@ -5,65 +5,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..dex.gamedata import moves_data
+from .gimmick_data import (
+    DYNAMAX_IMMUNE_TO, DYNAMAX_LEVEL_RATIO, DYNAMAX_TURNS, GEAR, MAX_GUARD_BYPASS, MAX_GUARD_NAME,
+    MAX_GUARD_SLUG, MAX_MOVES, SIGNATURE_Z, TERA_TYPES, Z_CRYSTAL_TYPES, Z_MOVES,
+)
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
-from .z_crystals import SIGNATURE_Z, Z_CRYSTAL_TYPES
+from .volatile_base import DynamaxState
 from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
-    from .context import BattleContext
     from .engine import BattleEngine
-    from .move import Move
-
-DYNAMAX_TURNS = 3
-DYNAMAX_LEVEL_RATIO = 2.0 # 1.5 + dynamaxLevel * 0.05, to a max dynamaxLevel of 10
-# TODO: implement dynamax levels
-
-Z_MOVES: dict[str, tuple[str, str]] = {
-    "Normal": ("breakneck-blitz", "Breakneck Blitz"), "Fighting": ("all-out-pummeling", "All-Out Pummeling"),
-    "Flying": ("supersonic-skystrike", "Supersonic Skystrike"), "Poison": ("acid-downpour", "Acid Downpour"),
-    "Ground": ("tectonic-rage", "Tectonic Rage"), "Rock": ("continental-crush", "Continental Crush"),
-    "Bug": ("savage-spin-out", "Savage Spin-Out"), "Ghost": ("never-ending-nightmare", "Never-Ending Nightmare"),
-    "Steel": ("corkscrew-crash", "Corkscrew Crash"), "Fire": ("inferno-overdrive", "Inferno Overdrive"),
-    "Water": ("hydro-vortex", "Hydro Vortex"), "Grass": ("bloom-doom", "Bloom Doom"),
-    "Electric": ("gigavolt-havoc", "Gigavolt Havoc"), "Psychic": ("shattered-psyche", "Shattered Psyche"),
-    "Ice": ("subzero-slammer", "Subzero Slammer"), "Dragon": ("devastating-drake", "Devastating Drake"),
-    "Dark": ("black-hole-eclipse", "Black Hole Eclipse"), "Fairy": ("twinkle-tackle", "Twinkle Tackle")
-}
-
-MAX_MOVES: dict[str, tuple[str, str, tuple]] = {
-    "Normal": ("max-strike", "Max Strike", ("foes", "spe", -1)),
-    "Fighting": ("max-knuckle", "Max Knuckle", ("side", "atk", 1)),
-    "Flying": ("max-airstream", "Max Airstream", ("side", "spe", 1)),
-    "Poison": ("max-ooze", "Max Ooze", ("side", "spa", 1)),
-    "Ground": ("max-quake", "Max Quake", ("side", "spd", 1)),
-    "Rock": ("max-rockfall", "Max Rockfall", ("weather", "sand")),
-    "Bug": ("max-flutterby", "Max Flutterby", ("foes", "spa", -1)),
-    "Ghost": ("max-phantasm", "Max Phantasm", ("foes", "def", -1)),
-    "Steel": ("max-steelspike", "Max Steelspike", ("side", "def", 1)),
-    "Fire": ("max-flare", "Max Flare", ("weather", "sun")),
-    "Water": ("max-geyser", "Max Geyser", ("weather", "rain")),
-    "Grass": ("max-overgrowth", "Max Overgrowth", ("terrain", "grassy")),
-    "Electric": ("max-lightning", "Max Lightning", ("terrain", "electric")),
-    "Psychic": ("max-mindstorm", "Max Mindstorm", ("terrain", "psychic")),
-    "Ice": ("max-hailstorm", "Max Hailstorm", ("weather", "hail")),
-    "Dragon": ("max-wyrmwind", "Max Wyrmwind", ("foes", "atk", -1)),
-    "Dark": ("max-darkness", "Max Darkness", ("foes", "spd", -1)),
-    "Fairy": ("max-starfall", "Max Starfall", ("terrain", "misty"))
-}
-MAX_GUARD_SLUG, MAX_GUARD_NAME = "max-guard", "Max Guard"
-MAX_GUARD_BYPASS = frozenset({
-    "acupressure", "after-you", "ally-switch", "aromatherapy", "aromatic-mist", "coaching", "confide", "copycat",
-    "curse", "decorate", "doom-desire", "feint", "future-sight", "heal-bell", "hold-hands", "howl", "jungle-healing",
-    "life-dew", "mean-look", "perish-song", "play-nice", "power-trick", "roar", "role-play", "tearful-look"
-})
-DYNAMAX_IMMUNE_TO = frozenset({
-    "roar", "whirlwind", "dragon-tail", "circle-throw", "encore", "disable", "instruct", "torment",
-    "low-kick", "grass-knot", "heavy-slam", "heat-crash", "sky-drop", "fissure", "guillotine", "horn-drill", "sheer-cold"
-})
-
-GEAR = { "z": "Z-Power Ring", "dynamax": "Dynamax Band", "tera": "Tera Orb" }
-TERA_TYPES = tuple(Z_MOVES)
 
 
 def _enabled(engine: BattleEngine, kind: str) -> bool:
@@ -141,43 +93,7 @@ def max_move_info(engine: BattleEngine, base_slug: str) -> tuple[str, str, str, 
     return slug, name, spec.type_name, spec.category, power, effect
 
 
-def powered_move(engine: BattleEngine, user: Battler, move: Move, gimmick: str | None) -> tuple[Move, bool]:
-    from .moves.gimmick_moves import make_max_move, make_z_move
-
-    slug = move.slug
-    if slug == "struggle":
-        return move, False
-    if user.dynamax_turns:
-        return make_max_move(engine, user, move), True
-
-    if gimmick == "z":
-        option = z_option(engine, user, slug)
-        if option is not None and gimmick_status(engine, user, "z") == "ready":
-            side, owner = user.side, gimmick_owner(user)
-            side.gear_used.setdefault("z", set()).add(owner)
-            return make_z_move(engine, user, move, option), True
-    return move, False
-
-
-async def perform_dynamax(engine: BattleEngine, battle_ctx: BattleContext, user: Battler) -> None:
-    from .volatile import DynamaxState, Substitute, Torment
-
-    side, owner = user.side, gimmick_owner(user)
-    side.gear_used.setdefault("dynamax", set()).add(owner)
-    user.remove(Substitute, engine.events)
-    user.remove(Torment, engine.events)
-    user.dynamax_turns = DYNAMAX_TURNS
-    user.undynamaxed_max_hp = user.vitals.max_hp
-    user.vitals.max_hp = int(user.vitals.max_hp * DYNAMAX_LEVEL_RATIO)
-    user.vitals.hp = int(user.vitals.hp * DYNAMAX_LEVEL_RATIO)
-    user.choice_locked_move = None
-    user.add(DynamaxState(), engine.events)
-    engine.log.append(bt("gimmicks.user_dynamaxed", user=user.name))
-
-
 def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
-    from .volatile import DynamaxState
-
     if user.undynamaxed_max_hp is None:
         return
 

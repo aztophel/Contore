@@ -7,10 +7,11 @@ from json import dumps, loads
 from discord import AllowedMentions, Attachment, Embed, File, Interaction, User, app_commands
 from discord.app_commands import Choice
 
+from core import i18n
 from core.text import cmd_mention
 from core.permissions import is_owner
 
-from pokemon.battle.ai.profile import PRESETS, TRAIT_HELP, TRAITS, parse_personality
+from pokemon.battle.ai.profile import PRESETS, TRAITS, PersonalityError, parse_personality, trait_help
 from pokemon.commands import boss_rewards, repository
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
@@ -129,22 +130,32 @@ async def personality_autocomplete(ctx: Interaction, current: str) -> list[Choic
     if "=" in tail:
         return [Choice(name=current[:100], value=current[:100])] if current else []
     tail = tail.lower()
+    lang = await i18n.get_user_language(ctx.user.id)
     traits = [f"{head}{t}=" for t in TRAITS if t.startswith(tail)]
     if head:
         return [Choice(name=o[:100], value=o[:100]) for o in traits[:25]]
     presets = [o for o in (*PRESETS, "random", *(f"random:{p}" for p in PRESETS)) if tail in o]
-    return ([Choice(name=f"{o} — {_preset_blurb(o)}"[:100], value=o) for o in presets]
+    return ([Choice(name=f"{o} — {_preset_blurb(o, lang)}"[:100], value=o) for o in presets]
             + [Choice(name=o, value=o) for o in traits])[:25]
 
 
 _PERSONALITY_TOKEN = re.compile(r"^(.*[\s,;])?([^\s,;]*)$", re.DOTALL)
 
 
-def _preset_blurb(option: str) -> str:
+async def _bad_personality(user_id: int, error: ValueError) -> str:
+    lang = await i18n.get_user_language(user_id)
+    if isinstance(error, PersonalityError):
+        detail = i18n.tr(lang, f"pokemon.commands.boss.personality_error.{error.key}", **error.params)
+    else:
+        detail = str(error)
+    return i18n.tr(lang, "pokemon.commands.boss.bad_personality", error=detail)
+
+
+def _preset_blurb(option: str, lang: str) -> str:
     if option == "random":
-        return "rolled fresh every fight"
+        return i18n.tr(lang, "pokemon.commands.boss.preset_random")
     if option.startswith("random:"):
-        return f"a random variation on {option.split(':', 1)[1]}"
+        return i18n.tr(lang, "pokemon.commands.boss.preset_random_variation", preset=option.split(':', 1)[1])
     traits = PRESETS[option]
     top = sorted(TRAITS, key=lambda t: getattr(traits, t), reverse=True)[:3]
     return ", ".join(f"{t} {getattr(traits, t):.1f}" for t in top)
@@ -162,7 +173,7 @@ async def boss_set(
     try:
         personality = _validated_personality(personality)
     except ValueError as ex:
-        await ctx.response.send_message(f"Bad personality: {ex}", ephemeral=True)
+        await ctx.response.send_message(await _bad_personality(ctx.user.id, ex), ephemeral=True)
         return
     await repository.upsert_boss_config(
         user.id, display_name=display_name, accept_label=accept_label, decline_label=decline_label,
@@ -170,8 +181,7 @@ async def boss_set(
     )
     _invalidate_cache()
     await ctx.response.send_message(
-        f"{user.mention} is now a boss battle (**{display_name}**). Use {cmd_mention('pokeboss addmon')} to build "
-        "their team.", ephemeral=True
+        await i18n.t(ctx.user.id, "pokemon.commands.boss.set_done", user=user.mention, display_name=display_name, cmd_mention=cmd_mention('pokeboss addmon')), ephemeral=True
     )
 
 
@@ -183,23 +193,24 @@ async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[flo
     try:
         personality = _validated_personality(personality)
     except ValueError as ex:
-        await ctx.response.send_message(f"Bad personality: {ex}", ephemeral=True)
+        await ctx.response.send_message(await _bad_personality(ctx.user.id, ex), ephemeral=True)
         return
     if goodness is not None or personality is not None:
         if not await repository.set_boss_ai(user.id, goodness=goodness, personality=personality):
-            await ctx.response.send_message(f"{user.mention} isn't configured as a boss.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.not_a_boss", user=user.mention), ephemeral=True)
             return
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(f"{user.mention} isn't configured as a boss.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.not_a_boss", user=user.mention), ephemeral=True)
         return
     shown = parse_personality(cfg.get("ai_personality") or "balanced")
-    traits = "\n".join(f"`{t:<16}` {getattr(shown, t):.2f}  - {TRAIT_HELP[t]}" for t in TRAITS)
+    lang = await i18n.get_user_language(ctx.user.id)
+    traits = "\n".join(i18n.tr(lang, "pokemon.commands.boss.trait_line", trait=f"{t:<16}", value=getattr(shown, t), help=trait_help(t, lang)) for t in TRAITS)
     note = "" if (cfg.get("ai_personality") or "").lower().find("random") < 0 else \
-        "\n*(personality is `random`: it is rolled fresh each fight; the traits below are one sample)*"
+        "\n" + i18n.tr(lang, "pokemon.commands.boss.ai_random_note")
     await ctx.response.send_message(
-        f"**{cfg['display_name']}** - goodness **{cfg.get('ai_goodness', 1.0):.2f}**, personality "
-        f"`{cfg.get('ai_personality') or 'balanced'}`{note}\n{traits}", ephemeral=True
+        i18n.tr(lang, "pokemon.commands.boss.ai_summary", name=cfg['display_name'], goodness=cfg.get('ai_goodness', 1.0),
+                personality=cfg.get('ai_personality') or 'balanced', note=note, traits=traits), ephemeral=True
     )
 
 
@@ -209,9 +220,9 @@ async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[flo
 async def boss_unset(ctx: Interaction, user: User):
     if await repository.delete_boss_config(user.id):
         _invalidate_cache()
-        await ctx.response.send_message(f"{user.mention} is no longer a boss battle.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.unset_done", user=user.mention), ephemeral=True)
     else:
-        await ctx.response.send_message(f"{user.mention} wasn't configured as a boss.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.unset_not_a_boss", user=user.mention), ephemeral=True)
 
 
 @boss_admin_group.command(name="list", description="[Owner] List every configured boss battle")
@@ -219,15 +230,15 @@ async def boss_unset(ctx: Interaction, user: User):
 async def boss_list(ctx: Interaction):
     ids = await repository.get_all_boss_user_ids()
     if not ids:
-        await ctx.response.send_message("No boss battles are configured.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.list_empty"), ephemeral=True)
         return
     lines = []
     for uid in ids:
         cfg = await repository.get_boss_config(uid)
         team = await repository.get_boss_team_slots(uid)
-        lines.append(f"<@{uid}> - **{cfg['display_name']}** ({len(team)}/6 Pokémon)")
+        lines.append(await i18n.t(ctx.user.id, "pokemon.commands.boss.list_line", id=uid, name=cfg['display_name'], count=len(team)))
     await ctx.response.send_message(
-        embed=Embed(title="Configured Boss Battles", description="\n".join(lines), color=0x3B0000),
+        embed=Embed(title=await i18n.t(ctx.user.id, "pokemon.commands.boss.list_title"), description="\n".join(lines), color=0x3B0000),
         ephemeral=True
     )
 
@@ -255,29 +266,29 @@ async def boss_addmon(
 ):
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('pokeboss set')} first.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.not_set_up", user=user.mention, cmd_mention=cmd_mention('pokeboss set')), ephemeral=True)
         return
 
     sp = resolve_species(species)
     if not sp:
-        await ctx.response.send_message(f"No species found matching `{species}`.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_species", species=species), ephemeral=True)
         return
 
     existing = await repository.get_boss_team_slots(user.id)
     if len(existing) >= 6:
-        await ctx.response.send_message(f"**{cfg['display_name']}**'s team is already full (6/6).", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.team_full", cfg=cfg['display_name']), ephemeral=True)
         return
 
     move_names = [m.strip() for m in moves.split(",") if m.strip()][:4]
     if not move_names and not force:
-        await ctx.response.send_message("Give at least one move.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.need_a_move"), ephemeral=True)
         return
 
     resolved_moves = []
     for m in move_names:
         slug = _resolve_move_slug(m)
         if not slug:
-            await ctx.response.send_message(f"Couldn't resolve move `{m}`.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.move_unresolved", m=m), ephemeral=True)
             return
         resolved_moves.append({ "name": slug, "pp": move_pp(slug), "max_pp": move_pp(slug) })
 
@@ -296,7 +307,7 @@ async def boss_addmon(
 
     ev_dict = _parse_stat_pairs(evs)
     if sum(ev_dict.values()) > 510 and not force:
-        await ctx.response.send_message("Total EVs can't exceed 510.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.evs_too_high"), ephemeral=True)
         return
     iv_dict = {k: 31 for k in STAT_KEYS}
     iv_dict.update(_parse_stat_pairs(ivs))
@@ -305,7 +316,7 @@ async def boss_addmon(
     if ability:
         ability_slug = ability.strip().lower().replace(" ", "-")
         if ability_slug not in { a.name for a in sp.abilities } and not force:
-            await ctx.response.send_message(f"**{sp.name}** doesn't have an ability called `{ability}`.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.bad_ability", sp=sp.name, ability=ability), ephemeral=True)
             return
     elif sp.abilities:
         ability_slug = next((a.name for a in sp.abilities if not a.is_hidden), sp.abilities[0].name)
@@ -320,8 +331,7 @@ async def boss_addmon(
 
     move_list = ", ".join(move_display_name(m["name"]) for m in resolved_moves)
     await ctx.response.send_message(
-        f"Added **{nickname or sp.name}** (Lv.{level} {sp.name}) to **{cfg['display_name']}**'s team, "
-        f"slot {slot + 1}/6.\nMoves: {move_list}", ephemeral=True
+        await i18n.t(ctx.user.id, "pokemon.commands.boss.mon_added", name=nickname or sp.name, level=level, species=sp.name, boss=cfg['display_name'], number=slot + 1, moves=move_list), ephemeral=True
     )
 
 
@@ -330,9 +340,9 @@ async def boss_addmon(
 @is_owner()
 async def boss_removemon(ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6]):
     if await repository.remove_boss_team_slot(user.id, slot - 1):
-        await ctx.response.send_message(f"Removed slot {slot} from {user.mention}'s boss team.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.slot_removed", slot=slot, user=user.mention), ephemeral=True)
     else:
-        await ctx.response.send_message(f"{user.mention} doesn't have a Pokémon in slot {slot}.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.slot_empty", user=user.mention, slot=slot), ephemeral=True)
 
 
 @boss_group.command(name="team", description="View a configured boss's current team")
@@ -340,27 +350,28 @@ async def boss_removemon(ctx: Interaction, user: User, slot: app_commands.Range[
 async def boss_team(ctx: Interaction, user: User):
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(f"{user.mention} isn't configured as a boss.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.not_a_boss", user=user.mention), ephemeral=True)
         return
     team = await get_boss_team(user.id)
     if not team:
-        await ctx.response.send_message(f"**{cfg['display_name']}** doesn't have a team configured yet.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_team", cfg=cfg['display_name']), ephemeral=True)
         return
+    lang = await i18n.get_user_language(ctx.user.id)
     lines = [
-        f"{i + 1}. {species_emoji(p['species_id'], True)} **{pokedisplay_naked(p)}** · "
-        f"Lv.{p['level']} · {p['nature']}"
-        + (f" · {p['held_item']}" if p.get("held_item") else "")
+        i18n.tr(lang, "pokemon.commands.boss.team_line_item" if p.get("held_item") else "pokemon.commands.boss.team_line",
+                number=i + 1, emoji=species_emoji(p['species_id'], True), name=pokedisplay_naked(p), level=p['level'],
+                nature=p['nature'], held_item=p.get("held_item"))
         for i, p in enumerate(team)
     ]
     await ctx.response.send_message(
-        embed=Embed(title=f"{cfg['display_name']}'s Team ({len(team)}/6)", description="\n".join(lines), color=0x3B0000),
+        embed=Embed(title=i18n.tr(lang, "pokemon.commands.boss.team_title", boss=cfg['display_name'], count=len(team)), description="\n".join(lines), color=0x3B0000),
         ephemeral=True
     )
 
 
 _TEMPLATE = {
     "rules": [
-        { "id": "payout", "description": "50k-100k every time it's beaten", "on": "win", "rewards": [{"type": "money", "min": 50000, "max": 100000}] },
+        { "id": "payout", "description": "50k-100k every time it's beaten", "on": "win", "rewards": [{ "type": "money", "min": 50000, "max": 100000 }] },
         { "id": "first-clear", "description": "the first trainer ever to win picks one of the boss's Pokémon at Lv.125", "on": "win", "recipients": "first", "limit": { "scope": "boss", "max": 1 }, "rewards": [{ "type": "boss_pokemon", "mode": "choose", "count": 1, "level": 125 }] },
         { "id": "flawless", "description": "no Pokémon fainted and no items: a Rare-ish prize, once per trainer per week", "on": "win", "when": { "all": [{ "fact": "fainted", "op": "==", "value": 0 }, { "fact": "items_used", "op": "==", "value": 0 }]}, "limit": { "scope": "trainer", "per_days": 7 }, "rewards": [{ "type": "item", "item": "Max Revive", "qty": 2 }] }
     ]
@@ -370,14 +381,15 @@ _TEMPLATE = {
 async def _require_boss(ctx: Interaction, user: User) -> dict | None:
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
-        await ctx.response.send_message(f"{user.mention} isn't set up as a boss yet. Use {cmd_mention('pokeboss set')} first.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.not_set_up", user=user.mention, cmd_mention=cmd_mention('pokeboss set')), ephemeral=True)
     return cfg
 
 
-def _error_text(errors: list[str]) -> str:
+async def _error_text(user_id: int, errors: list[str]) -> str:
+    lang = await i18n.get_user_language(user_id)
     shown = "\n".join(f"• {e}" for e in errors[:12])
-    more = f"\n...and {len(errors) - 12} more." if len(errors) > 12 else ""
-    return f"That reward document has problems:\n{shown}{more}"[:1900]
+    more = "\n" + i18n.tr(lang, "pokemon.commands.boss.reward_errors_more", count=len(errors) - 12) if len(errors) > 12 else ""
+    return i18n.tr(lang, "pokemon.commands.boss.reward_errors", errors=shown, more=more)[:1900]
 
 
 async def _rule_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
@@ -411,17 +423,17 @@ async def reward_set(ctx: Interaction, user: User, file: Attachment | None = Non
     if not await _require_boss(ctx, user):
         return
     if (file is None) == (json is None):
-        await ctx.response.send_message(f"Give exactly one of `file` or `json`. See {cmd_mention('pokeboss reward template')}.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_need_file_or_json", cmd_mention=cmd_mention('pokeboss reward template')), ephemeral=True)
         return
 
     text = json if json is not None else (await file.read()).decode("utf-8", "replace")
-    rules, errors = boss_rewards.parse_document(text)
+    rules, errors = boss_rewards.parse_document(text, lang=await i18n.get_user_language(ctx.user.id))
     if errors:
-        await ctx.response.send_message(_error_text(errors), ephemeral=True)
+        await ctx.response.send_message(await _error_text(ctx.user.id, errors), ephemeral=True)
         return
 
     await repository.set_boss_rewards_doc(user.id, dumps({"rules": rules}))
-    await ctx.response.send_message(f"Saved **{len(rules)}** reward rule{'s' if len(rules) != 1 else ''} for {user.mention}.", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_saved.one" if len(rules) == 1 else "pokemon.commands.boss.reward_saved.other", count=len(rules), user=user.mention), ephemeral=True)
 
 
 @boss_reward_group.command(name="add", description="[Owner] Add (or replace, by id) a single reward rule")
@@ -434,19 +446,19 @@ async def reward_add(ctx: Interaction, user: User, rule: str):
     try:
         new_rule = loads(rule)
     except ValueError as e:
-        await ctx.response.send_message(f"Not valid JSON: {e}", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.invalid_json", e=e), ephemeral=True)
         return
 
     existing, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
     replaced = isinstance(new_rule, dict) and any(r.get("id") == new_rule.get("id") for r in existing)
     merged = [r for r in existing if not (isinstance(new_rule, dict) and r.get("id") == new_rule.get("id"))] + [new_rule]
-    rules, errors = boss_rewards.parse_document({"rules": merged})
+    rules, errors = boss_rewards.parse_document({"rules": merged}, lang=await i18n.get_user_language(ctx.user.id))
     if errors:
-        await ctx.response.send_message(_error_text(errors), ephemeral=True)
+        await ctx.response.send_message(await _error_text(ctx.user.id, errors), ephemeral=True)
         return
 
     await repository.set_boss_rewards_doc(user.id, dumps({"rules": rules}))
-    await ctx.response.send_message(f"{'Replaced' if replaced else 'Added'} rule **{new_rule['id']}** ({len(rules)} total).", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_rule_replaced" if replaced else "pokemon.commands.boss.reward_rule_added", rule=new_rule['id'], count=len(rules)), ephemeral=True)
 
 
 @boss_reward_group.command(name="remove", description="[Owner] Remove one reward rule")
@@ -459,11 +471,11 @@ async def reward_remove(ctx: Interaction, user: User, rule_id: str):
     rules, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
     kept = [r for r in rules if r.get("id") != rule_id]
     if len(kept) == len(rules):
-        await ctx.response.send_message(f"No rule called `{rule_id}`.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_such_rule", rule_id=rule_id), ephemeral=True)
         return
 
     await repository.set_boss_rewards_doc(user.id, dumps({ "rules": kept }))
-    await ctx.response.send_message(f"Removed rule `{rule_id}`.", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_rule_removed", rule_id=rule_id), ephemeral=True)
 
 
 @boss_reward_group.command(name="clear", description="[Owner] Remove every reward rule from a boss")
@@ -473,20 +485,16 @@ async def reward_clear(ctx: Interaction, user: User):
         return
 
     await repository.set_boss_rewards_doc(user.id, dumps({ "rules": [] }))
-    await ctx.response.send_message(f"{user.mention} no longer grants any rewards.", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_cleared", user=user.mention), ephemeral=True)
 
 
 @boss_reward_group.command(name="template", description="[Owner] Get an example reward document and a list of the facts you can test")
 @is_owner()
 async def reward_template(ctx: Interaction):
-    facts = "\n".join(f"`{name}` ({kind}): {text}" for name, (kind, text) in boss_rewards.FACTS.items())
-    embed = Embed(title="Boss reward documents", color=0x3B0000, description=(
-        "Attach the example below to `/pokeboss reward set` after editing it. Rules run in order for each challenger; "
-        "`on` is win/loss/any, `when` is a condition, `limit` caps how often it pays, `recipients` is each/first.\n\n"
-        "**Reward types:** `money`, `item`, `boss_pokemon` (mode `choose`/`random`/`all`), `pokemon`, `message`.\n"
-        "**Condition ops:** `== != < <= > >= in not_in contains not_contains`, combined with `all`/`any`/`not`, "
-        "or `{\"chance\": 0.25}`.\n\n**Facts**\n" + facts)[:4000]
-    )
+    lang = await i18n.get_user_language(ctx.user.id)
+    facts = "\n".join(f"`{name}` ({kind}): {boss_rewards.fact_description(name, lang)}" for name, (kind, _) in boss_rewards.FACTS.items())
+    embed = Embed(title=i18n.tr(lang, "pokemon.commands.boss.reward_template.title"), color=0x3B0000,
+                  description=i18n.tr(lang, "pokemon.commands.boss.reward_template.body", facts=facts)[:4000])
     await ctx.response.send_message(embed=embed, file=File(BytesIO(dumps(_TEMPLATE, indent=2).encode()), "boss-rewards-example.json"), ephemeral=True)
 
 
@@ -496,10 +504,11 @@ async def reward_template(ctx: Interaction):
 async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None):
     rows = await repository.list_boss_claims(user.id, rule_id)
     if not rows:
-        await ctx.response.send_message("No claims recorded.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_claims"), ephemeral=True)
         return
 
-    lines = [f"`{r['rule_id']}` · <@{r['claimer_id']}> · ×{r['claims']} · last {r['last_claimed_at'][:10]}" for r in rows]
+    lang = await i18n.get_user_language(ctx.user.id)
+    lines = [i18n.tr(lang, "pokemon.commands.boss.claim_line", rule_id=r['rule_id'], claimer=r['claimer_id'], claims=r['claims'], last=r['last_claimed_at'][:10]) for r in rows]
     await ctx.response.send_message("\n".join(lines)[:1900], ephemeral=True, allowed_mentions=AllowedMentions.none())
 
 
@@ -509,7 +518,7 @@ async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None
 @is_owner()
 async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer: User | None = None):
     n = await repository.reset_boss_claims(user.id, rule_id, trainer.id if trainer else None)
-    await ctx.response.send_message(f"Cleared {n} claim record{'s' if n != 1 else ''} for `{rule_id}`.", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.claims_cleared.one" if n == 1 else "pokemon.commands.boss.claims_cleared.other", count=n, rule_id=rule_id), ephemeral=True)
 
 
 @boss_reward_group.command(name="markclaimed", description="[Owner] Record that someone already claimed a limited reward")
@@ -517,23 +526,23 @@ async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer
 @is_owner()
 async def reward_markclaimed(ctx: Interaction, user: User, rule_id: str, trainer: User):
     await repository.claim_boss_reward(user.id, rule_id, trainer.id, scope="trainer", max_claims=None, per_days=None)
-    await ctx.response.send_message(f"Recorded a claim of `{rule_id}` by {trainer.mention}.", ephemeral=True, allowed_mentions=AllowedMentions.none())
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_claim_marked", rule_id=rule_id, trainer=trainer.mention), ephemeral=True, allowed_mentions=AllowedMentions.none())
 
 
 @boss_group.command(name="claim", description="Re-send any boss prize you haven't picked up yet")
 async def boss_claim(ctx: Interaction):
     rows = [r for r in await repository.get_pending_boss_rewards() if r["trainer_id"] == ctx.user.id]
     if not rows:
-        await ctx.response.send_message("You have no unclaimed boss prizes.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_unclaimed_prizes"), ephemeral=True)
         return
 
-    await ctx.response.send_message(f"You have **{len(rows)}** unclaimed prize{'s' if len(rows) != 1 else ''}:", ephemeral=True)
+    await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.unclaimed.one" if len(rows) == 1 else "pokemon.commands.boss.unclaimed.other", count=len(rows)), ephemeral=True)
     for row in rows[:5]:
         view = boss_rewards.view_for_pending(row)
         if view is not None:
             cfg = await repository.get_boss_config(row["boss_user_id"])
             name = (cfg or {}).get("display_name", "a boss")
-            await ctx.followup.send(f"🏆 Prize from **{name}**:", view=view, ephemeral=True)
+            await ctx.followup.send(await i18n.t(ctx.user.id, "pokemon.commands.boss.prize_from", name=name), view=view, ephemeral=True)
 
 
 async def setup(bot) -> None:
