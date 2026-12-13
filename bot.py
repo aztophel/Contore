@@ -87,7 +87,6 @@ class ContoreBot(Bot):
         translator = self.tree.translator
 
         async def size(cmd) -> int:
-            # with the translations in, as Discord counts them
             return payload_size(await cmd.get_translated_payload(self.tree, translator) if translator else cmd.to_dict(self.tree))
 
         cmds = self.tree.get_commands()
@@ -132,7 +131,6 @@ class ContoreBot(Bot):
 
     @staticmethod
     def _signal_deploy_ready() -> None:
-        # /deploy pull starts this process and waits for this file before retiring the old version
         ready_file = os.environ.get("DEPLOY_READY_FILE")
         if ready_file:
             try:
