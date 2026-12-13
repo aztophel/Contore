@@ -6,6 +6,7 @@ from ..context import MoveContext
 from ..damage import calculate_and_apply_damage
 from ..move import Move
 from ..registry import register_move
+from ..text import bt
 
 
 @register_move("return")
@@ -86,4 +87,4 @@ class KnockOffMove(Move):
         await calculate_and_apply_damage(ctx, self, target)
         if had_item and target.vitals.hp < hp_before:
             lose_held_item(target, ctx, taken=True)
-            ctx.log(f"**{target.name}** lost its {item_name}!")
+            ctx.log(bt("moves.conditional_power.target_lost_item_name", target=target.name, item_name=item_name))

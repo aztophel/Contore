@@ -19,10 +19,11 @@ from ..volatile import FocusEnergy, Substitute, Torment
 from ..volatile_base import SmackedDown, Volatile
 from .call_moves import _data
 from .field_effects import _FieldMove
+from ..text import bt
 
 
 def _failed(ctx) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
 
 
 def _can_set_type(mon: Battler, ctx) -> bool:
@@ -63,7 +64,7 @@ class WishTracker(Volatile):
             if mon is not None and not mon.fainted:
                 healed = mon.heal(hp)
                 if healed:
-                    ctx.log(f"The wish came true for **{mon.name}**! (+**{healed:,}** HP)")
+                    ctx.log(bt("moves.misc_status.wish_came_true_mon", mon=mon.name, healed=healed))
 
 
 @register_move("wish")
@@ -80,7 +81,7 @@ class WishMove(Move):
             _failed(ctx)
             return
         tracker.pending[slot] = [2, user.vitals.max_hp // 2]
-        ctx.log(f"**{user.name}** made a wish!")
+        ctx.log(bt("moves.misc_status.user_made_wish", user=user.name))
 
 
 def _swap_atk_def_overrides(mon) -> None:
@@ -102,7 +103,7 @@ class PowerTrickMove(Move):
         else:
             user.add(_PowerTrickMarker(), ctx.engine.events)
         _swap_atk_def_overrides(user)
-        ctx.log(f"**{user.name}** switched its Attack and Defense!")
+        ctx.log(bt("moves.misc_status.user_switched_attack_defense", user=user.name))
 
 
 def _split(stats: tuple[str, ...], label: str):
@@ -118,7 +119,7 @@ def _split(stats: tuple[str, ...], label: str):
                         mon.add(ov, ctx.engine.events)
                     k = {"atk": "def", "def": "atk"}.get(key, key) if mon.get(_PowerTrickMarker) is not None else key
                     ov.values[k] = avg
-            ctx.log(f"**{user.name}** shared its {label} with the target!")
+            ctx.log(bt("moves.misc_status.user_shared_label_target", user=user.name, label=label))
     return _Split
 
 
@@ -146,7 +147,7 @@ class CamouflageMove(Move):
                 _failed(ctx)
                 return
         user.type_override = [new]
-        ctx.log(f"**{user.name}** transformed into the {new} type!")
+        ctx.log(bt("moves.misc_status.user_transformed_into_new", user=user.name, new=new))
 
 
 @register_move("conversion")
@@ -167,7 +168,7 @@ class ConversionMove(Move):
                 return
             new = random.choice(options)
         user.type_override = [new]
-        ctx.log(f"**{user.name}** transformed into the {new} type!")
+        ctx.log(bt("moves.misc_status.user_transformed_into_new", user=user.name, new=new))
 
 
 @register_move("reflect-type")
@@ -179,7 +180,7 @@ class ReflectTypeMove(Move):
             _failed(ctx)
             return
         user.type_override = list(types)
-        ctx.log(f"**{user.name}**'s type changed to match **{target.name}**'s!")
+        ctx.log(bt("moves.misc_status.user_type_changed_match", user=user.name, target=target.name))
 
 
 def _add_type_move(slug: str, new: str):
@@ -191,7 +192,7 @@ def _add_type_move(slug: str, new: str):
                 _failed(ctx)
                 return
             target.type_override = types + [new]
-            ctx.log(f"{new} type was added to **{target.name}**!")
+            ctx.log(bt("moves.misc_status.new_type_added_target", new=new, target=target.name))
     _AddType.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _AddType
 
@@ -299,7 +300,7 @@ class MagnetRiseTick(Volatile):
             owner.remove(MagnetRiseTick, ctx.engine.events)
             owner.remove(_MagnetRise, ctx.engine.events)
             if not owner.fainted:
-                ctx.log(f"**{owner.name}**'s electromagnetism wore off!")
+                ctx.log(bt("moves.misc_status.owner_electromagnetism_wore_off", owner=owner.name))
 
 
 @register_move("ingrain")
@@ -311,7 +312,7 @@ class IngrainMove(Move):
             return
         user.add(IngrainTick(), ctx.engine.events)
         user.add(_Ingrain(), ctx.engine.events)
-        ctx.log(f"**{user.name}** planted its roots!")
+        ctx.log(bt("moves.misc_status.user_planted_roots", user=user.name))
 
 
 @register_move("aqua-ring")
@@ -322,7 +323,7 @@ class AquaRingMove(Move):
             _failed(ctx)
             return
         user.add(AquaRing(), ctx.engine.events)
-        ctx.log(f"**{user.name}** surrounded itself with a veil of water!")
+        ctx.log(bt("moves.misc_status.user_surrounded_itself_veil", user=user.name))
 
 
 @register_move("magnet-rise")
@@ -334,7 +335,7 @@ class MagnetRiseMove(Move):
             return
         user.add(MagnetRiseTick(), ctx.engine.events)
         user.add(_MagnetRise(), ctx.engine.events)
-        ctx.log(f"**{user.name}** levitated with electromagnetism!")
+        ctx.log(bt("moves.misc_status.user_levitated_electromagnetism", user=user.name))
 
 
 @register_move("captivate")
@@ -384,7 +385,7 @@ def _swap_move(slug: str, keys: tuple[str, ...], label: str):
             user = ctx.user
             for k in keys:
                 user.stages[k], target.stages[k] = target.stages.get(k, 0), user.stages.get(k, 0)
-            ctx.log(f"**{user.name}** switched {label} with its target!")
+            ctx.log(bt("moves.misc_status.user_switched_label_target", user=user.name, label=label))
     _Swap.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _Swap
 
@@ -404,7 +405,7 @@ class PsychUpMove(Move):
             user.remove(FocusEnergy, ctx.engine.events)
             if target.has(FocusEnergy):
                 user.add(FocusEnergy(), ctx.engine.events)
-        ctx.log(f"**{user.name}** copied **{target.name}**'s stat changes!")
+        ctx.log(bt("moves.misc_status.user_copied_target_stat", user=user.name, target=target.name))
 
 
 @register_move("topsy-turvy")
@@ -416,7 +417,7 @@ class TopsyTurvyMove(Move):
             if v:
                 target.stages[k] = -v
                 changed = True
-        ctx.log(f"All of **{target.name}**'s stat changes were inverted!" if changed else "But it failed!")
+        ctx.log(bt("moves.misc_status.all_target_stat_changes", target=target.name) if changed else bt("common.but_failed"))
 
 
 _TYPE_ORDER = tuple(sorted(("Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy")))
@@ -441,7 +442,7 @@ class Conversion2Move(Move):
             return
         new = random.choice(options)
         user.type_override = [new]
-        ctx.log(f"**{user.name}** transformed into the {new} type!")
+        ctx.log(bt("moves.misc_status.user_transformed_into_new", user=user.name, new=new))
 
 
 @dataclass
@@ -460,7 +461,7 @@ class ImprisonMove(Move):
             _failed(ctx)
             return
         user.add(Imprison(), ctx.engine.events)
-        ctx.log(f"**{user.name}** sealed any moves its target shares with it!")
+        ctx.log(bt("moves.misc_status.user_sealed_any_moves", user=user.name))
 
 
 @register_move("defog")
@@ -477,15 +478,15 @@ class DefogMove(Move):
         tside, uside = field.side_of(target), field.side_of(user)
         for cond in (Reflect, LightScreen, AuroraVeil, Safeguard, Mist) + hazards:
             if tside.remove(cond, events) is not None and cond in hazards:
-                ctx.log(f"The {cond.__name__} around **{target.name}**'s side were blown away!")
+                ctx.log(bt("moves.misc_status.name_around_target_side", name=cond.__name__, target=target.name))
                 success = True
         if gen >= 6:
             for cond in hazards:
                 if uside.remove(cond, events) is not None:
-                    ctx.log(f"The {cond.__name__} around **{user.name}**'s side were blown away!")
+                    ctx.log(bt("common.name_around_user_side", name=cond.__name__, user=user.name))
                     success = True
         if gen >= 8 and ctx.field.remove(Terrain, events) is not None:
-            ctx.log("The terrain disappeared!")
+            ctx.log(bt("moves.misc_status.terrain_disappeared"))
         if not success:
             _failed(ctx)
 
@@ -505,7 +506,7 @@ class EmbargoTick(Volatile):
             owner.remove(EmbargoTick, ctx.engine.events)
             owner.remove(_EmbargoMarker, ctx.engine.events)
             if not owner.fainted:
-                ctx.log(f"**{owner.name}** can use items again!")
+                ctx.log(bt("moves.misc_status.owner_can_use_items", owner=owner.name))
 
 
 @register_move("embargo")
@@ -516,7 +517,7 @@ class EmbargoMove(Move):
             return
         target.add(EmbargoTick(), ctx.engine.events)
         target.add(_EmbargoMarker(), ctx.engine.events)
-        ctx.log(f"**{target.name}** can't use items anymore!")
+        ctx.log(bt("moves.misc_status.target_cant_use_items", target=target.name))
 
 
 @dataclass
@@ -531,7 +532,7 @@ class TelekinesisTick(Volatile):
             owner.remove(TelekinesisTick, ctx.engine.events)
             owner.remove(_Telekinesis, ctx.engine.events)
             if not owner.fainted:
-                ctx.log(f"**{owner.name}** was freed from the telekinesis!")
+                ctx.log(bt("moves.misc_status.owner_freed_from_telekinesis", owner=owner.name))
 
 
 @register_move("telekinesis")
@@ -544,7 +545,7 @@ class TelekinesisMove(Move):
             return
         target.add(TelekinesisTick(), ctx.engine.events)
         target.add(_Telekinesis(), ctx.engine.events)
-        ctx.log(f"**{target.name}** was hurled into the air!")
+        ctx.log(bt("moves.misc_status.target_hurled_into_air", target=target.name))
 
 
 @register_move("growth")
@@ -603,7 +604,7 @@ def _redirector(slug: str, powder: bool):
 
         async def on_hit(self, ctx: MoveContext, target) -> None:
             ctx.user.add(FollowMeActive(powder=powder), ctx.engine.events)
-            ctx.log(f"**{ctx.user.name}** became the center of attention!")
+            ctx.log(bt("moves.misc_status.user_became_center_attention", user=ctx.user.name))
     _Redirector.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _Redirector
 
@@ -634,7 +635,7 @@ class HelpingHandMove(Move):
             existing.multiplier *= 1.5
         else:
             target.add(HelpingHandActive(), ctx.engine.events)
-        ctx.log(f"**{ctx.user.name}** is ready to help **{target.name}**!")
+        ctx.log(bt("moves.misc_status.user_ready_help_target", user=ctx.user.name, target=target.name))
 
 
 @register_move("torment")
@@ -646,7 +647,7 @@ class TormentMove(Move):
             _failed(ctx)
             return
         target.add(Torment(), ctx.engine.events)
-        ctx.log(f"**{target.name}** was subjected to torment!")
+        ctx.log(bt("moves.misc_status.target_subjected_torment", target=target.name))
 
 
 @register_move("howl")

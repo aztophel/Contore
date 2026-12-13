@@ -7,6 +7,7 @@ from ..move import Move
 from ..registry import register_move
 from ..side_conditions import set_screen
 from ..volatile import Charging
+from ..text import bt
 
 
 class _FieldMove(Move):
@@ -19,7 +20,7 @@ def _weather_move(slug: str, kind: str, message: str):
     class _WeatherMove(_FieldMove):
         async def on_hit(self, ctx: MoveContext, target) -> None:
             result = set_weather(ctx.field, kind, ctx.user, weather_duration(kind, ctx.user))
-            ctx.log(message if result else "But it failed!")
+            ctx.log(message if result else bt("common.but_failed"))
     _WeatherMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _WeatherMove
 
@@ -35,7 +36,7 @@ def _terrain_move(slug: str, kind: str, message: str):
     class _TerrainMove(_FieldMove):
         async def on_hit(self, ctx: MoveContext, target) -> None:
             result = set_terrain(ctx.field, kind, terrain_duration(ctx.user))
-            ctx.log(message if result else "But it failed!")
+            ctx.log(message if result else bt("common.but_failed"))
     _TerrainMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _TerrainMove
 
@@ -79,7 +80,7 @@ LuckyChantMove = _screen_move("lucky-chant", "lucky_chant")
 class AuroraVeilMove(_FieldMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         if ctx.field.weather not in ("hail", "snow"):
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -102,7 +103,7 @@ def _pseudo_weather_move(slug: str, counter: str, start: str, *, toggles: bool,
                     ctx.log(end)
                     await self.after_change(ctx)
                 else:
-                    ctx.log("But it failed!")
+                    ctx.log(bt("common.but_failed"))
                 return
             setattr(field, counter, turns(ctx.user))
             ctx.log(start.format(user=ctx.user.name))
@@ -156,7 +157,7 @@ class GravityMove(_pseudo_weather_move("gravity", "gravity_turns", "Gravity inte
                     b.remove(marker, ctx.events)
                     fell = True
             if fell:
-                ctx.log(f"**{b.name}** couldn't stay airborne because of gravity!")
+                ctx.log(bt("moves.field_effects.b_couldnt_stay_airborne", b=b.name))
 
 
 @register_move("haze")
@@ -165,4 +166,4 @@ class HazeMove(_FieldMove):
         for b in ctx.battle.field.all_battlers():
             for k in b.stages:
                 b.stages[k] = 0
-        ctx.log("All stat changes were eliminated!")
+        ctx.log(bt("moves.field_effects.all_stat_changes_were"))

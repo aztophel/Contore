@@ -5,6 +5,7 @@ from ..context import MoveContext
 from ..move_spec import MoveCategory
 from ..registry import register_move
 from ..volatile import FocusPunchCharge, MustRecharge
+from ..text import bt
 
 FAIL = "But it failed!"
 
@@ -66,11 +67,11 @@ class LastResortMove(BasicMove):
 class FocusPunchMove(BasicMove):
     async def on_before_turn(self, ctx: MoveContext) -> None:
         ctx.user.add(FocusPunchCharge(), ctx.battle.engine.events)
-        ctx.log(f"**{ctx.user.name}** is tightening its focus!")
+        ctx.log(bt("moves.conditional_fail.user_tightening_focus", user=ctx.user.name))
 
     async def before_move_callback(self, ctx: MoveContext) -> bool:
         charge = ctx.user.get(FocusPunchCharge)
         if charge is not None and charge.lost_focus:
-            ctx.log(f"**{ctx.user.name}** lost its focus and couldn't move!")
+            ctx.log(bt("moves.conditional_fail.user_lost_focus_couldnt", user=ctx.user.name))
             return True
         return False

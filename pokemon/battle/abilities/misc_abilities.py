@@ -5,6 +5,7 @@ from ..ability_util import attacker_breaks_mold
 from ..move_spec import MoveCategory
 from ..registry import register_ability
 from .field_effects import get_terrain, get_weather
+from ..text import bt
 
 
 @register_ability("sturdy")
@@ -13,7 +14,7 @@ class Sturdy(Ability):
         if (owner not in ctx.targets or attacker_breaks_mold(ctx)
                 or owner.vitals.hp != owner.vitals.max_hp or damage < owner.vitals.hp):
             return None
-        ctx.log(f"**{owner.name}** hung on using Sturdy!")
+        ctx.log(bt("abilities.misc_abilities.owner_hung_using_sturdy", owner=owner.name))
         return owner.vitals.hp - 1
 
 

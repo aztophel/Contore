@@ -9,10 +9,11 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile_base import Volatile
+from ..text import bt
 
 
 def _fail(ctx: MoveContext) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
     ctx.result.failed = True
 
 
@@ -28,7 +29,7 @@ class AfterYouMove(Move):
             _fail(ctx)
             return
         ctx.engine.prioritize_action(entry)
-        ctx.log(f"**{target.name}** took the kind offer!")
+        ctx.log(bt("moves.turn_order.target_took_kind_offer", target=target.name))
 
 
 @register_move("quash")
@@ -39,7 +40,7 @@ class QuashMove(Move):
             _fail(ctx)
             return
         ctx.engine.delay_action(entry)
-        ctx.log(f"**{target.name}'s** move was postponed!")
+        ctx.log(bt("moves.turn_order.target_move_postponed", target=target.name))
 
 
 @register_move("round")
@@ -81,7 +82,7 @@ class AllySwitchMove(Move):
             return None
         if random.random() >= 1.0 / (v.counter or 1):
             ctx.user.remove(AllySwitchStall, ctx.engine.events)
-            return "But it failed!"
+            return bt("common.but_failed")
         if v.counter < 729:
             v.counter *= 3
         v.turns_left = 2
@@ -105,4 +106,4 @@ class AllySwitchMove(Move):
         side.active[here], side.active[there] = ally, user
         ctx.engine._left_slot.setdefault(id(user), (side, here))
         ctx.engine._left_slot.setdefault(id(ally), (side, there))
-        ctx.log(f"**{user.name}** and **{ally.name}** switched places!")
+        ctx.log(bt("moves.turn_order.user_ally_switched_places", user=user.name, ally=ally.name))

@@ -6,6 +6,7 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import DestinyBond, FocusEnergy
 from ..volatile_base import GastroAcid
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -47,7 +48,7 @@ def _shielded(mon: Battler) -> bool:
 
 
 def _failed(ctx: MoveContext) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
 
 
 @register_move("entrainment")
@@ -88,7 +89,7 @@ class WorrySeed(Move):
         if target.vitals.status == "sleep":
             target.vitals.status = None
             target.vitals.status_turns = 0
-            ctx.log(f"**{target.name}** woke up!")
+            ctx.log(bt("moves.ability_moves.target_woke_up", target=target.name))
 
 
 @register_move("skill-swap")
@@ -105,7 +106,7 @@ class SkillSwap(Move):
         await _end_ability(ctx, target)
         set_ability(ctx, user, theirs)
         set_ability(ctx, target, mine)
-        ctx.log(f"**{user.name}** swapped abilities with **{target.name}**!")
+        ctx.log(bt("moves.ability_moves.user_swapped_abilities_target", user=user.name, target=target.name))
         await _start_ability(ctx, user)
         await _start_ability(ctx, target)
 
@@ -121,7 +122,7 @@ class GastroAcidMove(Move):
         inst = ctx.engine.abilities.get(slug)
         target.remove(type(inst), ctx.events)
         target.add(GastroAcid(), ctx.events)
-        ctx.log(f"**{target.name}**'s ability was suppressed!")
+        ctx.log(bt("moves.ability_moves.target_ability_suppressed", target=target.name))
 
 
 @register_move("soak")
@@ -131,7 +132,7 @@ class Soak(Move):
             _failed(ctx)
             return
         target.type_override = ["Water"]
-        ctx.log(f"**{target.name}** transformed into the Water type!")
+        ctx.log(bt("moves.ability_moves.target_transformed_into_water", target=target.name))
 
 
 @register_move("destiny-bond")
@@ -143,7 +144,7 @@ class DestinyBondMove(Move):
             _failed(ctx)
             return
         user.add(DestinyBond(), ctx.events)
-        ctx.log(f"**{user.name}** is trying to take its foe down with it!")
+        ctx.log(bt("moves.ability_moves.user_trying_take_foe", user=user.name))
 
 
 @register_move("focus-energy")
@@ -154,4 +155,4 @@ class FocusEnergyMove(Move):
             _failed(ctx)
             return
         user.add(FocusEnergy(), ctx.events)
-        ctx.log(f"**{user.name}** is getting pumped!")
+        ctx.log(bt("common.user_getting_pumped", user=user.name))

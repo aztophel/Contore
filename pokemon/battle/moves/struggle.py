@@ -4,6 +4,7 @@ from ..basic_move import BasicMove
 from ..context import MoveContext
 from ..registry import register_move
 from ..volatile import Substitute
+from ..text import bt
 
 
 def struggle_recoil(gen: int, max_hp: int, damage_dealt: int) -> int:
@@ -20,7 +21,7 @@ def struggle_recoil(gen: int, max_hp: int, damage_dealt: int) -> int:
 class StruggleMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         if ctx.source_effect is None:
-            ctx.engine.log.append(f"**{ctx.user.name}** has no moves left!")
+            ctx.engine.log.append(bt("moves.struggle.user_has_no_moves", user=ctx.user.name))
         return await super().on_try_use(ctx)
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -41,9 +42,9 @@ class StruggleMove(BasicMove):
         if recoil <= 0:
             return
         user.vitals.hp = max(0, user.vitals.hp - recoil)
-        ctx.log(f"**{user.name}** was hurt by recoil! (-**{recoil:,}** HP)")
+        ctx.log(bt("common.user_hurt_recoil_recoil", user=user.name, recoil=recoil))
         if user.fainted:
-            ctx.log(f"**{user.name}** fainted!")
+            ctx.log(bt("common.user_fainted", user=user.name))
 
 
 def base_max_hp(battler) -> int:

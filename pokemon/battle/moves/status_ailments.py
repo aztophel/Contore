@@ -7,6 +7,7 @@ from ..move import Move
 from ..registry import register_move
 from ..stats import apply_stat_change
 from ..status import inflict_status
+from ..text import bt
 
 
 def _status_ailment_move(slug: str, status: str):
@@ -15,7 +16,7 @@ def _status_ailment_move(slug: str, status: str):
         async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
             landed = await inflict_status(ctx, target, status, from_foe=target is not ctx.user)
             if not landed and not ctx.result.messages:
-                ctx.log("But it failed!")
+                ctx.log(bt("common.but_failed"))
     _StatusAilmentMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _StatusAilmentMove
 
@@ -27,7 +28,7 @@ SporeMove = _status_ailment_move("spore", "sleep")
 class GlareMove(_status_ailment_move("glare", "paralysis")):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if ctx.ruleset.number == 3 and "Ghost" in target.effective_types():
-            ctx.log(f"It doesn't affect **{target.name}**...")
+            ctx.log(bt("common.doesnt_affect_target_2", target=target.name))
             return
         await super().on_hit(ctx, target)
 
@@ -45,13 +46,13 @@ PoisonGasMove = _status_ailment_move("poison-gas", "poison")
 class DarkVoidMove(Move):
     async def on_try_use(self, ctx: MoveContext):
         if ctx.ruleset.number >= 7 and not ctx.user.identity.species_name.lower().startswith("darkrai"):
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         landed = await inflict_status(ctx, target, "sleep", from_foe=target is not ctx.user)
         if not landed and not ctx.result.messages:
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
 
 
 @register_move("toxic")
@@ -59,7 +60,7 @@ class ToxicMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         landed = await inflict_status(ctx, target, "bad_poison", from_foe=target is not ctx.user)
         if not landed and not ctx.result.messages:
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
 
 
 

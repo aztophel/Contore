@@ -6,10 +6,11 @@ from ..ability_util import attacker_breaks_mold
 from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..stats import apply_stat_change
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import Context, BattleContext, MoveContext
+    from ..context import BattleContext, MoveContext
 
 
 def _flag_blocker(slug: str, flag_name: str, display: str):
@@ -20,7 +21,7 @@ def _flag_blocker(slug: str, flag_name: str, display: str):
                 return None
             if not ctx.move.has_flag(getattr(MoveFlag, flag_name)):
                 return None
-            ctx.log(f"{display} blocked the attack!")
+            ctx.log(bt("abilities.move_blocking.display_blocked_attack", display=display))
             return True
     _FlagBlocker.__name__ = display.replace(" ", "") + "Ability"
     return _FlagBlocker
@@ -36,7 +37,7 @@ class Overcoat(Ability):
         if owner not in ctx.targets or attacker_breaks_mold(ctx) or ctx.ruleset.number < 6:
             return None
         if ctx.move.has_flag(MoveFlag.POWDER):
-            ctx.log(f"Overcoat protected **{owner.name}** from the powder!")
+            ctx.log(bt("abilities.move_blocking.overcoat_protected_owner_from", owner=owner.name))
             return True
         return None
 
@@ -51,7 +52,7 @@ def _mental_blocker(slug: str, move_set: frozenset[str], display: str):
         async def on_block_mental_move(self, ctx: MoveContext, owner: Battler, move_slug: str) -> bool | None:
             if owner not in ctx.targets or attacker_breaks_mold(ctx) or move_slug not in move_set:
                 return None
-            ctx.log(f"{display} prevents {move_slug.replace('-', ' ').title()}!")
+            ctx.log(bt("abilities.move_blocking.display_prevents_title", display=display, title=move_slug.replace('-', ' ').title()))
             return True
     _MentalBlocker.__name__ = display.replace(" ", "") + "Ability"
     return _MentalBlocker
@@ -66,7 +67,7 @@ class FlowerVeil(Ability):
     async def on_stat_drop_immunity(self, ctx: BattleContext, owner: Battler, stat: str) -> bool | None:
         if attacker_breaks_mold(ctx) or "Grass" not in owner.identity.types:
             return None
-        ctx.log(f"**{owner.name}**'s Flower Veil shielded it from the stat drop!")
+        ctx.log(bt("abilities.move_blocking.owner_flower_veil_shielded", owner=owner.name))
         return True
 
 
@@ -113,7 +114,7 @@ class WindRider(Ability):
             return None
         if MoveFlag.WIND not in ctx.move.spec.flags:
             return None
-        ctx.log(f"Wind Rider made **{owner.name}** immune to the attack!")
+        ctx.log(bt("abilities.move_blocking.wind_rider_made_owner", owner=owner.name))
         await apply_stat_change(ctx, owner, "attack", 1)
         return True
 

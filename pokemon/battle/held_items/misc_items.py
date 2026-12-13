@@ -6,6 +6,7 @@ from ..ability_util import lose_held_item
 from ..fixed import modify_raw
 from ..items import HeldItem, register_item
 from ..move_spec import MoveFlag
+from ..text import bt
 
 
 @register_item("Big Root")
@@ -32,7 +33,7 @@ class CovertCloak(HeldItem):
 @register_item("Clear Amulet")
 class ClearAmulet(HeldItem):
     async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
-        ctx.log(f"**{owner.name}**'s Clear Amulet prevents its stats from being lowered!")
+        ctx.log(bt("held_items.misc_items.owner_clear_amulet_prevents", owner=owner.name))
         return True
 
 
@@ -54,7 +55,7 @@ def _terrain_seed(item_name: str, terrain: str, stat: str):
             if owner.fainted or ctx.field.terrain != terrain:
                 return
             msg = await owner.clamp_stage(ctx, stat, 1)
-            ctx.log(msg or f"**{owner.name}** used its {item_name}!")
+            ctx.log(msg or bt("held_items.misc_items.owner_used_item_name", owner=owner.name, item_name=item_name))
             lose_held_item(owner, ctx)
     _Seed.__name__ = item_name.replace(" ", "") + "Item"
     return _Seed
@@ -71,7 +72,7 @@ def _hit_booster(item_name: str, move_type: str, stat: str):
             if owner not in ctx.targets or owner.fainted or damage <= 0 or ctx.move.spec.type_name != move_type:
                 return
             msg = await owner.clamp_stage(ctx, stat, 1)
-            ctx.log(msg or f"**{owner.name}** used its {item_name}!")
+            ctx.log(msg or bt("held_items.misc_items.owner_used_item_name", owner=owner.name, item_name=item_name))
             lose_held_item(owner, ctx)
     _HitBooster.__name__ = item_name.replace(" ", "") + "Item"
     return _HitBooster

@@ -5,6 +5,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Substitute
+from ..text import bt
 
 
 def _cure(mon) -> bool:
@@ -28,14 +29,14 @@ class _TeamCure(Move):
         return False
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
-        ctx.log("A bell chimed!" if ctx.move.slug == "heal-bell" else "A soothing aroma wafted through the area!")
+        ctx.log(bt("moves.cure_moves.bell_chimed") if ctx.move.slug == bt("moves.cure_moves.heal_bell") else bt("moves.cure_moves.soothing_aroma_wafted_through"))
         cured = False
         for ally in _party(ctx):
             if ally is not ctx.user and not attacker_breaks_mold(ctx) and self.skips(ctx, ally):
                 continue
             cured = _cure(ally) or cured
         if not cured and ctx.ruleset.number >= 6:
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
 
 
 @register_move("heal-bell")
@@ -62,5 +63,5 @@ class RefreshMove(Move):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         user = ctx.user
         if user.vitals.status in (None, "sleep", "freeze") or not _cure(user):
-            ctx.log("But it failed!"); return
-        ctx.log(f"**{user.name}** became healthy!")
+            ctx.log(bt("common.but_failed")); return
+        ctx.log(bt("moves.cure_moves.user_became_healthy", user=user.name))

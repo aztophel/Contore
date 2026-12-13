@@ -14,6 +14,7 @@ from discord.ui import Button, Modal, TextInput, View, button
 
 import core.db as db
 from config import OWNER_ID, SUBMISSION_REVIEW_CHANNEL_ID
+from core import i18n
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.emoji import custom_hash, descape
 from core.text import vote_bar as _vote_bar
@@ -351,7 +352,7 @@ EXPIRY_SECONDS = 3600
 class RecentTracker:
     def __init__(self):
         self._seen: dict[int, dict[str, list[tuple[str, float]]]] = defaultdict(
-            lambda: {"truth": [], "dare": [], "would_you_rather": []}
+            lambda: { "truth": [], "dare": [], "would_you_rather": [] }
         )
 
     def _purge(self, channel_id: int):
@@ -512,6 +513,11 @@ def build_submission_embed(
         color=color
     )
     embed.add_field(
+        name="Server-only",
+        value="Yes" if sub.get("guild_id") else "No",
+        inline=True
+    )
+    embed.add_field(
         name="Submitted by",
         value=f"<@{sub['submitter_id']}> ({descape(sub['submitter_name'])})",
         inline=True
@@ -521,18 +527,26 @@ def build_submission_embed(
     return embed
 
 
+_KIND_KEYS = { "Truth": "tod.kind_name.truth", "Dare": "tod.kind_name.dare", "Would You Rather": "tod.kind_name.wyr" }
+
+
+def _kind_name(lang: str, kind: str) -> str:
+    return i18n.tr(lang, _KIND_KEYS[kind])
+
+
 async def _validate_wyr(question: str, ctx: Interaction) -> bool:
     question = question.strip()
+    lang = await i18n.get_user_language(ctx.user.id)
     if not question.lower().startswith("would you rather"):
-        await ctx.response.send_message("Would You Rather questions must start with \"would you rather\"", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "tod.submit.wyr_prefix"), ephemeral=True)
         return False
 
     ors = len(re.findall(r"(,\s*)?\bor\b", question, re.IGNORECASE))
     if ors > 1:
-        await ctx.response.send_message("Please only include a single \"or\" within your question", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "tod.submit.wyr_single_or"), ephemeral=True)
         return False
     elif ors < 1:
-        await ctx.response.send_message("Please include an \"or\" within your question to delineate the two options", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "tod.submit.wyr_need_or"), ephemeral=True)
         return False
     return True
 
@@ -641,12 +655,13 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
         try:
             user = ctx.client.get_user(sub["submitter_id"]) or await ctx.client.fetch_user(sub["submitter_id"])
             revised = sub["question"] != original_question
+            dm_lang = await i18n.get_user_language(sub["submitter_id"])
             dm_parts = [
-                f"✅ Your **{sub['type']}** submission was **approved** and added to the question pool!"
+                i18n.tr(dm_lang, "tod.dm.approved", kind=_kind_name(dm_lang, sub["type"]))
             ]
             if revised:
                 dm_parts.append(
-                    f"It was lightly edited before approval:\n> {_submission_question_str(sub)}"
+                    f"{i18n.tr(dm_lang, 'tod.dm.edited')}\n> {_submission_question_str(sub)}"
                 )
             else:
                 dm_parts.append(f"> {_submission_question_str(sub)}")
@@ -745,7 +760,8 @@ class SubmissionReviewView(View):
         if not origin:
             await ctx.response.send_message(
                 "This submission wasn't submitted from inside a server, so it can't be made server-specific.",
-                ephemeral=True)
+                ephemeral=True
+            )
             return
 
         new_scope = None if sub.get("guild_id") else origin
@@ -790,10 +806,11 @@ class SubmissionReviewView(View):
                 sub["submitter_id"]
             )
             q_str = _submission_question_str(sub)
+            dm_lang = await i18n.get_user_language(sub["submitter_id"])
             dm_text = (
-                f"✅ Your **{sub['type']}** submission was **approved** and added to the question pool!\n> {q_str}"
+                f"{i18n.tr(dm_lang, 'tod.dm.approved', kind=_kind_name(dm_lang, sub['type']))}\n> {q_str}"
                 if approved
-                else f"❌ Your **{sub['type']}** submission was **denied**.\n> {q_str}"
+                else f"{i18n.tr(dm_lang, 'tod.dm.denied', kind=_kind_name(dm_lang, sub['type']))}\n> {q_str}"
             )
             await user.send(dm_text)
         except Exception:
@@ -808,14 +825,12 @@ class SubmissionReviewView(View):
 
 async def _handle_submission(ctx: Interaction, kind: str, question: str, server_specific: bool = False):
     question = question.strip()
+    lang = await i18n.get_user_language(ctx.user.id)
     if _is_duplicate(kind, question):
-        await ctx.response.send_message(
-            f"❌ That **{kind}** question already exists in the pool. Try something a little different!",
-            ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "tod.submit.duplicate", kind=_kind_name(lang, kind)), ephemeral=True)
         return
     if server_specific and ctx.guild_id is None:
-        await ctx.response.send_message(
-            "You can only mark a submission as server-specific from inside a server.", ephemeral=True)
+        await ctx.response.send_message(i18n.tr(lang, "tod.submit.server_only"), ephemeral=True)
         return
 
     sub_id = _new_sub_id()
@@ -835,15 +850,13 @@ async def _handle_submission(ctx: Interaction, kind: str, question: str, server_
     msg = await review_channel.send(embed=embed, view=view)
     sub["message_id"] = msg.id
     await db.db_save_submission(sub)
-    await ctx.response.send_message(
-        f"✅ Your **{sub['type']}** submission has been sent for review. "
-        f"You'll receive a DM once it's been approved or denied.", ephemeral=True)
+    await ctx.response.send_message(i18n.tr(lang, "tod.submit.sent", kind=_kind_name(lang, sub["type"])), ephemeral=True)
 
 
-def _build_wyr_preview_embed(option_a: str, option_b: str, preamble: str) -> Embed:
+def _build_wyr_preview_embed(option_a: str, option_b: str, preamble: str, lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:
     embed = Embed(
-        title=f"Would you rather{' ' + preamble if preamble else ''}...",
-        description="*Preview - does this look right?*",
+        title=_wyr_title(lang, preamble),
+        description=i18n.tr(lang, "tod.wyr.preview"),
         color=0x5865F2
     )
     embed.add_field(name=f"🅰\u200b  {option_a}", value="\u200b", inline=False)
@@ -852,31 +865,33 @@ def _build_wyr_preview_embed(option_a: str, option_b: str, preamble: str) -> Emb
 
 
 class WyrEditModal(Modal, title="Edit Would You Rather"):
-    def __init__(self, option_a: str, option_b: str, preamble: str, view):
+    def __init__(self, option_a: str, option_b: str, preamble: str, view, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
         self._view = view
+        self._lang = lang
+        self.title = i18n.tr(lang, "tod.wyr.edit.title")
 
         self.preamble_input = TextInput(
-            label="Shared preamble (optional)",
+            label=i18n.tr(lang, "tod.wyr.edit.preamble"),
             style=TextStyle.short,
             default=preamble or "",
-            placeholder="e.g. be known for the rest of your life as",
+            placeholder=i18n.tr(lang, "tod.wyr.edit.preamble_example"),
             required=False,
             max_length=200
         )
         self.option_a_input = TextInput(
-            label="Option A",
+            label=i18n.tr(lang, "tod.wyr.edit.option_a"),
             style=TextStyle.short,
             default=option_a,
-            placeholder="First option",
+            placeholder=i18n.tr(lang, "tod.wyr.edit.option_a_placeholder"),
             min_length=1,
             max_length=200
         )
         self.option_b_input = TextInput(
-            label="Option B",
+            label=i18n.tr(lang, "tod.wyr.edit.option_b"),
             style=TextStyle.short,
             default=option_b,
-            placeholder="Second option",
+            placeholder=i18n.tr(lang, "tod.wyr.edit.option_b_placeholder"),
             min_length=1,
             max_length=200
         )
@@ -893,14 +908,16 @@ class WyrEditModal(Modal, title="Edit Would You Rather"):
         self._view.option_b = b
         self._view.preamble = preamble
 
-        embed = _build_wyr_preview_embed(a, b, preamble)
+        embed = _build_wyr_preview_embed(a, b, preamble, self._lang)
         await ctx.response.defer()
         await self._view.message.edit(embed=embed, view=self._view)
 
 
 class WyrPreviewView(View):
-    def __init__(self, option_a: str, option_b: str, preamble: str, submitter_id: int, guild_id: int | None = None):
+    def __init__(self, option_a: str, option_b: str, preamble: str, submitter_id: int, guild_id: int | None = None,
+                 lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=300)
+        self.lang = lang
         self.option_a = option_a
         self.option_b = option_b
         self.preamble = preamble
@@ -908,8 +925,8 @@ class WyrPreviewView(View):
         self.guild_id = guild_id
         self.message: Message | None = None
 
-        confirm_btn = Button(label="Looks good!", style=ButtonStyle.green, emoji="✅")
-        edit_btn = Button(label="Edit", style=ButtonStyle.blurple, emoji="✏️")
+        confirm_btn = Button(label=i18n.tr(lang, "tod.wyr.looks_good"), style=ButtonStyle.green, emoji="✅")
+        edit_btn = Button(label=i18n.tr(lang, "tod.edit"), style=ButtonStyle.blurple, emoji="✏️")
         confirm_btn.callback = self._handle_confirm
         edit_btn.callback = self._handle_edit
         self.add_item(confirm_btn)
@@ -918,7 +935,7 @@ class WyrPreviewView(View):
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id != self.submitter_id:
             await ctx.response.send_message(
-                "This preview belongs to someone else.", ephemeral=True
+                await i18n.t(ctx.user.id, "tod.not_your_preview"), ephemeral=True
             )
             return False
         return True
@@ -933,10 +950,7 @@ class WyrPreviewView(View):
         if _is_duplicate("Would You Rather", parsed):
             await ctx.response.edit_message(
                 embed=Embed(
-                    description=(
-                        "❌ That **Would You Rather** question already exists in the pool. "
-                        "Try submitting something a little different!"
-                    ),
+                    description=i18n.tr(self.lang, "tod.submit.duplicate", kind=_kind_name(self.lang, "Would You Rather")),
                     color=0xED4245
                 ),
                 view=None
@@ -968,10 +982,7 @@ class WyrPreviewView(View):
 
         await ctx.response.edit_message(
             embed=Embed(
-                description=(
-                    "✅ Your **Would You Rather** submission has been sent for review. "
-                    "You'll receive a DM once it's been approved or denied."
-                ),
+                description=i18n.tr(self.lang, "tod.submit.sent", kind=_kind_name(self.lang, "Would You Rather")),
                 color=0x57F287
             ),
             view=None
@@ -979,7 +990,7 @@ class WyrPreviewView(View):
 
     async def _handle_edit(self, ctx: Interaction):
         await ctx.response.send_modal(
-            WyrEditModal(self.option_a, self.option_b, self.preamble, self)
+            WyrEditModal(self.option_a, self.option_b, self.preamble, self, self.lang)
         )
 
     async def on_timeout(self):
@@ -987,7 +998,7 @@ class WyrPreviewView(View):
             try:
                 await self.message.edit(
                     embed=Embed(
-                        description="⏰ Submission timed out - feel free to try again.",
+                        description=i18n.tr(self.lang, "tod.submit.timed_out"),
                         color=0x808080
                     ),
                     view=None
@@ -1197,10 +1208,13 @@ class EditApprovedWyrView(View):
 
 
 class TruthOrDareView(View):
-    def __init__(self):
+    def __init__(self, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        self.truth_button.label = i18n.tr(lang, "tod.truth")
+        self.dare_button.label = i18n.tr(lang, "tod.dare")
 
     async def _send_question(self, ctx: Interaction, kind: Literal["truth", "dare"]):
+        lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
         channel_id = ctx.channel_id
         entry, was_reset = TRACKER.pick(channel_id, kind, ctx.guild.id if ctx.guild else None)
 
@@ -1213,9 +1227,10 @@ class TruthOrDareView(View):
             ctx.user,
             was_reset=was_reset,
             submitted_by=submitted_by,
-            submitted_pfp=submitted_pfp
+            submitted_pfp=submitted_pfp,
+            lang=lang
         )
-        await ctx.response.send_message(embed=embed, view=self)
+        await ctx.response.send_message(embed=embed, view=TruthOrDareView(lang))
 
     @button(label="Truth", style=ButtonStyle.green, custom_id="tod:truth")
     async def truth_button(self, ctx: Interaction, _: Button):
@@ -1232,31 +1247,36 @@ class TruthOrDareView(View):
 
 def build_embed(
     question: str, kind: Literal["truth", "dare"], requester: User, *,
-    submitted_by: str | None = None, submitted_pfp: str | None = None, was_reset: bool = False
+    submitted_by: str | None = None, submitted_pfp: str | None = None, was_reset: bool = False,
+    lang: str = i18n.DEFAULT_LANGUAGE
 ) -> Embed:
     embed = Embed(title=question, color=custom_hash(requester.id))
     embed.set_author(
-        name=f"Requested by {requester.display_name}",
+        name=i18n.tr(lang, "tod.requested_by", name=requester.display_name),
         icon_url=requester.display_avatar.url
     )
 
-    footer_parts = [f"Type: {kind.upper()}"]
+    footer_parts = [i18n.tr(lang, "tod.type", kind=i18n.tr(lang, f"tod.kind.{kind}"))]
 
     if submitted_by:
-        footer_parts.insert(0, f"Submitted by {submitted_by}")
+        footer_parts.insert(0, i18n.tr(lang, "tod.submitted_by", name=submitted_by))
 
     if was_reset:
-        footer_parts.append("All questions used - starting fresh!")
+        footer_parts.append(i18n.tr(lang, "tod.reset"))
 
     embed.set_footer(text="  ·  ".join(footer_parts), icon_url=submitted_pfp)
     return embed
 
 
 class WouldYouRatherView(View):
-    def __init__(self):
+    def __init__(self, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
+        self.vote_a.label = i18n.tr(lang, "tod.wyr.vote_a")
+        self.vote_b.label = i18n.tr(lang, "tod.wyr.vote_b")
+        self.next_button.label = i18n.tr(lang, "tod.wyr.next")
 
     async def _record_vote(self, ctx: Interaction, choice: str):
+        lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
         msg_id = ctx.message.id
         previous = _wyr_votes[msg_id].get(ctx.user.id)
 
@@ -1268,14 +1288,16 @@ class WouldYouRatherView(View):
 
         cmd_user = ctx.message.interaction_metadata.user
         cmd_id = cmd_user.id
-        option_a, option_b, preamble, submitted_by, submitted_pfp = _wyr_options.get(msg_id, ("Option A", "Option B", "", None, None))
+        option_a, option_b, preamble, submitted_by, submitted_pfp = _wyr_options.get(
+            msg_id, (i18n.tr(lang, "tod.wyr.option_a"), i18n.tr(lang, "tod.wyr.option_b"), "", None, None))
         embed = build_wyr_embed(
             option_a, option_b,
             _wyr_votes[msg_id],
             (ctx.guild and ctx.guild.get_member(cmd_id) or await ctx.guild.fetch_member(cmd_id)) or cmd_user,
             preamble=preamble,
             submitted_by=submitted_by,
-            submitted_pfp=submitted_pfp
+            submitted_pfp=submitted_pfp,
+            lang=lang
         )
         await ctx.response.edit_message(embed=embed)
 
@@ -1289,18 +1311,20 @@ class WouldYouRatherView(View):
 
     @button(label="Next Question", style=ButtonStyle.grey, custom_id="wyr:next", emoji="🎲")
     async def next_button(self, ctx: Interaction, _: Button):
+        lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
         msg_id = ctx.message.id
         cmd_user = ctx.message.interaction_metadata.user
         cmd_id = cmd_user.id
-        option_a, option_b, preamble, submitted_by, submitted_pfp = _wyr_options.pop(msg_id, ("Option A", "Option B", "", None, None))
+        option_a, option_b, preamble, submitted_by, submitted_pfp = _wyr_options.pop(
+            msg_id, (i18n.tr(lang, "tod.wyr.option_a"), i18n.tr(lang, "tod.wyr.option_b"), "", None, None))
         votes = _wyr_votes.pop(msg_id, {})
 
         final_embed = build_wyr_embed(
             option_a, option_b, votes,
             (ctx.guild and ctx.guild.get_member(cmd_id) or await ctx.guild.fetch_member(cmd_id)) or cmd_user,
-            preamble=preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, final=True
+            preamble=preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, final=True, lang=lang
         )
-        await ctx.response.edit_message(embed=final_embed, view=WouldYouRatherLockedView())
+        await ctx.response.edit_message(embed=final_embed, view=WouldYouRatherLockedView(lang))
 
         entry, was_reset = TRACKER.pick(ctx.channel_id, "would_you_rather", ctx.guild.id if ctx.guild else None)
 
@@ -1310,22 +1334,26 @@ class WouldYouRatherView(View):
 
         new_embed = build_wyr_embed(
             new_a, new_b, {}, ctx.user,
-            preamble=new_preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, was_reset=was_reset
+            preamble=new_preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, was_reset=was_reset, lang=lang
         )
-        new_msg = await ctx.followup.send(embed=new_embed, view=WouldYouRatherView(), wait=True)
+        new_msg = await ctx.followup.send(embed=new_embed, view=WouldYouRatherView(lang), wait=True)
         _wyr_options[new_msg.id] = (new_a, new_b, new_preamble, submitted_by, submitted_pfp)
 
 
 class WouldYouRatherLockedView(View):
-    def __init__(self):
+    def __init__(self, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
-        self.add_item(Button(label="Vote A", style=ButtonStyle.green, disabled=True, custom_id="wyr:locked_a", emoji="🅰"))
-        self.add_item(Button(label="Vote B", style=ButtonStyle.red, disabled=True, custom_id="wyr:locked_b", emoji="🅱"))
-        self.add_item(Button(label="Next Question", style=ButtonStyle.grey, disabled=True, custom_id="wyr:locked_next", emoji="🎲"))
+        self.add_item(Button(label=i18n.tr(lang, "tod.wyr.vote_a"), style=ButtonStyle.green, disabled=True, custom_id="wyr:locked_a", emoji="🅰"))
+        self.add_item(Button(label=i18n.tr(lang, "tod.wyr.vote_b"), style=ButtonStyle.red, disabled=True, custom_id="wyr:locked_b", emoji="🅱"))
+        self.add_item(Button(label=i18n.tr(lang, "tod.wyr.next"), style=ButtonStyle.grey, disabled=True, custom_id="wyr:locked_next", emoji="🎲"))
 
 
 _wyr_votes: dict[int, dict[int, str]] = defaultdict(dict)
 _wyr_options: dict[int, tuple[str, str, str, str | None, str | None]] = {}
+
+
+def _wyr_title(lang: str, preamble: str) -> str:
+    return i18n.tr(lang, "tod.wyr.title_preamble", preamble=preamble) if preamble else i18n.tr(lang, "tod.wyr.title")
 
 
 def unpack_wyr(question: tuple[str, str] | tuple[str, str, str]) -> tuple[str, str, str]:
@@ -1337,29 +1365,29 @@ def unpack_wyr(question: tuple[str, str] | tuple[str, str, str]) -> tuple[str, s
 def build_wyr_embed(
     option_a: str, option_b: str, votes: dict[int, str], requester: User, *,
     preamble: str = "", submitted_by: str | None = None, submitted_pfp: str | None = None,
-    was_reset: bool = False, final: bool = False
+    was_reset: bool = False, final: bool = False, lang: str = i18n.DEFAULT_LANGUAGE
 ) -> Embed:
     count_a = sum(1 for v in votes.values() if v == "A")
     count_b = sum(1 for v in votes.values() if v == "B")
     total = count_a + count_b
 
-    embed = Embed(title=f"Would you rather{' ' if preamble else ''}{preamble}...", color=custom_hash(requester.id))
+    embed = Embed(title=_wyr_title(lang, preamble), color=custom_hash(requester.id))
 
     embed.add_field(name=f"🅰\u200b  {option_a}", value=_vote_bar(count_a, total), inline=False)
     embed.add_field(name=f"🅱\u200b  {option_b}", value=_vote_bar(count_b, total), inline=False)
     embed.set_author(
-        name=f"Requested by {requester.display_name}",
+        name=i18n.tr(lang, "tod.requested_by", name=requester.display_name),
         icon_url=requester.display_avatar.url
     )
 
-    status = "Final results" if final else "Cast your vote below!"
-    footer_parts = [status, f"{total} vote{'s' if total != 1 else ''} cast"]
+    status = i18n.tr(lang, "tod.wyr.final" if final else "tod.wyr.cast_vote")
+    footer_parts = [status, i18n.tr(lang, "tod.wyr.votes.one" if total == 1 else "tod.wyr.votes.other", count=total)]
 
     if submitted_by:
-        footer_parts.insert(0, f"Submitted by {submitted_by}")
+        footer_parts.insert(0, i18n.tr(lang, "tod.submitted_by", name=submitted_by))
 
     if was_reset:
-        footer_parts.append("All questions used - starting fresh!")
+        footer_parts.append(i18n.tr(lang, "tod.reset"))
 
     embed.set_footer(text="  ·  ".join(footer_parts), icon_url=submitted_pfp)
     return embed
@@ -1378,8 +1406,7 @@ class TruthOrDareCog(commands.Cog):
     truth_or_group = Group(name="or", description="Or commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=truth_group)
     would_group = Group(name="would", description="Would commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
     would_you_group = Group(name="you", description="You commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=would_group)
-    submit_group = Group(name="submit", description="Submit a Truth, Dare, or Would You Rather question for review",
-                          allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    submit_group = Group(name="submit", description="Submit a Truth, Dare, or Would You Rather question for review", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     @truth_or_group.command(name="dare", description="Do a truth or dare")
     async def truth_or_dare(self, ctx: Interaction):
@@ -1387,6 +1414,7 @@ class TruthOrDareCog(commands.Cog):
 
     @would_you_group.command(name="rather", description="Get a random Would you Rather question")
     async def would_you_rather(self, ctx: Interaction) -> None:
+        lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
         entry, was_reset = TRACKER.pick(ctx.channel_id, "would_you_rather", ctx.guild.id if ctx.guild else None)
 
         question = extract_question(entry)
@@ -1396,9 +1424,9 @@ class TruthOrDareCog(commands.Cog):
 
         embed = build_wyr_embed(
             option_a, option_b, {}, ctx.user,
-            preamble=preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, was_reset=was_reset
+            preamble=preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, was_reset=was_reset, lang=lang
         )
-        await ctx.response.send_message(embed=embed, view=WouldYouRatherView())
+        await ctx.response.send_message(embed=embed, view=WouldYouRatherView(lang))
         msg = await ctx.original_response()
         _wyr_options[msg.id] = (option_a, option_b, preamble, submitted_by, submitted_pfp)
 
@@ -1420,16 +1448,16 @@ class TruthOrDareCog(commands.Cog):
     async def submit_wyr(self, ctx: Interaction, question: str, server_specific: bool = False):
         if not await _validate_wyr(question, ctx):
             return
+        lang = await i18n.get_user_language(ctx.user.id)
         if server_specific and ctx.guild_id is None:
-            await ctx.response.send_message(
-                "You can only mark a submission as server-specific from inside a server.", ephemeral=True)
+            await ctx.response.send_message(i18n.tr(lang, "tod.submit.server_only"), ephemeral=True)
             return
         parsed = _format_wyr(question.strip())
         option_a, option_b = parsed[0], parsed[1]
         preamble = parsed[2] if len(parsed) > 2 else ""
         view = WyrPreviewView(option_a, option_b, preamble, ctx.user.id,
-                              ctx.guild_id if server_specific else None)
-        embed = _build_wyr_preview_embed(option_a, option_b, preamble)
+                              ctx.guild_id if server_specific else None, lang)
+        embed = _build_wyr_preview_embed(option_a, option_b, preamble, lang)
         await ctx.response.send_message(embed=embed, view=view, ephemeral=True)
         view.message = await ctx.original_response()
 

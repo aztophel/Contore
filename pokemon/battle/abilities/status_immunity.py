@@ -6,6 +6,7 @@ from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold
 from ..registry import register_ability
 from ..status import inflict_status
 from .field_effects import get_weather
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -21,7 +22,7 @@ def _fixed_status_immunity(slug: str, display: str):
                 return None
             if attacker_breaks_mold(ctx):
                 return None
-            ctx.log(f"**{owner.name}**'s {display} protects it!")
+            ctx.log(bt("abilities.status_immunity.owner_display_protects", owner=owner.name, display=display))
             return True
     _FixedStatusImmunity.__name__ = display.replace(" ", "").replace(".", "") + "Ability"
     return _FixedStatusImmunity
@@ -42,7 +43,7 @@ class OwnTempo(Ability):
     async def on_status_immunity(self, ctx: Context, owner: Battler, status: str) -> bool | None:
         if status != "confusion" or attacker_breaks_mold(ctx):
             return None
-        ctx.log(f"**{owner.name}**'s Own Tempo prevents confusion!")
+        ctx.log(bt("abilities.status_immunity.owner_own_tempo_prevents", owner=owner.name))
         return True
 
 
@@ -63,7 +64,7 @@ class LeafGuard(Ability):
 
         if get_weather(field) not in ("sun", "harsh-sun"):
             return None
-        ctx.log(f"**{owner.name}**'s Leaf Guard protects it from status in the sun!")
+        ctx.log(bt("abilities.status_immunity.owner_leaf_guard_protects", owner=owner.name))
         return True
 
 
@@ -79,7 +80,7 @@ class Synchronize(Ability):
             return
 
         await inflict_status(ctx, source, status)
-        ctx.log(f"**{owner.name}**'s Synchronize passed the status to **{source.name}**!")
+        ctx.log(bt("abilities.status_immunity.owner_synchronize_passed_status", owner=owner.name, source=source.name))
 
 
 @register_ability("magic-guard")

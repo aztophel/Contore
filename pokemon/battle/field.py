@@ -5,6 +5,7 @@ from ..ecs.component import Entity
 from .abilities.field_effects import Terrain, Weather, get_terrain, get_weather
 from .battler import Battler
 from .terrain import TerrainRules, rules_for
+from .text import bt
 
 
 class Side(Entity):
@@ -174,8 +175,8 @@ class Field(Entity):
             return 0, None
 
         dmg = max(1, battler.vitals.max_hp // 16)
-        return dmg, ("{name} is buffeted by the sandstorm!" if w == "sand"
-                     else "{name} is buffeted by hail!")
+        return dmg, (bt("field.name_buffeted_sandstorm") if w == "sand"
+                     else bt("field.name_buffeted_hail"))
 
     def tick_weather_terrain(self) -> list[str]:
         msgs: list[str] = []
@@ -202,29 +203,29 @@ class Field(Entity):
         if self.trick_room_turns > 0:
             self.trick_room_turns -= 1
             if self.trick_room_turns == 0:
-                msgs.append("The twisted dimensions returned to normal!")
+                msgs.append(bt("field.twisted_dimensions_returned_normal"))
         if self.gravity_turns > 0:
             self.gravity_turns -= 1
             if self.gravity_turns == 0:
-                msgs.append("The gravity returned to normal!")
+                msgs.append(bt("field.gravity_returned_normal"))
         if self.magic_room_turns > 0:
             self.magic_room_turns -= 1
             if self.magic_room_turns == 0:
-                msgs.append("Magic Room wore off!")
+                msgs.append(bt("field.magic_room_wore_off"))
         if self.wonder_room_turns > 0:
             self.wonder_room_turns -= 1
             if self.wonder_room_turns == 0:
-                msgs.append("Wonder Room wore off!")
+                msgs.append(bt("field.wonder_room_wore_off"))
         if self.fairy_lock_turns > 0:
             self.fairy_lock_turns -= 1
             if self.fairy_lock_turns == 0:
-                msgs.append("The grip of Fairy Lock wore off!")
+                msgs.append(bt("field.grip_fairy_lock_wore"))
         if self.mud_sport_turns > 0:
             self.mud_sport_turns -= 1
             if self.mud_sport_turns == 0:
-                msgs.append("The effects of Mud Sport faded.")
+                msgs.append(bt("field.effects_mud_sport_faded"))
         if self.water_sport_turns > 0:
             self.water_sport_turns -= 1
             if self.water_sport_turns == 0:
-                msgs.append("The effects of Water Sport faded.")
+                msgs.append(bt("field.effects_water_sport_faded"))
         return msgs

@@ -9,10 +9,11 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import LockedMove
 from ..volatile_base import Foresight, MiracleEye, UproarActive, Volatile
+from ..text import bt
 
 
 def _failed(ctx) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
 
 
 def _type_of(ctx) -> str:
@@ -46,7 +47,7 @@ class ChargeMove(BasicMove):
         user = ctx.user
         if not user.has(Charge):
             user.add(Charge(), ctx.events)
-        ctx.log(f"**{user.name}** began charging power!")
+        ctx.log(bt("moves.volatile_moves.user_began_charging_power", user=user.name))
 
 
 
@@ -138,7 +139,7 @@ class _IdentifyMove(Move):
             _failed(ctx)
             return
         target.add(self.volatile_cls(), ctx.events)
-        ctx.log(f"**{target.name}** was identified!")
+        ctx.log(bt("moves.volatile_moves.target_identified", target=target.name))
 
 
 @register_move("recycle")
@@ -152,7 +153,7 @@ class RecycleMove(Move):
         user.identity.held_item = item
         user.unburden_active = False
         ctx.engine.sync_ability_and_item(user)
-        ctx.log(f"**{user.name}** found one {item}!")
+        ctx.log(bt("moves.volatile_moves.user_found_one_item", user=user.name, item=item))
 
 
 @register_move("foresight")
@@ -178,7 +179,7 @@ class UproarMove(BasicMove):
                 if mon.vitals.status == "sleep":
                     mon.vitals.status = None
                     mon.vitals.status_turns = 0
-                    ctx.log(f"**{mon.name}** woke up in the uproar!")
+                    ctx.log(bt("moves.volatile_moves.mon_woke_up_uproar", mon=mon.name))
         return await super().on_try_use(ctx)
 
     async def on_hit(self, ctx, target) -> None:
@@ -190,4 +191,4 @@ class UproarMove(BasicMove):
         turns = random.randint(2, 5) if gen <= 3 else random.randint(3, 6) if gen == 4 else 3
         user.add(LockedMove(move_slug=self.spec.slug, kind="uproar", turns_left=turns), ctx.events)
         user.add(UproarActive(), ctx.events)
-        ctx.log(f"**{user.name}** caused an uproar!")
+        ctx.log(bt("moves.volatile_moves.user_caused_uproar", user=user.name))

@@ -8,6 +8,7 @@ from ..dex.items_repo import MEGA_STONES
 from ..dex.species import SpeciesForm
 from ..dex.species import get_default_repository as _species_repo
 from .ability_util import set_ability
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -56,7 +57,7 @@ def mega_status(engine: BattleEngine, battler: Battler) -> tuple[str, SpeciesFor
 def mega_display_name(battler: Battler, form: SpeciesForm) -> str:
     base = battler.identity.species_name
     rest = form.name.replace(base, "", 1).replace("Mega", "", 1).strip()
-    return f"Mega {base}" + (f" {rest}" if rest else "")
+    return bt("mega.mega_base", base=base) + (f" {rest}" if rest else "")
 
 
 async def perform_mega_evolution(engine: BattleEngine, battle_ctx, user: Battler) -> None:
@@ -68,12 +69,12 @@ async def perform_mega_evolution(engine: BattleEngine, battle_ctx, user: Battler
 
     item = user.identity.held_item
     if item in MEGA_STONES:
-        engine.log.append(f"**{user.name}**'s **{item}** is reacting to the Mega Ring!")
+        engine.log.append(bt("mega.user_item_reacting_mega", user=user.name, item=item))
     user.mega_evolved = True
     user.current_species = {"types": list(form.types), "base_stats": dict(form.base_stats)}
     user.render_form = form.slug
     user.identity.emoji = str(species_emoji(user.identity.species_id, user.identity.shiny, form.slug))
-    engine.log.append(f"**{user.name}** has Mega Evolved into **{mega_display_name(user, form)}**!")
+    engine.log.append(bt("mega.user_has_mega_evolved", user=user.name, mega_display_name=mega_display_name(user, form)))
 
     if form.abilities:
         set_ability(battle_ctx, user, form.abilities[0].name)

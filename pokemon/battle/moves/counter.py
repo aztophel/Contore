@@ -6,6 +6,7 @@ from ..move_spec import MoveCategory
 from ..registry import register_move
 from ..types import type_effectiveness
 from .fixed_damage import apply_fixed_damage
+from ..text import bt
 
 
 def _reflect_damage_move(slug: str, category: MoveCategory, multiplier: float):
@@ -20,12 +21,12 @@ def _reflect_damage_move(slug: str, category: MoveCategory, multiplier: float):
             if (user.last_damage_turn != ctx.engine.turn_number
                     or user.last_damage_category is not category
                     or user.last_damage_from is None):
-                return "But it failed!"
+                return bt("common.but_failed")
             return None
 
         async def on_hit(self, ctx: MoveContext, target) -> None:
             if type_effectiveness(self.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
-                ctx.log(f"It doesn't affect **{target.name}**!")
+                ctx.log(bt("common.doesnt_affect_target", target=target.name))
                 return
             amount = max(1, int(ctx.user.last_damage_taken * multiplier))
             await apply_fixed_damage(ctx, target, amount)
@@ -47,7 +48,7 @@ class MetalBurstMove(Move):
         user = ctx.user
         if (user.last_damage_turn != ctx.engine.turn_number
                 or user.last_damage_from is None):
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:

@@ -8,17 +8,18 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import ProtectionActive
 from ..volatile_base import EndureActive
+from ..text import bt
 
 
 def stall_failure(ctx: MoveContext) -> str | None:
     user = ctx.user
     if not ctx.engine.others_will_act():
         user.protect_consecutive_uses = 0
-        return "But it failed!"
+        return bt("common.but_failed")
     n = user.protect_consecutive_uses
     if n > 0 and random.random() >= 1.0 / min(3 ** n, 729):
         user.protect_consecutive_uses = 0
-        return "But it failed!"
+        return bt("common.but_failed")
     return None
 
 

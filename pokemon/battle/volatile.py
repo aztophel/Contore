@@ -11,6 +11,7 @@ from .move_spec import MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_m
 from .stats import apply_stat_change
 from .status import inflict_status
 from .volatile_base import UproarActive, Volatile
+from .text import bt
 
 
 @dataclass
@@ -50,7 +51,7 @@ class LeechSeed(Volatile):
             return
         dealt = min(drain, owner.vitals.hp)
         owner.vitals.hp -= dealt
-        ctx.log(f"**{owner.name}**'s health was sapped by Leech Seed!")
+        ctx.log(bt("volatile.owner_health_sapped_leech", owner=owner.name))
         if ctx.ruleset.number <= 4:
             gain = await source.consult_reduce("on_modify_incoming_drain", ctx, dealt)
             gain = await owner.consult_reduce("on_modify_drain", ctx, gain)
@@ -62,7 +63,7 @@ class LeechSeed(Volatile):
             source.heal(gain)
         elif gain < 0:
             source.vitals.hp = max(0, source.vitals.hp + gain)
-            ctx.log(f"**{source.name}** was hurt by Liquid Ooze!")
+            ctx.log(bt("volatile.source_hurt_liquid_ooze", source=source.name))
 
 
 @dataclass
@@ -74,7 +75,7 @@ class Confusion(Volatile):
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(Confusion, ctx.battle.engine.events)
-            ctx.log(f"**{owner.name}** snapped out of confusion!")
+            ctx.log(bt("volatile.owner_snapped_out_confusion", owner=owner.name))
             return None
         chance = ctx.ruleset.mechanics.confusion_self_hit_chance
         return True if random.random() < chance else None
@@ -93,7 +94,7 @@ class DynamaxState(Volatile):
         if ctx.user is owner:
             return None
         if ctx.move.slug in DYNAMAX_IMMUNE_TO or ctx.move.spec.is_ohko:
-            ctx.log(f"**{owner.name}** is Dynamaxed and was unaffected!")
+            ctx.log(bt("volatile.owner_dynamaxed_unaffected", owner=owner.name))
             return True
         return None
 
@@ -153,8 +154,8 @@ class ProtectionActive(Volatile):
             return None
 
         display_name = owner.name if hasattr(owner, "name") else str(owner.trainer_id)
-        ctx.log(f"**{display_name}** protected itself!" if self.kind == "protect"
-                 else f"**{display_name}** protected against the attack using {self.kind.replace('_', ' ').title()}!")
+        ctx.log(bt("volatile.display_name_protected_itself", display_name=display_name) if self.kind == bt("volatile.protect")
+                 else bt("volatile.display_name_protected_against", display_name=display_name, title=self.kind.replace('_', ' ').title()))
         if self.kind in ("spiky_shield", "king_shield", "baneful_bunker") and makes_contact(ctx):
             user = ctx.user
             if self.kind == "spiky_shield":
@@ -162,7 +163,7 @@ class ProtectionActive(Volatile):
                 amount = await user.consult_reduce("on_indirect_damage", ctx, amount, "contact-punish")
                 if amount > 0:
                     user.vitals.hp = max(0, user.vitals.hp - amount)
-                    ctx.log(f"**{user.name}** was hurt by Spiky Shield!")
+                    ctx.log(bt("volatile.user_hurt_spiky_shield", user=user.name))
             elif self.kind == "king_shield":
                 await apply_stat_change(ctx, user, "attack", -2 if ctx.ruleset.number <= 7 else -1)
             elif self.kind == "baneful_bunker":
@@ -190,11 +191,11 @@ class LockedMove(Volatile):
             owner.remove(LockedMove, ctx.engine.events)
             if self.kind == "uproar":
                 owner.remove(UproarActive, ctx.engine.events)
-                ctx.log(f"**{owner.name}** calmed down.")
+                ctx.log(bt("volatile.owner_calmed_down", owner=owner.name))
             await self.end(ctx, owner)
             return
         if self.kind == "uproar":
-            ctx.log(f"**{owner.name}** is making an uproar!")
+            ctx.log(bt("volatile.owner_making_uproar", owner=owner.name))
         if self.kind == "rampage":
             if owner.vitals.status == "sleep":
                 owner.remove(LockedMove, ctx.engine.events)
@@ -207,7 +208,7 @@ class LockedMove(Volatile):
         if owner.effective_ability() == "own-tempo":
             return
         owner.add(Confusion(turns_remaining=random.randint(2, 5)), ctx.engine.events)
-        ctx.log(f"**{owner.name}** became confused due to fatigue!")
+        ctx.log(bt("volatile.owner_became_confused_due", owner=owner.name))
 
 
 @dataclass
@@ -282,7 +283,7 @@ class Taunt(Volatile):
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(Taunt, ctx.engine.events)
-            ctx.log(f"**{owner.name}**'s taunt wore off!")
+            ctx.log(bt("volatile.owner_taunt_wore_off", owner=owner.name))
 
 
 @dataclass
@@ -301,7 +302,7 @@ class Disable(Volatile):
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(Disable, ctx.engine.events)
-            ctx.log(f"**{owner.name}** is no longer disabled!")
+            ctx.log(bt("volatile.owner_no_longer_disabled", owner=owner.name))
 
 
 @dataclass
@@ -320,7 +321,7 @@ class Encore(Volatile):
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
             owner.remove(Encore, ctx.engine.events)
-            ctx.log(f"**{owner.name}**'s encore ended!")
+            ctx.log(bt("volatile.owner_encore_ended", owner=owner.name))
 
 
 @dataclass
@@ -341,7 +342,7 @@ class Nightmare(Volatile):
             return
         dmg = max(1, owner.vitals.max_hp // 4)
         owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-        ctx.log(f"**{owner.name}** is locked in a nightmare!")
+        ctx.log(bt("volatile.owner_locked_nightmare", owner=owner.name))
 
 
 @dataclass
@@ -354,10 +355,10 @@ class PerishSong(Volatile):
             return
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
-            ctx.log(f"**{owner.name}**'s perish count fell to 0!")
+            ctx.log(bt("volatile.owner_perish_count_fell", owner=owner.name))
             owner.vitals.hp = 0
         else:
-            ctx.log(f"**{owner.name}**'s perish count is at {self.turns_remaining}!")
+            ctx.log(bt("volatile.owner_perish_count_at", owner=owner.name, turns_remaining=self.turns_remaining))
 
 
 @dataclass
@@ -398,10 +399,10 @@ class Binding(Volatile):
         self.turns_remaining -= 1
         dmg = max(1, owner.vitals.max_hp // self.bound_divisor)
         owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-        ctx.log(f"**{owner.name}** is hurt by the binding move! (−**{dmg:,}** HP)")
+        ctx.log(bt("volatile.owner_hurt_binding_move", owner=owner.name, dmg=dmg))
         if self.turns_remaining <= 0 or owner.fainted:
             owner.remove(Binding, ctx.engine.events)
-            ctx.log(f"**{owner.name}** was freed from the binding move!")
+            ctx.log(bt("volatile.owner_freed_from_binding", owner=owner.name))
 
     def _source(self, ctx: BattleContext) -> Battler | None:
         for b in ctx.field.all_battlers():
@@ -433,7 +434,7 @@ class Curse(Volatile):
             return
         dmg = max(1, owner.vitals.max_hp // 4)
         owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-        ctx.log(f"**{owner.name}** is afflicted by the curse! (−**{dmg:,}** HP)")
+        ctx.log(bt("volatile.owner_afflicted_curse_dmg", owner=owner.name, dmg=dmg))
 
 
 
@@ -498,7 +499,7 @@ async def release_stockpile(ctx: MoveContext, owner: Battler) -> None:
         await apply_stat_change(ctx, owner, "defense", -sp.def_gained)
     if sp.spd_gained:
         await apply_stat_change(ctx, owner, "special-defense", -sp.spd_gained)
-    ctx.log(f"**{owner.name}**'s stockpiled effect wore off!")
+    ctx.log(bt("volatile.owner_stockpiled_effect_wore", owner=owner.name))
 
 
 @dataclass
@@ -540,7 +541,7 @@ async def transform_into(ctx: Context, user: Battler, target: Battler) -> bool:
     user.render_species_id = target.render_species_id or target.identity.species_id
     user.render_form = target.render_form or target.identity.form_slug
     set_ability(ctx, user, target.effective_ability())
-    ctx.engine.log.append(f"**{user.name}** transformed into **{target.name}**!")
+    ctx.engine.log.append(bt("volatile.user_transformed_into_target", user=user.name, target=target.name))
     return True
 
 

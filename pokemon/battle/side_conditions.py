@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from ..ecs.component import Effect
 from .context import BattleContext
 from .types import type_effectiveness
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -109,7 +110,7 @@ _SCREEN_SET_MSG = {
 def set_screen(side: Side, screen_name: str, turns: int | None = None, bus=None) -> str:
     cls = _SCREEN_TYPES[screen_name]
     if side.get(cls) is not None:
-        return "But it failed!"
+        return bt("common.but_failed")
     kwargs = {} if turns is None else {"turns_remaining": turns}
     side.add(cls(**kwargs), bus)
     return _SCREEN_SET_MSG.get(screen_name, f"{screen_name.replace('_', ' ').title()} activated!")
@@ -143,7 +144,7 @@ async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) 
         frac = eff / 8.0
         dmg = max(1, int(battler.vitals.max_hp * frac))
         battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-        msgs.append(f"Pointed stones dug into {name}! (−**{dmg:,}** HP)")
+        msgs.append(bt("side_conditions.pointed_stones_dug_into", name=name, dmg=dmg))
 
     grounded = battler.is_grounded(types, ctx.field if hasattr(ctx, "field") else None)
 
@@ -152,7 +153,7 @@ async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) 
         frac = {1: 1/8, 2: 1/6, 3: 1/4}.get(spikes.layers, 1/8)
         dmg = max(1, int(battler.vitals.max_hp * frac))
         battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-        msgs.append(f"{name} was hurt by the spikes! (−**{dmg:,}** HP)")
+        msgs.append(bt("side_conditions.name_hurt_spikes_dmg", name=name, dmg=dmg))
 
     t_spikes = side.get(ToxicSpikes)
     if t_spikes is not None and t_spikes.layers > 0 and grounded:
@@ -162,17 +163,17 @@ async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) 
                 if not immune_set:
                     if t_spikes.layers >= 2:
                         battler.vitals.status = "bad_poison"
-                        msgs.append(f"{name} was badly poisoned by the Toxic Spikes!")
+                        msgs.append(bt("side_conditions.name_badly_poisoned_toxic", name=name))
                     else:
                         battler.vitals.status = "poison"
-                        msgs.append(f"{name} was poisoned by the Toxic Spikes!")
+                        msgs.append(bt("side_conditions.name_poisoned_toxic_spikes", name=name))
         elif "Poison" in types:
             side.remove(ToxicSpikes)
-            msgs.append(f"Toxic Spikes were absorbed by {name}!")
+            msgs.append(bt("side_conditions.toxic_spikes_were_absorbed", name=name))
 
     web = side.get(StickyWeb)
     if web is not None and grounded and not boots:
         msgs.append(await battler.clamp_stage(ctx, "spe", -1, from_foe=True))
-        msgs.append(f"Sticky Web slowed {name}!")
+        msgs.append(bt("side_conditions.sticky_web_slowed_name", name=name))
 
     return [m for m in msgs if m]

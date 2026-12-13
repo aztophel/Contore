@@ -8,10 +8,11 @@ from ..move import Move
 from ..registry import register_move
 from ..status import inflict_status
 from ..volatile import try_flinch
+from ..text import bt
 
 
 def _failed(ctx) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
 
 
 def can_take_item(ctx: MoveContext, holder, taker) -> bool:
@@ -43,7 +44,7 @@ class _Swap(Move):
             _failed(ctx); return
         set_item(ctx, target, mine)
         set_item(ctx, user, yours)
-        ctx.log(f"**{user.name}** switched items with its target!")
+        ctx.log(bt("moves.item_moves.user_switched_items_target", user=user.name))
 
 
 @register_move("trick")
@@ -65,7 +66,7 @@ class BestowMove(Move):
         item = user.identity.held_item
         set_item(ctx, target, item)
         set_item(ctx, user, None)
-        ctx.log(f"**{target.name}** received {item} from **{user.name}**!")
+        ctx.log(bt("moves.item_moves.target_received_item_from", target=target.name, item=item, user=user.name))
 
 
 class _Stealer(BasicMove):
@@ -79,7 +80,7 @@ class _Stealer(BasicMove):
         item = target.identity.held_item
         set_item(ctx, user, item)
         set_item(ctx, target, None)
-        ctx.log(f"**{user.name}** stole **{target.name}**'s {item}!")
+        ctx.log(bt("moves.item_moves.user_stole_target_item", user=user.name, target=target.name, item=item))
 
 
 @register_move("thief")
@@ -101,7 +102,7 @@ class FlingMove(BasicMove):
         item = user.identity.held_item
         data = item_move_data(item, "fling", ctx.ruleset.number) if item and user.effective_item() else None
         if not data or not can_take_item(ctx, user, user):
-            return "But it failed!"
+            return bt("common.but_failed")
         ctx.fling = (item, data)
         if ctx.ruleset.number <= 4:
             ctx.fling_defer = True
@@ -136,7 +137,7 @@ class NaturalGiftMove(BasicMove):
         item = user.identity.held_item
         data = item_move_data(item, "natural_gift", ctx.ruleset.number) if item and user.effective_item() else None
         if not data:
-            return "But it failed!"
+            return bt("common.but_failed")
         ctx.natural_gift = data
         lose_held_item(user, ctx)
         return None

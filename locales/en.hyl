@@ -262,6 +262,13 @@ fake_nitro: {
     emoji_not_found: Couldn't find an emoji matching `{query}`.
     no_message: Couldn't find a message to react to.
     react_failed: I couldn't react with that emoji.
+    enabled: Fake Nitro **enabled**.
+    disabled: Fake Nitro **disabled**.
+}
+
+errors: {
+    check_failed: You can't use that command here.
+    generic: Something went wrong running that command. Please try again.
 }
 
 misc: {
@@ -1026,5 +1033,1005 @@ migrate: {
         level_rewards: level reward roles (removed)
         tag_mentions: mentions in tags (shown as plain text)
         pokemon_channel: Pokémon spawn channel (cleared; spawns will appear where people chat)
+    }
+}
+
+-- Truth or Dare and Would You Rather. The question lists themselves are content and are not translated here;
+-- the owner's review tools are English only.
+tod: {
+    truth: Truth
+    dare: Dare
+    edit: Edit
+    not_your_preview: This preview belongs to someone else.
+    requested_by: Requested by {name}
+    type: Type: {kind}
+    submitted_by: Submitted by {name}
+    reset: All questions used - starting fresh!
+
+    -- shown in capitals in the footer of a question
+    kind: {
+        truth: TRUTH
+        dare: DARE
+    }
+
+    -- {kind} in the submission messages is one of these
+    kind_name: {
+        truth: Truth
+        dare: Dare
+        wyr: Would You Rather
+    }
+
+    submit: {
+        -- the bot only recognises these phrases in English, so the quoted words stay as they are
+        wyr_prefix: Would You Rather questions must start with "would you rather"
+        wyr_single_or: Please only include a single "or" within your question
+        wyr_need_or: Please include an "or" within your question to delineate the two options
+        duplicate: ❌ That **{kind}** question already exists in the pool. Try something a little different!
+        server_only: You can only mark a submission as server-specific from inside a server.
+        sent: ✅ Your **{kind}** submission has been sent for review. You'll receive a DM once it's been approved or denied.
+        timed_out: ⏰ Submission timed out - feel free to try again.
+    }
+
+    dm: {
+        approved: ✅ Your **{kind}** submission was **approved** and added to the question pool!
+        edited: It was lightly edited before approval:
+        denied: ❌ Your **{kind}** submission was **denied**.
+    }
+
+    wyr: {
+        title: Would you rather...
+        title_preamble: Would you rather {preamble}...
+        preview: *Preview - does this look right?*
+        looks_good: Looks good!
+        vote_a: Vote A
+        vote_b: Vote B
+        next: Next Question
+        option_a: Option A
+        option_b: Option B
+        cast_vote: Cast your vote below!
+        final: Final results
+
+        votes: {
+            one: {count} vote cast
+            other: {count} votes cast
+        }
+
+        edit: {
+            title: Edit Would You Rather
+            preamble: Shared preamble (optional)
+            preamble_example: e.g. be known for the rest of your life as
+            option_a: Option A
+            option_a_placeholder: First option
+            option_b: Option B
+            option_b_placeholder: Second option
+        }
+    }
+}
+
+-- Achievements. The achievements' own names and descriptions are data that servers write themselves.
+achievements: {
+    description: Description
+    rarity_title: Rarity
+    points_title: Points
+    xp_title: XP
+    deleted_role: deleted-role
+
+    -- display names of the rarity levels; the stored value stays in capitals
+    rarity: {
+        common: COMMON
+        uncommon: UNCOMMON
+        rare: RARE
+        epic: EPIC
+        legendary: LEGENDARY
+        mythic: MYTHIC
+        mythical: MYTHICAL
+    }
+
+    -- how a content match is worded: "{match}" in the condition sentences
+    match: {
+        contains: contains
+        exact: exactly matches
+        starts_with: starts with
+        ends_with: ends with
+        regex: matches the regex
+    }
+
+    announce: {
+        title: Achievement Unlocked!
+        secret_title: Secret Achievement Unlocked!
+        earned: {user} earned **{icon} {name}**
+        points: +{points:,} points
+        total_points: Total Points: {points:,}
+        role_rewards: {
+            one: Role Reward
+            other: Role Rewards
+        }
+    }
+
+    -- the sentences describing what unlocks an achievement; "AND", "OR", "NOT" and the other gate names stay as they are
+    cond: {
+        unachievable: Currently unachievable
+        not_nothing: NOT (nothing)
+        unknown: *(unknown condition)*
+        role: *Receive the <@&{role}> role*
+        level: *Reach level **{level:,}***
+        xp: *Earn {xp:,} total XP*
+        custom: *Reach {count:,} {metric}*
+        achievement: *Has earned the **{id}** achievement*
+
+        messages: {
+            one: *Send {count:,} message*
+            other: *Send {count:,} messages*
+        }
+        reactions: {
+            one: *Add a reaction to {count:,} message*
+            other: *Add reactions to {count:,} messages*
+        }
+        voice_minutes: {
+            one: *Spend {minutes:,} minute in voice channels*
+            other: *Spend {minutes:,} minutes in voice channels*
+        }
+
+        message: *Granted when <@{user}> mentions you with "{content}" ({match})*
+        message_count: *Granted when <@{user}> mentions you with "{content}" ({match}) {count} times*
+        command: *Granted when you use <@{user}>'s `{command}` command*
+        command_count: *Granted when you use <@{user}>'s `{command}` command {count} times*
+        command_match: *Granted when you use <@{user}>'s `{command}` command and the output {match} "{content}"*
+        command_count_match: *Granted when you use <@{user}>'s `{command}` command {count} times and the output {match} "{content}"*
+    }
+
+    validate: {
+        unknown_type: Unknown type: `{type}`
+        unknown_gate: Unknown gate: `{gate}`
+        gate_empty: Gate needs at least one child.
+        not_one_child: NOT gate needs exactly one child.
+        needs_field: type `{type}` needs `{field}` field.
+    }
+
+    not_found: Achievement `{id}` not found.
+    id_title: ID
+    name_title: Name
+    secret_title: Secret
+    yes: Yes!
+    no: No
+    pts: {points:,} pts
+    condition_title: Condition
+    condition_secret: *Earn this achievement to reveal its condition.*
+    condition_manual: *No automatic condition. This achievement must be granted manually.*
+    condition_have: ✅ You have this achievement!
+    condition_not_yet: ❌ Not yet earned
+
+    need_manage: {
+        generic: You need the `Manage Server` permission.
+        create: You need the `Manage Server` permission to create achievements.
+        modify: You need the `Manage Server` permission to modify achievements.
+        delete: You need the `Manage Server` permission to delete achievements.
+        edit: You need the `Manage Server` permission to edit achievements.
+        bulk: You need the `Manage Server` permission to bulk import achievements.
+        grant: You need the `Manage Server` permission to grant achievements.
+        revoke: You need the `Manage Server` permission to revoke achievements.
+    }
+
+    create: {
+        no_spaces: Achievement ID cannot contain spaces.
+        exists: An achievement with ID `{id}` already exists.
+        title: Achievement Created!
+    }
+
+    reorder: {
+        moved: Moved **{name}** to position {position}.
+    }
+
+    -- /achievement setautomation. {type} is the trigger type as typed in the command, so it stays untranslated
+    auto: {
+        need_count: You must specify a count for `{type}` triggers.
+        need_minutes: You must specify an amount of minutes for `voice_minutes` triggers.
+        need_role: You must specify a role for `role` triggers.
+        need_user: You must specify a user for `message` triggers.
+        need_content: You must specify content to match for `message` triggers.
+        need_bot: You must specify a bot user for `command` triggers.
+        need_command_or_content: You must specify either a command name or content to match for `command` triggers.
+        invalid_command: Invalid command name. All characters within a command name must be alphanumerical or one of: `-`, `_`, ` `.
+        missing_param: Missing required parameter for this trigger type.
+        title: Automation Set Successfully
+        trigger: Trigger
+
+        messages: {
+            one: Send {count:,} message
+            other: Send {count:,} messages
+        }
+        reactions: {
+            one: Add a reaction to {count:,} message
+            other: Add reactions to {count:,} messages
+        }
+        voice_minutes: {
+            one: Spend {minutes:,} minute in voice channels
+            other: Spend {minutes:,} minutes in voice channels
+        }
+        role: Receive the <@&{role}> role
+        level: Reach level **{level:,}**
+        xp: Earn {xp:,} total XP
+        message: When {user} sends a message that {match} "{content}" and mentions a user
+        message_count: When {user} sends a message that {match} "{content}" and mentions a user {count} times
+        command: When a user uses {user}'s command `{command}`
+        command_count: When a user uses {user}'s command `{command}` {count} times
+        command_match: When a user uses {user}'s command `{command}` and the command's output message {match} "{content}"
+        command_count_match: When a user uses {user}'s command `{command}` {count} times and the command's output message {match} "{content}"
+    }
+
+    condition_set: {
+        need_input: Provide either `condition_json` or `condition_file`.
+        too_large: That file is too large (1 MB max).
+        unreadable: Couldn't read that file: `{error}`
+        invalid_json: Invalid JSON: `{error}`
+        invalid_tree: Invalid condition tree: {error}
+        title: Condition Tree Set
+    }
+
+    viewjson: {
+        no_condition: **{name}** has no condition set.
+        title: Condition Tree - {name}
+        readable: Human-Readable
+    }
+
+    addcondition: {
+        specify: Specify `{field}`.
+        specify_custom: Specify `custom_metric` and `count`.
+        title: Condition Updated
+    }
+
+    schema: {
+        title: Achievement Condition Schema
+        description: Used by {command}. Combine leaves with a `gate` node.
+        leaf_types: Leaf types
+        message_command: `message` / `command`: see {command}
+        gates: Gates
+        not_note: NOT takes exactly one child.
+        footer: Prefer /achievement addcondition for quick one-off additions without writing JSON.
+    }
+
+    channel_set: Set the achievements channel to {channel}.
+
+    xpreward: {
+        need_levelling: Enable levelling before adding an XP reward to an achievement!
+        set: Earning **{name}** will now award **{xp:,} XP**.
+        cleared: **{name}** no longer awards XP.
+    }
+
+    rolereward: {
+        everyone: You can't use @everyone as an achievement reward.
+        managed: That role is managed by an integration and can't be assigned manually.
+        already: {role} is already a reward for this achievement.
+        too_high: {role} is positioned above (or equal to) my highest role, so I won't be able to assign it. Move my role above it first.
+        not_reward: {role} isn't currently a reward for this achievement.
+        none: *No roles configured.*
+        title: Role Rewards Updated
+    }
+
+    delete: {
+        done: Deleted achievement **{name}**.
+        revoked: {
+            one: Revoked from {count} user.
+            other: Revoked from {count} users.
+        }
+    }
+
+    edit: {
+        title: Achievement Updated
+    }
+
+    bulk: {
+        role_based: Role-based achievements need to be configured manually. Use {create} and {setautomation} with your specific role IDs.
+
+        Example achievements\:
+        - Birthday role achievement
+        - Special position roles
+        - Tier/level roles
+        - Custom server roles
+        imported: {
+            one: Imported {count} achievement from **{preset}**!
+            other: Imported {count} achievements from **{preset}**!
+        }
+        skipped: Skipped (already exist): {names}
+    }
+
+    grant: {
+        already: {user} already has this achievement.
+        done: Granted **{name}** to {user}.
+        failed: Failed to grant achievement.
+    }
+
+    revoke: {
+        missing: {user} doesn't have this achievement.
+        done: Revoked achievement **{name}** from {user}.
+    }
+
+    transfer: {
+        same_user: You cannot swap a user's achievement data with themselves.
+        title: Achievement Data Swapped
+        achievements: Achievements: **{old:,}** → **{new:,}**
+        xp_adjust: XP adjustment: `{delta:+.0f}`
+        no_metrics: none
+        more: ...and {count} more
+        metrics: Progress Metrics Swapped ({count:,})
+        no_adjust: No XP adjustment needed; both users held equal achievement XP rewards.
+    }
+
+    none_yet: This server has no achievements yet!
+
+    list: {
+        no_match: No achievements match your filters.
+        none_visible: No visible achievements yet!
+        rarity_title: {emoji} {rarity} Achievements
+        xp_line: ✨ +{xp:,} XP when unlocked
+        points_footer: Your Points: {points:,}/{total:,}
+    }
+
+    view: {
+        header: **{user} has completed {done}/{total} achievements!**
+        title: {name}'s Achievements
+        footer: Points: {points:,}/{total:,}   ·   Page {page}/{pages}
+    }
+
+    progress: {
+        title: {name}'s Achievement Progress
+        messages: Messages Sent
+        reactions: Reactions Added
+        voice: Voice Minutes
+        next: Next Achievements
+    }
+
+    stats: {
+        title: {guild} Achievement Statistics
+        xp_reward: XP Reward
+        xp_value: +{xp:,} XP
+        xp_none: None
+        completion: Server Completion
+        completion_users: {done:,}/{total:,} users ({percent}%)
+        total: Total Achievements
+        total_points: Total Points Available
+        breakdown: Rarity Breakdown
+        most_completed: Most Completed
+    }
+
+    leaderboard: {
+        empty: No one has earned any achievements yet!
+        title: Achievement Leaderboard
+        earned: {count:,} earned
+        failed: Failed to generate leaderboard.
+    }
+
+    scan: {
+        start: ⏳ Scanning **{count:,}** member(s)...
+        start_dry: 🔍 Simulating **{count:,}** member(s)...
+        progress: ⏳ Scanning... {bar} **{checked:,} / {total:,}** ({percent}%)
+        progress_dry: 🔍 Simulating... {bar} **{checked:,} / {total:,}** ({percent}%)
+        failed: ❌ Scan failed: {error}
+        title: Scan Complete
+        title_dry: Dry Run - Scan Complete
+        scanned: Members Scanned
+        granted: Achievements Granted
+        would_grant: Achievements Would Grant
+        recipients: Recipients ({count:,} user(s))
+        recipients_dry: Would-Be Recipients ({count:,} user(s))
+        recipients_none: Recipients
+        up_to_date: *Everyone is already up to date - no new achievements to grant.*
+        dry_footer: Dry run - nothing was granted. Re-run without `dry_run` to commit.
+        more_users: {
+            one: *...and {count} more user*
+            other: *...and {count} more users*
+        }
+        errors: {
+            guild_not_found: Guild not found
+        }
+    }
+}
+
+-- >>> pokemon (Half A: battle engine, battle UI, duel/boss/cr commands, items & forms) >>>
+
+pokemon: {
+    battle: {
+        common: {
+            ally_shared_gift_user: **{ally}** shared its **{gift}** with **{user}**!
+            owner_illusion_wore_off: **{owner}**'s illusion wore off!
+            target_protected_safeguard: **{target}** is protected by Safeguard!
+            but_failed: But it failed!
+            doesnt_affect_target: It doesn't affect **{target}**!
+            target_endured_hit: **{target}** endured the hit!
+            target_fainted: **{target}** fainted!
+            substitute_took_damage_target: The substitute took damage for **{target}**!
+            user_hurt_recoil_recoil: **{user}** was hurt by recoil! (-**{recoil:,}** HP)
+            broke: \ It broke!
+            user_fainted: **{user}** fainted!
+            user_getting_pumped: **{user}** is getting pumped!
+            doesnt_affect_target_2: It doesn't affect **{target}**...
+            name_around_user_side: The {name} around **{user}**'s side were blown away!
+            target_had_hp_restored: **{target}** had its HP restored! (+**{healed:,}** HP)
+        }
+        abilities: {
+            ally_abilities: {
+                owner_avoids_attack_using: **{owner}** avoids the attack using its Telepathy!
+                target_protected_label: **{target}** is protected by {label}!
+                owner_healer_cured_ally: **{owner}**'s Healer cured **{ally}**'s status!
+            }
+            contact_abilities: {
+                owner_aftermath_caused_attacker: **{owner}**'s Aftermath caused **{attacker}** to take **{recoil:,}** damage!
+                owner_cursed_body_disabled: **{owner}**'s Cursed Body disabled {move}!
+                owner_mummy_turned_attacker: **{owner}**'s Mummy turned **{attacker}**'s Ability into Mummy!
+                owner_pickpocket_stole_attacker: **{owner}**'s Pickpocket stole **{attacker}**'s item!
+                owner_transformed_into_move: **{owner}** transformed into the **{move_type}** type!
+                hurt_display_recoil_hp: Hurt by {display}! (−**{recoil:,}** HP)
+                owner_innards_out_hurt: **{owner}**'s Innards Out hurt **{attacker}** for **{hurt:,}** damage!
+                owner_cute_charm_caused: **{owner}**'s Cute Charm caused infatuation!
+                owner_anger_point_maxed: **{owner}**'s Anger Point maxed its Attack!
+                owner_magician_stole_target: **{owner}**'s Magician stole **{target}**'s item!
+                owner_poison_touch_poisoned: **{owner}**'s Poison Touch poisoned **{target}**!
+            }
+            entry_effects: {
+                owner_intimidate_lowered_opposing: {owner}'s Intimidate lowered the opposing side's Attack!
+                owner_traced_target_ability: {owner} traced {target}'s ability!
+                owner_download_raised_label: {owner}'s Download raised {label}!
+                owner_forewarn_revealed_best: {owner}'s Forewarn revealed **{best_foe}**'s **{move}**!
+                flower_veil_protected_foe: Flower Veil protected **{foe}** from Intimidate!
+                owner_frisk_revealed_that: {owner}'s Frisk revealed that **{foe}** holds a **{item}**!
+            }
+            field_effects: {
+                owner_air_lock_eliminated: {owner}'s Air Lock eliminated all weather effects!
+                owner_cloud_nine_eliminated: {owner}'s Cloud Nine eliminated all weather effects!
+            }
+            item_tracking_abilities: {
+                owner_found_one_item: **{owner}** found one {item}!
+            }
+            misc_abilities: {
+                owner_hung_using_sturdy: **{owner}** hung on using Sturdy!
+            }
+            move_blocking: {
+                owner_flower_veil_shielded: **{owner}**'s Flower Veil shielded it from the stat drop!
+                wind_rider_made_owner: Wind Rider made **{owner}** immune to the attack!
+                display_blocked_attack: {display} blocked the attack!
+                overcoat_protected_owner_from: Overcoat protected **{owner}** from the powder!
+                display_prevents_title: {display} prevents {title}!
+            }
+            reactive_stat_boosts: {
+                owner_display_raised_label: **{owner}**'s {display} raised its {label}!
+            }
+            stat_interactions: {
+                owner_illuminate_protected_accuracy: **{owner}**'s Illuminate protected its Accuracy!
+                owner_mind_eye_protected: **{owner}**'s Mind's Eye protected its Accuracy!
+                owner_display_protected_title: **{owner}**'s {display} protected its {title}!
+                owner_display_prevents_stat: **{owner}**'s {display} prevents stat loss!
+            }
+            status_immunity: {
+                owner_own_tempo_prevents: **{owner}**'s Own Tempo prevents confusion!
+                owner_leaf_guard_protects: **{owner}**'s Leaf Guard protects it from status in the sun!
+                owner_synchronize_passed_status: **{owner}**'s Synchronize passed the status to **{source}**!
+                owner_display_protects: **{owner}**'s {display} protects it!
+            }
+            switch_effects: {
+                owner_status_cured: **{owner}**'s status was cured!
+                owner_transformed_into_new: **{owner}** transformed into the **{new_type}** type!
+            }
+            trapping_and_field: {
+                owner_loafing_around: **{owner}** is loafing around!
+            }
+            type_conversion: {
+                owner_suction_cups_held: **{owner}**'s Suction Cups held it in place!
+            }
+            type_immunity: {
+                owner_flash_fire_raised: **{owner}**'s Flash Fire raised its Fire power!
+                wonder_guard_blocked_attack: Wonder Guard blocked the attack!
+                display_restored_owner_hp: {display} restored **{owner}**'s HP! (+**{heal:,}**)
+                display_made_owner_immune: {display} made **{owner}** immune to the attack!
+                display_raised_owner_label: {display} raised **{owner}**'s {label}!
+            }
+            weather_and_recovery: {
+                owner_hydration_cured_title: **{owner}**'s Hydration cured {title}!
+                dry_skin_restored_owner: Dry Skin restored **{owner}**'s HP! (+**{heal:,}**)
+                dry_skin_made_owner: Dry Skin made **{owner}** immune to the attack!
+                owner_display_restored_heal: **{owner}**'s {display} restored **{heal:,}** HP!
+                owner_solar_power_cost: **{owner}**'s Solar Power cost it HP! (−**{dmg:,}** HP)
+                owner_shed_skin: **{owner}** shed its skin!
+                owner_slow_start_wore: **{owner}**'s Slow Start wore off!
+                owner_dry_skin_drained: **{owner}**'s Dry Skin drained HP in the sun! (−**{dmg:,}** HP)
+                owner_dry_skin_restored: **{owner}**'s Dry Skin restored **{heal:,}** HP in the rain!
+                foe_hurt_bad_dreams: **{foe}** was hurt by Bad Dreams! (−**{dmg:,}** HP)
+            }
+        }
+        bag: {
+            target_has_fainted: **{target}** has fainted.
+            used_name_target_hp: Used a **{name}** on **{target}**! (+**{hp:,}** HP)
+            used_name_target_status: Used a **{name}** on **{target}**! Status cured.
+            used_name_target: Used a **{name}** on **{target}**!
+            used_name_target_2: Used an **{name}** on **{target}**!
+            pok_ball_shook: The Poké Ball shook...
+            item_name_cant_be: **{item_name}** can't be used in battle.
+            no_item_s_left: No {item}s left!
+            name_trainer_knocked_ball: **{name}**'s trainer knocked the ball away! You can't catch another trainer's Pokémon.
+            gotcha_wild_caught: Gotcha! **{wild}** was caught!
+            so_close_broke_free: So close! It broke free from the critical capture!
+            critical_capture: ✨ Critical capture!\ 
+            oh_no_pok_mon: Oh no! The Pokémon broke free!
+            aww_appeared_be_caught: Aww! It appeared to be caught!
+            aargh_almost_had: Aargh! Almost had it!
+            gah_so_close_too: Gah! It was so close, too!
+        }
+        confusion: {
+            target_became_confused: **{target}** became confused!
+        }
+        damage: {
+            target_thawed_out: **{target}** thawed out!
+            water_type_attack_evaporated: The Water-type attack evaporated in the harsh sunlight!
+            fire_type_attack_fizzled: The Fire-type attack fizzled out in the heavy rain!
+            target_makes_ground_moves: **{target}** makes Ground moves miss with Levitate!
+            mysterious_air_current_weakened: The mysterious air current weakened the super-effective attack!
+            water: Water
+            user_had_energy_drained: **{user}** had its energy drained! (+**{healed:,}** HP)
+            user_hurt_liquid_ooze: **{user}** was hurt by Liquid Ooze! ({amount:,} HP)
+        }
+        engine: {
+            user_used_move: **{user}** used **{move}**!
+            target_dragged_out: **{target}** was dragged out!
+            who_sent_out_replacement: **{who}** sent out **{replacement}**!
+            user_must_recharge: **{user}** must recharge!
+            user_flinched_couldnt_move: **{user}** flinched and couldn't move!
+            user_move_disabled: **{user}**'s **{move}** is disabled!
+            user_cant_use_move: **{user}** can't use **{move}** because of gravity!
+            user_cant_use_move_2: **{user}** can't use **{move}** after the taunt!
+            user_cant_use_move_3: **{user}** can't use **{move}** twice in a row because of the torment!
+            user_fully_paralyzed: **{user}** is fully paralyzed!
+            user_love: **{user}** is in love!
+            but_failed_against_target: But it failed against **{target}**!
+            target_bounced_move_back: **{target}** bounced the **{move}** back!
+            user_attack_missed_target: **{user}**'s attack missed **{target}**!
+            target_took_user_down: **{target}** took **{user}** down with it!
+            mon_became_cloaked_mystical: **{mon}** became cloaked in mystical moonlight!
+            healing_wish_came_true: The healing wish came true for **{mon}**!
+            replacement_fainted: **{replacement}** fainted!
+            battler_fainted: **{battler}** fainted!
+            you_couldnt_escape: You couldn't escape!
+            user_woke_up: **{user}** woke up!
+            user_fast_asleep: **{user}** is fast asleep.
+            user_thawed_out: **{user}** thawed out!
+            user_hurt_itself_confusion: **{user}** hurt itself in its confusion!
+            user_immobilized_love: **{user}** is immobilized by love!
+            target_surrounds_itself_psychic: **{target}** surrounds itself with Psychic Terrain!
+            lunar_dance: lunar-dance
+            battler_thawed_out: **{battler}** thawed out!
+            battler_hurt_poison: **{battler}** is hurt by poison!
+            you_ran_away_safely: You ran away safely!
+            who_forfeited_battle: **{who}** forfeited the battle!
+            user_frozen_solid: **{user}** is frozen solid!
+            user_cant_use_sealed: **{user}** can't use the sealed **{move}**!
+            battler_hurt_burn: **{battler}** is hurt by its burn!
+            battler_poison_heal_restored: **{battler}**'s Poison Heal restored some HP! (+**{healed:,}** HP)
+        }
+        field: {
+            name_buffeted_sandstorm: {{name}} is buffeted by the sandstorm!
+            name_buffeted_hail: {{name}} is buffeted by hail!
+            twisted_dimensions_returned_normal: The twisted dimensions returned to normal!
+            gravity_returned_normal: The gravity returned to normal!
+            magic_room_wore_off: Magic Room wore off!
+            wonder_room_wore_off: Wonder Room wore off!
+            grip_fairy_lock_wore: The grip of Fairy Lock wore off!
+            effects_mud_sport_faded: The effects of Mud Sport faded.
+            effects_water_sport_faded: The effects of Water Sport faded.
+        }
+        forms: {
+            battler_primal_reversion_reverted: **{battler}**'s Primal Reversion! It reverted to its primal form!
+            battler_changed_form_form: **{battler}** changed form to **{form}**!
+            battler_reverted_base_form: **{battler}** reverted to its base form!
+            user_changed_shield_forme: **{user}** changed to Shield Forme!
+            user_changed_blade_forme: **{user}** changed to Blade Forme!
+        }
+        gimmicks: {
+            user_dynamaxed: **{user}** Dynamaxed!
+            user_terastallized_into_tera: **{user}** terastallized into the **{tera_type}** type!
+            user_returned_normal_size: **{user}** returned to its normal size!
+        }
+        held_items: {
+            combat_items: {
+                owner_hurt_life_orb: **{owner}** was hurt by its Life Orb! (−**{recoil:,}** HP)
+                attacker_hurt_owner_rocky: **{attacker}** was hurt by **{owner}**'s Rocky Helmet! (−**{recoil:,}** HP)
+                owner_hung_using_focus: **{owner}** hung on using its Focus Sash!
+                owner_hung_using_focus_2: **{owner}** hung on using its Focus Band!
+                owner_weakness_policy_activated: **{owner}**'s Weakness Policy activated!
+                owner_air_balloon_popped: **{owner}**'s Air Balloon popped!
+                owner_white_herb_restored: **{owner}**'s White Herb restored its lowered stats!
+                owner_held_up_red: **{owner}** held up its Red Card against **{attacker}**!
+                source_fell_love_owner: **{source}** fell in love with **{owner}** too!
+                owner_switched_out_eject: **{owner}** is switched out with the Eject Pack!
+                owner_switched_out_eject_2: **{owner}** is switched out with the Eject Button!
+                owner_safety_goggles_protected: **{owner}**'s Safety Goggles protected it from {move}!
+                owner_restored_little_hp: **{owner}** restored a little HP using its Shell Bell! (+**{healed:,}** HP)
+                item_name_weakened_damage: The **{item_name}** weakened the damage to **{owner}**!
+            }
+            end_of_turn: {
+                owner_restored_little_hp: **{owner}** restored a little HP using its Leftovers! (+**{heal:,}** HP)
+                owner_sitrus_berry_restored: **{owner}**'s Sitrus Berry restored **{heal:,}** HP!
+                owner_oran_berry_restored: **{owner}**'s Oran Berry restored **{heal:,}** HP!
+                owner_pecha_berry_cured: **{owner}**'s Pecha Berry cured poison!
+                owner_persim_berry_snapped: **{owner}**'s Persim Berry snapped it out of confusion!
+                owner_lansat_berry_heightened: **{owner}**'s Lansat Berry heightened its critical-hit ratio!
+                owner_restored_little_hp_2: **{owner}** restored a little HP using its Black Sludge! (+**{heal:,}** HP)
+                owner_afflicted_display: **{owner}** was afflicted by its {display}!
+                owner_lum_berry_cured: **{owner}**'s Lum Berry cured {title}!
+                owner_lum_berry_snapped: **{owner}**'s Lum Berry snapped it out of confusion!
+                owner_item_name_restored: **{owner}**'s {item_name} restored **{heal:,}** HP!
+                owner_starf_berry_activated: **{owner}**'s Starf Berry activated!
+                owner_hurt_black_sludge: **{owner}** was hurt by its Black Sludge! (−**{dmg:,}** HP)
+                owner_item_name_activated: **{owner}**'s {item_name} activated!
+            }
+            misc_items: {
+                owner_clear_amulet_prevents: **{owner}**'s Clear Amulet prevents its stats from being lowered!
+                owner_used_item_name: **{owner}** used its {item_name}!
+            }
+            priority: {
+                owner_used_custap_berry: **{owner}** used its Custap Berry to move first!
+                owner_quick_claw_activated: **{owner}**'s Quick Claw activated, letting it move first!
+            }
+        }
+        mega: {
+            mega_base: Mega {base}
+            user_has_mega_evolved: **{user}** has Mega Evolved into **{mega_display_name}**!
+            user_item_reacting_mega: **{user}**'s **{item}** is reacting to the Mega Ring!
+        }
+        moves: {
+            ability_moves: {
+                user_swapped_abilities_target: **{user}** swapped abilities with **{target}**!
+                target_ability_suppressed: **{target}**'s ability was suppressed!
+                target_transformed_into_water: **{target}** transformed into the Water type!
+                user_trying_take_foe: **{user}** is trying to take its foe down with it!
+                target_woke_up: **{target}** woke up!
+            }
+            bide: {
+                user_began_storing_energy: **{user}** began storing energy!
+                user_storing_energy: **{user}** is storing energy!
+                user_unleashed_fury: **{user}** unleashed its fury!
+                source_fainted: **{source}** fainted!
+            }
+            binding: {
+                target_grew_drowsy: **{target}** grew drowsy!
+                target_trapped_move: **{target}** was trapped by **{move}**!
+            }
+            call_moves: {
+                user_has_no_pp: **{user}** has no PP left for **{spec}**!
+            }
+            conditional_fail: {
+                user_tightening_focus: **{user}** is tightening its focus!
+                user_lost_focus_couldnt: **{user}** lost its focus and couldn't move!
+            }
+            conditional_power: {
+                target_lost_item_name: **{target}** lost its {item_name}!
+            }
+            cure_moves: {
+                user_became_healthy: **{user}** became healthy!
+                bell_chimed: A bell chimed!
+                soothing_aroma_wafted_through: A soothing aroma wafted through the area!
+                heal_bell: heal-bell
+            }
+            curse: {
+                user_cut_own_hp: **{user}** cut its own HP to curse **{target}**!
+            }
+            damaging_effects: {
+                user_foresaw_attack: **{user}** foresaw an attack!
+                user_shed_leech_seed: **{user}** shed Leech Seed!
+                user_broke_free: **{user}** broke free!
+                target_stat_changes_were: **{target}**'s stat changes were removed!
+                magnitude_level: Magnitude **{level}**!
+                user_shattered_name_barrier: **{user}** shattered the {name} barrier!
+            }
+            examples: {
+                target_put_substitute: **{target}** put in a substitute!
+                target_seeded: **{target}** was seeded!
+                pointed_stones_float_air: Pointed stones float in the air around the opposing team!
+            }
+            field_effects: {
+                all_stat_changes_were: All stat changes were eliminated!
+                b_couldnt_stay_airborne: **{b}** couldn't stay airborne because of gravity!
+            }
+            fixed_damage: {
+                target_took_amount_damage: **{target}** took **{amount:,}** damage!
+                user_shared_pain_target: **{user}** shared its pain with **{target}**!
+            }
+            gimmick_moves: {
+                user_surrounded_itself_z: **{user}** surrounded itself with its Z-Power!
+                user_returned_decreased_stats: **{user}** returned its decreased stats to normal!
+                user_restored_hp_healed: **{user}** restored its HP! (+**{healed:,}** HP)
+            }
+            grounding: {
+                target_fell_straight_down: **{target}** fell straight down!
+            }
+            hazards: {
+                spikes_were_scattered_ground: Spikes were scattered on the ground around the opposing team!
+                poison_spikes_were_scattered: Poison spikes were scattered on the ground around the opposing team!
+                sticky_web_has_been: A sticky web has been laid out beneath the opposing team's feet!
+            }
+            item_moves: {
+                user_switched_items_target: **{user}** switched items with its target!
+                target_received_item_from: **{target}** received {item} from **{user}**!
+                user_stole_target_item: **{user}** stole **{target}**'s {item}!
+            }
+            misc_status: {
+                user_made_wish: **{user}** made a wish!
+                user_switched_attack_defense: **{user}** switched its Attack and Defense!
+                user_transformed_into_new: **{user}** transformed into the {new} type!
+                user_type_changed_match: **{user}**'s type changed to match **{target}**'s!
+                user_planted_roots: **{user}** planted its roots!
+                user_surrounded_itself_veil: **{user}** surrounded itself with a veil of water!
+                user_levitated_electromagnetism: **{user}** levitated with electromagnetism!
+                user_copied_target_stat: **{user}** copied **{target}**'s stat changes!
+                user_sealed_any_moves: **{user}** sealed any moves its target shares with it!
+                target_cant_use_items: **{target}** can't use items anymore!
+                target_hurled_into_air: **{target}** was hurled into the air!
+                user_ready_help_target: **{user}** is ready to help **{target}**!
+                target_subjected_torment: **{target}** was subjected to torment!
+                user_shared_label_target: **{user}** shared its {label} with the target!
+                new_type_added_target: {new} type was added to **{target}**!
+                user_switched_label_target: **{user}** switched {label} with its target!
+                all_target_stat_changes: All of **{target}**'s stat changes were inverted!
+                terrain_disappeared: The terrain disappeared!
+                user_became_center_attention: **{user}** became the center of attention!
+                owner_electromagnetism_wore_off: **{owner}**'s electromagnetism wore off!
+                name_around_target_side: The {name} around **{target}**'s side were blown away!
+                owner_can_use_items: **{owner}** can use items again!
+                owner_freed_from_telekinesis: **{owner}** was freed from the telekinesis!
+                wish_came_true_mon: The wish came true for **{mon}**! (+**{healed:,}** HP)
+            }
+            move_restriction: {
+                target_fell_taunt: **{target}** fell for the taunt!
+                target_spec_disabled: **{target}**'s **{spec}** was disabled!
+                target_got_encore: **{target}** got an encore!
+            }
+            ohko: {
+                one_hit_ko: It's a one-hit KO!
+            }
+            power_callbacks: {
+                user_kept_going_crashed: **{user}** kept going and crashed!
+            }
+            recovery: {
+                user_went_sleep_became: **{user}** went to sleep and became healthy!
+                user_restored_healed_hp: **{user}** restored **{healed:,}** HP!
+            }
+            self_faint: {
+                holder_damp_prevents_user: **{holder}**'s Damp prevents **{user}** from using **{name}**!
+            }
+            stockpile: {
+                target_stockpiled_layers: **{target}** stockpiled **{layers}**!
+                target_regained_health_healed: **{target}** regained health! (+**{healed:,}** HP)
+                target_hp_full: **{target}**'s HP is full!
+            }
+            struggle: {
+                user_has_no_moves: **{user}** has no moves left!
+            }
+            turn_order: {
+                target_took_kind_offer: **{target}** took the kind offer!
+                target_move_postponed: **{target}'s** move was postponed!
+                user_ally_switched_places: **{user}** and **{ally}** switched places!
+            }
+            volatile_moves: {
+                user_began_charging_power: **{user}** began charging power!
+                target_identified: **{target}** was identified!
+                user_found_one_item: **{user}** found one {item}!
+                user_caused_uproar: **{user}** caused an uproar!
+                mon_woke_up_uproar: **{mon}** woke up in the uproar!
+            }
+            volatile_status: {
+                target_fell_love: **{target}** fell in love!
+                target_began_having_nightmare: **{target}** began having a nightmare!
+                target_perish_count_at: **{target}**'s perish count is at 3!
+            }
+        }
+        side_conditions: {
+            pointed_stones_dug_into: Pointed stones dug into {name}! (−**{dmg:,}** HP)
+            name_hurt_spikes_dmg: {name} was hurt by the spikes! (−**{dmg:,}** HP)
+            sticky_web_slowed_name: Sticky Web slowed {name}!
+            toxic_spikes_were_absorbed: Toxic Spikes were absorbed by {name}!
+            name_badly_poisoned_toxic: {name} was badly poisoned by the Toxic Spikes!
+            name_poisoned_toxic_spikes: {name} was poisoned by the Toxic Spikes!
+        }
+        status: {
+            but_uproar_kept_from: But the uproar kept it from falling asleep!
+        }
+        terrain: {
+            electric_terrain_prevented_sleep: Electric Terrain prevented sleep!
+            target_protected_electric_terrain: **{target}** is protected by Electric Terrain!
+            misty_terrain_blocked_status: Misty Terrain blocked the status condition!
+            target_surrounds_itself_protective: **{target}** surrounds itself with a protective mist!
+            battler_hp_restored_grassy: **{battler}**'s HP was restored by Grassy Terrain!
+        }
+        volatile: {
+            owner_stockpiled_effect_wore: **{owner}**'s stockpiled effect wore off!
+            user_transformed_into_target: **{user}** transformed into **{target}**!
+            owner_health_sapped_leech: **{owner}**'s health was sapped by Leech Seed!
+            owner_became_confused_due: **{owner}** became confused due to fatigue!
+            owner_locked_nightmare: **{owner}** is locked in a nightmare!
+            owner_hurt_binding_move: **{owner}** is hurt by the binding move! (−**{dmg:,}** HP)
+            owner_afflicted_curse_dmg: **{owner}** is afflicted by the curse! (−**{dmg:,}** HP)
+            owner_snapped_out_confusion: **{owner}** snapped out of confusion!
+            owner_dynamaxed_unaffected: **{owner}** is Dynamaxed and was unaffected!
+            display_name_protected_itself: **{display_name}** protected itself!
+            display_name_protected_against: **{display_name}** protected against the attack using {title}!
+            owner_making_uproar: **{owner}** is making an uproar!
+            owner_taunt_wore_off: **{owner}**'s taunt wore off!
+            owner_no_longer_disabled: **{owner}** is no longer disabled!
+            owner_encore_ended: **{owner}**'s encore ended!
+            owner_perish_count_fell: **{owner}**'s perish count fell to 0!
+            owner_perish_count_at: **{owner}**'s perish count is at {turns_remaining}!
+            owner_freed_from_binding: **{owner}** was freed from the binding move!
+            source_hurt_liquid_ooze: **{source}** was hurt by Liquid Ooze!
+            protect: protect
+            owner_calmed_down: **{owner}** calmed down.
+            user_hurt_spiky_shield: **{user}** was hurt by Spiky Shield!
+        }
+    }
+
+}
+
+-- <<< pokemon (Half A) <<<
+
+-- Help topics. Command names in {cmd_...} are filled in with clickable command mentions.
+help: {
+    title: Contore Documentation
+    intro: Contore provides many features, some of which might need a bit of explaining to get the hang of. Click a topic below to view an in-depth explanation of it.
+    choose_topic: Choose a topic...
+    previous: Previous
+    next: Next
+    page: Page {page}/{pages}
+    continued: {heading} (cont.)
+    not_yours: Run {command} yourself to browse.
+
+    levelling: {
+        title: Levelling and XP
+        summary: How XP is earned, level-up behavior, and admin configuration.
+
+        xp_sources: {
+            heading: XP sources
+            body: XP can come from messages, voice activity, and reactions, each independently toggleable and tunable by an admin. Message XP has a per-user cooldown, a minimum message length, an optional bonus for longer/effortful messages, and can be restricted to or excluded from specific channels and roles. Voice XP scales per minute and is reduced or zeroed for being muted, deafened, alone in the channel, or sitting in the AFK channel. Multipliers (global, per-channel, per-role, or time-of-day) stack multiplicatively on top of all of this.
+        }
+
+        ranks_and_leaderboards: {
+            heading: Ranks and leaderboards
+            body: {cmd_rank} generates an image card showing level, rank, and progress; you can personalize its accent color and background with the same command. {cmd_level_leaderboard} renders a server-wide standings image.
+        }
+
+        level_up_behavior: {
+            heading: Level-up behavior
+            body: {cmd_level_config_levelup} controls the announcement message (with template variables for the user, their new/old level, XP totals, and any roles they just earned), which channel it posts in (or the triggering channel by default, or a DM), and whether an image card accompanies it. {cmd_level_reward_add} assigns roles at specific levels, optionally as a mutually-exclusive tier group (so hitting the next tier removes the previous one) or as a temporary grant rather than a permanent one.
+        }
+
+        custom_level_formulas: {
+            heading: Custom level formulas
+            body: {cmd_xp_config_formula} lets an admin replace the default XP curve with a formula of their own, written in terms of `level` (the XP needed to go from that level to the next). It supports basic arithmetic, comparisons, a small ternary conditional, and a short whitelist of math functions (abs, min, max, round, pow, sqrt, log/log2/log10, floor, ceil) plus the constants pi and e. Nothing else runs, so there's no risk in letting members suggest formulas. Contore test-evaluates it across several sample levels before accepting it, rejecting anything that errors, returns something non-numeric, or ever produces a non-positive requirement. Leave the formula blank to preview the current one, or pass reset to restore the default (`level * 100 + 75`). Changing the formula never touches anyone's stored total XP; it only changes how that XP maps to a level and progress bar going forward.
+        }
+
+        admin_tools: {
+            heading: Admin tools
+            body: {cmd_level_admin_setxp}, addxp, resetxp, and resetall give direct control over a user's XP for corrections or events. {cmd_level_admin_transferxp} swaps two users' progress outright, and {cmd_level_admin_arcanesync} can import existing standings from the Arcane bot's public leaderboard if a server is migrating over.
+        }
+    }
+
+    achievements: {
+        title: Achievements
+        summary: Manual and automated achievement tracking, condition trees, and rewards.
+
+        manual_vs_automated: {
+            heading: Manual vs. automated
+            body: {cmd_achievement_create} makes an achievement either manual (an admin grants it by hand with {cmd_achievement_grant}) or automated (Contore checks a condition against a user continuously and grants it the moment it's satisfied).
+        }
+
+        conditions: {
+            heading: Conditions
+            body: Automated conditions come in a handful of leaf types: message count, reaction count, voice minutes, holding a specific role, reaching a level, reaching a total XP amount, or an arbitrary custom numeric metric, plus two runtime types tied to a specific user's message or command usage. Leaves combine into trees using AND/OR/XOR/XAND/NOT gates. {cmd_achievement_addcondition} appends a single condition to an achievement's existing tree without hand-writing JSON; {cmd_achievement_setcondition} accepts a full tree directly for anything more elaborate. {cmd_achievement_schema} documents the exact JSON shape.
+        }
+
+        custom_metrics_for_other_systems: {
+            heading: Custom metrics for other systems
+            body: The custom condition type is the hook other parts of the bot use to feed into achievements without any special-casing. Pokémon progress (catches, shinies, legendaries/mythicals caught, Pokédex species seen, eggs hatched, duels won) is tracked this way, so an admin can build an achievement against `pokemon_caught`, `shinies_caught`, `legendaries_caught`, `mythicals_caught`, `pokedex_seen_count`, `eggs_hatched`, or `battles_won` the same way they would for anything else.
+        }
+
+        secrets_rewards_and_upkeep: {
+            heading: Secrets, rewards, and upkeep
+            body: Marking an achievement secret hides its name and description until earned (or from anyone but an admin, otherwise). {cmd_achievement_xpreward} ties an XP payout to earning it, retroactively adjusting anyone who already has it if you change the value later. {cmd_achievement_scan} sweeps the whole server and grants anything members have silently already qualified for. Useful after adding a new achievement retroactively, or with dry_run to preview first.
+        }
+    }
+
+    family: {
+        title: Family Trees
+        summary: Marriages, adoptions, restrictions, and tree rendering.
+
+        relationships: {
+            heading: Relationships
+            body: {cmd_marry}, {cmd_divorce}, {cmd_adopt}, {cmd_disown}, {cmd_makeparent}, and {cmd_runaway} build and unwind partner and parent-child relationships with another user. These relationships are global and not tied to one specific server.
+        }
+
+        restrictions: {
+            heading: Restrictions
+            body: {cmd_restriction_set} lets a parent whitelist or blacklist specific users from marrying or adopting one of their descendants, and that restriction is inherited down the tree from whoever set it. {cmd_restriction_mode} sets your own default posture (blacklist vs. whitelist) for any restriction lists you create.
+        }
+
+        viewing_the_tree: {
+            heading: Viewing the tree
+            body: {cmd_family_tree} renders your (or someone else's) family as an image, with options to use straight connecting lines instead of the default routed ones and to show real usernames alongside display names. /hidefromtree lets you exclude yourself and your descendants from someone else's rendered tree without breaking the underlying relationships. {cmd_title} sets a short label (like a nickname or role) shown under your name in the tree.
+        }
+    }
+
+    proxies: {
+        title: Proxies
+        summary: Speaking as a custom persona, linked to a real user or fully custom.
+
+        creating_a_proxy: {
+            heading: Creating a proxy
+            body: {cmd_proxy_create} needs an invocation pattern containing the literal word "`text`" exactly once (e.g. `[Alter] text`). Any message matching that pattern gets deleted and re-sent through a webhook under the proxy's name and avatar, with the text portion extracted. A proxy's name/avatar can be a fixed value, a fixed URL, or linked live to a real Discord user by mentioning them, in which case it always mirrors their current display name/avatar. Add a short description with the description field to remind yourself (or explain to others) what a proxy is for.
+        }
+
+        per_server_nicknames: {
+            heading: Per-server nicknames
+            body: {cmd_proxy_nick} overrides just the display name of a proxy in one specific server without touching its global name, useful if a linked user goes by something different there.
+        }
+
+        autoproxy: {
+            heading: Autoproxy
+            body: {cmd_proxy_autoproxy} makes your most recently used proxy apply automatically to ordinary messages without needing the invocation pattern each time, optionally expiring after a period of inactivity you set.
+        }
+    }
+
+    tags: {
+        title: Tags
+        summary: Saved snippets, canned responses, and message-triggered replies.
+
+        basic_tags: {
+            heading: Basic tags
+            body: {cmd_tag_add} saves a name plus text content and, optionally, an image you attach directly. {cmd_tag_get} fetches it back on demand, and {cmd_tag_list} shows everything saved in a server along with usage counts.
+        }
+
+        rich_embed_tags: {
+            heading: Rich embed tags
+            body: {cmd_tag_embed} turns a tag into a full embed, with atitle, description, color, and an image/thumbnail that can either be uploaded directly or given as a URL, and an optional plain-text message alongside it. Running it again on an existing tag updates whichever fields you specify and leaves the rest as they were.
+        }
+
+        triggers: {
+            heading: Triggers
+            body: {cmd_tag_trigger} (`Manage Server`) binds a tag to an exact message; send that phrase verbatim anywhere in the server and Contore will reply with the tag automatically. Two tags can't share the same trigger phrase in one server.
+        }
+
+        moderation: {
+            heading: Moderation
+            body: {cmd_tag_config} (`Manage Server`) can restrict tag creation to server managers only, if you'd rather curate them centrally than let anyone add one. Tag content is also checked on creation and edit against the server's own AutoMod keyword and regex rules, so a tag can't be used as a workaround for a filter its creator is themselves subject to. Note that this is not infallible, as Contore does not have access to the lists Discord uses for rules such as "Block Commonly Flagged Words".
+        }
+    }
+
+    server_setup: {
+        title: Server Setup and Admin Tools
+        summary: Roles, leave messages, and the smaller moderation utilities.
+
+        your_language: {
+            heading: Your language
+            body: {cmd_language} sets the language Contore uses with you, and lists the languages that are available. Translations are written by hand, so any text that hasn't been translated into your language yet appears in English. Text people wrote (tags, quotes, polls) is never translated.
+        }
+
+        server_profile: {
+            heading: Server profile
+            body: Server owners and admins with Manage Server can use {cmd_botprofile_avatar} and {cmd_botprofile_banner} to give Contore a different profile picture and banner in that server only (leave the image empty to go back to the default). {cmd_botprofile_view} shows what is set.
+        }
+
+        automatic_roles: {
+            heading: Automatic roles
+            body: {cmd_auto_role} assigns a role to every new member, or to one specific user, on join. {cmd_message_role} grants or revokes a role whenever a matching message is sent, gated by who's allowed to trigger it (everyone, admins, a specific role, or a specific user) and who it targets (the sender, mentioned users, or one fixed user), with an optional auto-expiry. {cmd_message_list} shows every message-role rule currently configured along with the ID needed to remove one, and {cmd_message_delete} deletes a single rule by that ID without wiping every other rule in the server. {cmd_date_role} schedules a role for a specific date, month, recurring day-of-month, or recurring annual date.
+        }
+
+        leave_messages: {
+            heading: Leave messages
+            body: {cmd_leave_message} sets a plain-text message and channel, and also allows a directly-uploaded image to send alongside it. {cmd_leave_embed} instead builds a full rich embed version (title, description, color, image, thumbnail; images can be uploaded directly or given as URLs) which takes priority over the plain version when both are configured. {cmd_leave_variables} lists every `${{}}` template variable available for either.
+        }
+
+        haiku_detection_and_fake_nitro: {
+            heading: Haiku detection and Fake Nitro
+            body: {cmd_haiku_toggle} watches for three consecutive messages in a channel that scan as a 5-7-5 syllable haiku (supports multiple languages, not just English) and calls it out when one forms. {cmd_nitro_toggle} lets anyone use :shortcode: for animated emoji the bot can see, even without Nitro, by rendering the real emoji in place of the shortcode.
+        }
+
+        moving_to_a_new_server: {
+            heading: Moving to a new server
+            body: {cmd_migrate} copies Contore's data for a server you administer into the server you run it in: levelling settings and XP, achievements, tags, role automation, birthday and leave-message settings, and the other per-server toggles. Run it in the **new** server and pick the old one as the source; you must be an administrator of both, and Contore has to still be in the old one. Roles and channels are matched between the two servers by name, so create the ones you want carried over first. Anything that can't be matched, or that would overwrite something already set up in the new server, is listed up front and you're asked whether to continue before anything changes. The old server's data is left untouched. Personal data like birthdays, family, proxies and Pokémon belongs to you rather than a server, so it already works everywhere.
+        }
     }
 }

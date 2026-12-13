@@ -9,6 +9,7 @@ from ..move import Move
 from ..move_spec import MoveCategory, MoveFlag, MoveTarget
 from ..stats import apply_stat_change
 from ..volatile import FocusEnergy, ProtectionActive
+from ..text import bt
 
 
 async def _boost(ctx: MoveContext, battler, boosts: dict[str, int]) -> None:
@@ -17,7 +18,7 @@ async def _boost(ctx: MoveContext, battler, boosts: dict[str, int]) -> None:
 
 
 async def apply_z_power(ctx: MoveContext, user, data: dict | None) -> None:
-    ctx.log(f"**{user.name}** surrounded itself with its Z-Power!")
+    ctx.log(bt("moves.gimmick_moves.user_surrounded_itself_z", user=user.name))
     data = data or {}
     if "boost" in data:
         await _boost(ctx, user, data["boost"])
@@ -27,17 +28,17 @@ async def apply_z_power(ctx: MoveContext, user, data: dict | None) -> None:
         for stat, stage in list(user.stages.items()):
             if stage < 0:
                 user.stages[stat] = 0
-        ctx.log(f"**{user.name}** returned its decreased stats to normal!")
+        ctx.log(bt("moves.gimmick_moves.user_returned_decreased_stats", user=user.name))
     elif effect == "heal":
         healed = user.heal(user.vitals.max_hp)
-        ctx.log(f"**{user.name}** restored its HP! (+**{healed:,}** HP)")
+        ctx.log(bt("moves.gimmick_moves.user_restored_hp_healed", user=user.name, healed=healed))
     elif effect == "crit2":
         user.add(FocusEnergy(), ctx.engine.events)
-        ctx.log(f"**{user.name}** is getting pumped!")
+        ctx.log(bt("common.user_getting_pumped", user=user.name))
     elif effect == "curse":
         if "Ghost" in user.effective_types():
             healed = user.heal(user.vitals.max_hp)
-            ctx.log(f"**{user.name}** restored its HP! (+**{healed:,}** HP)")
+            ctx.log(bt("moves.gimmick_moves.user_restored_hp_healed", user=user.name, healed=healed))
         else:
             await _boost(ctx, user, {"atk": 1})
 

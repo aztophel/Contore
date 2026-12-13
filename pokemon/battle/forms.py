@@ -9,6 +9,7 @@ from ..dex.form_rules import FORM_CHANGE_RULES
 from ..dex.species import get_default_repository as _species_repo
 from .ability_util import set_ability
 from .move_spec import MoveCategory
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -55,9 +56,9 @@ def set_battle_form(engine: BattleEngine, battler: Battler, slug: str | None, *,
     _refresh_emoji(battler)
     if announce:
         if form is not None:
-            engine.log.append(f"**{battler.name}** changed form to **{form.name}**!")
+            engine.log.append(bt("forms.battler_changed_form_form", battler=battler.name, form=form.name))
         else:
-            engine.log.append(f"**{battler.name}** reverted to its base form!")
+            engine.log.append(bt("forms.battler_reverted_base_form", battler=battler.name))
     return True
 
 
@@ -113,7 +114,7 @@ async def primal_reversion(engine: BattleEngine, battle_ctx: BattleContext, batt
     if form is None:
         return False
 
-    engine.log.append(f"**{battler.name}**'s Primal Reversion! It reverted to its primal form!")
+    engine.log.append(bt("forms.battler_primal_reversion_reverted", battler=battler.name))
     set_battle_form(engine, battler, form.slug, announce=False)
     battler.permanent_form = True
     if form.abilities:
@@ -128,10 +129,10 @@ async def before_move(engine: BattleEngine, user: Battler, move) -> None:
     if move.slug == "kings-shield":
         if cur == "aegislash-blade":
             set_battle_form(engine, user, None, announce=False)
-            engine.log.append(f"**{user.name}** changed to Shield Forme!")
+            engine.log.append(bt("forms.user_changed_shield_forme", user=user.name))
     elif move.category is not MoveCategory.STATUS and cur != "aegislash-blade":
         set_battle_form(engine, user, "aegislash-blade", announce=False)
-        engine.log.append(f"**{user.name}** changed to Blade Forme!")
+        engine.log.append(bt("forms.user_changed_blade_forme", user=user.name))
 
 
 async def after_move(engine: BattleEngine, user: Battler, move) -> None:

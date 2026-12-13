@@ -9,6 +9,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Encore
+from ..text import bt
 
 _DATA: dict | None = None
 
@@ -22,7 +23,7 @@ def _data(gen: int) -> dict:
 
 
 def _failed(ctx) -> None:
-    ctx.log("But it failed!")
+    ctx.log(bt("common.but_failed"))
 
 
 async def _call(ctx: MoveContext, slug: str, targets=()) -> None:
@@ -75,10 +76,10 @@ class SleepTalkMove(Move):
     async def on_try_use(self, ctx: MoveContext):
         user = ctx.user
         if user.vitals.status != "sleep" and user.effective_ability() != "comatose":
-            return "But it failed!"
+            return bt("common.but_failed")
         if ctx.ruleset.number == 4:
             if user.has(Encore):
-                return "But it failed!"
+                return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -88,7 +89,7 @@ class SleepTalkMove(Move):
             _failed(ctx); return
         chosen = random.choice(slots)
         if ctx.ruleset.number == 3 and chosen.pp <= 0:
-            ctx.log(f"**{ctx.user.name}** has no PP left for **{ctx.engine.moves.spec(chosen.move_slug).display_name}**!")
+            ctx.log(bt("moves.call_moves.user_has_no_pp", user=ctx.user.name, spec=ctx.engine.moves.spec(chosen.move_slug).display_name))
             return
         await _call(ctx, chosen.move_slug)
 

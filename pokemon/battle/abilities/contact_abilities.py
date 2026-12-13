@@ -10,6 +10,7 @@ from ..move_spec import MoveCategory
 from ..registry import register_ability
 from ..status import inflict_status
 from ..volatile import Disable
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -77,7 +78,7 @@ def _contact_recoil(slug: str, display: str, fraction: int):
                 return
             recoil = max(1, attacker.vitals.max_hp // fraction)
             attacker.vitals.hp = max(0, attacker.vitals.hp - recoil)
-            ctx.log(f"Hurt by {display}! (−**{recoil:,}** HP)")
+            ctx.log(bt("abilities.contact_abilities.hurt_display_recoil_hp", display=display, recoil=recoil))
     _ContactRecoil.__name__ = display.replace(" ", "") + "Ability"
     return _ContactRecoil
 
@@ -96,7 +97,7 @@ class Aftermath(Ability):
             return
         recoil = max(1, attacker.vitals.max_hp // 4)
         attacker.vitals.hp = max(0, attacker.vitals.hp - recoil)
-        ctx.log(f"**{owner.name}**'s Aftermath caused **{attacker.name}** to take **{recoil:,}** damage!")
+        ctx.log(bt("abilities.contact_abilities.owner_aftermath_caused_attacker", owner=owner.name, attacker=attacker.name, recoil=recoil))
 
 
 @register_ability("innards-out")
@@ -110,7 +111,7 @@ class InnardsOut(Ability):
         hurt = await attacker.consult_reduce("on_indirect_damage", ctx, damage, "ability")
         if hurt > 0:
             attacker.vitals.hp = max(0, attacker.vitals.hp - hurt)
-            ctx.log(f"**{owner.name}**'s Innards Out hurt **{attacker.name}** for **{hurt:,}** damage!")
+            ctx.log(bt("abilities.contact_abilities.owner_innards_out_hurt", owner=owner.name, attacker=attacker.name, hurt=hurt))
 
 
 @register_ability("cursed-body")
@@ -123,7 +124,7 @@ class CursedBody(Ability):
         if attacker.has(Disable) or ctx.move.slug == "struggle" or random() >= 0.3:
             return
         attacker.add(Disable(move_slug=ctx.move.slug), ctx.engine.events)
-        ctx.log(f"**{owner.name}**'s Cursed Body disabled {ctx.move.spec.display_name}!")
+        ctx.log(bt("abilities.contact_abilities.owner_cursed_body_disabled", owner=owner.name, move=ctx.move.spec.display_name))
 
 
 @register_ability("mummy")
@@ -135,7 +136,7 @@ class Mummy(Ability):
         if attacker.identity.ability_slug in (ABILITY_CANT_BE_OVERWRITTEN | {"mummy"}):
             return
         set_ability(ctx, attacker, "mummy")
-        ctx.log(f"**{owner.name}**'s Mummy turned **{attacker.name}**'s Ability into Mummy!")
+        ctx.log(bt("abilities.contact_abilities.owner_mummy_turned_attacker", owner=owner.name, attacker=attacker.name))
 
 
 @register_ability("gooey")
@@ -160,7 +161,7 @@ class CuteCharm(Ability):
             return
         if random.random() < 0.30:
             attacker.infatuated = True
-            ctx.log(f"**{owner.name}**'s Cute Charm caused infatuation!")
+            ctx.log(bt("abilities.contact_abilities.owner_cute_charm_caused", owner=owner.name))
 
 
 @register_ability("pickpocket")
@@ -178,7 +179,7 @@ class Pickpocket(Ability):
         lose_held_item(attacker, ctx, taken=True)
         owner.identity.held_item = stolen
         ctx.engine.sync_ability_and_item(owner)
-        ctx.log(f"**{owner.name}**'s Pickpocket stole **{attacker.name}**'s item!")
+        ctx.log(bt("abilities.contact_abilities.owner_pickpocket_stole_attacker", owner=owner.name, attacker=attacker.name))
 
 
 @register_ability("color-change")
@@ -188,7 +189,7 @@ class ColorChange(Ability):
         if owner not in ctx.targets or owner.fainted or move_type in owner.effective_types():
             return
         owner.type_override = [move_type]
-        ctx.log(f"**{owner.name}** transformed into the **{move_type}** type!")
+        ctx.log(bt("abilities.contact_abilities.owner_transformed_into_move", owner=owner.name, move_type=move_type))
 
 
 @register_ability("poison-touch")
@@ -204,7 +205,7 @@ class PoisonTouch(Ability):
                 continue
             if random() < 0.30:
                 target.vitals.status = "poison"
-                ctx.log(f"**{owner.name}**'s Poison Touch poisoned **{target.name}**!")
+                ctx.log(bt("abilities.contact_abilities.owner_poison_touch_poisoned", owner=owner.name, target=target.name))
 
 
 @register_ability("justified")
@@ -246,7 +247,7 @@ class AngerPoint(Ability):
         if owner not in ctx.targets or not ctx.result.critical or _defender_ability_suppressed(ctx):
             return
         msg = await owner.clamp_stage(ctx, "atk", 6 - owner.stages.get("atk", 0))
-        ctx.log(msg if msg else f"**{owner.name}**'s Anger Point maxed its Attack!")
+        ctx.log(msg if msg else bt("abilities.contact_abilities.owner_anger_point_maxed", owner=owner.name))
 
 
 @register_ability("moxie")
@@ -275,5 +276,5 @@ class Magician(Ability):
             lose_held_item(target, ctx, taken=True)
             owner.identity.held_item = stolen
             ctx.engine.sync_ability_and_item(owner)
-            ctx.log(f"**{owner.name}**'s Magician stole **{target.name}**'s item!")
+            ctx.log(bt("abilities.contact_abilities.owner_magician_stole_target", owner=owner.name, target=target.name))
             return

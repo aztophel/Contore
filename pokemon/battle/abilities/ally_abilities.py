@@ -10,6 +10,7 @@ from ..move_spec import MoveCategory
 from ..registry import register_ability
 from .move_blocking import AromaVeil
 from .status_immunity import SweetVeil
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -37,7 +38,7 @@ class Telepathy(Ability):
     async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if (ctx.user is not owner and ctx.field.side_of(ctx.user) is ctx.field.side_of(owner) and ctx.move.category is not MoveCategory.STATUS
                 and not attacker_breaks_mold(ctx)):
-            ctx.log(f"**{owner.name}** avoids the attack using its Telepathy!")
+            ctx.log(bt("abilities.ally_abilities.owner_avoids_attack_using", owner=owner.name))
             return True
         return None
 
@@ -68,7 +69,7 @@ class Healer(Ability):
             return
         for ally in _allies(ctx, owner):
             if ally.vitals.status and randint(1, 100) <= 30:
-                ctx.log(f"**{owner.name}**'s Healer cured **{ally.name}**'s status!")
+                ctx.log(bt("abilities.ally_abilities.owner_healer_cured_ally", owner=owner.name, ally=ally.name))
                 ally.vitals.status = None
                 ally.vitals.status_turns = 0
 
@@ -76,7 +77,7 @@ class Healer(Ability):
 def _ally_veil(kinds: frozenset, label: str):
     async def on_ally_block(self, ctx: Context, owner: Battler, target: Battler, kind: str) -> bool | None:
         if kind in kinds and not attacker_breaks_mold(ctx):
-            ctx.log(f"**{target.name}** is protected by {label}!")
+            ctx.log(bt("abilities.ally_abilities.target_protected_label", target=target.name, label=label))
             return True
         return None
     return on_ally_block

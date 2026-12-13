@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .context import MoveContext
 
 from .move_spec import MoveCategory, MoveFlag, MoveSpec
+from .text import bt
 
 
 class Move(ABC):
@@ -94,7 +95,7 @@ class Move(ABC):
         pass
 
     async def on_move_fail_message(self, ctx: MoveContext) -> str:
-        return "But it failed!"
+        return bt("common.but_failed")
 
     async def on_target_faint(self, ctx: MoveContext, target: Battler) -> None:
         pass

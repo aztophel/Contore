@@ -6,6 +6,7 @@ from ...ecs.component import Component
 from ..ability import Ability
 from ..ability_util import weather_suppressed
 from ..registry import register_ability
+from ..text import bt
 
 
 @dataclass
@@ -131,13 +132,13 @@ MistySurge = _terrain_setter("misty-surge", "misty", "Misty Surge")
 @register_ability("air-lock")
 class AirLock(Ability):
     async def on_switch_in(self, ctx, owner) -> None:
-        ctx.log(f"{owner.name}'s Air Lock eliminated all weather effects!")
+        ctx.log(bt("abilities.field_effects.owner_air_lock_eliminated", owner=owner.name))
 
 
 @register_ability("cloud-nine")
 class CloudNine(Ability):
     async def on_switch_in(self, ctx, owner) -> None:
-        ctx.log(f"{owner.name}'s Cloud Nine eliminated all weather effects!")
+        ctx.log(bt("abilities.field_effects.owner_cloud_nine_eliminated", owner=owner.name))
 
 
 def _primal(slug: str, kind: str, display: str, start: str, end: str):

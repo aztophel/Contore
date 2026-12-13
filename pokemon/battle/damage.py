@@ -16,6 +16,7 @@ from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute
 from .volatile_base import EndureActive, SmackedDown, negates_type_immunity
+from .text import bt
 
 _ALWAYS_CRIT_MOVES = frozenset({ "storm-throw", "frost-breath" })
 _PSYSHOCK_FAMILY = frozenset({ "psyshock", "psystrike", "secret-sword" })
@@ -314,9 +315,9 @@ async def _resolve_one_hit(
         ):
             if (target.effective_ability() == "levitate" and "Flying" not in defender_types
                     and not attacker_breaks_mold(ctx)):
-                ctx.log(f"**{target.name}** makes Ground moves miss with Levitate!")
+                ctx.log(bt("damage.target_makes_ground_moves", target=target.name))
             else:
-                ctx.log(f"It doesn't affect **{target.name}**!")
+                ctx.log(bt("common.doesnt_affect_target", target=target.name))
             ctx.hit_blocked = True
             return
         defender_types = [t for t in defender_types if t != "Flying"]
@@ -340,12 +341,12 @@ async def _resolve_one_hit(
         if flying_part > 1.0:
             eff = eff / flying_part
             if hit_i == 0:
-                ctx.log("The mysterious air current weakened the super-effective attack!")
+                ctx.log(bt("damage.mysterious_air_current_weakened"))
 
     ctx.result.effectiveness = eff
 
     if eff == 0.0:
-        ctx.log(f"It doesn't affect **{target.name}**!")
+        ctx.log(bt("common.doesnt_affect_target", target=target.name))
         ctx.hit_blocked = True
         return
 
@@ -410,8 +411,8 @@ async def _resolve_one_hit(
     screen_category = "physical" if spec.slug in _PSYSHOCK_FAMILY else spec.category.value
     weather_mult = 1.0 if weather_suppressed else ctx.field.damage_mult(move_type)
     if weather_mult == 0.0:
-        ctx.log("The Water-type attack evaporated in the harsh sunlight!" if move_type == "Water"
-                else "The Fire-type attack fizzled out in the heavy rain!")
+        ctx.log(bt("damage.water_type_attack_evaporated") if move_type == bt("damage.water")
+                else bt("damage.fire_type_attack_fizzled"))
         ctx.hit_blocked = True
         return
     if gen <= 2:
@@ -468,12 +469,12 @@ async def _resolve_one_hit(
         ctx.sub_absorbed = ctx.sub_absorbed + 1
         if broke:
             target.remove(Substitute, ctx.events)
-        ctx.log(f"The substitute took damage for **{target.name}**!" + (" It broke!" if broke else ""))
+        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (bt("common.broke") if broke else ""))
         return
 
     if target.has(EndureActive) and target.vitals.hp > 0 and damage >= target.vitals.hp:
         damage = target.vitals.hp - 1
-        ctx.log(f"**{target.name}** endured the hit!")
+        ctx.log(bt("common.target_endured_hit", target=target.name))
     if spec.slug in ("false-swipe", "hold-back"):
         damage = max(0, min(damage, target.vitals.hp - 1))
 
@@ -485,7 +486,7 @@ async def _resolve_one_hit(
 
     if dealt and target.vitals.status == "freeze" and target.vitals.hp > 0 and _thaws_target(ctx, spec, move_type):
         target.vitals.status = None
-        ctx.log(f"**{target.name}** thawed out!")
+        ctx.log(bt("damage.target_thawed_out", target=target.name))
 
     pct = int(damage * 100 / max(1, target.vitals.max_hp))
     crit_note = " **Critical hit!**" if is_crit else ""
@@ -495,7 +496,7 @@ async def _resolve_one_hit(
 
     if target.fainted and target not in ctx.result.fainted:
         ctx.result.fainted.append(target)
-        ctx.log(f"**{target.name}** fainted!")
+        ctx.log(bt("common.target_fainted", target=target.name))
 
     if dealt > 0:
         target.last_damage_taken = dealt
@@ -506,7 +507,7 @@ async def _resolve_one_hit(
     if (dealt > 0 and not target.fainted and target.vitals.status == "freeze"
             and (move_type == "Fire" or (spec.slug in _THAWS_FROZEN_TARGET and ctx.ruleset.number >= 6))):
         target.vitals.status = None
-        ctx.log(f"**{target.name}** thawed out!")
+        ctx.log(bt("damage.target_thawed_out", target=target.name))
 
     if not user.fainted and dealt > 0 and move.spec.drain > 0:
         await _apply_drain_recoil(ctx, move, user, dealt)
@@ -532,14 +533,14 @@ async def _apply_drain_recoil(ctx: MoveContext, move: Move, user: Battler, dealt
         if amount > 0:
             healed = user.heal(amount)
             if healed > 0:
-                ctx.log(f"**{user.name}** had its energy drained! (+**{healed:,}** HP)")
+                ctx.log(bt("damage.user_had_energy_drained", user=user.name, healed=healed))
         elif amount < 0:
             user.vitals.hp = max(0, user.vitals.hp + amount)
-            ctx.log(f"**{user.name}** was hurt by Liquid Ooze! ({amount:,} HP)")
+            ctx.log(bt("damage.user_hurt_liquid_ooze", user=user.name, amount=amount))
     else:
         recoil = await user.consult_reduce("on_indirect_damage", ctx, amount, "recoil")
         if recoil > 0:
             user.vitals.hp = max(0, user.vitals.hp - recoil)
-            ctx.log(f"**{user.name}** was hurt by recoil! (-**{recoil:,}** HP)")
+            ctx.log(bt("common.user_hurt_recoil_recoil", user=user.name, recoil=recoil))
             if user.fainted:
-                ctx.log(f"**{user.name}** fainted!")
+                ctx.log(bt("common.user_fainted", user=user.name))

@@ -9,6 +9,7 @@ from ..items import DRIVE_NAMES, PLATE_NAMES, HeldItem, register_item
 from ..move_spec import MoveCategory, MoveFlag
 from ..volatile import Attract
 from .end_of_turn import _consume
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -53,7 +54,7 @@ class LifeOrb(HeldItem):
             return
         recoil = max(1, owner.vitals.max_hp // 10)
         owner.vitals.hp = max(0, owner.vitals.hp - recoil)
-        ctx.log(f"**{owner.name}** was hurt by its Life Orb! (−**{recoil:,}** HP)")
+        ctx.log(bt("held_items.combat_items.owner_hurt_life_orb", owner=owner.name, recoil=recoil))
 
 
 @register_item("Shell Bell")
@@ -64,7 +65,7 @@ class ShellBell(HeldItem):
             return
         healed = owner.heal(max(1, total // 8))
         if healed:
-            ctx.log(f"**{owner.name}** restored a little HP using its Shell Bell! (+**{healed:,}** HP)")
+            ctx.log(bt("held_items.combat_items.owner_restored_little_hp", owner=owner.name, healed=healed))
 
 
 @register_item("Rocky Helmet")
@@ -77,7 +78,7 @@ class RockyHelmet(HeldItem):
             return
         recoil = max(1, attacker.vitals.max_hp // 6)
         attacker.vitals.hp = max(0, attacker.vitals.hp - recoil)
-        ctx.log(f"**{attacker.name}** was hurt by **{owner.name}**'s Rocky Helmet! (−**{recoil:,}** HP)")
+        ctx.log(bt("held_items.combat_items.attacker_hurt_owner_rocky", attacker=attacker.name, owner=owner.name, recoil=recoil))
 
 
 @register_item("Focus Sash")
@@ -88,7 +89,7 @@ class FocusSash(HeldItem):
         if owner not in ctx.targets or owner.vitals.hp != owner.vitals.max_hp or damage < owner.vitals.hp:
             return None
         lose_held_item(owner, ctx)
-        ctx.log(f"**{owner.name}** hung on using its Focus Sash!")
+        ctx.log(bt("held_items.combat_items.owner_hung_using_focus", owner=owner.name))
         return owner.vitals.hp - 1
 
 
@@ -97,7 +98,7 @@ class FocusBand(HeldItem):
     async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
         if owner not in ctx.targets or damage < owner.vitals.hp or random() >= 0.10:
             return None
-        ctx.log(f"**{owner.name}** hung on using its Focus Band!")
+        ctx.log(bt("held_items.combat_items.owner_hung_using_focus_2", owner=owner.name))
         return owner.vitals.hp - 1
 
 
@@ -111,7 +112,7 @@ class WeaknessPolicy(HeldItem):
         lose_held_item(owner, ctx)
         atk_msg = await owner.clamp_stage(ctx, "atk", 2)
         spa_msg = await owner.clamp_stage(ctx, "spa", 2)
-        ctx.log(f"**{owner.name}**'s Weakness Policy activated!")
+        ctx.log(bt("held_items.combat_items.owner_weakness_policy_activated", owner=owner.name))
         if atk_msg:
             ctx.log(atk_msg)
         if spa_msg:
@@ -134,7 +135,7 @@ class AirBalloon(HeldItem):
         if owner not in ctx.targets:
             return
         lose_held_item(owner, ctx, taken=True)
-        ctx.log(f"**{owner.name}**'s Air Balloon popped!")
+        ctx.log(bt("held_items.combat_items.owner_air_balloon_popped", owner=owner.name))
 
 
 @register_item("Eviolite")
@@ -368,7 +369,7 @@ def _resist_berry(item_name: str, move_type: str):
             if move_type != "Normal" and ctx.result.effectiveness <= 1:
                 return None
             _consume(owner, ctx)
-            ctx.log(f"The **{item_name}** weakened the damage to **{owner.name}**!")
+            ctx.log(bt("held_items.combat_items.item_name_weakened_damage", item_name=item_name, owner=owner.name))
             return modify_raw(damage, 2048)
     _ResistBerry.__name__ = item_name.replace(" ", "") + "Item"
     return _ResistBerry
@@ -409,7 +410,7 @@ class WhiteHerb(HeldItem):
         for s in lowered:
             setattr(owner.stages, s, 0)
         lose_held_item(owner, ctx)
-        ctx.log(f"**{owner.name}**'s White Herb restored its lowered stats!")
+        ctx.log(bt("held_items.combat_items.owner_white_herb_restored", owner=owner.name))
 
 
 @register_item("Ring Target")
@@ -429,7 +430,7 @@ class RedCard(HeldItem):
                 or ctx.hit_substitute or not attacker.side.alive_bench()):
             return
         lose_held_item(owner, ctx)
-        ctx.log(f"**{owner.name}** held up its Red Card against **{attacker.name}**!")
+        ctx.log(bt("held_items.combat_items.owner_held_up_red", owner=owner.name, attacker=attacker.name))
         await ctx.engine._force_switch(ctx, ctx.move, owner, attacker)
 
 
@@ -439,7 +440,7 @@ class DestinyKnot(HeldItem):
         if source is None or source is owner or source.has(Attract) or source.effective_ability() == "oblivious":
             return
         source.add(Attract(source_id=owner.id), ctx.events)
-        ctx.log(f"**{source.name}** fell in love with **{owner.name}** too!")
+        ctx.log(bt("held_items.combat_items.source_fell_love_owner", source=source.name, owner=owner.name))
 
 
 @register_item("Eject Pack")
@@ -459,7 +460,7 @@ class EjectPack(HeldItem):
             return
         owner.eject_pack_pending = False
         lose_held_item(owner, ctx)
-        eng.log.append(f"**{owner.name}** is switched out with the Eject Pack!")
+        eng.log.append(bt("held_items.combat_items.owner_switched_out_eject", owner=owner.name))
         eng._pending_pivot = { "user": owner, "kind": "switch" }
 
 
@@ -472,7 +473,7 @@ class EjectButton(HeldItem):
                 or not owner.side.alive_bench()):
             return
         lose_held_item(owner, ctx)
-        ctx.log(f"**{owner.name}** is switched out with the Eject Button!")
+        ctx.log(bt("held_items.combat_items.owner_switched_out_eject_2", owner=owner.name))
         eng._pending_pivot = {"user": owner, "kind": "switch"}
 
 
@@ -498,5 +499,5 @@ class SafetyGoggles(HeldItem):
             return None
         if not ctx.move.has_flag(MoveFlag.POWDER):
             return None
-        ctx.log(f"**{owner.name}**'s Safety Goggles protected it from {ctx.move.spec.display_name}!")
+        ctx.log(bt("held_items.combat_items.owner_safety_goggles_protected", owner=owner.name, move=ctx.move.spec.display_name))
         return True

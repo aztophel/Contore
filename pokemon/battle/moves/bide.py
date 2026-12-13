@@ -4,6 +4,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Bide
+from ..text import bt
 
 
 @register_move("bide")
@@ -13,10 +14,10 @@ class BideMove(Move):
         existing = user.get(Bide)
         if existing is None:
             user.add(Bide(), ctx.events)
-            return f"**{user.name}** began storing energy!"
+            return bt("moves.bide.user_began_storing_energy", user=user.name)
         existing.turns_remaining -= 1
         if existing.turns_remaining > 0:
-            return f"**{user.name}** is storing energy!"
+            return bt("moves.bide.user_storing_energy", user=user.name)
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -30,12 +31,12 @@ class BideMove(Move):
             user.remove(Bide, ctx.events)
 
         if total <= 0 or source is None or source.fainted:
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
             return
 
-        ctx.log(f"**{user.name}** unleashed its fury!")
+        ctx.log(bt("moves.bide.user_unleashed_fury", user=user.name))
         dealt = min(source.vitals.hp, total * 2)
         source.vitals.hp = max(0, source.vitals.hp - dealt)
         ctx.log(f"**{source.name}** took **{total * 2:,}** damage!")
         if source.fainted:
-            ctx.log(f"**{source.name}** fainted!")
+            ctx.log(bt("moves.bide.source_fainted", source=source.name))

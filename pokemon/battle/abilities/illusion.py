@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..ability import Ability
 from ..registry import register_ability
+from ..text import bt
 
 
 def party_order(side) -> list:
@@ -13,7 +14,7 @@ def break_illusion(log, owner) -> None:
     if owner.illusion is None:
         return
     owner.illusion = None
-    log(f"**{owner.name}**'s illusion wore off!")
+    log(bt("common.owner_illusion_wore_off", owner=owner.name))
 
 
 @register_ability("illusion")

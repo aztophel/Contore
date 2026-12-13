@@ -15,6 +15,7 @@ from .battler import Battler
 from .context import BattleContext, MoveContext
 from .field import Side
 from .stats import apply_stat_change
+from .text import bt
 
 if TYPE_CHECKING:
     from .engine import BattleEngine
@@ -68,7 +69,7 @@ class HealItem(BagItem):
 
     def blocked_reason(self, engine, side, target):
         if target.fainted:
-            return f"**{target.name}** has fainted."
+            return bt("bag.target_has_fainted", target=target.name)
         v = target.vitals
         if v.hp >= v.max_hp and not (self.full_cure and v.status):
             return NO_EFFECT
@@ -103,7 +104,7 @@ class ReviveItem(BagItem):
         v.hp = v.max_hp if self.data["type"] == "max_revive" else max(1, v.max_hp // 2)
         v.status, v.status_turns, v.toxic_counter = None, 0, 0
         _rejoin_bench(side, target)
-        engine.log.append(f"Used a **{self.name}** on **{target.name}**! (+**{v.hp:,}** HP)")
+        engine.log.append(bt("bag.used_name_target_hp", name=self.name, target=target.name, hp=v.hp))
         return True
 
 
@@ -116,7 +117,7 @@ class CureItem(BagItem):
 
     def blocked_reason(self, engine, side, target):
         if target.fainted:
-            return f"**{target.name}** has fainted."
+            return bt("bag.target_has_fainted", target=target.name)
         return None if self._cures(target.vitals.status) else NO_EFFECT
 
     async def use(self, engine, ctx, side, action):
@@ -124,7 +125,7 @@ class CureItem(BagItem):
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
-        engine.log.append(f"Used a **{self.name}** on **{target.name}**! Status cured.")
+        engine.log.append(bt("bag.used_name_target_status", name=self.name, target=target.name))
         return True
 
 
@@ -139,7 +140,7 @@ class PPItem(BagItem):
 
     def blocked_reason(self, engine, side, target):
         if target.fainted:
-            return f"**{target.name}** has fainted."
+            return bt("bag.target_has_fainted", target=target.name)
         return None if self._slots(target) else NO_EFFECT
 
     async def use(self, engine, ctx, side, action):
@@ -148,7 +149,7 @@ class PPItem(BagItem):
             return self._refuse(engine, why)
         for s in self._slots(target):
             s.pp = min(s.max_pp, s.pp + self.data["pp"])
-        engine.log.append(f"Used a **{self.name}** on **{target.name}**!")
+        engine.log.append(bt("bag.used_name_target", name=self.name, target=target.name))
         return True
 
 
@@ -163,7 +164,7 @@ class StatItem(BagItem):
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         mctx = MoveContext(battle=ctx, move=None, user=target)
-        engine.log.append(f"Used an **{self.name}** on **{target.name}**!")
+        engine.log.append(bt("bag.used_name_target_2", name=self.name, target=target.name))
         await apply_stat_change(mctx, target, self.data["stat"], self.data["stages"])
         engine.log.extend(mctx.result.messages)
         return True
@@ -181,7 +182,7 @@ class PokeBall(BagItem):
             return
         words = ("once", "twice", "three times")
         idx = len(engine.log)
-        engine.log.append("The Poké Ball shook...")
+        engine.log.append(bt("bag.pok_ball_shook"))
         for i in range(min(max(shakes, 0), 3)):
             engine.log[idx] = "The Poké Ball shook " + "... ".join(words[:i + 1]) + "..."
             if hook:
@@ -197,8 +198,7 @@ class PokeBall(BagItem):
         engine.log.append(f"Used {POKEBALL_EMOJI.get(self.name, '')} {self.name}...")
         enc = foe_side.wild_encounter
         if enc is None:
-            engine.log.append(f"**{foes[0].name}**'s trainer knocked the ball away! "
-                              "You can't catch another trainer's Pokémon.")
+            engine.log.append(bt("bag.name_trainer_knocked_ball", name=foes[0].name))
             return self.name != "Master Ball"
 
         wild = foes[0]
@@ -223,16 +223,16 @@ class PokeBall(BagItem):
 
         await self._animate_shakes(engine, shakes, critical)
         if caught:
-            engine.log.append(("✨ Critical capture! " if critical else "") +
-                              f"Gotcha! **{wild.name}** was caught!")
+            engine.log.append((bt("bag.critical_capture") if critical else "") +
+                              bt("bag.gotcha_wild_caught", wild=wild.name))
             wild.caught_ball = self.name
             engine.catch = CatchOutcome(self.name, wild, critical, shakes)
             engine.conclude(side, "caught")
         elif critical:
-            engine.log.append("So close! It broke free from the critical capture!")
+            engine.log.append(bt("bag.so_close_broke_free"))
         else:
-            engine.log.append(("Oh no! The Pokémon broke free!", "Aww! It appeared to be caught!",
-                               "Aargh! Almost had it!", "Gah! It was so close, too!")[min(shakes, 3)])
+            engine.log.append((bt("bag.oh_no_pok_mon"), bt("bag.aww_appeared_be_caught"),
+                               bt("bag.aargh_almost_had"), bt("bag.gah_so_close_too"))[min(shakes, 3)])
         return True
 
 
@@ -259,12 +259,12 @@ async def use_bag_item(engine: BattleEngine, ctx: BattleContext, action: ItemAct
     side = engine.field.side_of(action.user)
     item = resolve_bag_item(action.item_name)
     if item is None:
-        engine.log.append(f"**{action.item_name}** can't be used in battle.")
+        engine.log.append(bt("bag.item_name_cant_be", item_name=action.item_name))
         return
     tid = action.trainer_id
     bag = side.bags.get(tid) if tid is not None else None
     if tid is not None and (bag is None or bag.get(item.name, 0) <= 0):
-        engine.log.append(f"No {item.name}s left!")
+        engine.log.append(bt("bag.no_item_s_left", item=item.name))
         return
     if await item.use(engine, ctx, side, action) and bag is not None:
         bag[item.name] -= 1

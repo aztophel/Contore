@@ -7,11 +7,12 @@ from ..registry import register_move
 from ..types import type_effectiveness
 from ..volatile import Substitute
 from ..volatile_base import EndureActive
+from ..text import bt
 
 
 async def _check_type_immunity(ctx: MoveContext, move: Move, target) -> bool:
     if type_effectiveness(move.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
-        ctx.log(f"It doesn't affect **{target.name}**!")
+        ctx.log(bt("common.doesnt_affect_target", target=target.name))
         ctx.hit_blocked = True
         return True
     immune = await target.consult_first("on_type_immunity", ctx, move.spec.type_name)
@@ -33,18 +34,18 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
         ctx.hit_substitute = True
         if broke:
             target.remove(Substitute, ctx.events)
-        ctx.log(f"The substitute took damage for **{target.name}**!" + (" It broke!" if broke else ""))
+        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (bt("common.broke") if broke else ""))
         return
     ctx.hit_substitute = False
     amount = int(await ctx.events.reduce("on_modify_damage_taken", ctx, amount))
     if target.has(EndureActive) and target.vitals.hp > 0 and amount >= target.vitals.hp:
         amount = target.vitals.hp - 1
-        ctx.log(f"**{target.name}** endured the hit!")
+        ctx.log(bt("common.target_endured_hit", target=target.name))
     pre_hp = target.vitals.hp
     target.vitals.hp = max(0, target.vitals.hp - amount)
     dealt = min(amount, pre_hp)
     ctx.result.total_damage += dealt
-    ctx.log(f"**{target.name}** took **{amount:,}** damage!")
+    ctx.log(bt("moves.fixed_damage.target_took_amount_damage", target=target.name, amount=amount))
     if dealt > 0:
         target.last_damage_taken = dealt
         target.last_damage_category = ctx.move.category
@@ -52,7 +53,7 @@ async def apply_fixed_damage(ctx: MoveContext, target, amount: int) -> None:
         target.last_damage_turn = ctx.engine.turn_number
     if target.fainted and target not in ctx.result.fainted:
         ctx.result.fainted.append(target)
-        ctx.log(f"**{target.name}** fainted!")
+        ctx.log(bt("common.target_fainted", target=target.name))
     await ctx.events.run("on_after_damaged", ctx, dealt)
 
 
@@ -109,7 +110,7 @@ class EndeavorMove(Move):
         if await _check_type_immunity(ctx, self, target):
             return
         if ctx.user.vitals.hp >= target.vitals.hp:
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
             return
         await apply_fixed_damage(ctx, target, target.vitals.hp - ctx.user.vitals.hp)
 
@@ -121,7 +122,7 @@ class FinalGambitMove(Move):
         if await _check_type_immunity(ctx, self, target):
             return
         ctx.user.vitals.hp = 0
-        ctx.log(f"**{ctx.user.name}** fainted!")
+        ctx.log(bt("common.user_fainted", user=ctx.user.name))
         await apply_fixed_damage(ctx, target, amount)
 
 
@@ -132,4 +133,4 @@ class PainSplitMove(Move):
         average = max(1, (target.vitals.hp + user.vitals.hp) // 2)
         target.vitals.hp = min(target.vitals.max_hp, average)
         user.vitals.hp = min(user.vitals.max_hp, average)
-        ctx.log(f"**{user.name}** shared its pain with **{target.name}**!")
+        ctx.log(bt("moves.fixed_damage.user_shared_pain_target", user=user.name, target=target.name))

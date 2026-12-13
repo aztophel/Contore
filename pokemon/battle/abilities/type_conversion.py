@@ -6,6 +6,7 @@ from ..ability_util import attacker_breaks_mold
 from ..fixed import modify_raw
 from ..move_spec import MoveCategory
 from ..registry import register_ability
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -73,7 +74,7 @@ class SuctionCups(Ability):
     async def on_drag_out(self, ctx: MoveContext, owner: Battler) -> bool | None:
         if owner is not ctx.drag_target or attacker_breaks_mold(ctx):
             return None
-        ctx.log(f"**{owner.name}**'s Suction Cups held it in place!")
+        ctx.log(bt("abilities.type_conversion.owner_suction_cups_held", owner=owner.name))
         return True
 
 

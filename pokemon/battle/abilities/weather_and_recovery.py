@@ -7,6 +7,7 @@ from ..ability_util import attacker_breaks_mold, weather_suppressed
 from ..fixed import chain_mod, modify, modify_raw
 from ..registry import register_ability
 from .field_effects import get_raw_weather, get_weather
+from ..text import bt
 
 
 def _sun(field) -> bool:
@@ -30,9 +31,9 @@ class DrySkin(Ability):
         if owner.vitals.hp < owner.vitals.max_hp:
             heal = max(1, owner.vitals.max_hp // 4)
             owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(f"Dry Skin restored **{owner.name}**'s HP! (+**{heal:,}**)")
+            ctx.log(bt("abilities.weather_and_recovery.dry_skin_restored_owner", owner=owner.name, heal=heal))
         else:
-            ctx.log(f"Dry Skin made **{owner.name}** immune to the attack!")
+            ctx.log(bt("abilities.weather_and_recovery.dry_skin_made_owner", owner=owner.name))
         return True
 
     async def on_end_turn(self, ctx, owner) -> None:
@@ -44,11 +45,11 @@ class DrySkin(Ability):
             dmg = await owner.consult_reduce("on_indirect_damage", ctx, dmg, "weather")
             if dmg > 0:
                 owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-                ctx.log(f"**{owner.name}**'s Dry Skin drained HP in the sun! (−**{dmg:,}** HP)")
+                ctx.log(bt("abilities.weather_and_recovery.owner_dry_skin_drained", owner=owner.name, dmg=dmg))
         elif _rain(field) and owner.vitals.hp < owner.vitals.max_hp:
             heal = max(1, owner.vitals.max_hp // 8)
             owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(f"**{owner.name}**'s Dry Skin restored **{heal:,}** HP in the rain!")
+            ctx.log(bt("abilities.weather_and_recovery.owner_dry_skin_restored", owner=owner.name, heal=heal))
 
 
 def _weather_recovery(slug: str, weather_check, fraction: int, display: str):
@@ -62,7 +63,7 @@ def _weather_recovery(slug: str, weather_check, fraction: int, display: str):
                 return
             heal = max(1, owner.vitals.max_hp // fraction)
             owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(f"**{owner.name}**'s {display} restored **{heal:,}** HP!")
+            ctx.log(bt("abilities.weather_and_recovery.owner_display_restored_heal", owner=owner.name, display=display, heal=heal))
     _WeatherRecovery.__name__ = display.replace(" ", "") + "Ability"
     return _WeatherRecovery
 
@@ -81,7 +82,7 @@ class SolarPower(Ability):
         dmg = await owner.consult_reduce("on_indirect_damage", ctx, dmg, "weather")
         if dmg > 0:
             owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-            ctx.log(f"**{owner.name}**'s Solar Power cost it HP! (−**{dmg:,}** HP)")
+            ctx.log(bt("abilities.weather_and_recovery.owner_solar_power_cost", owner=owner.name, dmg=dmg))
 
     async def on_modify_spa(self, ctx, owner, value: int) -> int | None:
         if _sun(ctx.field):
@@ -95,7 +96,7 @@ class Hydration(Ability):
         field = ctx.field
         if weather_suppressed(field) or not _rain(field) or not owner.vitals.status:
             return
-        ctx.log(f"**{owner.name}**'s Hydration cured {owner.vitals.status.replace('_', ' ').title()}!")
+        ctx.log(bt("abilities.weather_and_recovery.owner_hydration_cured_title", owner=owner.name, title=owner.vitals.status.replace('_', ' ').title()))
         owner.vitals.status = None
 
 
@@ -113,7 +114,7 @@ class ShedSkin(Ability):
         if owner.vitals.status and random() < 0.33:
             owner.vitals.status = None
             owner.vitals.toxic_counter = 0
-            ctx.log(f"**{owner.name}** shed its skin!")
+            ctx.log(bt("abilities.weather_and_recovery.owner_shed_skin", owner=owner.name))
 
 
 @register_ability("harvest")
@@ -141,7 +142,7 @@ class BadDreams(Ability):
             dmg = await foe.consult_reduce("on_indirect_damage", ctx, dmg, "ability")
             if dmg > 0:
                 foe.vitals.hp = max(0, foe.vitals.hp - dmg)
-                ctx.log(f"**{foe.name}** was hurt by Bad Dreams! (−**{dmg:,}** HP)")
+                ctx.log(bt("abilities.weather_and_recovery.foe_hurt_bad_dreams", foe=foe.name, dmg=dmg))
 
 
 @register_ability("speed-boost")
@@ -182,7 +183,7 @@ class SlowStart(Ability):
             return
         owner.slow_start_turns = turns - 1
         if owner.slow_start_turns == 0:
-            ctx.log(f"**{owner.name}**'s Slow Start wore off!")
+            ctx.log(bt("abilities.weather_and_recovery.owner_slow_start_wore", owner=owner.name))
 
     async def on_modify_atk(self, ctx, owner, value: int) -> int | None:
         if owner.slow_start_turns > 0:

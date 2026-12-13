@@ -7,6 +7,7 @@ from ..registry import register_move
 from ..stats import apply_stat_change
 from ..targeting import resolve_targets
 from ..volatile import Curse
+from ..text import bt
 
 
 @register_move("curse")
@@ -24,11 +25,11 @@ class CurseMove(Move):
             return
 
         if target.has(Curse):
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
             return
         cost = max(1, ctx.user.vitals.max_hp // 2)
         ctx.user.vitals.hp = max(0, ctx.user.vitals.hp - cost)
-        ctx.log(f"**{ctx.user.name}** cut its own HP to curse **{target.name}**!")
+        ctx.log(bt("moves.curse.user_cut_own_hp", user=ctx.user.name, target=target.name))
         if ctx.user.fainted:
             return
         target.add(Curse(), ctx.events)

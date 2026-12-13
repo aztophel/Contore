@@ -3,6 +3,7 @@ from __future__ import annotations
 from ..ability import Ability
 from ..move_spec import MoveCategory
 from ..registry import register_ability
+from ..text import bt
 
 SELF_DESTRUCT_MOVES = frozenset({"self-destruct", "explosion", "mind-blown", "misty-explosion"})
 
@@ -46,7 +47,7 @@ class Truant(Ability):
             return None
         if owner.truant_loafing:
             owner.truant_loafing = False
-            ctx.log(f"**{owner.name}** is loafing around!")
+            ctx.log(bt("abilities.trapping_and_field.owner_loafing_around", owner=owner.name))
             return True
         owner.truant_loafing = True
         return None

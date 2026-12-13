@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ..dex.gamedata import moves_data
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
 from .z_crystals import SIGNATURE_Z, Z_CRYSTAL_TYPES
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -171,7 +172,7 @@ async def perform_dynamax(engine: BattleEngine, battle_ctx: BattleContext, user:
     user.vitals.hp = int(user.vitals.hp * DYNAMAX_LEVEL_RATIO)
     user.choice_locked_move = None
     user.add(DynamaxState(), engine.events)
-    engine.log.append(f"**{user.name}** Dynamaxed!")
+    engine.log.append(bt("gimmicks.user_dynamaxed", user=user.name))
 
 
 def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
@@ -188,7 +189,7 @@ def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
     user.undynamaxed_max_hp = None
     user.remove(DynamaxState, engine.events if engine is not None else None)
     if engine is not None:
-        engine.log.append(f"**{user.name}** returned to its normal size!")
+        engine.log.append(bt("gimmicks.user_returned_normal_size", user=user.name))
 
 
 async def tick_dynamax(engine: BattleEngine) -> None:
@@ -203,7 +204,7 @@ async def perform_terastallize(engine: BattleEngine, battle_ctx, user: Battler) 
     side, owner = user.side, gimmick_owner(user)
     side.gear_used.setdefault("tera", set()).add(owner)
     user.terastallized = True
-    engine.log.append(f"**{user.name}** terastallized into the **{user.tera_type}** type!")
+    engine.log.append(bt("gimmicks.user_terastallized_into_tera", user=user.name, tera_type=user.tera_type))
 
 
 def original_types(user: Battler) -> list[str]:

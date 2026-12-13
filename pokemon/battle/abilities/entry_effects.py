@@ -7,6 +7,7 @@ from ..ability import Ability
 from ..ability_util import ABILITY_CANT_BE_GIVEN, set_ability
 from ..registry import register_ability
 from ..volatile import Substitute, transform_into
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -26,13 +27,13 @@ class Intimidate(Ability):
         foes = [b for b in ctx.field.all_battlers() if ctx.field.side_of(b) is not ctx.field.side_of(owner)]
         if not foes:
             return
-        ctx.log(f"{owner.name}'s Intimidate lowered the opposing side's Attack!")
+        ctx.log(bt("abilities.entry_effects.owner_intimidate_lowered_opposing", owner=owner.name))
         for foe in foes:
             foe_ab = foe.identity.ability_slug
             if foe_ab in _ANTI_INTIMIDATE or (ctx.ruleset.number >= 8 and foe_ab in _ANTI_INTIMIDATE_GEN8):
                 continue
             if foe_ab == "flower-veil" and "Grass" in foe.identity.types:
-                ctx.log(f"Flower Veil protected **{foe.name}** from Intimidate!")
+                ctx.log(bt("abilities.entry_effects.flower_veil_protected_foe", foe=foe.name))
                 continue
             msg = await foe.clamp_stage(ctx, "atk", -1, from_foe=True)
             if msg:
@@ -54,7 +55,7 @@ class Download(Ability):
         else:
             return
         msg = await owner.clamp_stage(ctx, stat, 1)
-        ctx.log(msg if msg else f"{owner.name}'s Download raised {label}!")
+        ctx.log(msg if msg else bt("abilities.entry_effects.owner_download_raised_label", owner=owner.name, label=label))
 
 
 @register_ability("trace")
@@ -67,7 +68,7 @@ class Trace(Ability):
         target = choice(traceable)
         traced_slug = target.identity.ability_slug
         set_ability(ctx, owner, traced_slug)
-        ctx.log(f"{owner.name} traced {target.name}'s ability!")
+        ctx.log(bt("abilities.entry_effects.owner_traced_target_ability", owner=owner.name, target=target.name))
 
 
 @register_ability("imposter")
@@ -92,7 +93,7 @@ class Frisk(Ability):
         for foe in foes:
             item = foe.identity.held_item
             if item:
-                ctx.log(f"{owner.name}'s Frisk revealed that **{foe.name}** holds a **{item}**!")
+                ctx.log(bt("abilities.entry_effects.owner_frisk_revealed_that", owner=owner.name, foe=foe.name, item=item))
 
 
 @register_ability("forewarn")
@@ -109,4 +110,4 @@ class Forewarn(Ability):
                     best_slug, best_power, best_foe = slot.move_slug, power, foe
         if best_slug:
             move = registry.get(best_slug)
-            ctx.log(f"{owner.name}'s Forewarn revealed **{best_foe.name}**'s **{move.spec.display_name}**!")
+            ctx.log(bt("abilities.entry_effects.owner_forewarn_revealed_best", owner=owner.name, best_foe=best_foe.name, move=move.spec.display_name))

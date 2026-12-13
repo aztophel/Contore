@@ -7,6 +7,7 @@ from .context import MoveContext
 from .items import is_unstealable
 from .move_spec import MoveFlag
 from .volatile_base import GastroAcid
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -97,7 +98,7 @@ def set_ability(ctx: MoveContext, owner: Battler, new_slug: str) -> None:
     old_slug = owner.identity.ability_slug
     if owner.illusion is not None and new_slug != "illusion":
         owner.illusion = None
-        engine.log.append(f"**{owner.name}**'s illusion wore off!")
+        engine.log.append(bt("common.owner_illusion_wore_off", owner=owner.name))
     if owner._orig_ability_slug is None:
         owner._orig_ability_slug = old_slug
     if old_slug:
@@ -140,7 +141,7 @@ def _symbiosis(user: Battler, ctx: MoveContext) -> None:
         user.identity.held_item = gift
         user.unburden_active = False
         eng.sync_ability_and_item(user)
-        ctx.log(f"**{ally.name}** shared its **{gift}** with **{user.name}**!")
+        ctx.log(bt("common.ally_shared_gift_user", ally=ally.name, gift=gift, user=user.name))
         return
 
 

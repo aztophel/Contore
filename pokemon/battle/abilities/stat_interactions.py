@@ -3,6 +3,7 @@ from __future__ import annotations
 from ..ability import Ability
 from ..ability_util import attacker_breaks_mold
 from ..registry import register_ability
+from ..text import bt
 
 
 def _per_stat_immunity(slug: str, stat: str, display: str):
@@ -11,7 +12,7 @@ def _per_stat_immunity(slug: str, stat: str, display: str):
         async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
             if stat_key != stat or attacker_breaks_mold(ctx):
                 return None
-            ctx.log(f"**{owner.name}**'s {display} protected its {stat_key.title()}!")
+            ctx.log(bt("abilities.stat_interactions.owner_display_protected_title", owner=owner.name, display=display, title=stat_key.title()))
             return True
     _PerStatImmunity.__name__ = display.replace(" ", "") + "Ability"
     return _PerStatImmunity
@@ -34,7 +35,7 @@ class Illuminate(Ability):
     async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
         if stat_key != "acc" or ctx.ruleset.number < 9 or attacker_breaks_mold(ctx):
             return None
-        ctx.log(f"**{owner.name}**'s Illuminate protected its Accuracy!")
+        ctx.log(bt("abilities.stat_interactions.owner_illuminate_protected_accuracy", owner=owner.name))
         return True
 
     async def on_ignore_evasion(self, ctx, owner) -> bool | None:
@@ -46,7 +47,7 @@ class MindsEye(Ability):
     async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
         if stat_key != "acc" or attacker_breaks_mold(ctx):
             return None
-        ctx.log(f"**{owner.name}**'s Mind's Eye protected its Accuracy!")
+        ctx.log(bt("abilities.stat_interactions.owner_mind_eye_protected", owner=owner.name))
         return True
 
     async def on_ignore_evasion(self, ctx, owner) -> bool | None:
@@ -77,7 +78,7 @@ def _full_immunity(slug: str, display: str):
         async def on_stat_drop_immunity(self, ctx, owner, stat_key) -> bool | None:
             if attacker_breaks_mold(ctx):
                 return None
-            ctx.log(f"**{owner.name}**'s {display} prevents stat loss!")
+            ctx.log(bt("abilities.stat_interactions.owner_display_prevents_stat", owner=owner.name, display=display))
             return True
     _FullImmunity.__name__ = display.replace(" ", "") + "Ability"
     return _FullImmunity

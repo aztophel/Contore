@@ -4,6 +4,7 @@ from ..ability import Ability
 from ..ability_util import attacker_breaks_mold
 from ..registry import register_ability
 from ..volatile import FlashFireBoost
+from ..text import bt
 
 
 def _blocked_by_mold_breaker(ctx, owner) -> bool:
@@ -38,9 +39,9 @@ def _heal_on_hit(slug: str, block_type: str, display: str):
             if owner.vitals.hp < owner.vitals.max_hp:
                 heal = max(1, owner.vitals.max_hp // 4)
                 owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-                ctx.log(f"{display} restored **{owner.name}**'s HP! (+**{heal:,}**)")
+                ctx.log(bt("abilities.type_immunity.display_restored_owner_hp", display=display, owner=owner.name, heal=heal))
             else:
-                ctx.log(f"{display} made **{owner.name}** immune to the attack!")
+                ctx.log(bt("abilities.type_immunity.display_made_owner_immune", display=display, owner=owner.name))
             return True
     _HealAbsorb.__name__ = display.replace(" ", "") + "Ability"
     return _HealAbsorb
@@ -62,9 +63,9 @@ def _stat_boost_on_hit(slug: str, block_type: str, stat: str, display: str):
             label = {"spa": "Sp. Atk", "spe": "Speed", "atk": "Attack"}[stat]
             if owner.stages.get(stat, 0) < 6:
                 await owner.clamp_stage(ctx, stat, 1)
-                ctx.log(f"{display} raised **{owner.name}**'s {label}!")
+                ctx.log(bt("abilities.type_immunity.display_raised_owner_label", display=display, owner=owner.name, label=label))
             else:
-                ctx.log(f"{display} made **{owner.name}** immune to the attack!")
+                ctx.log(bt("abilities.type_immunity.display_made_owner_immune", display=display, owner=owner.name))
             return True
     _StatBoostAbsorb.__name__ = display.replace(" ", "") + "Ability"
     return _StatBoostAbsorb
@@ -83,7 +84,7 @@ class FlashFire(Ability):
             return None
         if not owner.has(FlashFireBoost):
             owner.add(FlashFireBoost(), ctx.engine.events)
-        ctx.log(f"**{owner.name}**'s Flash Fire raised its Fire power!")
+        ctx.log(bt("abilities.type_immunity.owner_flash_fire_raised", owner=owner.name))
         return True
 
     async def on_switch_out(self, ctx, owner) -> None:
@@ -96,7 +97,7 @@ class WonderGuard(Ability):
         if owner is ctx.user or _blocked_by_mold_breaker(ctx, owner):
             return None
         if effectiveness < 2.0 and effectiveness != 0.0 and ctx.move.category.value != "status":
-            ctx.log("Wonder Guard blocked the attack!")
+            ctx.log(bt("abilities.type_immunity.wonder_guard_blocked_attack"))
             return 0.0
         return None
 

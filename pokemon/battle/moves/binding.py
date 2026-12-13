@@ -8,6 +8,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Binding, Yawn
+from ..text import bt
 
 
 @register_move("yawn")
@@ -16,7 +17,7 @@ class YawnMove(Move):
         if await ally_blocks(ctx, target, "volatile:yawn"):
             return
         if target.has(Yawn) or target.vitals.status is not None or await target.consult_first("on_status_immunity", ctx, "sleep"):
-            ctx.log("But it failed!")
+            ctx.log(bt("common.but_failed"))
             return
         rules = ctx.field.terrain_rules
         blocked = rules.blocks_volatile(target, "yawn", ctx.field, ctx.ruleset.number) if rules else None
@@ -24,7 +25,7 @@ class YawnMove(Move):
             ctx.log(blocked)
             return
         target.add(Yawn(), ctx.events)
-        ctx.log(f"**{target.name}** grew drowsy!")
+        ctx.log(bt("moves.binding.target_grew_drowsy", target=target.name))
 
 
 def _binding_move(slug: str):
@@ -44,7 +45,7 @@ def _binding_move(slug: str):
             target.add(Binding(
                 source_id=ctx.user.id, bound_divisor=divisor, turns_remaining=turns,
             ), ctx.events)
-            ctx.log(f"**{target.name}** was trapped by **{ctx.move.spec.display_name}**!")
+            ctx.log(bt("moves.binding.target_trapped_move", target=target.name, move=ctx.move.spec.display_name))
     _BindingMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _BindingMove
 

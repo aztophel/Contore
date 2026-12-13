@@ -5,6 +5,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..volatile import Stockpile, release_stockpile
+from ..text import bt
 
 
 @register_move("stockpile")
@@ -12,7 +13,7 @@ class StockpileMove(Move):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         sp = ctx.user.get(Stockpile)
         if sp is not None and sp.layers >= 3:
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -21,13 +22,13 @@ class StockpileMove(Move):
             sp = Stockpile()
             target.add(sp, ctx.events)
         await sp.add_layer(ctx, target)
-        ctx.log(f"**{target.name}** stockpiled **{sp.layers}**!")
+        ctx.log(bt("moves.stockpile.target_stockpiled_layers", target=target.name, layers=sp.layers))
 
 
 @register_move("spit-up")
 class SpitUpMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        return None if ctx.user.has(Stockpile) else "But it failed!"
+        return None if ctx.user.has(Stockpile) else bt("common.but_failed")
 
     async def on_base_power(self, ctx: MoveContext, target) -> int | None:
         sp = ctx.user.get(Stockpile)
@@ -42,7 +43,7 @@ class SwallowMove(Move):
     _FRACTION = (0.25, 0.5, 1.0)
 
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        return None if ctx.user.has(Stockpile) else "But it failed!"
+        return None if ctx.user.has(Stockpile) else bt("common.but_failed")
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
         sp = target.get(Stockpile)
@@ -50,7 +51,7 @@ class SwallowMove(Move):
         amount = int(target.vitals.max_hp * self._FRACTION[layers - 1])
         healed = target.heal(amount) if target.vitals.hp < target.vitals.max_hp else 0
         if healed:
-            ctx.log(f"**{target.name}** regained health! (+**{healed:,}** HP)")
+            ctx.log(bt("moves.stockpile.target_regained_health_healed", target=target.name, healed=healed))
         else:
-            ctx.log(f"**{target.name}**'s HP is full!")
+            ctx.log(bt("moves.stockpile.target_hp_full", target=target.name))
         await release_stockpile(ctx, target)

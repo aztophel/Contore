@@ -10,6 +10,7 @@ from ..registry import register_move
 from ..side_conditions import AuroraVeil, LightScreen, Reflect, Spikes, StealthRock, StickyWeb, ToxicSpikes
 from ..volatile import Binding, LeechSeed, ProtectionActive
 from ..volatile_base import Volatile
+from ..text import bt
 
 
 def _landed(ctx: MoveContext, target) -> bool:
@@ -27,14 +28,14 @@ class RapidSpinMove(BasicMove):
             return
         if user.has(LeechSeed):
             user.remove(LeechSeed, events)
-            ctx.log(f"**{user.name}** shed Leech Seed!")
+            ctx.log(bt("moves.damaging_effects.user_shed_leech_seed", user=user.name))
         side = ctx.battle.field.side_of(user)
         for cond in (Spikes, ToxicSpikes, StealthRock, StickyWeb):
             if side.remove(cond, events) is not None:
-                ctx.log(f"The {cond.__name__} around **{user.name}**'s side were blown away!")
+                ctx.log(bt("common.name_around_user_side", name=cond.__name__, user=user.name))
         if user.has(Binding):
             user.remove(Binding, events)
-            ctx.log(f"**{user.name}** broke free!")
+            ctx.log(bt("moves.damaging_effects.user_broke_free", user=user.name))
 
 
 def _screen_breaker(slug: str):
@@ -44,7 +45,7 @@ def _screen_breaker(slug: str):
             side = ctx.battle.field.side_of(target)
             for cond in (Reflect, LightScreen, AuroraVeil):
                 if side.remove(cond, ctx.engine.events) is not None:
-                    ctx.log(f"**{ctx.user.name}** shattered the {cond.__name__} barrier!")
+                    ctx.log(bt("moves.damaging_effects.user_shattered_name_barrier", user=ctx.user.name, name=cond.__name__))
             await super().on_hit(ctx, target)
     _ScreenBreaker.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _ScreenBreaker
@@ -63,14 +64,14 @@ class ClearSmogMove(BasicMove):
         if any(target.stages.get(k, 0) for k in target.stages):
             for k in list(target.stages):
                 target.stages[k] = 0
-            ctx.log(f"**{target.name}**'s stat changes were removed!")
+            ctx.log(bt("moves.damaging_effects.target_stat_changes_were", target=target.name))
 
 
 @register_move("hyperspace-fury")
 class HyperspaceFuryMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext):
         if "unbound" not in ctx.user.identity.species_name.lower():
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
 
@@ -78,7 +79,7 @@ class HyperspaceFuryMove(BasicMove):
 class SynchronoiseMove(BasicMove):
     async def on_hit(self, ctx: MoveContext, target) -> None:
         if not set(target.effective_types()) & set(ctx.user.effective_types()):
-            ctx.log(f"It doesn't affect **{target.name}**...")
+            ctx.log(bt("common.doesnt_affect_target_2", target=target.name))
             ctx.hit_blocked = True
             return
         await super().on_hit(ctx, target)
@@ -130,7 +131,7 @@ def _delayed_move(slug: str):
                 return None
             targets = await self.get_targets(ctx)
             if not targets:
-                return "But it failed!"
+                return bt("common.but_failed")
             target = targets[0]
             side = ctx.battle.field.side_of(target)
             slot = side.active.index(target)
@@ -139,10 +140,10 @@ def _delayed_move(slug: str):
                 tracker = FutureMoveTracker()
                 side.add(tracker, ctx.engine.events)
             if slot in tracker.pending:
-                return "But it failed!"
+                return bt("common.but_failed")
             tracker.pending[slot] = {"slug": slug, "source": ctx.user, "turns": 3, "display": self.spec.display_name}
             ctx.user.last_move_slug = slug
-            return f"**{ctx.user.name}** foresaw an attack!"
+            return bt("moves.damaging_effects.user_foresaw_attack", user=ctx.user.name)
     _Delayed.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _Delayed
 
@@ -160,7 +161,7 @@ class MagnitudeMove(BasicMove):
             i = _random.randint(0, 99)
             level, power = next((m, p) for lim, m, p in ((5, 4, 10), (15, 5, 30), (35, 6, 50), (65, 7, 70), (85, 8, 90), (95, 9, 110), (100, 10, 150)) if i < lim)
             ctx.magnitude_power = power
-            ctx.log(f"Magnitude **{level}**!")
+            ctx.log(bt("moves.damaging_effects.magnitude_level", level=level))
         return ctx.magnitude_power
 
 
@@ -172,7 +173,7 @@ class PresentMove(BasicMove):
             ctx.hit_blocked = True
             amount = (2 * target.vitals.max_hp + 4) // 8 if ctx.ruleset.number >= 5 else target.vitals.max_hp // 4
             healed = target.heal(amount)
-            ctx.log(f"**{target.name}** had its HP restored! (+**{healed:,}** HP)" if healed else "But it failed!")
+            ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed) if healed else bt("common.but_failed"))
             return
         ctx.present_power = 40 if r < 6 else 80 if r < 9 else 120
         await super().on_hit(ctx, target)
@@ -220,5 +221,5 @@ class FeintMove(BasicMove):
         if ctx.ruleset.number <= 4:
             targets = await self.get_targets(ctx)
             if not any(t.has(ProtectionActive) for t in targets):
-                return "But it failed!"
+                return bt("common.but_failed")
         return None

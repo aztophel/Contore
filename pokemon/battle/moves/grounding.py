@@ -6,6 +6,7 @@ from ..context import MoveContext
 from ..registry import register_move
 from ..volatile import Charging, Substitute
 from ..volatile_base import SmackedDown
+from ..text import bt
 
 
 def _smack_down_applies(target, ctx: MoveContext) -> bool:
@@ -29,4 +30,4 @@ class SmackDownMove(BasicMove):
         if not (knocked_down or _smack_down_applies(target, ctx)):
             return
         target.add(SmackedDown(), ctx.events)
-        ctx.log(f"**{target.name}** fell straight down!")
+        ctx.log(bt("moves.grounding.target_fell_straight_down", target=target.name))

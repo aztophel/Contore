@@ -1,9 +1,10 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from ...dex.gamedata import ability_flag  # noqa: F401  (re-exported)
+from ...dex.gamedata import ability_flag
 from ..items import is_unstealable
 from ..volatile_base import GastroAcid
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -121,7 +122,7 @@ def _symbiosis(user: Battler, ctx: Context) -> None:
         user.identity.held_item = gift
         user.unburden_active = False
         eng.sync_ability_and_item(user)
-        ctx.log(f"**{ally.name}** shared its **{gift}** with **{user.name}**!")
+        ctx.log(bt("common.ally_shared_gift_user", ally=ally.name, gift=gift, user=user.name))
         return
 
 

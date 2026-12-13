@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ..ability import Ability
 from ..registry import register_ability
+from ..text import bt
 
 
 @register_ability("regenerator")
@@ -17,7 +18,7 @@ class NaturalCure(Ability):
         v = owner.vitals
         if v.status:
             v.status, v.status_turns, v.toxic_counter = None, 0, 0
-            ctx.engine.log.append(f"**{owner.name}**'s status was cured!")
+            ctx.engine.log.append(bt("abilities.switch_effects.owner_status_cured", owner=owner.name))
 
 
 def _type_changer(slug: str, display: str):
@@ -33,7 +34,7 @@ def _type_changer(slug: str, display: str):
                 return
             owner.type_override = [new_type]
             owner.protean_used = True
-            ctx.log(f"**{owner.name}** transformed into the **{new_type}** type!")
+            ctx.log(bt("abilities.switch_effects.owner_transformed_into_new", owner=owner.name, new_type=new_type))
     _Protean.__name__ = display + "Ability"
     return _Protean
 

@@ -10,6 +10,7 @@ from discord.app_commands import AppCommandError, CheckFailure, CommandSyncFailu
 from discord.ext.commands import Bot, when_mentioned
 
 import config
+from core import i18n
 from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
 from core.imaging import close_http_session
@@ -51,11 +52,15 @@ class ContoreBot(Bot):
 
     async def _on_app_command_error(self, interaction: Interaction, error: AppCommandError):
         original = getattr(error, "original", error)
+        try:
+            lang = await i18n.get_user_language(interaction.user.id)
+        except Exception:
+            lang = i18n.DEFAULT_LANGUAGE
         if isinstance(error, CheckFailure):
-            text = "You can't use that command here."
+            text = i18n.tr(lang, "errors.check_failed")
         else:
             print_exception(type(original), original, original.__traceback__)
-            text = "Something went wrong running that command. Please try again."
+            text = i18n.tr(lang, "errors.generic")
         try:
             if interaction.response.is_done():
                 await interaction.followup.send(text, ephemeral=True)

@@ -7,13 +7,14 @@ from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
 from ..stats import apply_stat_change
+from ..text import bt
 
 
 def _faint_user(ctx: MoveContext) -> None:
     if ctx.user.fainted:
         return
     ctx.user.vitals.hp = 0
-    ctx.log(f"**{ctx.user.name}** fainted!")
+    ctx.log(bt("common.user_fainted", user=ctx.user.name))
 
 
 def damp_blocker(ctx: MoveContext):
@@ -35,8 +36,7 @@ class AlwaysSelfDestructMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         holder = damp_blocker(ctx)
         if holder is not None:
-            return (f"**{holder.name}**'s Damp prevents **{ctx.user.name}** "
-                    f"from using **{self.spec.display_name}**!")
+            return (bt("moves.self_faint.holder_damp_prevents_user", holder=holder.name, user=ctx.user.name, name=self.spec.display_name))
         return None
 
     async def on_move_start(self, ctx: MoveContext) -> None:
@@ -46,7 +46,7 @@ class AlwaysSelfDestructMove(BasicMove):
 
     async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
         if ctx.user_self_ko:
-            ctx.log(f"**{ctx.user.name}** fainted!")
+            ctx.log(bt("common.user_fainted", user=ctx.user.name))
 
 
 @register_move("explosion")
@@ -75,9 +75,9 @@ class _WishMove(SelfDestructMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         side = ctx.user.side
         if not side.alive_bench():
-            return "But it failed!"
+            return bt("common.but_failed")
         if side.slot_conditions.get(side.active.index(ctx.user)) == self.condition:
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:

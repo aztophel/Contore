@@ -7,25 +7,26 @@ from .battler import Battler
 from .context import Context
 from .side_conditions import Safeguard
 from .volatile_base import UproarActive
+from .text import bt
 
 _STATUS_DISPLAY = {
     "burn": "burned", "freeze": "frozen", "paralysis": "paralyzed",
-    "poison": "poisoned", "bad_poison": "badly poisoned", "sleep": "put to sleep",
+    "poison": "poisoned", "bad_poison": "badly poisoned", "sleep": "put to sleep"
 }
 
-_SYNCHRONIZE_STATUSES = frozenset({"poison", "bad_poison", "burn", "paralysis"})
+_SYNCHRONIZE_STATUSES = frozenset({ "poison", "bad_poison", "burn", "paralysis" })
 
 
 _TYPE_STATUS_IMMUNITY: dict[str, frozenset[str]] = {
-    "burn": frozenset({"Fire"}),
-    "freeze": frozenset({"Ice"}),
-    "poison": frozenset({"Poison", "Steel"}),
-    "bad_poison": frozenset({"Poison", "Steel"}),
+    "burn": frozenset({ "Fire" }),
+    "freeze": frozenset({ "Ice" }),
+    "poison": frozenset({ "Poison", "Steel" }),
+    "bad_poison": frozenset({ "Poison", "Steel" })
 }
 _ELECTRIC_PARALYSIS_IMMUNITY_GEN = 6
 
 
-_STATUS_CURE_BERRIES = frozenset({"Cheri Berry", "Chesto Berry", "Pecha Berry", "Rawst Berry", "Aspear Berry", "Lum Berry"})
+_STATUS_CURE_BERRIES = frozenset({ "Cheri Berry", "Chesto Berry", "Pecha Berry", "Rawst Berry", "Aspear Berry", "Lum Berry" })
 
 
 async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe: bool = True) -> bool:
@@ -36,17 +37,17 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
             return False
 
     if set(target.effective_types()) & _TYPE_STATUS_IMMUNITY.get(status, frozenset()):
-        ctx.log(f"It doesn't affect **{target.name}**!")
+        ctx.log(bt("common.doesnt_affect_target", target=target.name))
         return False
 
     if (status == "paralysis" and "Electric" in target.effective_types()
             and ctx.ruleset.number >= _ELECTRIC_PARALYSIS_IMMUNITY_GEN):
-        ctx.log(f"It doesn't affect **{target.name}**!")
+        ctx.log(bt("common.doesnt_affect_target", target=target.name))
         return False
 
     field = ctx.field
     if status == "sleep" and any(b.has(UproarActive) and not b.fainted for b in field.all_battlers()):
-        ctx.log("But the uproar kept it from falling asleep!")
+        ctx.log(bt("status.but_uproar_kept_from"))
         return False
 
     rules = field.terrain_rules
@@ -60,7 +61,7 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
         side = ctx.target_side(target) if hasattr(ctx, "target_side") else field.side_of(target)
         infiltrates = getattr(ctx, "user", None) is not None and bool(await ctx.events.first("on_bypass_substitute", ctx))
         if side.has(Safeguard) and not infiltrates:
-            ctx.log(f"**{target.name}** is protected by Safeguard!")
+            ctx.log(bt("common.target_protected_safeguard", target=target.name))
             return False
 
     immune = await target.consult_first("on_status_immunity", ctx, status)

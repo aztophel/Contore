@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from core.i18n import DEFAULT_LANGUAGE
+
 import random
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
@@ -30,6 +32,7 @@ from .targeting import needs_target_prompt
 from .gimmicks import (gimmick_status, perform_dynamax, perform_terastallize, powered_move, tick_dynamax, z_option)
 from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, Torment
 from .volatile_base import EndureActive, GastroAcid
+from .text import bt, in_battle_language
 
 _SIDE_OR_FIELD_TARGETS = frozenset((MoveTarget.ENTIRE_FIELD, MoveTarget.ALL_POKEMON, MoveTarget.OPPONENTS_FIELD, MoveTarget.USERS_FIELD, MoveTarget.USER_AND_ALLIES))
 
@@ -46,7 +49,8 @@ SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-s
 
 
 class BattleEngine:
-    def __init__(self, field: Field, abilities: AbilityRegistry, moves: MoveRegistry, items: ItemRegistry, ruleset: GenerationRuleset):
+    def __init__(self, field: Field, abilities: AbilityRegistry, moves: MoveRegistry, items: ItemRegistry, ruleset: GenerationRuleset, lang: str = DEFAULT_LANGUAGE):
+        self.lang = lang
         self.field = field
         self.abilities = abilities
         self.moves = moves.for_generation(ruleset.number)
@@ -132,6 +136,7 @@ class BattleEngine:
                 a.faced.add(b.id)
                 b.faced.add(a.id)
 
+    @in_battle_language
     async def attempt_escape(self, battle_ctx: BattleContext, battler: Battler) -> bool:
         self.escape_attempts += 1
         if self._escape_guaranteed(battler):
@@ -237,6 +242,7 @@ class BattleEngine:
             return True
         return not (any(getattr(v, "traps_switching", False) for v in battler.effects()) or id(battler) in self._ability_trapped)
 
+    @in_battle_language
     async def refresh_trapping(self) -> None:
         battle_ctx = self._battle_ctx()
         trapped: set[int] = set()
@@ -251,6 +257,7 @@ class BattleEngine:
                         break
         self._ability_trapped = trapped
 
+    @in_battle_language
     async def submit_action(self, side: Side, action: BattleAction) -> None:
         if isinstance(action, MoveAction) and action.mega:
             status = self.mega_status(action.user)
@@ -341,10 +348,12 @@ class BattleEngine:
             return name
         return trainer_id if isinstance(trainer_id, str) else default
 
+    @in_battle_language
     async def start(self) -> None:
         await self._start()
         await self.refresh_trapping()
 
+    @in_battle_language
     async def resolve_turn(self) -> None:
         await self._resolve_turn()
         await tick_dynamax(self)
@@ -439,18 +448,18 @@ class BattleEngine:
                 forfeiter = self.field.side_of(a.user)
                 foe = next((s for s in self.sides if s is not forfeiter), None)
                 who = self.trainer_name(a.user.owner_id or forfeiter.trainer_id)
-                self.log.append("You ran away safely!" if foe is not None and foe.wild_encounter is not None
-                                else f"**{who}** forfeited the battle!")
+                self.log.append(bt("engine.you_ran_away_safely") if foe is not None and foe.wild_encounter is not None
+                                else bt("engine.who_forfeited_battle", who=who))
                 self.conclude(foe, "forfeit")
                 return
 
         for a in actions.values():
             if isinstance(a, RunAction):
                 if await self.attempt_escape(battle_ctx, a.user):
-                    self.log.append("You ran away safely!")
+                    self.log.append(bt("engine.you_ran_away_safely"))
                     self.conclude(self.field.other_side(self.field.side_of(a.user)), "forfeit")
                     return
-                self.log.append("You couldn't escape!")
+                self.log.append(bt("engine.you_couldnt_escape"))
 
         for a in actions.values():
             if isinstance(a, SwitchAction):
@@ -643,7 +652,7 @@ class BattleEngine:
     async def _can_act(self, ctx: MoveContext, user: Battler) -> bool:
         if user.has(MustRecharge):
             user.remove(MustRecharge, self.events)
-            self.log.append(f"**{user.name}** must recharge!")
+            self.log.append(bt("engine.user_must_recharge", user=user.name))
             return False
 
         if user.vitals.status == "sleep":
@@ -651,30 +660,30 @@ class BattleEngine:
             user.vitals.status_turns -= 2 if early_bird else 1
             if user.vitals.status_turns <= 0:
                 user.vitals.status = None
-                self.log.append(f"**{user.name}** woke up!")
+                self.log.append(bt("engine.user_woke_up", user=user.name))
                 if self.ruleset.mechanics.wake_turn_lost:
                     return False
             else:
-                self.log.append(f"**{user.name}** is fast asleep.")
+                self.log.append(bt("engine.user_fast_asleep", user=user.name))
                 if not ctx.move.can_use_while_asleep():
                     return False
 
         if user.vitals.status == "freeze":
             if self.ruleset.number >= 2 and ctx.move.has_flag(MoveFlag.DEFROST):
                 user.vitals.status = None  # Flame Wheel, Sacred Fire, Flare Blitz...: the user thaws and moves
-                self.log.append(f"**{user.name}** thawed out!")
+                self.log.append(bt("engine.user_thawed_out", user=user.name))
             elif random.random() < self.ruleset.mechanics.freeze_thaw_chance:
                 user.vitals.status = None
-                self.log.append(f"**{user.name}** thawed out!")
+                self.log.append(bt("engine.user_thawed_out", user=user.name))
             else:
-                self.log.append(f"**{user.name}** is frozen solid!")
+                self.log.append(bt("engine.user_frozen_solid", user=user.name))
                 return False
 
         if await user.consult_first("on_ability_before_move", ctx):
             return False
 
         if user.has(Flinch):
-            self.log.append(f"**{user.name}** flinched and couldn't move!")
+            self.log.append(bt("engine.user_flinched_couldnt_move", user=user.name))
             await user.consult("on_flinched", ctx) # Steadfast
             self.log.extend(ctx.result.messages)
             ctx.result.messages.clear()
@@ -682,34 +691,34 @@ class BattleEngine:
 
         disable = user.get(Disable)
         if disable is not None and ctx.move.slug == disable.move_slug:
-            self.log.append(f"**{user.name}**'s **{ctx.move.spec.display_name}** is disabled!")
+            self.log.append(bt("engine.user_move_disabled", user=user.name, move=ctx.move.spec.display_name))
             return False
         if self.field.gravity and ctx.move.slug in GRAVITY_BANNED_MOVES:
-            self.log.append(f"**{user.name}** can't use **{ctx.move.spec.display_name}** because of gravity!")
+            self.log.append(bt("engine.user_cant_use_move", user=user.name, move=ctx.move.spec.display_name))
             return False
         if user.has(Taunt) and ctx.move.category is MoveCategory.STATUS:
-            self.log.append(f"**{user.name}** can't use **{ctx.move.spec.display_name}** after the taunt!")
+            self.log.append(bt("engine.user_cant_use_move_2", user=user.name, move=ctx.move.spec.display_name))
             return False
 
         if user.has(Torment) and ctx.move.slug != "struggle" and user.last_move_slug == ctx.move.slug:
-            self.log.append(f"**{user.name}** can't use **{ctx.move.spec.display_name}** twice in a row because of the torment!")
+            self.log.append(bt("engine.user_cant_use_move_3", user=user.name, move=ctx.move.spec.display_name))
             return False
 
         if ctx.move.slug != "struggle":
             for foe in self.field.other_side(self.field.side_of(user)).active:
                 if foe is not None and not foe.fainted and foe.has(Imprison) and any(s.move_slug == ctx.move.slug for s in foe.moves.slots):
-                    self.log.append(f"**{user.name}** can't use the sealed **{ctx.move.spec.display_name}**!")
+                    self.log.append(bt("engine.user_cant_use_sealed", user=user.name, move=ctx.move.spec.display_name))
                     return False
 
         if user.vitals.status == "paralysis" and random.random() < self.ruleset.mechanics.full_paralysis_chance:
-            self.log.append(f"**{user.name}** is fully paralyzed!")
+            self.log.append(bt("engine.user_fully_paralyzed", user=user.name))
             return False
 
         confusion = user.get(Confusion)
         if confusion is not None:
             hits_self = await confusion.on_before_move(ctx, user)
             if hits_self:
-                self.log.append(f"**{user.name}** hurt itself in its confusion!")
+                self.log.append(bt("engine.user_hurt_itself_confusion", user=user.name))
                 level = user.identity.level
                 no_mods = dict(ignore_stages=False, crit_ignore_neg=False, crit_ignore_pos=False)
                 atk = user._staged(int(user._raw_stat("atk")), "atk", **no_mods)
@@ -718,13 +727,13 @@ class BattleEngine:
                 dmg = max(1, ((base % 65536) * _damage_mod._damage_roll()) // 100)
                 user.vitals.hp = max(0, user.vitals.hp - dmg)
                 if user.fainted:
-                    self.log.append(f"**{user.name}** fainted!")
+                    self.log.append(bt("common.user_fainted", user=user.name))
                 return False
 
         if user.has(Attract):
-            self.log.append(f"**{user.name}** is in love!")
+            self.log.append(bt("engine.user_love", user=user.name))
             if random.random() < 0.5:
-                self.log.append(f"**{user.name}** is immobilized by love!")
+                self.log.append(bt("engine.user_immobilized_love", user=user.name))
                 return False
         if ctx.move.slug != "destiny-bond":
             if user.has(DestinyBond):
@@ -835,7 +844,7 @@ class BattleEngine:
     async def _resolve_move(self, ctx: MoveContext, move, user: Battler, move_slug: str, preset_targets: list) -> None:
         fail_msg = await move.on_try_use(ctx)
         if fail_msg:
-            self.log.append(f"**{user.name}** used **{move.spec.display_name}**!")
+            self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
             user.last_move_slug = move_slug
             ctx.log(fail_msg)
             self.log.extend(ctx.result.messages)
@@ -854,13 +863,13 @@ class BattleEngine:
         await move.on_move_start(ctx)
         await user.consult("on_prepare_hit", ctx)
         if not targets:
-            self.log.append(f"**{user.name}** used **{move.spec.display_name}**!")
-            ctx.log("But it failed!")
+            self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
+            ctx.log(bt("common.but_failed"))
             await move.on_after_move(ctx, False)
             self.log.extend(ctx.result.messages)
             return
 
-        self.log.append(f"**{user.name}** used **{move.spec.display_name}**!")
+        self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
         user.last_move_slug = move_slug
         connected = False
         survivors = []
@@ -899,26 +908,26 @@ class BattleEngine:
         ctx.current_target = target
         if (move.has_flag(MoveFlag.POWDER) and ctx.ruleset.number >= 6
                 and "Grass" in target.effective_types() and target is not user):
-            ctx.log(f"It doesn't affect **{target.name}**!")
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
             return False
         if not await move.on_try_immunity(ctx, target):
-            ctx.log(f"It doesn't affect **{target.name}**!")
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
             return False
         blocked = await target.consult_first("on_try_hit", ctx)
         if not blocked:
             terrain = ctx.field.terrain_rules
             if terrain is not None and terrain.blocks_priority_move(user, target, move.spec, ctx.field):
-                ctx.log(f"**{target.name}** surrounds itself with Psychic Terrain!")
+                ctx.log(bt("engine.target_surrounds_itself_psychic", target=target.name))
                 return False
             side_guard = ctx.target_side(target).get(ProtectionActive)
             if side_guard is not None:
                 blocked = await side_guard.on_try_hit(ctx, ctx.target_side(target))
         if blocked:
-            ctx.log(f"But it failed against **{target.name}**!")
+            ctx.log(bt("engine.but_failed_against_target", target=target.name))
             return False
         if (not ctx.is_bounced and target is not user and is_reflectable(move.slug) and not target.is_semi_invulnerable()
                 and await target.consult_first("on_bounce_move", ctx)):
-            ctx.log(f"**{target.name}** bounced the **{move.spec.display_name}** back!")
+            ctx.log(bt("engine.target_bounced_move_back", target=target.name, move=move.spec.display_name))
             bounced = MoveContext(battle=ctx.battle, move=move, user=target)
             bounced.is_bounced = True
             bounced.targets = [user]
@@ -931,16 +940,16 @@ class BattleEngine:
             return False
         if move.slug in ("teleport", "baton-pass"):
             if user.side is None or not user.side.alive_bench() or (move.slug == "teleport" and ctx.ruleset.number < 8):
-                ctx.log("But it failed!")
+                ctx.log(bt("common.but_failed"))
                 return False
         if (move.category is MoveCategory.STATUS and target is not user
                 and await target.consult_first("on_block_mental_move", ctx, move.slug)):
             return False
         if not await check_accuracy(ctx, move, target):
-            ctx.log(f"**{user.name}**'s attack missed **{target.name}**!")
+            ctx.log(bt("engine.user_attack_missed_target", user=user.name, target=target.name))
             return False
         if await target.consult_first("on_try_primary_hit", ctx):
-            ctx.log(f"But it failed against **{target.name}**!")
+            ctx.log(bt("engine.but_failed_against_target", target=target.name))
             if ctx.ruleset.number == 3 and target is not user and move.spec.target not in _SIDE_OR_FIELD_TARGETS:
                 target.attacked_by.append((user, move.slug))
             return False
@@ -968,9 +977,10 @@ class BattleEngine:
             ctx.result.fainted.append(target)
             await move.on_target_faint(ctx, target)
         if target.fainted and target is not user and target.has(DestinyBond) and not user.fainted and self.field.side_of(target) is not self.field.side_of(user):
-            ctx.log(f"**{target.name}** took **{user.name}** down with it!")
+            ctx.log(bt("engine.target_took_user_down", target=target.name, user=user.name))
             user.vitals.hp = 0
-        failed_in_hit = any(m.startswith("But it failed") for m in ctx.result.messages[msgs_before:])
+        failed_text = bt("common.but_failed")
+        failed_in_hit = any(m.startswith(failed_text.rstrip("!.")) for m in ctx.result.messages[msgs_before:])
         if (target is not user and move.spec.target not in _SIDE_OR_FIELD_TARGETS and (ctx.ruleset.number == 3 or (landed and not failed_in_hit))
                 and not (ctx.sub_absorbed > sub_absorbed_before and ctx.ruleset.number >= 4)):
             target.attacked_by.append((user, move.slug))
@@ -992,11 +1002,11 @@ class BattleEngine:
         ctx.drag_target = target
         if await target.consult_first("on_drag_out", ctx) or target.get(_Ingrain) is not None:
             if move.category is MoveCategory.STATUS:
-                ctx.log("But it failed!")
+                ctx.log(bt("common.but_failed"))
             return
         slot = side.active.index(target)
         replacement = random.choice(side.alive_bench())
-        ctx.log(f"**{target.name}** was dragged out!")
+        ctx.log(bt("engine.target_dragged_out", target=target.name))
         await self._do_switch(ctx.battle, side, slot, replacement)
 
     async def _do_switch(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler, *, baton: bool = False) -> None:
@@ -1040,8 +1050,8 @@ class BattleEngine:
             for m in mon.moves.slots:
                 m.pp = m.max_pp
         del side.slot_conditions[slot]
-        self.log.append(f"**{mon.name}** became cloaked in mystical moonlight!" if kind == "lunar-dance"
-                        else f"The healing wish came true for **{mon.name}**!")
+        self.log.append(bt("engine.mon_became_cloaked_mystical", mon=mon.name) if kind == bt("engine.lunar_dance")
+                        else bt("engine.healing_wish_came_true", mon=mon.name))
 
     async def _do_switch_in(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler) -> None:
         if replacement in side.bench:
@@ -1057,13 +1067,13 @@ class BattleEngine:
             s.used = False
         await replacement.consult("on_before_switch_in", battle_ctx)
         who = self.trainer_name(replacement.owner_id or side.trainer_id)
-        self.log.append(f"**{who}** sent out **{replacement.name}**!")
+        self.log.append(bt("engine.who_sent_out_replacement", who=who, replacement=replacement.name))
         if battle_ctx.ruleset.number >= 5:
             self._deliver_slot_condition(side, slot, replacement)
         for msg in await apply_entry_hazards(battle_ctx, replacement, side):
             self.log.append(msg)
         if replacement.fainted:
-            self.log.append(f"**{replacement.name}** fainted!")
+            self.log.append(bt("engine.replacement_fainted", replacement=replacement.name))
             await self._process_faints(battle_ctx)
             return
         if battle_ctx.ruleset.number < 5:
@@ -1093,7 +1103,7 @@ class BattleEngine:
         if status == "freeze":
             if random.random() < battle_ctx.ruleset.mechanics.freeze_residual_thaw_chance:
                 battler.vitals.status = None
-                self.log.append(f"**{battler.name}** thawed out!")
+                self.log.append(bt("engine.battler_thawed_out", battler=battler.name))
             return
         if status in ("poison", "bad_poison"):
             if status == "bad_poison":
@@ -1105,20 +1115,20 @@ class BattleEngine:
             dmg = await battler.consult_reduce("on_indirect_damage", battle_ctx, dmg, "status")
             if dmg > 0:
                 battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-                self.log.append(f"**{battler.name}** is hurt by poison!")
+                self.log.append(bt("engine.battler_hurt_poison", battler=battler.name))
             elif dmg < 0:
                 healed = battler.heal(-dmg)
                 if healed:
-                    self.log.append(f"**{battler.name}**'s Poison Heal restored some HP! (+**{healed:,}** HP)")
+                    self.log.append(bt("engine.battler_poison_heal_restored", battler=battler.name, healed=healed))
         elif status == "burn":
             fraction = battle_ctx.ruleset.mechanics.burn_damage_fraction
             dmg = max(1, int(battler.vitals.max_hp * fraction))
             dmg = await battler.consult_reduce("on_indirect_damage", battle_ctx, dmg, "status")
             if dmg > 0:
                 battler.vitals.hp = max(0, battler.vitals.hp - dmg)
-                self.log.append(f"**{battler.name}** is hurt by its burn!")
+                self.log.append(bt("engine.battler_hurt_burn", battler=battler.name))
         if battler.fainted:
-            self.log.append(f"**{battler.name}** fainted!")
+            self.log.append(bt("engine.battler_fainted", battler=battler.name))
 
     async def _end_of_turn(self, battle_ctx: BattleContext) -> None:
         for battler in self.field.all_battlers():

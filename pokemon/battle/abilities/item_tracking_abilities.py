@@ -4,6 +4,7 @@ from random import choice
 
 from ..ability import Ability
 from ..registry import register_ability
+from ..text import bt
 
 
 @register_ability("pickup")
@@ -21,4 +22,4 @@ class Pickup(Ability):
         owner.identity.held_item = item
         owner.unburden_active = False
         ctx.engine.sync_ability_and_item(owner)
-        ctx.log(f"**{owner.name}** found one {item}!")
+        ctx.log(bt("abilities.item_tracking_abilities.owner_found_one_item", owner=owner.name, item=item))

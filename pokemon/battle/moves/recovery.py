@@ -6,6 +6,7 @@ from ..fixed import modify_raw
 from ..move import Move
 from ..registry import register_move
 from ..status import inflict_status
+from ..text import bt
 
 
 def _flat_heal(ctx, max_hp: int, num: int = 1, den: int = 2) -> int:
@@ -19,12 +20,12 @@ def _flat_recovery_move(slug: str, fraction: float = 0.5):
     class _FlatRecoveryMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
             if ctx.user.fainted or ctx.user.vitals.hp == ctx.user.vitals.max_hp:
-                return "But it failed!"
+                return bt("common.but_failed")
             return None
 
         async def on_hit(self, ctx: MoveContext, target) -> None:
             healed = ctx.user.heal(_flat_heal(ctx, ctx.user.vitals.max_hp))
-            ctx.log(f"**{ctx.user.name}** restored **{healed:,}** HP!" if healed else "But it failed!")
+            ctx.log(bt("moves.recovery.user_restored_healed_hp", user=ctx.user.name, healed=healed) if healed else bt("common.but_failed"))
     _FlatRecoveryMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _FlatRecoveryMove
 
@@ -43,7 +44,7 @@ class HealPulseMove(Move):
         max_hp = target.vitals.max_hp
         amount = modify_raw(max_hp, 3072) if ctx.user.effective_ability() == "mega-launcher" else -(-max_hp // 2)
         healed = target.heal(amount)
-        ctx.log(f"**{target.name}** had its HP restored! (+**{healed:,}** HP)" if healed else "But it failed!")
+        ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed) if healed else bt("common.but_failed"))
 
 
 def _weather_recovery_move(slug: str):
@@ -51,7 +52,7 @@ def _weather_recovery_move(slug: str):
     class _WeatherRecoveryMove(Move):
         async def on_try_use(self, ctx: MoveContext) -> str | None:
             if ctx.user.fainted or ctx.user.vitals.hp == ctx.user.vitals.max_hp:
-                return "But it failed!"
+                return bt("common.but_failed")
             return None
 
         async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -62,7 +63,7 @@ def _weather_recovery_move(slug: str):
             else:
                 amount = max_hp * 2 // 3 if weather in ("sun", "harsh-sun") else max_hp // 4 if weather in ("rain", "heavy-rain", "sand", "hail", "snow") else max_hp // 2
             healed = ctx.user.heal(amount)
-            ctx.log(f"**{ctx.user.name}** restored **{healed:,}** HP!" if healed else "But it failed!")
+            ctx.log(bt("moves.recovery.user_restored_healed_hp", user=ctx.user.name, healed=healed) if healed else bt("common.but_failed"))
     _WeatherRecoveryMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _WeatherRecoveryMove
 
@@ -77,11 +78,11 @@ class RestMove(Move):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         user = ctx.user
         if user.fainted or user.vitals.status == "sleep" or user.identity.ability_slug == "comatose":
-            return "But it failed!"
+            return bt("common.but_failed")
         if user.vitals.hp == user.vitals.max_hp:
-            return "But it failed!"
+            return bt("common.but_failed")
         if await user.consult_first("on_status_immunity", ctx, "sleep"):
-            return "But it failed!"
+            return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target) -> None:
@@ -90,8 +91,8 @@ class RestMove(Move):
         landed = await inflict_status(ctx, user, "sleep", from_foe=False)
         if not landed:
             if not ctx.result.messages:
-                ctx.log("But it failed!")
+                ctx.log(bt("common.but_failed"))
             return
         user.vitals.status_turns = 2 if ctx.ruleset.mechanics.wake_turn_lost else 3
         user.heal(user.vitals.max_hp)
-        ctx.log(f"**{user.name}** went to sleep and became healthy!")
+        ctx.log(bt("moves.recovery.user_went_sleep_became", user=user.name))

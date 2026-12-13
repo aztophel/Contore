@@ -8,6 +8,7 @@ from pokemon.dex.stat_keys import STAGE_KEYS
 from ..ability_util import ABILITY_STATUS_IMMUNITY, lose_held_item
 from ..items import HeldItem, _item_classes, register_item
 from ..volatile import Confusion
+from ..text import bt
 
 
 def _consume(owner, ctx) -> None:
@@ -23,7 +24,7 @@ class Leftovers(HeldItem):
             return
         heal = max(1, owner.vitals.max_hp // 16)
         owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-        ctx.log(f"**{owner.name}** restored a little HP using its Leftovers! (+**{heal:,}** HP)")
+        ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp", owner=owner.name, heal=heal))
 
 
 @register_item("Black Sludge")
@@ -36,13 +37,13 @@ class BlackSludge(HeldItem):
                 return
             heal = max(1, owner.vitals.max_hp // 16)
             owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(f"**{owner.name}** restored a little HP using its Black Sludge! (+**{heal:,}** HP)")
+            ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp_2", owner=owner.name, heal=heal))
         else:
             dmg = max(1, owner.vitals.max_hp // 8)
             dmg = await owner.consult_reduce("on_indirect_damage", ctx, dmg, "item")
             if dmg > 0:
                 owner.vitals.hp = max(0, owner.vitals.hp - dmg)
-                ctx.log(f"**{owner.name}** was hurt by its Black Sludge! (−**{dmg:,}** HP)")
+                ctx.log(bt("held_items.end_of_turn.owner_hurt_black_sludge", owner=owner.name, dmg=dmg))
 
 
 def _status_orb(item_name: str, status: str, display: str):
@@ -55,7 +56,7 @@ def _status_orb(item_name: str, status: str, display: str):
             if status in immune:
                 return
             owner.vitals.status = status
-            ctx.log(f"**{owner.name}** was afflicted by its {display}!")
+            ctx.log(bt("held_items.end_of_turn.owner_afflicted_display", owner=owner.name, display=display))
     _StatusOrb.__name__ = display.replace(" ", "") + "Item"
     return _StatusOrb
 
@@ -76,7 +77,7 @@ class SitrusBerry(HeldItem):
             heal += max(1, owner.vitals.max_hp // 3)
         owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}**'s Sitrus Berry restored **{heal:,}** HP!")
+        ctx.log(bt("held_items.end_of_turn.owner_sitrus_berry_restored", owner=owner.name, heal=heal))
 
 
 @register_item("Oran Berry")
@@ -89,7 +90,7 @@ class OranBerry(HeldItem):
         heal = min(10, owner.vitals.max_hp - owner.vitals.hp)
         owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}**'s Oran Berry restored **{heal:,}** HP!")
+        ctx.log(bt("held_items.end_of_turn.owner_oran_berry_restored", owner=owner.name, heal=heal))
 
 
 @register_item("Lum Berry")
@@ -101,11 +102,11 @@ class LumBerry(HeldItem):
         if not (owner.vitals.status or has_confusion):
             return
         if owner.vitals.status:
-            ctx.log(f"**{owner.name}**'s Lum Berry cured {owner.vitals.status.replace('_', ' ').title()}!")
+            ctx.log(bt("held_items.end_of_turn.owner_lum_berry_cured", owner=owner.name, title=owner.vitals.status.replace('_', ' ').title()))
             owner.vitals.status = None
         if has_confusion:
             owner.remove(Confusion, ctx.engine.events)
-            ctx.log(f"**{owner.name}**'s Lum Berry snapped it out of confusion!")
+            ctx.log(bt("held_items.end_of_turn.owner_lum_berry_snapped", owner=owner.name))
         _consume(owner, ctx)
 
 
@@ -135,7 +136,7 @@ class PechaBerry(HeldItem):
             return
         owner.vitals.status = None
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}**'s Pecha Berry cured poison!")
+        ctx.log(bt("held_items.end_of_turn.owner_pecha_berry_cured", owner=owner.name))
 
 
 @register_item("Persim Berry")
@@ -145,7 +146,7 @@ class PersimBerry(HeldItem):
             return
         owner.remove(Confusion, ctx.engine.events)
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}**'s Persim Berry snapped it out of confusion!")
+        ctx.log(bt("held_items.end_of_turn.owner_persim_berry_snapped", owner=owner.name))
 
 
 PINCH_BERRY_NATURE_CONFLICT = {
@@ -175,7 +176,7 @@ def _pinch_hp_berry(item_name: str):
                 return
             heal = max(1, max_hp // 8 if gen <= 6 else (max_hp // 2 if gen == 7 else max_hp // 3))
             owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(f"**{owner.name}**'s {item_name} restored **{heal:,}** HP!")
+            ctx.log(bt("held_items.end_of_turn.owner_item_name_restored", owner=owner.name, item_name=item_name, heal=heal))
             disliked, taste = PINCH_BERRY_NATURE_CONFLICT[item_name]
             mod = NATURE_MODS.get(owner.identity.nature)
             if mod and mod[1] == disliked and not owner.has(Confusion):
@@ -207,7 +208,7 @@ def _pinch_stat_berry(item_name: str, stat: str):
             msg = await owner.clamp_stage(ctx, stat, 1)
             _consume(owner, ctx)
             ctx.log(f"**{owner.name}**'s {item_name} activated! {msg}" if msg else
-                     f"**{owner.name}**'s {item_name} activated!")
+                     bt("held_items.end_of_turn.owner_item_name_activated", owner=owner.name, item_name=item_name))
     _PinchStatBerry.__name__ = item_name.replace(" ", "") + "Item"
     return _PinchStatBerry
 
@@ -230,7 +231,7 @@ class StarfBerry(HeldItem):
         msg = await owner.clamp_stage(ctx, stat, 2)
         _consume(owner, ctx)
         ctx.log(f"**{owner.name}**'s Starf Berry activated! {msg}" if msg else
-                 f"**{owner.name}**'s Starf Berry activated!")
+                 bt("held_items.end_of_turn.owner_starf_berry_activated", owner=owner.name))
 
 
 @register_item("Lansat Berry")
@@ -242,7 +243,7 @@ class LansatBerry(HeldItem):
             return
         owner.lansat_active = True
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}**'s Lansat Berry heightened its critical-hit ratio!")
+        ctx.log(bt("held_items.end_of_turn.owner_lansat_berry_heightened", owner=owner.name))
 
     async def on_modify_crit_stage(self, ctx, owner, stage: int) -> int | None:
         if owner is not ctx.user or not owner.lansat_active:

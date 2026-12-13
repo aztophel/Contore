@@ -130,7 +130,7 @@ class FakeNitroCog(commands.Cog):
         if not ctx.permissions.manage_guild:
             return
         await db.db_set_fake_nitro_enabled(ctx.guild_id, enabled)
-        await ctx.response.send_message(f"Fake Nitro **{'enabled' if enabled else 'disabled'}**.", ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "fake_nitro.enabled" if enabled else "fake_nitro.disabled"), ephemeral=True)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):

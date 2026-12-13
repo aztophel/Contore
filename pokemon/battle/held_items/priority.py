@@ -4,6 +4,7 @@ from random import random
 
 from ..items import HeldItem, register_item
 from .end_of_turn import _consume, pinch_limit
+from ..text import bt
 
 
 @register_item("Custap Berry")
@@ -15,7 +16,7 @@ class CustapBerry(HeldItem):
             return None
 
         _consume(owner, ctx)
-        ctx.log(f"**{owner.name}** used its Custap Berry to move first!")
+        ctx.log(bt("held_items.priority.owner_used_custap_berry", owner=owner.name))
         return 0.1
 
 
@@ -26,7 +27,7 @@ class QuickClaw(HeldItem):
             return None
         if random() >= 0.2:
             return None
-        ctx.log(f"**{owner.name}**'s Quick Claw activated, letting it move first!")
+        ctx.log(bt("held_items.priority.owner_quick_claw_activated", owner=owner.name))
         return 0.1
 
 

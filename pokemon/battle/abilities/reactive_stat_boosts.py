@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from ..ability import Ability
 from ..registry import register_ability
+from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -14,7 +15,7 @@ def _reactive_boost(slug: str, stat: str, display: str, label: str):
     class _Reactive(Ability):
         async def on_stat_lowered(self, ctx: Context, owner: Battler, lowered: str, diff: int) -> None:
             msg = await owner.clamp_stage(ctx, stat, 2)
-            ctx.log(msg if msg else f"**{owner.name}**'s {display} raised its {label}!")
+            ctx.log(msg if msg else bt("abilities.reactive_stat_boosts.owner_display_raised_label", owner=owner.name, display=display, label=label))
     _Reactive.__name__ = display + "Ability"
     return _Reactive
 

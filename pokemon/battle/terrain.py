@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from .battler import Battler
 from .context import BattleContext
 from .move_spec import MoveTarget
+from .text import bt
 
 if TYPE_CHECKING:
     from .field import Field
@@ -50,12 +51,12 @@ class ElectricTerrain(TerrainRules):
 
     def blocks_status(self, target, status, field):
         if status == "sleep" and _affected(target, field):
-            return "Electric Terrain prevented sleep!"
+            return bt("terrain.electric_terrain_prevented_sleep")
         return None
 
     def blocks_volatile(self, target, volatile, field, gen):
         if volatile == "yawn" and _affected(target, field):
-            return f"**{target.name}** is protected by Electric Terrain!"
+            return bt("terrain.target_protected_electric_terrain", target=target.name)
         return None
 
 
@@ -75,7 +76,7 @@ class GrassyTerrain(TerrainRules):
             return
         healed = battler.heal(max(1, battler.vitals.max_hp // 16))
         if healed:
-            ctx.engine.log.append(f"**{battler.name}**'s HP was restored by Grassy Terrain!")
+            ctx.engine.log.append(bt("terrain.battler_hp_restored_grassy", battler=battler.name))
 
 
 class MistyTerrain(TerrainRules):
@@ -88,12 +89,12 @@ class MistyTerrain(TerrainRules):
 
     def blocks_status(self, target, status, field):
         if _affected(target, field):
-            return "Misty Terrain blocked the status condition!"
+            return bt("terrain.misty_terrain_blocked_status")
         return None
 
     def blocks_volatile(self, target, volatile, field, gen):
         if volatile == "confusion" and gen >= 7 and _affected(target, field):
-            return f"**{target.name}** surrounds itself with a protective mist!"
+            return bt("terrain.target_surrounds_itself_protective", target=target.name)
         return None
 
 

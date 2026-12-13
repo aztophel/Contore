@@ -10,6 +10,7 @@ from ..registry import register_move
 from ..types import single_type_effectiveness
 from ..volatile import FuryCutter
 from .fixed_damage import _check_type_immunity, apply_fixed_damage
+from ..text import bt
 
 
 def _positive_boosts(battler) -> int:
@@ -202,9 +203,9 @@ class _CrashDamageMove(BasicMove):
         if gen == 4 and immune:
             loss = max(1, ctx.targets[0].vitals.max_hp // 2)
         user.vitals.hp = max(0, user.vitals.hp - loss)
-        ctx.log(f"**{user.name}** kept going and crashed!")
+        ctx.log(bt("moves.power_callbacks.user_kept_going_crashed", user=user.name))
         if user.fainted:
-            ctx.log(f"**{user.name}** fainted!")
+            ctx.log(bt("common.user_fainted", user=user.name))
 
 
 @register_move("jump-kick")

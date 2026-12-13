@@ -8,10 +8,12 @@ from discord.app_commands import allowed_contexts
 from discord.ext import commands
 from discord.ui import Button, Select, View
 
+from core import i18n
 from core.text import cmd_mention
 
 
-def _paginate_help_sections(category_title: str, category_summary: str, sections: list[tuple[str, str]]) -> list[Embed]:
+def _paginate_help_sections(category_title: str, category_summary: str, sections: list[tuple[str, str]],
+                            lang: str = i18n.DEFAULT_LANGUAGE) -> list[Embed]:
     embeds: list[Embed] = []
     current = Embed(title=category_title, description=category_summary, color=0x2C2F33)
     current_len = len(category_title) + len(category_summary)
@@ -19,7 +21,7 @@ def _paginate_help_sections(category_title: str, category_summary: str, sections
         body = body.strip()
         chunks = [body[i:i + 1000] for i in range(0, len(body), 1000)] or [""]
         for i, chunk in enumerate(chunks):
-            field_name = heading if i == 0 else f"{heading} (cont.)"
+            field_name = heading if i == 0 else i18n.tr(lang, "help.continued", heading=heading)
             field_len = len(field_name) + len(chunk)
             if len(current.fields) >= 24 or current_len + field_len > 5500:
                 embeds.append(current)
@@ -29,11 +31,87 @@ def _paginate_help_sections(category_title: str, category_summary: str, sections
             current_len += field_len
     embeds.append(current)
     for i, e in enumerate(embeds):
-        e.set_footer(text=f"Page {i + 1}/{len(embeds)}")
+        e.set_footer(text=i18n.tr(lang, "help.page", page=i + 1, pages=len(embeds)))
     return embeds
 
 
 HELP_DOCS: dict[str, dict] | None = None
+
+_HELP_COMMANDS = (
+    "achievement addcondition",
+    "achievement create",
+    "achievement grant",
+    "achievement scan",
+    "achievement schema",
+    "achievement setcondition",
+    "achievement xpreward",
+    "adopt",
+    "auto role",
+    "botprofile avatar",
+    "botprofile banner",
+    "botprofile view",
+    "date role",
+    "disown",
+    "divorce",
+    "family tree",
+    "haiku toggle",
+    "language",
+    "leave embed",
+    "leave message",
+    "leave variables",
+    "level admin arcanesync",
+    "level admin setxp",
+    "level admin transferxp",
+    "level config levelup",
+    "level leaderboard",
+    "level reward add",
+    "makeparent",
+    "marry",
+    "message delete",
+    "message list",
+    "message role",
+    "migrate",
+    "nitro toggle",
+    "proxy autoproxy",
+    "proxy create",
+    "proxy nick",
+    "rank",
+    "restriction mode",
+    "restriction set",
+    "runaway",
+    "tag add",
+    "tag config",
+    "tag embed",
+    "tag get",
+    "tag list",
+    "tag trigger",
+    "title",
+    "xp config formula",
+)
+
+_HELP_TOPICS: dict[str, tuple[str, ...]] = {
+    "levelling": ("xp_sources", "ranks_and_leaderboards", "level_up_behavior", "custom_level_formulas", "admin_tools",),
+    "achievements": ("manual_vs_automated", "conditions", "custom_metrics_for_other_systems", "secrets_rewards_and_upkeep",),
+    "family": ("relationships", "restrictions", "viewing_the_tree",),
+    "proxies": ("creating_a_proxy", "per_server_nicknames", "autoproxy",),
+    "tags": ("basic_tags", "rich_embed_tags", "triggers", "moderation",),
+    "server_setup": ("your_language", "server_profile", "automatic_roles", "leave_messages", "haiku_detection_and_fake_nitro", "moving_to_a_new_server",),
+}
+
+_HELP_ORDER = ("pokemon_basics", "pokemon_battling", "pokemon_breeding", "pokemon_growth", "pokemon_economy",
+               "levelling", "achievements", "family", "proxies", "social", "tags", "server_setup")
+
+
+def _help_doc(key: str, lang: str) -> dict:
+    topic = _HELP_TOPICS.get(key)
+    if topic is None:
+        return HELP_DOCS[key]
+    mentions = {"cmd_" + name.replace(" ", "_"): cmd_mention(name) for name in _HELP_COMMANDS}
+    return {
+        "title": i18n.tr(lang, f"help.{key}.title"),
+        "summary": i18n.tr(lang, f"help.{key}.summary"),
+        "sections": [(i18n.tr(lang, f"help.{key}.{sid}.heading"), i18n.tr(lang, f"help.{key}.{sid}.body", **mentions)) for sid in topic],
+    }
 
 
 def _setup_help_docs():
@@ -206,122 +284,6 @@ def _setup_help_docs():
                 "your own open listings. Cancelling returns the Pokémon to you immediately.")),
         ],
     },
-    "levelling": {
-        "title": "Levelling and XP",
-        "summary": "How XP is earned, level-up behavior, and admin configuration.",
-        "sections": [
-            ("XP sources", (
-                "XP can come from messages, voice activity, and reactions, each independently toggleable and "
-                "tunable by an admin. Message XP has a per-user cooldown, a minimum message length, an "
-                "optional bonus for longer/effortful messages, and can be restricted to or excluded from "
-                "specific channels and roles. Voice XP scales per minute and is reduced or zeroed for being "
-                "muted, deafened, alone in the channel, or sitting in the AFK channel. Multipliers (global, "
-                "per-channel, per-role, or time-of-day) stack multiplicatively on top of all of this.")),
-            ("Ranks and leaderboards", (
-                f"{cmd_mention('rank')} generates an image card showing level, rank, and progress; you can "
-                "personalize its accent color and background with the same command. "
-                f"{cmd_mention('level leaderboard')} renders a server-wide standings image.")),
-            ("Level-up behavior", (
-                f"{cmd_mention('level config levelup')} controls the announcement message (with template "
-                "variables for the user, their new/old level, XP totals, and any roles they just earned), "
-                "which channel it posts in (or the triggering channel by default, or a DM), and whether an "
-                f"image card accompanies it. {cmd_mention('level reward add')} assigns roles at specific "
-                "levels, optionally as a mutually-exclusive tier group (so hitting the next tier removes the "
-                "previous one) or as a temporary grant rather than a permanent one.")),
-            ("Custom level formulas", (
-                f"{cmd_mention('xp config formula')} lets an admin replace the default XP curve with a "
-                "formula of their own, written in terms of `level` (the XP needed to go from that level to "
-                "the next). It supports basic arithmetic, comparisons, a small ternary conditional, and a "
-                "short whitelist of math functions (abs, min, max, round, pow, sqrt, log/log2/log10, floor, "
-                "ceil) plus the constants pi and e. Nothing else runs, so there's no risk in letting members "
-                "suggest formulas. Contore test-evaluates it across several sample levels before accepting "
-                "it, rejecting anything that errors, returns something non-numeric, or ever produces a "
-                "non-positive requirement. Leave the formula blank to preview the current one, or pass reset "
-                "to restore the default (`level * 100 + 75`). Changing the formula never touches anyone's "
-                "stored total XP; it only changes how that XP maps to a level and progress bar going forward.")),
-            ("Admin tools", (
-                f"{cmd_mention('level admin setxp')}, addxp, resetxp, and resetall give direct control over "
-                f"a user's XP for corrections or events. {cmd_mention('level admin transferxp')} swaps two "
-                f"users' progress outright, and {cmd_mention('level admin arcanesync')} can import existing "
-                "standings from the Arcane bot's public leaderboard if a server is migrating over.")),
-        ],
-    },
-    "achievements": {
-        "title": "Achievements",
-        "summary": "Manual and automated achievement tracking, condition trees, and rewards.",
-        "sections": [
-            ("Manual vs. automated", (
-                f"{cmd_mention('achievement create')} makes an achievement either manual (an admin grants it "
-                f"by hand with {cmd_mention('achievement grant')}) or automated (Contore checks a condition "
-                "against a user continuously and grants it the moment it's satisfied).")),
-            ("Conditions", (
-                "Automated conditions come in a handful of leaf types: message count, reaction count, voice "
-                "minutes, holding a specific role, reaching a level, reaching a total XP amount, or an "
-                "arbitrary custom numeric metric, plus two runtime types tied to a specific user's message "
-                "or command usage. Leaves combine into trees using AND/OR/XOR/XAND/NOT gates, so you can "
-                f"build genuinely complex requirements. {cmd_mention('achievement addcondition')} appends a "
-                f"single condition to an achievement's existing tree without hand-writing JSON; "
-                f"{cmd_mention('achievement setcondition')} accepts a full tree directly for anything more "
-                f"elaborate. {cmd_mention('achievement schema')} documents the exact JSON shape.")),
-            ("Custom metrics for other systems", (
-                "The custom condition type is the hook other parts of the bot use to feed into achievements "
-                "without any special-casing. Pokémon progress (catches, shinies, legendaries/mythicals "
-                "caught, Pokedex species seen, eggs hatched, duels won) is tracked this way, so an admin can "
-                "build an achievement against `pokemon_caught`, `shinies_caught`, `legendaries_caught`, "
-                "`mythicals_caught`, `pokedex_seen_count`, `eggs_hatched`, or `battles_won` the same way they would "
-                "for anything else.")),
-            ("Secrets, rewards, and upkeep", (
-                "Marking an achievement secret hides its name and description until earned (or from anyone "
-                f"but an admin, otherwise). {cmd_mention('achievement xpreward')} ties an XP payout to earning "
-                f"it, retroactively adjusting anyone who already has it if you change the value later. "
-                f"{cmd_mention('achievement scan')} sweeps the whole server and grants anything members have "
-                "silently already qualified for. Useful after adding a new achievement retroactively, or "
-                "with dry_run to preview first.")),
-        ],
-    },
-    "family": {
-        "title": "Family Trees",
-        "summary": "Marriages, adoptions, restrictions, and tree rendering.",
-        "sections": [
-            ("Relationships", (
-                f"{cmd_mention('marry')}, {cmd_mention('divorce')}, {cmd_mention('adopt')}, {cmd_mention('disown')}, {cmd_mention('makeparent')}, and {cmd_mention('runaway')} build and unwind partner and "
-                "parent-child relationships, each with confirmation from the other party where it matters. "
-                "These work across servers and in DMs, since the family graph isn't server-scoped.")),
-            ("Restrictions", (
-                f"{cmd_mention('restriction set')} lets a parent whitelist or blacklist specific users from "
-                "marrying or adopting one of their descendants, and that restriction is inherited down the "
-                f"tree from whoever set it. {cmd_mention('restriction mode')} sets your own default posture "
-                "(blacklist vs. whitelist) for any restriction lists you create.")),
-            ("Viewing the tree", (
-                f"{cmd_mention('family tree')} renders your (or someone else's) family as an image, with options to use straight "
-                "connecting lines instead of the default routed ones and to show real usernames alongside "
-                "display names. /hidefromtree lets you exclude yourself and your descendants from someone "
-                f"else's rendered tree without breaking the underlying relationships. {cmd_mention('title')} sets a short "
-                "label (like a nickname or role) shown under your name in the tree.")),
-        ],
-    },
-    "proxies": {
-        "title": "Proxies",
-        "summary": "Speaking as a custom persona, linked to a real user or fully custom.",
-        "sections": [
-            ("Creating a proxy", (
-                f"{cmd_mention('proxy create')} needs an invocation pattern containing the literal word "
-                "\"`text`\" exactly once (e.g. `[Alter] text`). Any message matching that pattern gets deleted "
-                "and re-sent through a webhook under the proxy's name and avatar, with the text portion "
-                "extracted. A proxy's name/avatar can be a fixed value, a fixed URL, or linked live to a "
-                "real Discord user by mentioning them, in which case it always mirrors their current display "
-                f"name/avatar. Add a short description with the description field to remind yourself (or "
-                "explain to others) what a proxy is for.")),
-            ("Per-server nicknames", (
-                f"{cmd_mention('proxy nick')} overrides just the display name of a proxy in one specific "
-                "server without touching its global name, useful if a linked user goes by something "
-                "different there.")),
-            ("Autoproxy", (
-                f"{cmd_mention('proxy autoproxy')} makes your most recently used proxy apply automatically to "
-                "ordinary messages without needing the invocation pattern each time, optionally expiring "
-                "after a period of inactivity you set.")),
-        ],
-    },
     "social": {
         "title": "Birthdays, Quotes, and Games",
         "summary": "Birthday tracking, saved quotes, Truth or Dare, Would You Rather, and community submissions.",
@@ -354,87 +316,13 @@ def _setup_help_docs():
                 "once it has been approved or denied.")),
         ],
     },
-    "tags": {
-        "title": "Tags",
-        "summary": "Saved snippets, canned responses, and message-triggered replies.",
-        "sections": [
-            ("Basic tags", (
-                f"{cmd_mention('tag add')} saves a name plus text content and, optionally, an image you "
-                f"attach directly. {cmd_mention('tag get')} fetches it back on demand, "
-                f"and {cmd_mention('tag list')} shows everything saved in a server along with "
-                "usage counts.")),
-            ("Rich embed tags", (
-                f"{cmd_mention('tag embed')} turns a tag into a full embed, with atitle, description, color, and "
-                "an image/thumbnail that can either be uploaded directly or given as a URL, and an "
-                "optional plain-text message alongside it. Running it again on an existing tag updates "
-                "whichever fields you specify and leaves the rest as they were.")),
-            ("Triggers", (
-                f"{cmd_mention('tag trigger')} (`Manage Server`) binds a tag to an exact message; send that "
-                "phrase verbatim anywhere in the server and Contore will reply with the tag automatically. "
-                "Two tags can't share the same trigger phrase in one server.")),
-            ("Moderation", (
-                f"{cmd_mention('tag config')} (`Manage Server`) can restrict tag creation to server managers "
-                "only, if you'd rather curate them centrally than let anyone add one. Tag content is also "
-                "checked on creation and edit against the server's own AutoMod keyword and regex rules, so a "
-                "tag can't be used as a workaround for a filter its creator is themselves subject to. Note "
-                "that this is not infallible, as Contore does not have access to the lists Discord uses "
-                "for rules such as \"Block Commonly Flagged Words\".")),
-        ],
-    },
-    "server_setup": {
-        "title": "Server Setup and Admin Tools",
-        "summary": "Roles, leave messages, and the smaller moderation utilities.",
-        "sections": [
-            ("Your language", (
-                f"{cmd_mention('language')} sets the language Contore uses with you, and lists the languages "
-                "that are available. Translations are written by hand, so any text that hasn't been translated "
-                "into your language yet appears in English. Text people wrote (tags, quotes, polls) is never translated.")),
-            ("Server profile", (
-                f"Server owners and admins with Manage Server can use {cmd_mention('botprofile avatar')} and "
-                f"{cmd_mention('botprofile banner')} to give Contore a different profile picture and banner in "
-                "that server only (leave the image empty to go back to the default). "
-                f"{cmd_mention('botprofile view')} shows what is set.")),
-            ("Automatic roles", (
-                f"{cmd_mention('auto role')} assigns a role to every new member, or to one specific user, on "
-                f"join. {cmd_mention('message role')} grants or revokes a role whenever a matching message is "
-                "sent, gated by who's allowed to trigger it (everyone, admins, a specific role, or a specific "
-                f"user) and who it targets (the sender, mentioned users, or one fixed user), with an optional "
-                f"auto-expiry. {cmd_mention('message list')} shows every message-role rule currently "
-                f"configured along with the ID needed to remove one, and {cmd_mention('message delete')} "
-                f"deletes a single rule by that ID without wiping every other rule in the server. "
-                f"{cmd_mention('date role')} schedules a role for a specific date, month, "
-                "recurring day-of-month, or recurring annual date.")),
-            ("Leave messages", (
-                f"{cmd_mention('leave message')} sets a plain-text message and channel, and also allows "
-                f"a directly-uploaded image to send alongside it. {cmd_mention('leave embed')} instead builds "
-                "a full rich embed version (title, description, color, image, thumbnail; images can be "
-                f"uploaded directly or given as URLs) which takes priority over the plain version when both "
-                f"are configured. {cmd_mention('leave variables')} lists every `${{}}` template variable "
-                "available for either.")),
-            ("Haiku detection and Fake Nitro", (
-                f"{cmd_mention('haiku toggle')} watches for three consecutive messages in a channel that "
-                "scan as a 5-7-5 syllable haiku (supports multiple languages, not just "
-                f"English) and calls it out when one forms. {cmd_mention('nitro toggle')} lets anyone use "
-                ":shortcode: for animated emoji the bot can see, even without Nitro, by rendering the real "
-                "emoji in place of the shortcode.")),
-            ("Moving to a new server", (
-                f"{cmd_mention('migrate')} copies Contore's data for a server you administer into the server you "
-                "run it in: levelling settings and XP, achievements, tags, role automation, birthday and "
-                "leave-message settings, and the other per-server toggles. Run it in the **new** server and pick "
-                "the old one as the source; you must be an administrator of both, and Contore has to still be in "
-                "the old one. Roles and channels are matched between the two servers by name, so create the ones "
-                "you want carried over first. Anything that can't be matched, or that would overwrite something "
-                "already set up in the new server, is listed up front and you're asked whether to continue before "
-                "anything changes. The old server's data is left untouched. Personal data like birthdays, family, "
-                "proxies and Pokémon belongs to you rather than a server, so it already works everywhere.")),
-        ],
-    },
 }
 
 class HelpView(View):
-    def __init__(self, user_id: int):
+    def __init__(self, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=300)
         self.user_id = user_id
+        self.lang = lang
         self.category: str | None = None
         self.pages: list[Embed] = []
         self.page_idx = 0
@@ -442,20 +330,22 @@ class HelpView(View):
 
     async def interaction_check(self, ctx: Interaction) -> bool:
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message(f"Run {cmd_mention('help')} yourself to browse.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "help.not_yours", command=cmd_mention("help")), ephemeral=True)
             return False
         return True
 
     def _build_menu(self):
         self.clear_items()
-        options = [SelectOption(label=doc["title"], value=key, description=doc["summary"][:100])
-                   for key, doc in HELP_DOCS.items()]
-        sel = Select(placeholder="Choose a topic...", options=options)
+        options = []
+        for key in _HELP_ORDER:
+            doc = _help_doc(key, self.lang)
+            options.append(SelectOption(label=doc["title"], value=key, description=doc["summary"][:100]))
+        sel = Select(placeholder=i18n.tr(self.lang, "help.choose_topic"), options=options)
         sel.callback = self._on_category
         self.add_item(sel)
         if self.category:
-            prev_btn = Button(label="Previous", style=ButtonStyle.gray, disabled=self.page_idx <= 0)
-            next_btn = Button(label="Next", style=ButtonStyle.gray, disabled=self.page_idx >= len(self.pages) - 1)
+            prev_btn = Button(label=i18n.tr(self.lang, "help.previous"), style=ButtonStyle.gray, disabled=self.page_idx <= 0)
+            next_btn = Button(label=i18n.tr(self.lang, "help.next"), style=ButtonStyle.gray, disabled=self.page_idx >= len(self.pages) - 1)
             prev_btn.callback = self._prev
             next_btn.callback = self._next
             self.add_item(prev_btn)
@@ -463,8 +353,8 @@ class HelpView(View):
 
     async def _on_category(self, ctx: Interaction):
         self.category = ctx.data["values"][0]
-        doc = HELP_DOCS[self.category]
-        self.pages = _paginate_help_sections(doc["title"], doc["summary"], doc["sections"])
+        doc = _help_doc(self.category, self.lang)
+        self.pages = _paginate_help_sections(doc["title"], doc["summary"], doc["sections"], self.lang)
         self.page_idx = 0
         self._build_menu()
         await ctx.response.edit_message(embed=self.pages[0], view=self)
@@ -664,16 +554,17 @@ class HelpCog(commands.Cog):
     async def help_command(self, ctx: Interaction):
         if HELP_DOCS is None:
             _setup_help_docs()
+        lang = await i18n.get_user_language(ctx.user.id)
+        docs = [_help_doc(key, lang) for key in _HELP_ORDER]
         overview = Embed(
-            title="Contore Documentation",
+            title=i18n.tr(lang, "help.title"),
             description=(
-                "Contore provides many features, some of which might need a bit of explaining to get the hand of."
-                "Click a topic below to view an in-depth explanation of it.\n\n"
-                + "\n\n".join(f"**{doc['title']}**\n{doc['summary']}" for doc in HELP_DOCS.values())
+                i18n.tr(lang, "help.intro") + "\n\n"
+                + "\n\n".join(f"**{doc['title']}**\n{doc['summary']}" for doc in docs)
             ),
             color=0x2C2F33
         )
-        await ctx.response.send_message(embed=overview, view=HelpView(ctx.user.id), ephemeral=True)
+        await ctx.response.send_message(embed=overview, view=HelpView(ctx.user.id, lang), ephemeral=True)
 
 
 async def setup(bot: commands.Bot):
