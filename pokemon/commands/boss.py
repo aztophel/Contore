@@ -33,7 +33,7 @@ boss_group = app_commands.Group(name="boss", description="Boss battles", parent=
 _BOSS_PID_START = -1
 
 _TEAM_GENERATION_CHOICES = [
-    Choice(name=f"{ruleset.display_name} team", value=number) for number, ruleset in sorted(ALL_GENERATIONS.items())
+    Choice(name=ruleset.display_name, value=number) for number, ruleset in sorted(ALL_GENERATIONS.items())
 ]
 _TERA_CHOICES = [Choice(name=t, value=t) for t in TERA_TYPES]
 
@@ -437,7 +437,7 @@ async def boss_tera(
 @boss_group.command(name="team", description="View a configured boss's current team")
 @app_commands.describe(
     user="The boss to view",
-    generation="Show the team used on servers limited to this generation (default: this server's)"
+    generation="Show the team for this generation"
 )
 @app_commands.choices(generation=_TEAM_GENERATION_CHOICES)
 async def boss_team(ctx: Interaction, user: User, generation: Choice[int] | None = None):
@@ -507,7 +507,7 @@ async def _rule_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]
             if isinstance(r, dict) and current.lower() in str(r.get("id", "")).lower()][:25]
 
 
-@boss_reward_group.command(name="show", description="[Owner] Show a boss's reward rules")
+@boss_admin_group.command(name="showrewards", description="[Owner] Show a boss's reward rules")
 @is_owner()
 async def reward_show(ctx: Interaction, user: User):
     if not await _require_boss(ctx, user):
@@ -521,7 +521,7 @@ async def reward_show(ctx: Interaction, user: User):
         await ctx.response.send_message(file=File(BytesIO(pretty.encode()), "rewards.json"), ephemeral=True)
 
 
-@boss_reward_group.command(name="set", description="[Owner] Replace a boss's reward rules with a JSON document")
+@boss_admin_group.command(name="setrewards", description="[Owner] Replace a boss's reward rules with a JSON document")
 @app_commands.describe(user="The boss", file="A .json file with the reward document", json="...or paste the JSON here")
 @is_owner()
 async def reward_set(ctx: Interaction, user: User, file: Attachment | None = None, json: str | None = None):
@@ -541,7 +541,7 @@ async def reward_set(ctx: Interaction, user: User, file: Attachment | None = Non
     await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_saved.one" if len(rules) == 1 else "pokemon.commands.boss.reward_saved.other", count=len(rules), user=user.mention), ephemeral=True)
 
 
-@boss_reward_group.command(name="add", description="[Owner] Add (or replace, by id) a single reward rule")
+@boss_admin_group.command(name="addreward", description="[Owner] Add (or replace, by id) a single reward rule")
 @app_commands.describe(user="The boss", rule="One rule as a JSON object")
 @is_owner()
 async def reward_add(ctx: Interaction, user: User, rule: str):
@@ -566,7 +566,7 @@ async def reward_add(ctx: Interaction, user: User, rule: str):
     await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_rule_replaced" if replaced else "pokemon.commands.boss.reward_rule_added", rule=new_rule['id'], count=len(rules)), ephemeral=True)
 
 
-@boss_reward_group.command(name="remove", description="[Owner] Remove one reward rule")
+@boss_admin_group.command(name="removereward", description="[Owner] Remove one reward rule")
 @app_commands.autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_remove(ctx: Interaction, user: User, rule_id: str):
@@ -583,7 +583,7 @@ async def reward_remove(ctx: Interaction, user: User, rule_id: str):
     await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_rule_removed", rule_id=rule_id), ephemeral=True)
 
 
-@boss_reward_group.command(name="clear", description="[Owner] Remove every reward rule from a boss")
+@boss_admin_group.command(name="clearclaims", description="[Owner] Remove every reward rule from a boss")
 @is_owner()
 async def reward_clear(ctx: Interaction, user: User):
     if not await _require_boss(ctx, user):
@@ -593,7 +593,7 @@ async def reward_clear(ctx: Interaction, user: User):
     await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.reward_cleared", user=user.mention), ephemeral=True)
 
 
-@boss_reward_group.command(name="template", description="[Owner] Get an example reward document and a list of the facts you can test")
+@boss_admin_group.command(name="claimtemplate", description="[Owner] Get an example reward document and a list of the facts you can test")
 @is_owner()
 async def reward_template(ctx: Interaction):
     lang = await i18n.get_user_language(ctx.user.id)
@@ -603,7 +603,7 @@ async def reward_template(ctx: Interaction):
     await ctx.response.send_message(embed=embed, file=File(BytesIO(dumps(_TEMPLATE, indent=2).encode()), "boss-rewards-example.json"), ephemeral=True)
 
 
-@boss_reward_group.command(name="claims", description="[Owner] See who has already claimed a boss's limited rewards")
+@boss_admin_group.command(name="claims", description="[Owner] See who has already claimed a boss's limited rewards")
 @app_commands.autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None):
@@ -617,7 +617,7 @@ async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None
     await ctx.response.send_message("\n".join(lines)[:1900], ephemeral=True, allowed_mentions=AllowedMentions.none())
 
 
-@boss_reward_group.command(name="resetclaims", description="[Owner] Let a limited reward be earned again")
+@boss_admin_group.command(name="resetclaims", description="[Owner] Let a limited reward be earned again")
 @app_commands.describe(trainer="Only reset this trainer's claim (default: everyone's)")
 @app_commands.autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
@@ -626,7 +626,7 @@ async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer
     await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.claims_cleared.one" if n == 1 else "pokemon.commands.boss.claims_cleared.other", count=n, rule_id=rule_id), ephemeral=True)
 
 
-@boss_reward_group.command(name="markclaimed", description="[Owner] Record that someone already claimed a limited reward")
+@boss_admin_group.command(name="markclaimed", description="[Owner] Record that someone already claimed a limited reward")
 @app_commands.autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_markclaimed(ctx: Interaction, user: User, rule_id: str, trainer: User):

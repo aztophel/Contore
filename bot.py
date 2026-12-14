@@ -152,6 +152,8 @@ class ContoreBot(Bot):
             guild_cmds = await self.tree.sync(guild=Object(config.HOME_GUILD_ID))
         except CommandSyncFailure:
             await self._print_command_sizes()
+            if os.environ.get("DEPLOY_READY_FILE"):
+                await self.close()
             raise
         register_synced_commands(global_cmds + guild_cmds)
 
