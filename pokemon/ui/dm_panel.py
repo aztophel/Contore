@@ -69,8 +69,7 @@ class DmPanelView(BattleView):
         return mine if any(not any(self._owns(b, v.owner_id) for b in bench) for v in vacated) else []
 
     def _add_button(self, key: str, callback, *, emoji: str | None = None, style=ButtonStyle.grey, **fmt) -> None:
-        button = Button(label=ut(self.lang, f"battle_view.menu.{key}", **fmt)[:80], emoji=emoji, style=style,
-                        custom_id=f"bv:{key}", disabled=callback is None)
+        button = Button(label=ut(self.lang, f"battle_view.menu.{key}", **fmt)[:80], emoji=emoji, style=style, disabled=callback is None)
         if callback is not None:
             button.callback = callback
         self.add_item(button)
@@ -90,8 +89,7 @@ class DmPanelView(BattleView):
                 options = [_bench_option(i, b, self.lang) for i, b in enumerate(bench[:25])]
                 for option, battler in zip(options, bench):
                     option.value = str(battler.id)
-                select = Select(placeholder=ut(self.lang, "battle_view.menu.forced_choose"), options=options,
-                                custom_id="bv:forced_switch")
+                select = Select(placeholder=ut(self.lang, "battle_view.menu.forced_choose"), options=options)
                 select.callback = self._on_forced_pick
                 self.add_item(select)
             else:
@@ -104,10 +102,14 @@ class DmPanelView(BattleView):
             return
 
         if self._unchosen(uid):
-            self._add_button("fight", self._on_fight, emoji="⚔️", style=ButtonStyle.danger)
-            if self.allow_items:
-                self._add_button("bag", self._on_bag, emoji="🎒", style=ButtonStyle.blurple)
-            self._add_button("switch", self._on_switch, emoji="🔄", style=ButtonStyle.blurple)
+            actor = self._unchosen(uid)[0]
+            if eng.must_recharge(actor):
+                self._add_button("recharge_actor", self._on_recharge, emoji="💤", style=ButtonStyle.blurple, name=actor.identity.name)
+            else:
+                self._add_button("fight", self._on_fight, emoji="⚔️", style=ButtonStyle.danger)
+                if self.allow_items:
+                    self._add_button("bag", self._on_bag, emoji="🎒", style=ButtonStyle.blurple)
+                self._add_button("switch", self._on_switch, emoji="🔄", style=ButtonStyle.blurple)
         else:
             self._add_button("waiting_partner", None)
             if can_undo:

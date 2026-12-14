@@ -2239,6 +2239,8 @@ pokemon: {
                 waiting_partner: Waiting on the others...
                 fight_actor: Fight ({name})
                 fight: Fight
+                recharge_actor: Recharge ({name})
+                recharge: Recharge
                 bag: Bag
                 switch: Switch
                 run: Run
@@ -2251,6 +2253,8 @@ pokemon: {
                 choose_replacement: Choose which Pokémon to send out next.
                 waiting_for_replacement: Waiting for **{opponent}** to send out their next Pokémon.
                 cant_escape: **{name}** can't escape!
+                must_recharge: **{name}** must recharge, so it can't do anything else this turn!
+                not_recharging: **{name}** doesn't need to recharge.
                 choice_locked: ✅ Choice locked in.
                 cancelled: Cancelled.
                 menu_expired: That menu is out of date. Please use the latest one.

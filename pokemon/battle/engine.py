@@ -263,8 +263,19 @@ class BattleEngine:
                         break
         self._ability_trapped = trapped
 
+    @staticmethod
+    def must_recharge(battler: Battler | None) -> bool:
+        return battler is not None and not battler.fainted and battler.has(MustRecharge)
+
+    @staticmethod
+    def recharge_action(battler: Battler) -> MoveAction:
+        return MoveAction(user=battler, move_slug="struggle")
+
     @in_battle_language
     async def submit_action(self, side: Side, action: BattleAction) -> None:
+        if (not self._awaiting_replacement and not isinstance(action, ForfeitAction)
+                and self.must_recharge(action.user) and action != self.recharge_action(action.user)):
+            action = self.recharge_action(action.user)
         if isinstance(action, MoveAction) and action.mega:
             status = self.mega_status(action.user)
             if status is None or status[0] != "ready":
@@ -797,7 +808,7 @@ class BattleEngine:
         if user.side is not None:
             user.side.moves_used += 1
 
-        # TODO: unhardcode this
+        # TODO: unhardcode this?
         _PROTECT_SLUGS = ("protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker",
                           "wide-guard", "quick-guard", "crafty-shield", "mat-block")
         if action.move_slug not in _PROTECT_SLUGS:

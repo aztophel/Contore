@@ -489,49 +489,80 @@ class BattleView(View):
             select = Select(
                 placeholder=ut(self.lang, "battle_view.menu.forced_choose_who", who=who) if who else ut(self.lang, "battle_view.menu.forced_choose"),
                 options=[_bench_option(i, b, self.lang) for i, b in enumerate(options[:25])]
-                or [SelectOption(label=ut(self.lang, "battle_view.menu.no_other_pokemon"), value="__none__")],
-                custom_id="bv:forced_switch"
+                or [SelectOption(label=ut(self.lang, "battle_view.menu.no_other_pokemon"), value="__none__")]
             )
             select.callback = self._on_forced_pick
             self.add_item(select)
             if self.engine.has_pending(self.my_side) and not self._choices_done():
-                undo = Button(label=ut(self.lang, "battle_view.menu.undo"), emoji="↩️", style=ButtonStyle.grey, custom_id="bv:undo")
+                undo = Button(label=ut(self.lang, "battle_view.menu.undo"), emoji="↩️", style=ButtonStyle.grey)
                 undo.callback = self._on_undo
                 self.add_item(undo)
             return
         if self.engine._awaiting_replacement:
             wait = Button(
                 label=ut(self.lang, "battle_view.menu.waiting_replacement", opponent=self.opponent_name())[:80],
-                style=ButtonStyle.grey, disabled=True, custom_id="bv:wait"
+                style=ButtonStyle.grey, disabled=True
             )
             self.add_item(wait)
             return
         actor = self._menu_actor()
-        fight = Button(
-            label=ut(self.lang, "battle_view.menu.fight_actor", name=actor.identity.name) if actor is not None else ut(self.lang, "battle_view.menu.fight"), emoji="⚔️",
-            style=ButtonStyle.danger, custom_id="bv:fight"
-        )
-        fight.callback = self._on_fight
-        self.add_item(fight)
+        recharging = [b for b in self._unchosen() if self.engine.must_recharge(b)]
+        recharge_only = bool(recharging) and (actor is None and len(recharging) == len(self._unchosen())
+                                              or actor is not None and self.engine.must_recharge(actor))
+        if recharge_only:
+            self._add_recharge_button(actor)
+        else:
+            fight = Button(
+                label=ut(self.lang, "battle_view.menu.fight_actor", name=actor.identity.name) if actor is not None else ut(self.lang, "battle_view.menu.fight"), emoji="⚔️",
+                style=ButtonStyle.danger
+            )
+            fight.callback = self._on_fight
+            self.add_item(fight)
 
-        if self.allow_items:
-            bag = Button(label=ut(self.lang, "battle_view.menu.bag"), emoji="🎒", style=ButtonStyle.blurple, custom_id="bv:bag")
-            bag.callback = self._on_bag
-            self.add_item(bag)
+            if self.allow_items:
+                bag = Button(label=ut(self.lang, "battle_view.menu.bag"), emoji="🎒", style=ButtonStyle.blurple)
+                bag.callback = self._on_bag
+                self.add_item(bag)
 
-        switch = Button(label=ut(self.lang, "battle_view.menu.switch"), emoji="🔄", style=ButtonStyle.blurple, custom_id="bv:switch")
-        switch.callback = self._on_switch
-        self.add_item(switch)
+            switch = Button(label=ut(self.lang, "battle_view.menu.switch"), emoji="🔄", style=ButtonStyle.blurple)
+            switch.callback = self._on_switch
+            self.add_item(switch)
+
+            if recharging:
+                self._add_recharge_button(None)
 
         if self.engine.has_pending(self.my_side) and not self._choices_done():
-            undo = Button(label=ut(self.lang, "battle_view.menu.undo"), emoji="↩️", style=ButtonStyle.grey, custom_id="bv:undo")
+            undo = Button(label=ut(self.lang, "battle_view.menu.undo"), emoji="↩️", style=ButtonStyle.grey)
             undo.callback = self._on_undo
             self.add_item(undo)
 
+        if self.is_wild and recharge_only:
+            return
         kind, emoji = ("run", "🏃") if self.is_wild else ("forfeit", "🏳️")
-        exit_btn = Button(label=ut(self.lang, f"battle_view.menu.{kind}"), emoji=emoji, style=ButtonStyle.grey, custom_id=f"bv:{kind}")
+        exit_btn = Button(label=ut(self.lang, f"battle_view.menu.{kind}"), emoji=emoji, style=ButtonStyle.grey)
         exit_btn.callback = self._on_exit
         self.add_item(exit_btn)
+
+    def _add_recharge_button(self, actor: Battler | None) -> None:
+        label = ut(self.lang, "battle_view.menu.recharge_actor", name=actor.identity.name) if actor is not None else ut(self.lang, "battle_view.menu.recharge")
+        button = Button(label=label[:80], emoji="💤", style=ButtonStyle.blurple)
+        button.callback = self._on_recharge
+        self.add_item(button)
+
+    async def _refuse_if_recharging(self, interaction: Interaction, battler: Battler | None) -> bool:
+        if battler is None or not self.engine.must_recharge(battler):
+            return False
+        await self._say(interaction, "reply.must_recharge", name=battler.name)
+        return True
+
+    async def _on_recharge(self, interaction: Interaction) -> None:
+        actor = await self._actor_for(interaction)
+        if actor is None:
+            return
+        if not self.engine.must_recharge(actor):
+            await self._say(interaction, "reply.not_recharging", name=actor.name)
+            return
+        await self.submit_and_advance(interaction, self.engine.recharge_action(actor))
 
     async def _on_forced_pick(self, interaction: Interaction) -> None:
         val = interaction.data["values"][0]
@@ -566,7 +597,7 @@ class BattleView(View):
 
     async def _on_fight(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
-        if active is None:
+        if active is None or await self._refuse_if_recharging(interaction, active):
             return
         moves = [replace(m, type_name=await self.engine.effective_move_type(active, m.slug))
                  for m in self.engine.legal_moves(active)]
@@ -576,7 +607,7 @@ class BattleView(View):
 
     async def _on_bag(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
-        if active is None:
+        if active is None or await self._refuse_if_recharging(interaction, active):
             return
         self.child_lang = lang = await self._panel_lang(interaction)
         view = BagSelectView(self, active, interaction.user.id)
@@ -585,7 +616,7 @@ class BattleView(View):
     async def _on_switch(self, interaction: Interaction) -> None:
         uid = interaction.user.id
         active = await self._actor_for(interaction)
-        if active is None:
+        if active is None or await self._refuse_if_recharging(interaction, active):
             return
         taken = self.engine.chosen_replacements(self.my_side)
         options = [b for b in self.engine.legal_switches(self.my_side) if b not in taken and self._owns(b, uid)]
@@ -598,6 +629,8 @@ class BattleView(View):
         return self.is_wild and encounter is not None and encounter.species.rarity in _CONFIRM_RUN_RARITIES
 
     async def _on_exit(self, interaction: Interaction) -> None:
+        if self.is_wild and await self._refuse_if_recharging(interaction, self._my_active_battler()):
+            return
         if self.is_wild:
             stuck = next((b for b in self.my_side.active if b is not None and not b.fainted and not self.engine.can_escape(b)), None)
             if stuck is not None:
@@ -1087,6 +1120,9 @@ class _ChildBattleView(View):
         self.lang = parent.child_lang
         self.ephemeral = False
         self.epoch = parent.engine.ui_epoch
+        previous = parent.current_child
+        if previous is not None and previous is not self and not parent.private:
+            previous.stop()
         parent.current_child = self
 
     async def interaction_check(self, interaction: Interaction) -> bool:
@@ -1158,12 +1194,11 @@ class MoveSelectView(_ChildBattleView):
             if state is None:
                 continue
             if self.gimmick_pending == kind:
-                btn = Button(label=ut(self.lang, "battle_view.gimmick.pending", label=label), emoji=emoji, style=ButtonStyle.green, custom_id=f"bv:{kind}")
+                btn = Button(label=ut(self.lang, "battle_view.gimmick.pending", label=label), emoji=emoji, style=ButtonStyle.green)
             elif state == "ready":
-                btn = Button(label=label, emoji=emoji, style=ButtonStyle.blurple, custom_id=f"bv:{kind}")
+                btn = Button(label=label, emoji=emoji, style=ButtonStyle.blurple)
             else:
-                btn = Button(label=ut(self.lang, "battle_view.gimmick.used", label=label), emoji=emoji, style=ButtonStyle.grey, disabled=True,
-                             custom_id=f"bv:{kind}")
+                btn = Button(label=ut(self.lang, "battle_view.gimmick.used", label=label), emoji=emoji, style=ButtonStyle.grey, disabled=True)
             btn.callback = self._make_gimmick_callback(kind)
             self.add_item(btn)
 
@@ -1191,11 +1226,11 @@ class MoveSelectView(_ChildBattleView):
         state, _form = self.mega_status
         stone = MEGA_STONES.get(self.user.identity.held_item or "")
         if self.mega_pending:
-            btn = Button(label=ut(self.lang, "battle_view.mega.evolving"), emoji=MEGA_BADGE, style=ButtonStyle.green, disabled=True, custom_id="bv:mega")
+            btn = Button(label=ut(self.lang, "battle_view.mega.evolving"), emoji=MEGA_BADGE, style=ButtonStyle.green, disabled=True)
         elif state == "ready":
-            btn = Button(label=ut(self.lang, "battle_view.mega.evolve"), emoji=MEGA_BADGE, style=ButtonStyle.blurple, custom_id="bv:mega")
+            btn = Button(label=ut(self.lang, "battle_view.mega.evolve"), emoji=MEGA_BADGE, style=ButtonStyle.blurple)
         else:
-            btn = Button(label=ut(self.lang, "battle_view.mega.used"), emoji=MEGA_BADGE, style=ButtonStyle.grey, disabled=True, custom_id="bv:mega")
+            btn = Button(label=ut(self.lang, "battle_view.mega.used"), emoji=MEGA_BADGE, style=ButtonStyle.grey, disabled=True)
         btn.callback = self._on_mega
         self.add_item(btn)
 
@@ -1247,7 +1282,7 @@ class MoveSelectView(_ChildBattleView):
             if self.gimmick_pending == "z":
                 usable = [m for m in usable if z_option(self.parent.engine, self.user, m.slug) is not None] or usable
             options = [self._option(m) for m in usable] or [self._fallback_option()]
-        select = Select(placeholder=placeholder, options=options[:25], custom_id="bv:fight:sel")
+        select = Select(placeholder=placeholder, options=options[:25])
         select.callback = self._on_pick
         self.add_item(select)
         self._add_mega_button()
@@ -1282,7 +1317,7 @@ class TargetSelectView(_ChildBattleView):
         super().__init__(parent, timeout=timeout)
         self.user, self.move_slug, self.targets, self.mega, self.gimmick = user, move_slug, targets, mega, gimmick
         select = Select(
-            placeholder=ut(self.lang, "battle_view.target.choose"), custom_id="bv:target:sel",
+            placeholder=ut(self.lang, "battle_view.target.choose"),
             options=[SelectOption(label=t.identity.name[:25], emoji=_emoji_for(t), value=str(i)) for i, t in enumerate(targets[:25])]
         )
         select.callback = self._on_pick
@@ -1300,7 +1335,7 @@ class SwitchSelectView(_ChildBattleView):
         self.user = user
         self.options = options
         select = Select(
-            placeholder=ut(self.lang, "battle_view.switch.to"), custom_id="bv:switch:sel",
+            placeholder=ut(self.lang, "battle_view.switch.to"),
             options=[_bench_option(i, b, self.lang) for i, b in enumerate(options[:25])]
             or [SelectOption(label=ut(self.lang, "battle_view.menu.no_other_pokemon"), value="__none__")]
         )
@@ -1342,7 +1377,7 @@ class BagSelectView(_ChildBattleView):
                 continue
             emoji = POKEBALL_EMOJI.get(name, "🔴") if name in POKEBALL_DATA else item.data.get("emoji", "🎒")
             options.append(SelectOption(label=name[:25], value=name, emoji=emoji, description=f"{item_desc(item.data, self.lang)} ×{qty}"[:100]))
-        select = Select(placeholder=ut(self.lang, "battle_view.bag.use_item"), custom_id="bv:bag:sel", options=options[:25] or [SelectOption(label=ut(self.lang, "battle_view.bag.none"), value="__none__")])
+        select = Select(placeholder=ut(self.lang, "battle_view.bag.use_item"), options=options[:25] or [SelectOption(label=ut(self.lang, "battle_view.bag.none"), value="__none__")])
         select.callback = self._on_pick
         self.add_item(select)
         self._add_back()
@@ -1379,7 +1414,7 @@ class ItemTargetSelectView(_ChildBattleView):
             ) for i, b in enumerate(self.candidates)
         ]
         select = Select(
-            placeholder=ut(self.lang, "battle_view.item_target.use_on", item=item.name), custom_id="bv:item:target",
+            placeholder=ut(self.lang, "battle_view.item_target.use_on", item=item.name),
             options=options or [SelectOption(label=ut(self.lang, "battle_view.item_target.nothing"), value="__none__")]
         )
         select.callback = self._on_pick
@@ -1419,7 +1454,7 @@ class ItemMoveSelectView(_ChildBattleView):
             ) for i, s in enumerate(self.slots)
         ]
         select = Select(
-            placeholder=ut(self.lang, "battle_view.restore_pp_placeholder", pokemon=target.identity.name[:40])[:150], custom_id="bv:item:move",
+            placeholder=ut(self.lang, "battle_view.restore_pp_placeholder", pokemon=target.identity.name[:40])[:150],
             options=options or [SelectOption(label=ut(self.lang, "battle_view.all_moves_full_pp")[:100], value="__none__")]
         )
         select.callback = self._on_pick
