@@ -4,7 +4,7 @@ import asyncio
 import os
 import sys
 from importlib import import_module
-from traceback import print_exception
+from traceback import print_exc, print_exception
 
 from discord import Intents, Interaction, HTTPException, Object
 from discord.app_commands import AppCommandError, CheckFailure, CommandSyncFailure, Group
@@ -152,6 +152,7 @@ class ContoreBot(Bot):
             guild_cmds = await self.tree.sync(guild=Object(config.HOME_GUILD_ID))
         except CommandSyncFailure:
             await self._print_command_sizes()
+            print_exc()
             if os.environ.get("DEPLOY_READY_FILE"):
                 await self.close()
             raise
