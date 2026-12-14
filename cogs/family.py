@@ -217,8 +217,8 @@ class FamilyCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    family_group = Group(name="family", description="\u200b", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-    restriction_group = Group(name="restriction", description="\u200b", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    family_group = Group(name="family", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    restriction_group = Group(name="restriction", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     @family_group.command(name="tree", description="View your (or someone else's) family tree")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
