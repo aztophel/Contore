@@ -66,7 +66,8 @@ class RolesCog(commands.Cog):
     def cog_unload(self):
         self._scheduled_roles_task.cancel()
 
-    auto_group = app_commands.Group(name="auto", description="Automatic commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    auto_group = app_commands.Group(name="auto", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    message_group = app_commands.Group(name="message", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @auto_group.command(name="role", description="Automatically apply a role to (specific) users when they join")
     @describe(role="The role to automatically apply to the target", user="The target (leave blank for the role to apply to everyone)")
@@ -82,8 +83,6 @@ class RolesCog(commands.Cog):
         else:
             await db.db_add_auto_role(ctx.guild_id, user.id, role.id)
             await ctx.response.send_message(i18n.tr(lang, "roles.auto_user", user=user.display_name, role=role.name), ephemeral=True)
-
-    message_group = app_commands.Group(name="message", description="Message commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @message_group.command(name="role", description="Automatically grant/revoke roles when a message is sent")
     @describe(
@@ -181,7 +180,7 @@ class RolesCog(commands.Cog):
             view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
             ephemeral=True, allowed_mentions=AllowedMentions.none())
 
-    date_group = app_commands.Group(name="date", description="Date commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    date_group = app_commands.Group(name="date", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @date_group.command(name="role", description="Schedule a role to be given to a user on a specific date")
     @describe(
@@ -245,7 +244,7 @@ class RolesCog(commands.Cog):
             await ctx.response.send_message(i18n.tr(lang, "roles.schedule.error"))
             print(f"[schedule_role] {e}")
 
-    reset_group = app_commands.Group(name="reset", description="Reset commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    reset_group = app_commands.Group(name="reset", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @reset_group.command(name="roles", description="Resets all role data for this server")
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)

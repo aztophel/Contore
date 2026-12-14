@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 from json import loads
-from typing import Literal
 
 from discord import AllowedMentions, ButtonStyle, Embed, Interaction, SelectOption, app_commands
 from discord.ui import Button, Select, View, button
@@ -11,6 +10,7 @@ from core import i18n
 from core.text import cmd_mention
 
 from pokemon.commands import repository, transfer
+from pokemon.commands.choice_sets import GENDER
 from pokemon.commands.dex_search import resolve_species
 from pokemon.commands.display import SHINY, gender_str, item_display, pokedisplay, pokedisplay_naked
 from pokemon.commands.evolution import maybe_trigger_trade_evolution
@@ -450,11 +450,13 @@ class GTSBuyView(View):
     want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31'",
     want_nature="Required nature", want_ability="Required ability",
     want_gender="Required gender", want_shiny="Require the trade to be shiny",
-    want_money="Pokédollars you want instead of/alongside a Pokémon")
+    want_money="Pokédollars you want instead of/alongside a Pokémon"
+)
+@app_commands.choices(want_gender=GENDER.choices)
 async def gts_list(
     ctx: Interaction, pokemon: str, want_pokemon: str | None = None, want_min_ivs: str | None = None,
     want_nature: str | None = None, want_ability: str | None = None,
-    want_gender: Literal["Male", "Female", "Genderless"] | None = None,
+    want_gender: str | None = None,
     want_shiny: bool | None = None, want_money: int | None = None
 ):
     lang = await i18n.get_user_language(ctx.user.id)
@@ -475,7 +477,7 @@ async def gts_list(
         return
 
     min_ivs = _parse_min_ivs(want_min_ivs)
-    gender_key = want_gender.lower() if want_gender else None
+    gender_key = (GENDER.resolve(want_gender) or "").lower() or None
     ok, err = _validate_condition(want_species, min_ivs, want_nature, want_ability, gender_key, lang)
     if not ok:
         await respond(ctx, f"❌ {err}", ephemeral=True)
@@ -505,10 +507,10 @@ async def gts_list(
     want_nature="Required nature", want_ability="Required ability",
     want_gender="Required gender", want_shiny="Require the trade to be shiny"
 )
+@app_commands.choices(want_gender=GENDER.choices)
 async def gts_add_condition(
     ctx: Interaction, listing_id: int, want_pokemon: str | None = None, want_min_ivs: str | None = None,
-    want_nature: str | None = None, want_ability: str | None = None,
-    want_gender: Literal["Male", "Female", "Genderless"] | None = None,
+    want_nature: str | None = None, want_ability: str | None = None, want_gender: str | None = None,
     want_shiny: bool | None = None, want_money: int | None = None
 ):
     lang = await i18n.get_user_language(ctx.user.id)
@@ -523,7 +525,7 @@ async def gts_add_condition(
         return
 
     min_ivs = _parse_min_ivs(want_min_ivs)
-    gender_key = want_gender.lower() if want_gender else None
+    gender_key = (GENDER.resolve(want_gender) or "").lower() or None
     ok, err = _validate_condition(want_species, min_ivs, want_nature, want_ability, gender_key, lang)
     if not ok:
         await respond(ctx, f"❌ {err}", ephemeral=True)
@@ -571,19 +573,22 @@ async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
             lang, "pokemon.gts.condition_removed",
             index=index,
             conditions=', '.join(_condition_desc(removed, lang)) or i18n.tr(lang, 'pokemon.gts.anything'),
-            listing_id=listing_id), ephemeral=True
+            listing_id=listing_id
+        ),
+        ephemeral=True
     )
 
 
 @gts_group.command(name="browse", description="Browse GTS listings")
+@app_commands.choices(gender=GENDER.choices)
 async def gts_browse(
     ctx: Interaction, species: str | None = None, min_ivs: str | None = None, nature: str | None = None,
-    ability: str | None = None, gender: Literal["Male", "Female", "Genderless"] | None = None,
+    ability: str | None = None, gender: str | None = None,
     shiny: bool | None = None, fulfillable_only: bool = False,
 ):
     lang = await i18n.get_user_language(ctx.user.id)
     parsed_min_ivs = _parse_min_ivs(min_ivs)
-    gender_key = gender.lower() if gender else None
+    gender_key = (GENDER.resolve(gender) or "").lower() or None
     species_id = None
     if species:
         sp_match = resolve_species(species)

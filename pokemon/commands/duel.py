@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from json import dumps, loads
 from math import inf
-from typing import Literal
 
 from discord import AllowedMentions, ButtonStyle, Interaction, User, app_commands
 from discord.ui import Button, View
 
 from core import i18n
+from core.choices import ChoiceSet
 from core.i18n import DEFAULT_LANGUAGE
 from core.text import cmd_mention
 
@@ -244,6 +244,9 @@ async def _handle_boss_duel(
         view.message = message
 
 
+FORMAT = ChoiceSet(("Singles", "Doubles", "Doubles 2v2"))
+
+
 @pokemon_group.command(name="duel", description="Challenge trainer(s) to a Pokémon battle")
 @app_commands.describe(
     opponent="The trainer you're challenging (or one of the two opposing trainers, for 2v2)",
@@ -256,14 +259,16 @@ async def _handle_boss_duel(
     normalize_levels="Practice only: sets every Pokémon's level to 50",
     normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon"
 )
+@app_commands.choices(format=FORMAT.choices)
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_duel(
     ctx: Interaction, opponent: User,
-    format: Literal["Singles", "Doubles", "Doubles 2v2"] = "Singles",
+    format: str = "Singles",
     your_partner: User | None = None, opponent_partner: User | None = None,
     practice: bool = False, private: bool = False, allow_items: bool = True,
     normalize_levels: bool = False, normalize_condition: bool = False
 ):
+    format = FORMAT.resolve(format)
     if opponent.id == ctx.user.id:
         await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.pick_real_opponent"), ephemeral=True)
         return

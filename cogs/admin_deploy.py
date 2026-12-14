@@ -32,7 +32,7 @@ class DeployCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    deploy_group = app_commands.Group(name="deploy", description="Git-based deployment")
+    deploy_group = app_commands.Group(name="deploy", description=".")
 
     async def _report(self, ctx: Interaction, outcome: DeployOutcome) -> None:
         if outcome.ok:

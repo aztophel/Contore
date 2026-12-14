@@ -11,9 +11,9 @@ from pokemon.battle import ai as boss_ai
 from pokemon.battle.ai.policy import decide, decide_replacement
 from pokemon.ui.actions import MoveAction, SwitchAction
 
-from .world import build_engine
+from .world import ROOT, build_engine
 
-LAB_DIR = Path(os.environ.get("BOSS_LAB_DIR", Path(__file__).resolve().parents[2] / ".boss_lab"))
+LAB_DIR = Path(os.environ.get("BOSS_LAB_DIR", ROOT / ".boss_lab"))
 PLAYER, BOSS = "a", "b"
 TURN_CAP = 300
 

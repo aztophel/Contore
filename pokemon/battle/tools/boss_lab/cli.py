@@ -1,11 +1,11 @@
 """
-    python -m tools.boss_lab round new [--goodness 1.0] [--personality random] [--seed N]   # 3 fresh team pairs
-    python -m tools.boss_lab round status                                                   # results + verdict
-    python -m tools.boss_lab show   [B]       # teams for battle B (your team in full, boss team preview)
-    python -m tools.boss_lab state  [B]       # current position + numbered options
-    python -m tools.boss_lab act    B 1 [3 ...]   # play option number(s) (or "move earthquake" / "switch Skarmory")
-    python -m tools.boss_lab play   [B]       # interactive session in one process
-    python -m tools.boss_lab analyze B        # after the battle: what the boss thought each turn
+    python -m pokemon.battle.tools.boss_lab round new [--goodness 1.0] [--personality random] [--seed N]   # 3 fresh team pairs
+    python -m pokemon.battle.tools.boss_lab round status                                                   # results + verdict
+    python -m pokemon.battle.tools.boss_lab show   [B]       # teams for battle B (your team in full, boss team preview)
+    python -m pokemon.battle.tools.boss_lab state  [B]       # current position + numbered options
+    python -m pokemon.battle.tools.boss_lab act    B 1 [3 ...]   # play option number(s) (or "move earthquake" / "switch Skarmory")
+    python -m pokemon.battle.tools.boss_lab play   [B]       # interactive session in one process
+    python -m pokemon.battle.tools.boss_lab analyze B        # after the battle: what the boss thought each turn
 
 A round is "satisfactory" only if the boss wins all three of its battles.  Every new round uses three brand-new pairs.
 """

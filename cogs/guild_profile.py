@@ -21,7 +21,7 @@ class GuildProfileCog(commands.Cog):
         self._last_change: dict[int, float] = {}
 
     profile_group = Group(
-        name="botprofile", description="Change Contore's avatar and banner",
+        name="botprofile", description=".",
         allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL
     )
 

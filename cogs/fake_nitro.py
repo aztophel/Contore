@@ -121,7 +121,7 @@ class FakeNitroCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    nitro_group = Group(name="nitro", description="Fake Nitro settings", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    nitro_group = Group(name="nitro", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @nitro_group.command(name="toggle", description="Enable or disable automatic animated-emoji rendering (Fake Nitro)")
     @default_permissions(manage_guild=True)

@@ -2,15 +2,14 @@
 app: {
     profile: { -- /profile
         _name: perfil
-        _description: Ver un perfil
         show: { -- /profile show
             _name: ver
-            _description: ...
+            _description: Ver un perfil
             _params: {
                 user: { -- "user" arg
                     _name: usuario
                     _description: ...
-                    _choices: { -- choices by value
+                    _choices: { -- choices by value (a short code; `template` shows which is which)
                         asc: Ascendente
                     }
                 }
@@ -20,8 +19,8 @@ app: {
     _menu: { -- ctx menus
         get_avatar: { _name: Obtener avatar }
     }
-    _choices: { -- choice fallbacks
-        COMMON: Común
+    _choices: { -- choice fallbacks by the choice's English name (lower case, underscores)
+        common: Común
     }
 }
 
@@ -31,6 +30,7 @@ app: {
 from __future__ import annotations
 
 import difflib
+import re
 import sys
 import unicodedata
 from dataclasses import dataclass, field
@@ -65,6 +65,10 @@ def _command_path(cmd: Any) -> tuple[str, ...]:
 
 def _param_path(param: Any) -> tuple[str, ...]:
     return (*_command_path(param.command), PARAMS, str(param.display_name))
+
+
+def _slug(text: str) -> str:
+    return "_".join(re.findall(r"\w+", text.casefold()))
 
 
 def _key(path: Iterable[str], leaf: str) -> str:
@@ -103,11 +107,11 @@ def items_of(cmd: Any) -> Iterator[Item]:
 
     scope = " ".join(path[:-1])
     yield Item(path, "_name", cmd.name, "name", f"cmd:{scope}")
-    yield Item(path, "_description", cmd.description, "description", "")
     if isinstance(cmd, app_commands.Group):
         for child in cmd.commands:
             yield from items_of(child)
         return
+    yield Item(path, "_description", cmd.description, "description", "")
 
     for param in cmd.parameters:
         ppath = _param_path(param)
@@ -115,7 +119,7 @@ def items_of(cmd: Any) -> Iterator[Item]:
         yield Item(ppath, "_description", str(param.description), "param_description", "")
         for choice in param.choices:
             yield Item((*ppath, CHOICES), str(choice.value), choice.name, "choice", f"choice:{' '.join(ppath)}",
-                       strict=False, fallback=_key((CHOICES,), str(choice.value)), obj=choice)
+                       strict=False, fallback=_key((CHOICES,), _slug(choice.name)), obj=choice)
 
 
 def top_level(tree: app_commands.CommandTree, guild_ids: Iterable[int] = ()) -> list[Any]:

@@ -117,7 +117,7 @@ class TagsCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    tag_group = Group(name="tag", description="Saved snippet commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    tag_group = Group(name="tag", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     async def _tag_name_autocomplete(self, ctx: Interaction, current: str) -> list[Choice[str]]:
         if not ctx.guild_id:

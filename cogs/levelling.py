@@ -1143,10 +1143,10 @@ class LevellingCog(commands.Cog):
     async def cog_unload(self):
         self.voice_xp_tick.cancel()
 
-    level_group = Group(name="level", description="Levelling commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-    level_config_group = Group(name="config", description="Configure the levelling system", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
-    level_reward_group = Group(name="reward", description="Level reward role management", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
-    level_admin_group = Group(name="admin", description="Admin XP management", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
+    level_group = Group(name="level", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    level_config_group = Group(name="config", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
+    level_reward_group = Group(name="reward", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
+    level_admin_group = Group(name="admin", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=level_group)
 
     @level_group.command(name="rank", description="View your rank card")
     @describe(user="User to view", color="Accent color hex(es), comma-separated for gradient (e.g. #FF6B6B,#4ECDC4)", bg_url="Custom background URL (or 'reset')")
@@ -1586,9 +1586,9 @@ class XpConfigCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    xp_group = Group(name="xp", description="XP settings", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
-    xp_config_group = Group(name="config", description="Configure the XP system", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=xp_group)
-    xp_mult_group = Group(name="multiplier", description="XP multiplier management", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=xp_group)
+    xp_group = Group(name="xp", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    xp_config_group = Group(name="config", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=xp_group)
+    xp_mult_group = Group(name="multiplier", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL, parent=xp_group)
 
     @xp_config_group.command(name="message", description="Configure message XP settings")
     @default_permissions(manage_guild=True)

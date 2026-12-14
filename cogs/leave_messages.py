@@ -62,7 +62,7 @@ class LeaveMessagesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    leave_group = Group(name="leave", description="Leave commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    leave_group = Group(name="leave", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @leave_group.command(name="variables", description="View a list of variables usable to configure the leave message")
     async def leave_variables(self, ctx: Interaction):

@@ -213,7 +213,7 @@ class HaikuCog(commands.Cog):
         except Exception as e:
             print(f"[haiku] couldn't load syllable data, haiku detection is disabled: {type(e).__name__}: {e}")
 
-    haiku_group = Group(name="haiku", description="Haiku detection settings", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    haiku_group = Group(name="haiku", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @haiku_group.command(name="toggle", description="Enable or disable haiku detection in this server")
     @default_permissions(manage_guild=True)

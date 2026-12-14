@@ -197,7 +197,7 @@ class ProxiesCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    proxy_group = Group(name="proxy", description="Proxy commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    proxy_group = Group(name="proxy", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     async def _proxy_autocomplete(self, ctx: Interaction, current: str) -> list[Choice[str]]:
         proxies = await db.db_get_proxies(ctx.user.id)

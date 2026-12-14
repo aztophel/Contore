@@ -437,8 +437,6 @@ class QuotePageMessage(View):
 
 
 class QuotesCog(commands.Cog):
-    quotes_group = Group(name="quotes", description="Quote commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._prefs: dict[int, QuoteStyle] = {}
@@ -457,6 +455,8 @@ class QuotesCog(commands.Cog):
         self.bot.tree.remove_command(self.menu.name, type=self.menu.type)
         for t in list(self._tasks):
             t.cancel()
+    
+    quotes_group = Group(name="quotes", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     async def _prepare_assets(self) -> None:
         try:

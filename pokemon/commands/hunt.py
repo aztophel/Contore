@@ -4,9 +4,9 @@ import time
 from random import betavariate, choice, randint
 
 from discord import Interaction, app_commands
-from discord.app_commands import Choice
 
 from core import i18n
+from core.choices import ChoiceSet
 from core.text import cmd_mention
 
 from pokemon.commands import repository
@@ -88,11 +88,15 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset,
     )
 
 
+AREA = ChoiceSet({ k: k.title() for k in HUNT_AREAS })
+
+
 @pokemon_group.command(name="hunt", description="Go hunting for a Pokémon (1h cooldown).")
 @app_commands.describe(area="forest · ocean · cave · mountain · plains · city · volcano · arctic · swamp · sky · ruins")
-@app_commands.choices(area=[Choice(name=k.title(), value=k) for k in HUNT_AREAS])
+@app_commands.choices(area=AREA.choices)
 @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
+async def pokemon_hunt(ctx: Interaction, area: str | None = None):
+    area = AREA.resolve(area)
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message(i18n.tr(lang, "pokemon.hunt.in_battle"), ephemeral=True)
@@ -123,17 +127,16 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
     if ctx.client:
         schedule_hunt_notification(ctx.client, ctx.user.id, hunt_ready_at)
 
-    type_hints = HUNT_AREAS.get(area.value if area else "", [])
+    type_hints = HUNT_AREAS.get(area or "", [])
     cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
     ruleset = _server_ruleset(cfg)
-    encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area.value if area else None)
+    encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area)
 
     embed, file, view = await start_wild_encounter(
         ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id,
         hunt_trainer_id=ctx.user.id
     )
-    # set on the view too, or the first turn's redraw would put the generic title back
-    view.title = embed.title = i18n.tr(view.lang, "pokemon.hunt.encounter_in", area=area.name) if area else i18n.tr(view.lang, "pokemon.hunt.encounter")
+    view.title = embed.title = i18n.tr(view.lang, "pokemon.hunt.encounter_in", area=AREA.labels[area]) if area else i18n.tr(view.lang, "pokemon.hunt.encounter")
     message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
     view.message = message
 

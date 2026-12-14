@@ -5,11 +5,14 @@ from discord import Interaction, app_commands
 
 from config import HOME_GUILD_ID
 from core import i18n
+from core.choices import ChoiceSet
 from core.db import db_get_levelling_config
+
 from pokemon.commands import repository
 from pokemon.commands.groups import config_group
 from pokemon.generations.ruleset import ALL_GENERATIONS, RestrictMode
 
+RESTRICT_MODE = ChoiceSet({ RestrictMode.SPAWN_ONLY.value: "Spawn only", RestrictMode.FULL.value: "Full" })
 _GENERATION_CHOICES = [
     app_commands.Choice(name=ruleset.display_name, value=number)
     for number, ruleset in sorted(ALL_GENERATIONS.items())
@@ -128,16 +131,14 @@ async def config_dexcap(ctx: Interaction, generation: app_commands.Choice[int] |
 )
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
-@app_commands.choices(mode=[
-    app_commands.Choice(name="Spawn only", value=RestrictMode.SPAWN_ONLY.value),
-    app_commands.Choice(name="Full", value=RestrictMode.FULL.value)
-])
-async def config_restrictmode(ctx: Interaction, mode: app_commands.Choice[str]):
+@app_commands.choices(mode=RESTRICT_MODE.choices)
+async def config_restrictmode(ctx: Interaction, mode: str):
+    mode = RESTRICT_MODE.resolve(mode)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
-    cfg["restrict_mode"] = mode.value
+    cfg["restrict_mode"] = mode
     await repository.save_pokemon_config(ctx.guild_id, cfg)
     lang = await i18n.get_user_language(ctx.user.id)
-    label = i18n.tr(lang, "pokemon.config.mode_spawn_only" if mode.value == RestrictMode.SPAWN_ONLY.value else "pokemon.config.mode_full")
+    label = i18n.tr(lang, "pokemon.config.mode_spawn_only" if mode == RestrictMode.SPAWN_ONLY.value else "pokemon.config.mode_full")
     await ctx.response.send_message(i18n.tr(lang, "pokemon.config.restrict_set", label=label), ephemeral=True)
 
 

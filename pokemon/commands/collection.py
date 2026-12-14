@@ -10,6 +10,7 @@ from discord.app_commands import Choice
 from discord.utils import MISSING
 
 from core import i18n
+from core.choices import ChoiceSet
 from core.imaging import generate_generic_leaderboard_card
 from core.text import cmd_mention
 from core.views import SimplePageView, Yes
@@ -21,7 +22,7 @@ from pokemon.commands.evolution import maybe_trigger_trade_evolution
 from pokemon.commands.groups import pokemon_group, profile_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
-from pokemon.commands.spawning import NATURES
+from pokemon.commands.choice_sets import GENDER, NATURE
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.species import EGG_GROUP_NAMES, Species, egg_group_names, get_default_repository as get_species_repo
@@ -294,6 +295,10 @@ async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, bree
     )
 
 
+SORT = ChoiceSet(("ID", "Level", "IV", "Name", "Species", "BST"))
+ORDER = ChoiceSet(("Ascending", "Descending"))
+
+
 @pokemon_group.command(name="list", description="View your (or someone else's) Pokémon collection")
 @app_commands.describe(
     user="Whose collection to view (leave blank for your own)",
@@ -307,17 +312,12 @@ async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, bree
     species=species_autocomplete, type=type_autocomplete, ability=ability_autocomplete,
     egg_groups=egg_group_autocomplete, rarity=rarity_autocomplete
 )
-@app_commands.choices(
-    gender=[Choice(name=n, value=n) for n in ("Male", "Female", "Genderless")],
-    nature=[Choice(name=n, value=n) for n in NATURES],
-    sort=[Choice(name=n, value=n) for n in ("ID", "Level", "IV", "Name", "Species", "BST")],
-    order=[Choice(name=n, value=n) for n in ("Ascending", "Descending")]
-)
+@app_commands.choices(gender=GENDER.choices, nature=NATURE.choices, sort=SORT.choices, order=ORDER.choices)
 async def pokemon_boxes(
     ctx: Interaction, user: User | None = None, species: str | None = None,
-    gender: Choice[str] | None = None, nature: Choice[str] | None = None,
+    gender: str | None = None, nature: str | None = None,
     shiny: bool | None = None, favorite_only: bool | None = None,
-    sort: Choice[str] | None = None, order: Choice[str] | None = None,
+    sort: str | None = None, order: str | None = None,
     generation: app_commands.Range[int, 1, 9] | None = None, type: str | None = None, ability: str | None = None,
     egg_groups: str | None = None, rarity: str | None = None
 ):
@@ -338,17 +338,17 @@ async def pokemon_boxes(
             return
         species_id = sp_match.id
 
-    sort_key = sort.value if sort else "ID"
-    order_desc = (order.value if order else "Descending") == "Descending"
+    sort_key = SORT.resolve(sort) or "ID"
+    order_desc = (ORDER.resolve(order) or "Descending") == "Descending"
 
     filtered = owned
     if species_id is not None:
         filtered = [p for p in filtered if p["species_id"] == species_id]
     if gender is not None:
-        gkey = gender.value.lower()
+        gkey = GENDER.resolve(gender).lower()
         filtered = [p for p in filtered if (p.get("gender") or "genderless") == gkey]
     if nature is not None:
-        filtered = [p for p in filtered if p.get("nature") == nature.value]
+        filtered = [p for p in filtered if p.get("nature") == NATURE.resolve(nature)]
     if shiny is not None:
         filtered = [p for p in filtered if bool(p["shiny"]) == shiny]
     if favorite_only:

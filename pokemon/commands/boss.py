@@ -13,29 +13,28 @@ from core.permissions import is_owner
 
 from pokemon.battle.ai.profile import PRESETS, TRAITS, PersonalityError, parse_personality, trait_help
 from pokemon.commands import boss_rewards, repository
+from pokemon.commands.choice_sets import GENDER, NATURE, RANDOM_TERA, TERA_TYPE
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
 from pokemon.commands.groups import boss_admin_group, boss_reward_group, pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
-from pokemon.commands.spawning import NATURES
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.tera import fixed_tera_type
-from pokemon.battle.gimmick_data import TERA_TYPES, gmax_move_for
+from pokemon.battle.gimmick_data import gmax_move_for
 from pokemon.generations.ruleset import ALL_GENERATIONS
 from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
 from pokemon.ui.battle_view import start_boss_encounter
 
-boss_group = app_commands.Group(name="boss", description="Boss battles", parent=pokemon_group)
+boss_group = app_commands.Group(name="boss", description=".", parent=pokemon_group)
 
 _BOSS_PID_START = -1
 
 _TEAM_GENERATION_CHOICES = [
     Choice(name=ruleset.display_name, value=number) for number, ruleset in sorted(ALL_GENERATIONS.items())
 ]
-_TERA_CHOICES = [Choice(name=t, value=t) for t in TERA_TYPES]
 
 
 def server_generation(cfg: dict | None) -> int | None:
@@ -71,15 +70,18 @@ async def is_boss(user_id: int) -> bool:
     return user_id in await _boss_user_ids()
 
 
+def _json_column(value, default):
+    value = loads(value) if isinstance(value, str) else value
+    return default if value is None else value
+
+
 def _boss_pokedata(slot_index: int, row: dict) -> dict:
     species_repo = get_species_repo()
     species = species_repo.get(row["species_id"])
     growth_rate = species.growth_rate if species else "medium"
-    moves = loads(row["moves"]) if isinstance(row["moves"], str) else row["moves"]
-    ivs = {k: 31 for k in STAT_KEYS}
-    stored_ivs = loads(row["ivs"]) if isinstance(row["ivs"], str) else row["ivs"]
-    ivs.update(stored_ivs or {})
-    evs = loads(row["evs"]) if isinstance(row["evs"], str) else (row["evs"] or {})
+    moves = _json_column(row["moves"], [])
+    ivs = { k: 31 for k in STAT_KEYS } | _json_column(row["ivs"], {})
+    evs = _json_column(row["evs"], {})
 
     p = {
         "id": _BOSS_PID_START - slot_index,
@@ -266,6 +268,68 @@ async def boss_list(ctx: Interaction):
     )
 
 
+def _parse_stat_pairs(text: str) -> dict[str, int]:
+    out = {}
+    for pair in text.split():
+        if ":" not in pair:
+            continue
+        k, v = pair.split(":", 1)
+        k = CANONICAL_STAT.get(k.lower(), k.lower())
+        if k in STAT_KEYS:
+            out[k] = int(v)
+    return out
+
+
+def _clearable(text: str | None) -> str | None:
+    return None if text is None or text.strip().lower() in ("-", "none") else text
+
+
+async def _fail(ctx: Interaction, key: str, **fmt) -> None:
+    await ctx.response.send_message(await i18n.t(ctx.user.id, f"pokemon.commands.boss.{key}", **fmt), ephemeral=True)
+
+
+async def _validated_fields(
+    ctx: Interaction, sp, *, moves: str | None, evs: str | None, ivs: str | None, ability: str | None, force: bool,
+    base_evs: dict | None = None, base_ivs: dict | None = None
+) -> dict | None:
+    fields: dict = {}
+    if moves is not None:
+        names = [m.strip() for m in moves.split(",") if m.strip()][:4]
+        if not names and not force:
+            await _fail(ctx, "need_a_move")
+            return None
+        resolved = []
+        for m in names:
+            slug = _resolve_move_slug(m)
+            if not slug:
+                await _fail(ctx, "move_unresolved", m=m)
+                return None
+            resolved.append({"name": slug, "pp": move_pp(slug), "max_pp": move_pp(slug)})
+        fields["moves"] = resolved
+    if evs is not None:
+        fields["evs"] = (base_evs or {}) | _parse_stat_pairs(evs)
+        if sum(fields["evs"].values()) > 510 and not force:
+            await _fail(ctx, "evs_too_high")
+            return None
+    if ivs is not None:
+        fields["ivs"] = (base_ivs or {k: 31 for k in STAT_KEYS}) | _parse_stat_pairs(ivs)
+    if ability is not None:
+        slug = ability.strip().lower().replace(" ", "-")
+        if slug not in {a.name for a in sp.abilities} and not force:
+            await _fail(ctx, "bad_ability", sp=sp.name, ability=ability)
+            return None
+        fields["ability"] = slug
+    return fields
+
+
+def _default_ability(sp) -> str | None:
+    return next((a.name for a in sp.abilities if not a.is_hidden), sp.abilities[0].name) if sp.abilities else None
+
+
+def _chosen_tera(sp, tera_type: str | None) -> str | None:
+    return fixed_tera_type(sp) or (None if tera_type in (None, RANDOM_TERA) else tera_type)
+
+
 @boss_admin_group.command(name="addmon", description="[Owner] Add a Pokémon to a boss's team")
 @app_commands.describe(
     species="Species name/dex number",
@@ -281,16 +345,14 @@ async def boss_list(ctx: Interaction):
 )
 @app_commands.autocomplete(species=species_autocomplete)
 @app_commands.choices(
-    nature=[Choice(name=n, value=n) for n in NATURES],
-    gender=[Choice(name=n, value=n) for n in ("Male", "Female", "Genderless")],
-    tera_type=_TERA_CHOICES, generation=_TEAM_GENERATION_CHOICES
+    nature=NATURE.choices, gender=GENDER.choices, tera_type=TERA_TYPE.choices, generation=_TEAM_GENERATION_CHOICES
 )
 @is_owner()
 async def boss_addmon(
     ctx: Interaction, user: User, species: str, level: app_commands.Range[int, 1, 255], moves: str,
-    nickname: str | None = None, held_item: str | None = None, nature: Choice[str] | None = None,
-    ability: str | None = None, gender: Choice[str] | None = None, evs: str | None = None, ivs: str | None = None,
-    shiny: bool = False, force: bool = False, tera_type: Choice[str] | None = None,
+    nickname: str | None = None, held_item: str | None = None, nature: str | None = None,
+    ability: str | None = None, gender: str | None = None, evs: str | None = None, ivs: str | None = None,
+    shiny: bool = False, force: bool = False, tera_type: str | None = None,
     dynamax_level: app_commands.Range[int, 0, 10] = 10, gigantamax: bool = False,
     generation: Choice[int] | None = None
 ):
@@ -303,7 +365,7 @@ async def boss_addmon(
 
     sp = resolve_species(species)
     if not sp:
-        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_species", species=species), ephemeral=True)
+        await _fail(ctx, "no_species", species=species)
         return
 
     existing = await repository.get_boss_team_slots(user.id, team_gen)
@@ -314,66 +376,124 @@ async def boss_addmon(
         await ctx.response.send_message(i18n.tr(lang, "pokemon.commands.boss.no_gmax_form", species=sp.name), ephemeral=True)
         return
 
-    move_names = [m.strip() for m in moves.split(",") if m.strip()][:4]
-    if not move_names and not force:
-        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.need_a_move"), ephemeral=True)
+    fields = await _validated_fields(ctx, sp, moves=moves, evs=evs, ivs=ivs, ability=ability, force=force)
+    if fields is None:
         return
 
-    resolved_moves = []
-    for m in move_names:
-        slug = _resolve_move_slug(m)
-        if not slug:
-            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.move_unresolved", m=m), ephemeral=True)
-            return
-        resolved_moves.append({ "name": slug, "pp": move_pp(slug), "max_pp": move_pp(slug) })
-
-    def _parse_stat_pairs(text: str | None) -> dict[str, int]:
-        out = {}
-        if not text:
-            return out
-        for pair in text.split():
-            if ":" not in pair:
-                continue
-            k, v = pair.split(":", 1)
-            k = CANONICAL_STAT.get(k.lower(), k.lower())
-            if k in STAT_KEYS:
-                out[k] = int(v)
-        return out
-
-    ev_dict = _parse_stat_pairs(evs)
-    if sum(ev_dict.values()) > 510 and not force:
-        await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.evs_too_high"), ephemeral=True)
-        return
-    iv_dict = {k: 31 for k in STAT_KEYS}
-    iv_dict.update(_parse_stat_pairs(ivs))
-
-    ability_slug = None
-    if ability:
-        ability_slug = ability.strip().lower().replace(" ", "-")
-        if ability_slug not in { a.name for a in sp.abilities } and not force:
-            await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.bad_ability", sp=sp.name, ability=ability), ephemeral=True)
-            return
-    elif sp.abilities:
-        ability_slug = next((a.name for a in sp.abilities if not a.is_hidden), sp.abilities[0].name)
-
-    gender_key = gender.value.lower() if gender else "genderless"
-
-    tera = fixed_tera_type(sp)
-    if tera is None and tera_type:
-        tera = tera_type.value
+    tera = _chosen_tera(sp, TERA_TYPE.resolve(tera_type))
     slot = await repository.add_boss_team_slot(
-        user.id, species_id=sp.id, level=level, nickname=nickname, gender=gender_key, moves=resolved_moves,
-        held_item=held_item, nature=(nature.value if nature else "Hardy"), ability=ability_slug,
-        evs=ev_dict, ivs=iv_dict, shiny=shiny, tera_type=tera, dynamax_level=dynamax_level,
+        user.id, species_id=sp.id, level=level, nickname=nickname, gender=(GENDER.resolve(gender) or "Genderless").lower(),
+        moves=fields["moves"], held_item=held_item, nature=NATURE.resolve(nature) or "Hardy",
+        ability=fields.get("ability", _default_ability(sp)), evs=fields.get("evs", {}),
+        ivs=fields.get("ivs", {k: 31 for k in STAT_KEYS}), shiny=shiny, tera_type=tera, dynamax_level=dynamax_level,
         gigantamax=gigantamax, generation=team_gen
     )
 
-    move_list = ", ".join(move_display_name(m["name"]) for m in resolved_moves)
+    move_list = ", ".join(move_display_name(m["name"]) for m in fields["moves"])
     await ctx.response.send_message(
         i18n.tr(
             lang, "pokemon.commands.boss.mon_added_gen", name=nickname or sp.name, level=level, species=sp.name,
             boss=cfg['display_name'], team=_team_label(team_gen, lang), number=slot + 1, moves=move_list,
             tera=tera or i18n.tr(lang, "pokemon.commands.boss.tera_rolled")
+        ),
+        ephemeral=True
+    )
+
+
+@boss_admin_group.command(name="editmon", description="[Owner] Edit a Pokémon on a boss's team")
+@app_commands.describe(
+    user="The boss", slot="Team slot to edit (1-6, see /pokemon boss team)",
+    generation="Which generation's team the slot belongs to (default: the default team)",
+    species="Change the species (name/dex number)", level="New level",
+    moves="Replace its moves: up to 4, comma-separated", nickname="New nickname ('-' to remove it)",
+    held_item="New held item ('-' to remove it)", nature="New nature", ability="New ability",
+    gender="New gender", evs="EVs to change, as 'stat:value' pairs (other stats are kept)",
+    ivs="IVs to change, as 'stat:value' pairs (other stats are kept)", shiny="Make it shiny or not",
+    tera_type="New Tera type (Random re-rolls it each battle; Terapagos is always Stellar)",
+    dynamax_level="New Dynamax level, 0-10", gigantamax="Give or remove the Gigantamax factor",
+    force="Force the change through, regardless of legality"
+)
+@app_commands.autocomplete(species=species_autocomplete)
+@app_commands.choices(
+    nature=NATURE.choices, gender=GENDER.choices, tera_type=TERA_TYPE.choices, generation=_TEAM_GENERATION_CHOICES
+)
+@is_owner()
+async def boss_editmon(
+    ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6], generation: Choice[int] | None = None,
+    species: str | None = None, level: app_commands.Range[int, 1, 255] | None = None, moves: str | None = None,
+    nickname: str | None = None, held_item: str | None = None, nature: str | None = None,
+    ability: str | None = None, gender: str | None = None, evs: str | None = None, ivs: str | None = None,
+    shiny: bool | None = None, tera_type: str | None = None, dynamax_level: app_commands.Range[int, 0, 10] | None = None,
+    gigantamax: bool | None = None, force: bool = False
+):
+    team_gen = generation.value if generation else 0
+    lang = await i18n.get_user_language(ctx.user.id)
+    rows = await repository.get_boss_team_slots(user.id, team_gen)
+    if slot > len(rows):
+        await ctx.response.send_message(
+            i18n.tr(lang, "pokemon.commands.boss.slot_empty_gen", user=user.mention, slot=slot, team=_team_label(team_gen, lang)),
+            ephemeral=True
+        )
+        return
+    row = rows[slot - 1]
+    species_repo = get_species_repo()
+    sp = species_repo.get(row["species_id"])
+    if species is not None:
+        sp = resolve_species(species)
+        if not sp:
+            await _fail(ctx, "no_species", species=species)
+            return
+    if sp is None:
+        await _fail(ctx, "no_species", species=str(row["species_id"]))
+        return
+
+    fields = await _validated_fields(
+        ctx, sp, moves=moves, evs=evs, ivs=ivs, ability=ability, force=force,
+        base_evs=_json_column(row["evs"], {}), base_ivs={k: 31 for k in STAT_KEYS} | _json_column(row["ivs"], {})
+    )
+    if fields is None:
+        return
+    if species is not None:
+        fields["species_id"] = sp.id
+        fields.setdefault("ability", _default_ability(sp))
+    if level is not None:
+        fields["level"] = level
+    if nickname is not None:
+        fields["nickname"] = _clearable(nickname)
+    if held_item is not None:
+        fields["held_item"] = _clearable(held_item)
+    if nature is not None:
+        fields["nature"] = NATURE.resolve(nature)
+    if gender is not None:
+        fields["gender"] = GENDER.resolve(gender).lower()
+    if shiny is not None:
+        fields["shiny"] = shiny
+    if dynamax_level is not None:
+        fields["dynamax_level"] = dynamax_level
+    if gigantamax is not None:
+        if gigantamax and gmax_move_for(sp.id, None) is None and not force:
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.commands.boss.no_gmax_form", species=sp.name), ephemeral=True)
+            return
+        fields["gigantamax"] = gigantamax
+    tera_choice = TERA_TYPE.resolve(tera_type)
+    if tera_choice is not None:
+        if fixed_tera_type(sp):
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.commands.boss.tera_fixed", species=sp.name), ephemeral=True)
+            return
+        fields["tera_type"] = _chosen_tera(sp, tera_choice)
+    elif species is not None:
+        fields["tera_type"] = _chosen_tera(sp, None)
+
+    if not fields:
+        await _fail(ctx, "nothing_to_edit")
+        return
+    await repository.update_boss_team_slot(user.id, slot - 1, fields, team_gen)
+    cfg = await repository.get_boss_config(user.id)
+    await ctx.response.send_message(
+        i18n.tr(
+            lang, "pokemon.commands.boss.mon_edited", name=fields.get("nickname") or row.get("nickname") or sp.name,
+            boss=cfg["display_name"] if cfg else user.mention, team=_team_label(team_gen, lang), number=slot,
+            changes=", ".join(k.replace("_id", "").replace("_", " ") for k in fields)
         ),
         ephemeral=True
     )
@@ -401,37 +521,6 @@ async def boss_removemon(
             i18n.tr(lang, "pokemon.commands.boss.slot_empty_gen", user=user.mention, slot=slot, team=_team_label(team_gen, lang)),
             ephemeral=True
         )
-
-
-@boss_admin_group.command(name="tera", description="[Owner] Change the Tera type of a boss's Pokémon")
-@app_commands.describe(
-    user="The boss", slot="Team slot (1-6, see /pokemon boss team)", tera_type="The new Tera type",
-    generation="Which generation's team the slot belongs to (default: the default team)"
-)
-@app_commands.choices(tera_type=_TERA_CHOICES, generation=_TEAM_GENERATION_CHOICES)
-@is_owner()
-async def boss_tera(
-    ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6], tera_type: Choice[str],
-    generation: Choice[int] | None = None
-):
-    team_gen = generation.value if generation else 0
-    lang = await i18n.get_user_language(ctx.user.id)
-    rows = await repository.get_boss_team_slots(user.id, team_gen)
-    if slot > len(rows):
-        await ctx.response.send_message(
-            i18n.tr(lang, "pokemon.commands.boss.slot_empty_gen", user=user.mention, slot=slot, team=_team_label(team_gen, lang)),
-            ephemeral=True
-        )
-        return
-    row = rows[slot - 1]
-    species = get_species_repo().get(row["species_id"])
-    if species and fixed_tera_type(species):
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.commands.boss.tera_fixed", species=species.name), ephemeral=True)
-        return
-    await repository.set_boss_slot_tera_type(user.id, slot - 1, tera_type.value, team_gen)
-    await ctx.response.send_message(
-        i18n.tr(lang, "pokemon.commands.boss.tera_set", slot=slot, species=species.name if species else row["species_id"], tera=tera_type.value),
-        ephemeral=True)
 
 
 @boss_group.command(name="team", description="View a configured boss's current team")
@@ -503,8 +592,10 @@ async def _rule_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]
         return []
 
     rules, _ = boss_rewards.parse_document(await repository.get_boss_rewards_doc(user.id))
-    return [Choice(name=r["id"][:100], value=r["id"]) for r in rules
-            if isinstance(r, dict) and current.lower() in str(r.get("id", "")).lower()][:25]
+    return [
+        Choice(name=r["id"][:100], value=r["id"])
+        for r in rules if isinstance(r, dict) and current.lower() in str(r.get("id", "")).lower()
+    ][:25]
 
 
 @boss_reward_group.command(name="show", description="[Owner] Show a boss's reward rules")
@@ -598,8 +689,10 @@ async def reward_clear(ctx: Interaction, user: User):
 async def reward_template(ctx: Interaction):
     lang = await i18n.get_user_language(ctx.user.id)
     facts = "\n".join(f"`{name}` ({kind}): {boss_rewards.fact_description(name, lang)}" for name, (kind, _) in boss_rewards.FACTS.items())
-    embed = Embed(title=i18n.tr(lang, "pokemon.commands.boss.reward_template.title"), color=0x3B0000,
-                  description=i18n.tr(lang, "pokemon.commands.boss.reward_template.body", facts=facts)[:4000])
+    embed = Embed(
+        title=i18n.tr(lang, "pokemon.commands.boss.reward_template.title"), color=0x3B0000,
+        description=i18n.tr(lang, "pokemon.commands.boss.reward_template.body", facts=facts
+    )[:4000])
     await ctx.response.send_message(embed=embed, file=File(BytesIO(dumps(_TEMPLATE, indent=2).encode()), "boss-rewards-example.json"), ephemeral=True)
 
 

@@ -1039,11 +1039,24 @@ async def add_boss_team_slot(
     return next_slot
 
 
-async def set_boss_slot_tera_type(user_id: int, slot: int, tera_type: str | None, generation: int = 0) -> bool:
+_BOSS_SLOT_COLUMNS = frozenset({
+    "species_id", "level", "nickname", "gender", "moves", "held_item", "nature", "ability", "evs", "ivs", "shiny",
+    "tera_type", "dynamax_level", "gigantamax"
+})
+_BOSS_SLOT_JSON_COLUMNS = frozenset({"moves", "evs", "ivs"})
+
+
+async def update_boss_team_slot(user_id: int, slot: int, fields: dict, generation: int = 0) -> bool:
+    unknown = fields.keys() - _BOSS_SLOT_COLUMNS
+    if unknown or not fields:
+        raise ValueError(f"Can't update boss slot columns: {sorted(unknown) or 'nothing to update'}")
+    values = [dumps(v) if k in _BOSS_SLOT_JSON_COLUMNS else int(v) if k == "gigantamax" else v for k, v in fields.items()]
+    assignments = ", ".join(f"{column}=${i}" for i, column in enumerate(fields, 1))
+    n = len(fields)
     p = await pool()
     status = await p.execute(
-        "UPDATE pokemon_boss_team_slots SET tera_type=$1 WHERE boss_user_id=$2 AND generation=$3 AND slot=$4",
-        tera_type, user_id, generation, slot
+        f"UPDATE pokemon_boss_team_slots SET {assignments} WHERE boss_user_id=${n + 1} AND generation=${n + 2} AND slot=${n + 3}",
+        *values, user_id, generation, slot
     )
     return affected(status) > 0
 

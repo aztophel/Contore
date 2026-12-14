@@ -3,6 +3,7 @@ from __future__ import annotations
 from discord import Embed, Interaction, app_commands
 
 from core import i18n
+from core.choices import ChoiceSet
 
 from pokemon.commands import repository
 from pokemon.commands.catching import exact_catch_result
@@ -12,6 +13,8 @@ from pokemon.commands.resolve import resolve_owned_pokemon
 from pokemon.dex.items_repo import POKEBALL_DATA, POKEBALL_EMOJI
 
 _BALL_NAMES = tuple(POKEBALL_DATA.keys())
+BALL = ChoiceSet(_BALL_NAMES)
+STATUS = ChoiceSet(("None", "Burn", "Poison", "Bad Poison", "Paralysis", "Sleep", "Freeze"))
 
 
 @pokemon_group.command(name="cr", description="Calculate the exact catch probability for a Pokémon under specific conditions")
@@ -29,16 +32,13 @@ _BALL_NAMES = tuple(POKEBALL_DATA.keys())
     use_my_team_level="Apply the level-gap penalty using your team's strongest level"
 )
 @app_commands.autocomplete(pokemon=species_autocomplete)
-@app_commands.choices(
-    ball=[app_commands.Choice(name=n, value=n) for n in _BALL_NAMES],
-    status=[app_commands.Choice(name=n, value=n) for n in ("None", "Burn", "Poison", "Bad Poison", "Paralysis", "Sleep", "Freeze")]
-)
+@app_commands.choices(ball=BALL.choices, status=STATUS.choices)
 async def pokemon_cr(
     ctx: Interaction,
     pokemon: str,
-    ball: app_commands.Choice[str] | None = None,
+    ball: str | None = None,
     hp_percent: float = 100.0,
-    status: app_commands.Choice[str] | None = None,
+    status: str | None = None,
     turn: int = 1,
     is_night: bool = False,
     area: str | None = None,
@@ -52,13 +52,14 @@ async def pokemon_cr(
         await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.cr.no_pokemon_found", pokemon=pokemon), ephemeral=True)
         return
 
-    ball_name = ball.value if ball else "Poké Ball"
+    ball_name = BALL.resolve(ball) or "Poké Ball"
     ball_data = POKEBALL_DATA.get(ball_name)
     if ball_data is None:
         await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.cr.invalid_ball", ball_name=ball_name), ephemeral=True)
         return
 
-    status_key = None if not status or status.value == "None" else status.value.lower().replace(" ", "_")
+    status_name = STATUS.resolve(status)
+    status_key = None if status_name in (None, "None") else status_name.lower().replace(" ", "_")
     hp_pct = max(0.0, min(100.0, hp_percent)) / 100.0
 
     dex_seen = await repository.get_pokedex_seen(ctx.user.id)

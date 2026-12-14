@@ -7,6 +7,7 @@ from discord.app_commands import Choice
 from discord.ui import Button, Select, View
 
 from core import i18n
+from core.choices import ChoiceSet
 from core.text import cmd_mention
 
 from pokemon.commands import repository
@@ -243,13 +244,13 @@ async def item_take(ctx: Interaction, pokemon: str):
     await respond(ctx, i18n.tr(lang, "pokemon.item.took", item=item_display(current), pokemon=pokedisplay(p)), ephemeral=True)
 
 
+CATEGORY = ChoiceSet(( "Poké Balls", "Battle Items", "Held Items", "Evolution Items", "TMs", "Training Items", "Mega Stones", "Miscellaneous" ))
+
+
 @pokemon_group.command(name="bag", description="View the items in your bag")
 @app_commands.describe(category="Only show one category (leave blank to show everything you own)")
-@app_commands.choices(category=[
-    Choice(name=c, value=c)
-    for c in ("Poké Balls", "Battle Items", "Held Items", "Evolution Items", "TMs", "Training Items", "Mega Stones", "Miscellaneous")
-])
-async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
+@app_commands.choices(category=CATEGORY.choices)
+async def pokemon_bag(ctx: Interaction, category: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     qties = await repository.get_item_qties(ctx.user.id)
     owned = {name: qty for name, qty in qties.items() if qty > 0}
@@ -257,7 +258,7 @@ async def pokemon_bag(ctx: Interaction, category: Choice[str] | None = None):
         await ctx.response.send_message(i18n.tr(lang, "pokemon.item.bag_empty"), ephemeral=True)
         return
 
-    cat_value = category.value if category else None
+    cat_value = CATEGORY.resolve(category)
     embed = Embed(title=i18n.tr(lang, "pokemon.item.bag_title", user=ctx.user.display_name), color=0xF52754)
     shown_any = False
     for cat in ([cat_value] if cat_value else BAG_CATEGORIES):

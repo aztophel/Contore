@@ -130,7 +130,7 @@ class BirthdaysCog(commands.Cog):
     def cog_unload(self):
         self._birthday_task.cancel()
 
-    birthday_group = app_commands.Group(name="birthday", description="Birthday commands", allowed_contexts=ALL, allowed_installs=app_commands.AppInstallationType(guild=True, user=True))
+    birthday_group = app_commands.Group(name="birthday", description=".", allowed_contexts=ALL, allowed_installs=app_commands.AppInstallationType(guild=True, user=True))
 
     @birthday_group.command(name="set", description="Set your birthday!")
     @describe(date="e.g. 2001-03-14, 3/14, 14 March, Mar 14th 2001")

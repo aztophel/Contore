@@ -10,13 +10,13 @@ A **round** = three battles, each with its own brand-new (AI team, player team) 
 only if the boss wins all three**. Every time the AI is changed, start a new round: it always gets three new pairs.
 
 ```bash
-python -m tools.boss_lab round new                 # 3 new verified-fair pairs (takes a few minutes: see below)
-python -m tools.boss_lab show 1                    # your team in full, boss team preview
-python -m tools.boss_lab state 1                   # position + numbered options
-python -m tools.boss_lab act 1 3                   # play option 3 in battle 1  (also: act 1 move earthquake / switch Skarmory)
-python -m tools.boss_lab play 1                    # or play interactively in one process
-python -m tools.boss_lab round status              # results and VERDICT
-python -m tools.boss_lab analyze 1                 # after the battle: what the boss was thinking each turn
+python -m pokemon.battle.tools.boss_lab round new                 # 3 new verified-fair pairs (takes a few minutes: see below)
+python -m pokemon.battle.tools.boss_lab show 1                    # your team in full, boss team preview
+python -m pokemon.battle.tools.boss_lab state 1                   # position + numbered options
+python -m pokemon.battle.tools.boss_lab act 1 3                   # play option 3 in battle 1  (also: act 1 move earthquake / switch Skarmory)
+python -m pokemon.battle.tools.boss_lab play 1                    # or play interactively in one process
+python -m pokemon.battle.tools.boss_lab round status              # results and VERDICT
+python -m pokemon.battle.tools.boss_lab analyze 1                 # after the battle: what the boss was thinking each turn
 ```
 
 Options for `round new`: `--goodness 0..1` (default 1.0), `--personality <preset|random|traits>` (default `random`,
@@ -35,8 +35,8 @@ can stop and resume at any time and every command is a fresh process.
 
 ## AI configuration: goodness and personality
 
-Both are stored per boss (`pokemon_boss_configs.ai_goodness`, `.ai_personality`) and set with `/boss admin set`
-(`goodness`, `personality` options) or `/boss admin ai <user> [goodness] [personality]` (omit both to view).
+Both are stored per boss (`pokemon_boss_configs.ai_goodness`, `.ai_personality`) and set with `/pokeboss set`
+(`goodness`, `personality` options) or `/pokeboss ai <user> [goodness] [personality]` (omit both to view).
 
 **Goodness** (0.0 - 1.0): 1.0 = always its best move (exact argmax of its search values); 0.5 = uniformly random legal
 move; 0.0 = always its worst move. In between it samples from softmax(beta * value) with
@@ -48,7 +48,7 @@ switches and forced replacements alike.
 Use a preset (`balanced, aggressive, hyper-offense, defensive, stall, tactician, gambler, trickster, sweeper`),
 `random` (or `random:<preset>`; rolled fresh each fight so the same boss varies), explicit traits
 (`aggression=0.8,caution=0.2`), or a preset plus overrides (`tactician risk=0.9`). A small per-turn "mood" jitter also
-nudges every trait so even a fixed personality isn't rote. `python -m tools.boss_lab.personality_report` prints a
+nudges every trait so even a fixed personality isn't rote. `python -m pokemon.battle.tools.boss_lab.personality_report` prints a
 behavioural fingerprint of each preset.
 
 ## How the AI plays

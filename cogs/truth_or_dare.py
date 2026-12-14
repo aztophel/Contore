@@ -1415,11 +1415,11 @@ class TruthOrDareCog(commands.Cog):
         self.bot.add_view(TruthOrDareView())
         self.bot.add_view(WouldYouRatherView())
 
-    truth_group = Group(name="truth", description="Truth commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-    truth_or_group = Group(name="or", description="Or commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=truth_group)
-    would_group = Group(name="would", description="Would commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
-    would_you_group = Group(name="you", description="You commands", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=would_group)
-    submit_group = Group(name="submit", description="Submit a Truth, Dare, or Would You Rather question for review", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    truth_group = Group(name="truth", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    truth_or_group = Group(name="or", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=truth_group)
+    would_group = Group(name="would", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
+    would_you_group = Group(name="you", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS, parent=would_group)
+    submit_group = Group(name="submit", description=".", allowed_contexts=ALL, allowed_installs=ALL_INSTALLS)
 
     @truth_or_group.command(name="dare", description="Do a truth or dare")
     async def truth_or_dare(self, ctx: Interaction):

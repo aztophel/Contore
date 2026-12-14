@@ -157,13 +157,12 @@ class EvolutionView(View):
                     value=str(c.to_id), emoji=species_emoji(c.to_id, False, None)
                 ) for c in conds
             ]
-            sel = Select(placeholder=i18n.tr(self.lang, "pokemon.evolution.choose"), options=options, custom_id="evo:choose")
+            sel = Select(placeholder=i18n.tr(self.lang, "pokemon.evolution.choose"), options=options)
             sel.callback = self._multi_select
             self.add_item(sel)
             if has_guise_charm:
                 sel2 = Select(
-                    placeholder=i18n.tr(self.lang, "pokemon.evolution.choose_keep"), options=options,
-                    custom_id="evo:choose_keep"
+                    placeholder=i18n.tr(self.lang, "pokemon.evolution.choose_keep"), options=options
                 )
                 sel2.callback = self._multi_select_keep
                 self.add_item(sel2)

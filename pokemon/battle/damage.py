@@ -518,6 +518,7 @@ async def _resolve_one_hit(
         if broke:
             target.remove(Substitute, ctx.events)
         # TODO: unhardcode this space somehow (some languages do not use spaces)
+        #       also unhardcode everywhere else that manually prepends spaces
         ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (" " + bt("common.broke") if broke else ""))
         return
 

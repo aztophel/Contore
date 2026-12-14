@@ -10,15 +10,15 @@ ALL_INSTALLS = app_commands.AppInstallationType(guild=True, user=True)
 GUILD_CONTEXT = app_commands.AppCommandContext(guild=True)
 GUILD_INSTALL = app_commands.AppInstallationType(guild=True)
 
-pokemon_group = app_commands.Group(name="pokemon", description="Pokémon commands", allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
-gts_group = app_commands.Group(name="gts", description="Global Trade Station", allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
-boss_admin_group = app_commands.Group(name="pokeboss", description="Configure boss battles", guild_ids=[HOME_GUILD_ID], default_permissions=PERMS)
+pokemon_group = app_commands.Group(name="pokemon", description=".", allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
+gts_group = app_commands.Group(name="gts", description=".", allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
+boss_admin_group = app_commands.Group(name="pokeboss", description=".", guild_ids=[HOME_GUILD_ID], default_permissions=PERMS)
 
-boss_reward_group = app_commands.Group(name="reward", description="Configure what a boss pays out", parent=boss_admin_group)
-config_group = app_commands.Group(name="pokeconfig", description="Configure Pokémon spawning for this server", allowed_contexts=GUILD_CONTEXT, allowed_installs=GUILD_INSTALL, default_permissions=Permissions(manage_guild=True))
-item_group = app_commands.Group(name="item", description="Use and manage items", parent=pokemon_group, allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
-team_group = app_commands.Group(name="team", description="Manage your battle team", parent=pokemon_group, allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
-profile_group = app_commands.Group(name="profile", description="Trainer summary, wallet, eggs, and notification settings", parent=pokemon_group)
+boss_reward_group = app_commands.Group(name="reward", description=".", parent=boss_admin_group)
+config_group = app_commands.Group(name="pokeconfig", description=".", allowed_contexts=GUILD_CONTEXT, allowed_installs=GUILD_INSTALL, default_permissions=Permissions(manage_guild=True))
+item_group = app_commands.Group(name="item", description=".", parent=pokemon_group, allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
+team_group = app_commands.Group(name="team", description=".", parent=pokemon_group, allowed_contexts=ALL_CONTEXTS, allowed_installs=ALL_INSTALLS)
+profile_group = app_commands.Group(name="profile", description=".", parent=pokemon_group)
 
 _top_level_commands: list[app_commands.Command] = []
 

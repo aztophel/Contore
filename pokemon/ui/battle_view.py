@@ -297,6 +297,7 @@ class BattleView(View):
         self.title = battle_title(is_wild=is_wild, boss_name=boss_name, lang=self.lang)
         self._message = None
         self.current_child: _ChildBattleView | None = None
+        self.bag_pages: dict[int, int] = {}
         self._turn_failures = 0
         self._moving_to_dms = False
         self.panels: dict = {}
@@ -1365,22 +1366,59 @@ def _my_bag(parent: BattleView, uid: int) -> dict[str, int]:
 
 
 class BagSelectView(_ChildBattleView):
+    PAGE_SIZE = 25
+
     def __init__(self, parent: BattleView, user: Battler, uid: int, timeout: float = 180):
         super().__init__(parent, timeout=timeout)
         self.user, self.uid = user, uid
         bag = _my_bag(parent, uid)
-        options: list[SelectOption] = []
+        self.options: list[SelectOption] = []
         for name in (*BATTLE_ITEMS, *POKEBALL_DATA):
             qty = bag.get(name, 0)
             item = resolve_bag_item(name) if qty > 0 else None
             if item is None:
                 continue
             emoji = POKEBALL_EMOJI.get(name, "🔴") if name in POKEBALL_DATA else item.data.get("emoji", "🎒")
-            options.append(SelectOption(label=name[:25], value=name, emoji=emoji, description=f"{item_desc(item.data, self.lang)} ×{qty}"[:100]))
-        select = Select(placeholder=ut(self.lang, "battle_view.bag.use_item"), options=options[:25] or [SelectOption(label=ut(self.lang, "battle_view.bag.none"), value="__none__")])
+            self.options.append(SelectOption(label=name[:25], value=name, emoji=emoji, description=f"{item_desc(item.data, self.lang)} ×{qty}"[:100]))
+        self.pages = max(1, -(-len(self.options) // self.PAGE_SIZE))
+        self.page = self._remembered_page()
+        self._build()
+
+    def _remembered_page(self) -> int:
+        page = min(max(self.parent.bag_pages.get(self.uid, 0), 0), self.pages - 1)
+        self.parent.bag_pages[self.uid] = page
+        return page
+
+    def _build(self) -> None:
+        self.clear_items()
+        shown = self.options[self.page * self.PAGE_SIZE:(self.page + 1) * self.PAGE_SIZE]
+        placeholder = ut(self.lang, "battle_view.bag.use_item")
+        if self.pages > 1:
+            placeholder = f"{placeholder} ({ut(self.lang, 'battle_view.bag.page', page=self.page + 1, pages=self.pages)})"
+        select = Select(placeholder=placeholder[:150], options=shown or [SelectOption(label=ut(self.lang, "battle_view.bag.none"), value="__none__")])
         select.callback = self._on_pick
         self.add_item(select)
+        if self.pages > 1:
+            prev_btn = Button(emoji="◀️", style=ButtonStyle.grey, disabled=self.page == 0)
+            prev_btn.callback = self._on_prev
+            self.add_item(prev_btn)
+            self.add_item(Button(label=ut(self.lang, "battle_view.bag.page", page=self.page + 1, pages=self.pages), style=ButtonStyle.grey, disabled=True))
+            next_btn = Button(emoji="▶️", style=ButtonStyle.grey, disabled=self.page >= self.pages - 1)
+            next_btn.callback = self._on_next
+            self.add_item(next_btn)
         self._add_back()
+
+    async def _turn_page(self, interaction: Interaction, delta: int) -> None:
+        self.page = min(max(self.page + delta, 0), self.pages - 1)
+        self.parent.bag_pages[self.uid] = self.page
+        self._build()
+        await interaction.response.edit_message(view=self)
+
+    async def _on_prev(self, interaction: Interaction) -> None:
+        await self._turn_page(interaction, -1)
+
+    async def _on_next(self, interaction: Interaction) -> None:
+        await self._turn_page(interaction, 1)
 
     async def _on_pick(self, interaction: Interaction) -> None:
         name = interaction.data["values"][0]

@@ -2343,6 +2343,7 @@ pokemon: {
             bag: {
                 use_item: Use an item...
                 none: No items!
+                page: Page {page}/{pages}
             }
         }
     }
@@ -2447,7 +2448,8 @@ Tera type\: {tera}
             teams_configured: Teams configured: {teams}
             tera_fixed: **{species}**'s Tera type is fixed and can't be changed.
             tera_rolled: one of its own types, rolled when it joins a team
-            tera_set: Slot {slot} ({species}) will now Terastallize into **{tera}**.
+            mon_edited: Updated **{name}** in **{boss}**'s {team}, slot {number}/6 ({changes}).
+            nothing_to_edit: Nothing to change: give at least one field to edit.
         }
         cr: {
             no_pokemon_found: No Pokémon found matching `{pokemon}`.

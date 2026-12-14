@@ -589,7 +589,7 @@ class AchievementsCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    achievement_group = Group(name="achievement", description="Achievement commands", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    achievement_group = Group(name="achievement", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @achievement_group.command(name="create", description="Create a new achievement")
     @default_permissions(manage_guild=True)

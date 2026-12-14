@@ -37,9 +37,10 @@ from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
 from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER, type_effectiveness
+from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION
 from pokemon.ui.assets import MEGA_BADGE
 
-_GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI" }
+_GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X" }
 _STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 
@@ -117,6 +118,8 @@ _XP_RGB = (88, 160, 255)
 SHADE_CELL = 2
 
 _HEX_STAT_ORDER = ["hp", "attack", "defense", "special-defense", "speed", "special-attack"]
+_PENTAGON_STAT_ORDER = ["hp", "attack", "defense", "speed", "special-attack"]
+_UNIFIED_SPECIAL_LABEL = "Spc"
 _NO_CHART_ABILITY = "__none__"
 
 
@@ -459,12 +462,14 @@ def _generate_type_chart_image_sync(defender_types: list[str], ability: str | No
     return File(buf, filename="type_chart.png")
 
 
-def _hex_point(cx, cy, radius, index, total=6):
+def _hex_point(cx, cy, radius, index, total=len(_HEX_STAT_ORDER)):
     angle = -pi / 2 + index * (2 * pi / total)
     return cx + radius * cos(angle), cy + radius * sin(angle)
 
 
-def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: int, nature: str, size: int = 320) -> File:
+def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: int, nature: str, size: int = 320, unified_special: bool = False) -> File:
+    order = _PENTAGON_STAT_ORDER if unified_special else _HEX_STAT_ORDER
+    sides = len(order)
     pad = 60
     cx, cy = size // 2, size // 2
     max_r = size // 2 - pad
@@ -474,14 +479,14 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
     font, font_sm, font_val = _get_font("bold", 13), _get_font("reg", 11), _get_font("reg", 10)
 
     for frac in (0.25, 0.5, 0.75, 1.0):
-        pts = [_hex_point(cx, cy, max_r * frac, i) for i in range(6)]
+        pts = [_hex_point(cx, cy, max_r * frac, i, sides) for i in range(sides)]
         draw.polygon(pts, outline=(120, 120, 130, 140))
 
-    for i, key in enumerate(_HEX_STAT_ORDER):
-        x, y = _hex_point(cx, cy, max_r, i)
+    for i, key in enumerate(order):
+        x, y = _hex_point(cx, cy, max_r, i, sides)
         draw.line([(cx, cy), (x, y)], fill=(120, 120, 130, 140), width=1)
-        lx, ly = _hex_point(cx, cy, max_r + 24, i)
-        label = "HP" if key == "hp" else STAT_LABEL[key][:3]
+        lx, ly = _hex_point(cx, cy, max_r + 24, i, sides)
+        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else _STAT_SHORT[key]
         if key == "hp":
             stat_val = int((2 * base_stats.get(key, 1) + ivs.get(key, 0) + evs.get(key, 0) // 4) * level / 100) + level + 10
         else:
@@ -494,11 +499,11 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
 
     def _poly_for(values: dict, scale: float, floor: float = 0.0, sqrt: bool = False):
         pts = []
-        for i, k in enumerate(_HEX_STAT_ORDER):
+        for i, k in enumerate(order):
             frac = max(0.0, min(1.0, values.get(k, 0) / scale))
             if sqrt:
                 frac = frac ** 0.5
-            pts.append(_hex_point(cx, cy, max_r * (floor + (1 - floor) * frac), i))
+            pts.append(_hex_point(cx, cy, max_r * (floor + (1 - floor) * frac), i, sides))
         return pts
 
     iv_pts = _poly_for(ivs, 31)
@@ -821,7 +826,7 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
     await ctx.response.send_message(view=layout, files=files, ephemeral=ephemeral)
 
 
-async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[ui.LayoutView, list[File]]:
+async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None) -> tuple[ui.LayoutView, list[File]]:
     species_repo = get_species_repo()
     species = species_repo.get(p["species_id"])
     if not species:
@@ -932,7 +937,8 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE) 
 
     ivs = repository.parse_ivs(p.get("ivs"))
     evs = repository.parse_evs(p.get("evs") or "{}")
-    hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"])
+    unified_special = ALL_GENERATIONS.get(generation, DEFAULT_GENERATION).mechanics.unified_special
+    hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"], unified_special=unified_special)
     files.append(hex_file)
     container.add_item(ui.Separator())
     container.add_item(_gallery(hex_file))
@@ -955,7 +961,7 @@ async def pokemon_info(ctx: Interaction, pokemon: str):
     if not p or p["owner_id"] != ctx.user.id:
         await ctx.response.send_message(i18n.tr(lang, "pokemon.species_info.no_match", pokemon=pokemon), ephemeral=True)
         return
-    layout, files = await build_pokemon_info_layout(p, await i18n.get_user_language(ctx.user.id))
+    layout, files = await build_pokemon_info_layout(p, lang, await _server_generation(ctx))
     if ctx.response.is_done():
         await ctx.edit_original_response(content=None, embeds=[], view=layout, attachments=files)
     else:
