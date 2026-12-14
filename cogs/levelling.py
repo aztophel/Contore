@@ -139,8 +139,7 @@ def _card_text(lang: str, labels: dict[str, str], upper: bool = True) -> dict[st
     return out
 
 
-async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float, xp_need: float, total_xp: float,
-                              lang: str = "en"):
+async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float, xp_need: float, total_xp: float, lang: str = "en"):
     g_profile = await db.db_get_user_profile(member.id)
     accent_colors = parse_accent_colors(g_profile.get("custom_color"))
     bg_url = g_profile.get("custom_bg", "https://alfuwu.github.io/Images/contore-bg2.png")
@@ -153,7 +152,8 @@ async def _generate_rank_card(member: User, level: int, rank: int, xp_in: float,
     T = _card_text(lang, _RANK_TEXT)
     return await asyncio.to_thread(
         _render_rank_card_sync, avatar_bytes, bg_bytes,
-        member.display_name, level, rank, xp_in, xp_need, total_xp, accent_colors, T)
+        member.display_name, level, rank, xp_in, xp_need, total_xp, accent_colors, T
+    )
 
 
 def _render_levelup_card_sync(
@@ -1092,6 +1092,7 @@ async def sync_arcane_leaderboard(gid: int, pages: int = 1, lang: str = i18n.DEF
     return synced, synced_uids, errors
 
 async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
+    await ctx.response.defer()
     target = user or ctx.user
     lang = await i18n.get_user_language(ctx.user.id)
 
@@ -1115,8 +1116,6 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
 
         if updated:
             await db.db_save_user_profile(ctx.user.id, profile.get("custom_bg"), profile.get("custom_color"))
-
-        await ctx.response.defer()
 
     try:
         ud = await db.db_get_level_user(ctx.guild_id, target.id)
