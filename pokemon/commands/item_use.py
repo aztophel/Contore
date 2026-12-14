@@ -22,6 +22,8 @@ from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.commands.spawning import NATURES
 from pokemon.dex.natures import NATURE_MODS
+from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, TERA_SHARD, TERA_SHARDS_PER_CHANGE, TERA_TYPES, gmax_move_for
+from pokemon.dex.tera import fixed_tera_type
 from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
@@ -121,6 +123,48 @@ class NatureCapsuleView(View):
             current=self.current,
             nature=nature,
             blurb=_nature_blurb(nature, lang)),
+            view=None
+        )
+        self.stop()
+
+
+class TeraShardView(View):
+    def __init__(self, user_id: int, pokemon_id: int, current: str | None, lang: str = i18n.DEFAULT_LANGUAGE):
+        super().__init__(timeout=180)
+        self.user_id, self.pokemon_id, self.current = user_id, pokemon_id, current
+        self.lang = lang
+        options = [SelectOption(label=t, value=t) for t in TERA_TYPES if t != current]
+        select = Select(placeholder=i18n.tr(self.lang, "pokemon.item_use.choose_tera_type"), options=options[:25])
+        select.callback = self._on_pick
+        self.add_item(select)
+
+    async def interaction_check(self, ctx: Interaction) -> bool:
+        lang = await i18n.get_user_language(ctx.user.id)
+        if ctx.user.id != self.user_id:
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.not_for_you"), ephemeral=True)
+            return False
+        return True
+
+    async def _on_pick(self, ctx: Interaction) -> None:
+        lang = await i18n.get_user_language(ctx.user.id)
+        tera = ctx.data["values"][0]
+        p = await repository.get_pokemon(self.pokemon_id)
+        if tera not in TERA_TYPES or p is None or p["owner_id"] != self.user_id or self.user_id in ACTIVE_BATTLES:
+            await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.item_use.tera_locked"), view=None)
+            return
+        if await repository.get_item_qty(self.user_id, TERA_SHARD) < TERA_SHARDS_PER_CHANGE:
+            await ctx.response.edit_message(
+                content=i18n.tr(lang, "pokemon.item_use.need_tera_shards", count=TERA_SHARDS_PER_CHANGE, item=item_display_plural(TERA_SHARD)),
+                view=None
+            )
+            return
+        await repository.add_item(self.user_id, TERA_SHARD, -TERA_SHARDS_PER_CHANGE)
+        await repository.set_pokemon_tera_type(self.pokemon_id, tera)
+        await ctx.response.edit_message(
+            content=i18n.tr(
+                lang, "pokemon.item_use.tera_changed", pokemon=pokedisplay_naked(p),
+                current=self.current or i18n.tr(lang, "pokemon.item_use.tera_none"), tera=tera
+            ),
             view=None
         )
         self.stop()
@@ -643,7 +687,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean in EV_VITAMINS:
-        evs = loads(p.get("evs") or "{}")
+        evs = repository.parse_evs(p.get("evs"))
         stat = EV_VITAMINS[item_clean]["stat"]
         total = sum(evs.values())
         if evs.get(stat, 0) >= 100:
@@ -669,7 +713,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean in EV_BERRIES:
-        evs = loads(p.get("evs") or "{}")
+        evs = repository.parse_evs(p.get("evs"))
         stat = EV_BERRIES[item_clean]["stat"]
         if evs.get(stat, 0) <= 0:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_evs_remove"), ephemeral=True)
@@ -685,7 +729,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean == "EV Reorganizer":
-        evs = loads(p.get("evs") or "{}")
+        evs = repository.parse_evs(p.get("evs"))
         if sum(evs.values()) <= 0:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_evs_reorganize", pokemon=pokedisplay(p)), ephemeral=True)
             return
@@ -710,6 +754,61 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             ctx,
             i18n.tr(lang, "pokemon.item_use.which_nature", pokemon=pokedisplay(p), nature=p['nature']),
             view=NatureCapsuleView(ctx.user.id, pokemon_id, p["nature"], lang), ephemeral=True
+        )
+        return
+
+    if item_clean == MAX_CANDY:
+        level = int(p.get("dynamax_level") or 0)
+        if level >= DYNAMAX_MAX_LEVEL:
+            await respond(ctx, i18n.tr(lang, "pokemon.item_use.max_candy_maxed", pokemon=pokedisplay(p)), ephemeral=True)
+            return
+        await repository.add_item(ctx.user.id, item_clean, -1)
+        await repository.set_pokemon_dynamax_level(pokemon_id, level + 1)
+        await respond(
+            ctx, i18n.tr(
+                lang, "pokemon.item_use.max_candy_used", item=item_display(item_clean), pokemon=pokedisplay(p),
+                level=level + 1, max=DYNAMAX_MAX_LEVEL
+            ),
+            ephemeral=True
+        )
+        return
+
+    if item_clean == MAX_SOUP:
+        if gmax_move_for(species.id, p.get("form")) is None:
+            await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_gmax_form", pokemon=pokedisplay(p)), ephemeral=True)
+            return
+        has = bool(p.get("gigantamax"))
+        await repository.add_item(ctx.user.id, item_clean, -1)
+        await repository.set_pokemon_gigantamax(pokemon_id, not has)
+        await respond(
+            ctx, i18n.tr(
+                lang, "pokemon.item_use.max_soup_removed" if has else "pokemon.item_use.max_soup_added",
+                item=item_display(item_clean), pokemon=pokedisplay(p)
+            ),
+            ephemeral=True
+        )
+        return
+
+    if item_clean == TERA_SHARD:
+        if fixed_tera_type(species, p.get("form")):
+            await respond(ctx, i18n.tr(lang, "pokemon.item_use.tera_fixed", pokemon=pokedisplay(p)), ephemeral=True)
+            return
+        if await repository.get_item_qty(ctx.user.id, item_clean) < TERA_SHARDS_PER_CHANGE:
+            await respond(
+                ctx, i18n.tr(
+                    lang, "pokemon.item_use.tera_shards_needed", count=TERA_SHARDS_PER_CHANGE,
+                    item=item_display_plural(item_clean)
+                ),
+                ephemeral=True
+            )
+            return
+        await respond(
+            ctx,
+            i18n.tr(
+                lang, "pokemon.item_use.which_tera", pokemon=pokedisplay(p),
+                current=p.get("tera_type") or i18n.tr(lang, "pokemon.item_use.tera_none"), count=TERA_SHARDS_PER_CHANGE
+            ),
+            view=TeraShardView(ctx.user.id, pokemon_id, p.get("tera_type"), lang), ephemeral=True
         )
         return
 

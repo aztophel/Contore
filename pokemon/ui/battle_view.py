@@ -299,6 +299,7 @@ class BattleView(View):
         self.current_child: _ChildBattleView | None = None
         self._turn_failures = 0
         self._moving_to_dms = False
+        self.panels: dict = {}
         self._build_menu()
 
     @property
@@ -627,6 +628,7 @@ class BattleView(View):
         self.engine.retract_actions(self.my_side, [b for b in self.my_side.active if b is not None and self._owns(b, uid)])
         self._build_menu()
         await self.render_and_show(interaction, rebuild_image=False)
+        await self._refresh_panels({uid})
 
     def _my_active_battler(self) -> Battler:
         return (next((b for b in self.my_side.active if b is not None and not b.fainted), None)
@@ -677,7 +679,7 @@ class BattleView(View):
         return fainted if fainted is not None else self._my_active_battler()
 
     async def _throw_frame(self, interaction: Interaction, pause: float, push: bool) -> None:
-        if push:
+        if push and interaction is not None:
             try:
                 await edit_message(interaction, embed=battle_embed(self.engine, title=self.title, color=wild_battle_color(self.is_wild, self.opp_side)), view=None)
             except Exception:
@@ -707,14 +709,27 @@ class BattleView(View):
 
     async def _resolve_and_settle(self) -> None:
         eng = self.engine
-        await eng.resolve_turn()
-        for _ in range(8):
-            if eng.is_over or self.ai_side is None or not eng.is_awaiting_replacement(self.ai_side):
-                break
-            await self._ai_submit_if_needed()
-            if not eng.ready_to_resolve:
-                break
+        try:
             await eng.resolve_turn()
+            for _ in range(8):
+                if eng.is_over or self.ai_side is None or not eng.is_awaiting_replacement(self.ai_side):
+                    break
+                await self._ai_submit_if_needed()
+                if not eng.ready_to_resolve:
+                    break
+                await eng.resolve_turn()
+        finally:
+            eng.ui_epoch += 1
+
+    async def _refresh_panels(self, trainer_ids: set[int], *, rebuild_image: bool = False) -> None:
+        for uid in trainer_ids:
+            panel = self.panels.get(uid)
+            if panel is not None:
+                await panel.sync(rebuild_image=rebuild_image)
+
+    async def _refresh_all_panels(self) -> None:
+        views = [v for v in (self, self.sibling) if v is not None]
+        await asyncio.gather(*(p.sync() for v in views for p in list(v.panels.values())))
 
     async def submit_and_advance(self, interaction: Interaction, action) -> None:
         if self.engine.is_awaiting_replacement(self.my_side) and not isinstance(action, SwitchAction):
@@ -723,12 +738,29 @@ class BattleView(View):
         if self.engine._awaiting_replacement and not self.engine.is_awaiting_replacement(self.my_side):
             await self._say(interaction, "reply.waiting_for_replacement", opponent=self.opponent_name())
             return
+        epoch = self.engine.ui_epoch
+        actor_id = interaction.user.id
+        if isinstance(action, ForfeitAction):
+            self.engine.forfeited_by = interaction.user
+        origin = interaction
         if self._is_private_panel(interaction):
             if not interaction.response.is_done():
                 await interaction.response.edit_message(content=await ut_user(interaction.user.id, "battle_view.reply.choice_locked"), embed=None, view=None)
             interaction = None
         elif not interaction.response.is_done():
             await interaction.response.defer()
+        if not await self._advance(interaction, action, actor_id, epoch) and not self.engine.is_over:
+            await origin.followup.send(await ut_user(actor_id, "battle_view.reply.menu_expired"), ephemeral=True)
+
+    async def _advance(self, interaction: Interaction | None, action, actor_id: int, epoch: int) -> bool:
+        """Queue an action and resolve the turn if it was the last one. False if the turn moved on first."""
+        async with self.engine.ui_lock:
+            if self.engine.is_over or epoch != self.engine.ui_epoch:
+                return False
+            await self._apply_action(interaction, action, actor_id)
+            return True
+
+    async def _apply_action(self, interaction: Interaction | None, action, actor_id: int) -> None:
         await self.engine.submit_action(self.my_side, action)
         await self._ai_submit_if_needed()
         if self.engine.ready_to_resolve:
@@ -756,6 +788,7 @@ class BattleView(View):
                     await self.sibling._redraw()
                 except Exception:
                     log.exception("could not refresh the sibling battle message")
+            await self._refresh_all_panels()
         elif self.sibling is not None and self._choices_done():
             self.clear_items()
             kwargs = await self.render_kwargs(rebuild_image=False)
@@ -766,9 +799,11 @@ class BattleView(View):
                 await self.edit_own_message(**kwargs, view=self)
             else:
                 await edit_message(interaction, **kwargs, view=self)
+            await self._refresh_panels({actor_id})
         else:
             self._build_menu()
             await self.render_and_show(interaction, rebuild_image=False)
+            await self._refresh_panels({actor_id})
 
     async def edit_own_message_final(self, **kwargs) -> None:
         message = self.message
@@ -811,6 +846,7 @@ class BattleView(View):
         await self.recover(interaction, ut(self.lang, "battle_view.error.turn_reset"))
         if self.sibling is not None:
             await self.sibling.recover(None)
+        await self._refresh_all_panels()
 
     async def _redraw(self) -> None:
         if self.message is None:
@@ -855,6 +891,7 @@ class BattleView(View):
         old = self.message
         if self.sibling is None or not self.guild_id or old is None or self.bot is None:
             return False
+        was_private = self.private
         try:
             channel = self.bot.get_channel(old.channel.id) or await self.bot.fetch_channel(old.channel.id)
             for view in (self, self.sibling):
@@ -867,7 +904,7 @@ class BattleView(View):
             return True
         except Exception:
             for view in (self, self.sibling):
-                view.private = False
+                view.private = was_private
             self.message = old
             log.exception("could not repost the duel message; falling back to DMs")
             return False
@@ -954,7 +991,9 @@ class BattleView(View):
         embed, file = await self.render()
         log_text = embed.description or ""
         prefix = f"{log_text}\n\n" if log_text else ""
-        forfeiter = interaction.user if (interaction is not None and conclusion == "forfeit") else None
+        forfeiter = None
+        if conclusion == "forfeit":
+            forfeiter = eng.forfeited_by or (interaction.user if interaction is not None else None)
 
         if conclusion == "error" and winner is None:
             embed.description = f"{prefix}{ut(self.lang, 'battle_view.end.error')}"
@@ -1008,6 +1047,8 @@ class BattleView(View):
         except Exception:
             log.exception("could not show the end of the battle")
         finally:
+            for panel in list(self.panels.values()):
+                await panel.finish(embed)
             self.stop()
 
     async def _boss_rewards(self, bot, *, won: bool) -> list[str]:
@@ -1045,9 +1086,13 @@ class _ChildBattleView(View):
         self.parent = parent
         self.lang = parent.child_lang
         self.ephemeral = False
+        self.epoch = parent.engine.ui_epoch
         parent.current_child = self
 
     async def interaction_check(self, interaction: Interaction) -> bool:
+        if self.epoch != self.parent.engine.ui_epoch:
+            await self.parent._say(interaction, "reply.menu_expired")
+            return False
         allowed = await self.parent.interaction_check(interaction)
         if allowed:
             self.parent._bump_idle()
@@ -1132,7 +1177,7 @@ class MoveSelectView(_ChildBattleView):
     def _powered(self, m) -> tuple[str, str, str] | None:
         engine = self.parent.engine
         if self.user.dynamax_turns or self.gimmick_pending == "dynamax":
-            slug, name, type_name, _cat, power, _fx = max_move_info(engine, m.slug)
+            slug, name, type_name, _cat, power, _fx, _gmax = max_move_info(engine, m.slug, self.user)
             return name, type_name, str(power or "—")
         if self.gimmick_pending == "z":
             option = z_option(engine, self.user, m.slug)

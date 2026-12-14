@@ -177,4 +177,9 @@ class HazeMove(_FieldMove):
         for b in ctx.battle.field.all_battlers():
             for k in b.stages:
                 b.stages[k] = 0
+            b.g1_speed_quarters = b.g1_attack_halves = 0
+            if ctx.ruleset.number == 1:
+                b.vitals.toxic_counter = 0
+                if b.vitals.status == "bad_poison":
+                    b.vitals.status = "poison"
         ctx.log(bt("moves.field_effects.all_stat_changes_were"))

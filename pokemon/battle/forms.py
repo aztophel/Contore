@@ -51,7 +51,7 @@ def set_battle_form(engine: BattleEngine, battler: Battler, slug: str | None, *,
         return False
     types = list(form.types) if form else list(species.types)
     base_stats = dict(form.base_stats) if form else dict(species.base_stats)
-    battler.current_species = {"types": types, "base_stats": base_stats}
+    battler.current_species = { "types": types, "base_stats": base_stats }
     battler.render_form = slug if slug else BASE_FORM
     _refresh_emoji(battler)
     if announce:

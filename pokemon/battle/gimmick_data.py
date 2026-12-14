@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from .move_spec import MoveCategory
+from dataclasses import dataclass
 
-DYNAMAX_TURNS = 3
-DYNAMAX_LEVEL_RATIO = 2.0 # 1.5 + dynamaxLevel * 0.05, to a max dynamaxLevel of 10
-# TODO: implement dynamax levels
+from .move_spec import MoveCategory
 
 Z_MOVES: dict[str, tuple[str, str]] = {
     "Normal": ("breakneck-blitz", "Breakneck Blitz"), "Fighting": ("all-out-pummeling", "All-Out Pummeling"),
@@ -62,5 +60,111 @@ DYNAMAX_IMMUNE_TO = frozenset({
     "low-kick", "grass-knot", "heavy-slam", "heat-crash", "sky-drop", "fissure", "guillotine", "horn-drill", "sheer-cold"
 })
 
+DYNAMAX_DOUBLE_DAMAGE = frozenset({ "behemoth-blade", "behemoth-bash", "dynamax-cannon" })
+
 GEAR = { "z": "Z-Power Ring", "dynamax": "Dynamax Band", "tera": "Tera Orb" }
 TERA_TYPES = tuple(Z_MOVES)
+
+
+DYNAMAX_TURNS = 3
+DYNAMAX_MAX_LEVEL = 10
+
+
+def dynamax_hp_ratio(level: int) -> float:
+    return 1.5 + max(0, min(DYNAMAX_MAX_LEVEL, int(level))) * 0.05
+
+
+CANNOT_DYNAMAX_SPECIES = frozenset({ 888, 889, 890 })
+
+
+def max_move_power(bp: int | None, type_name: str) -> int:
+    if not bp:
+        return 100
+    if type_name in ("Fighting", "Poison"):
+        steps = ((150, 100), (110, 95), (75, 90), (65, 85), (55, 80), (45, 75))
+        default = 70
+    else:
+        steps = ((150, 150), (110, 140), (75, 130), (65, 120), (55, 110), (45, 100))
+        default = 90
+    return next((power for floor, power in steps if bp >= floor), default)
+
+
+@dataclass(frozen=True)
+class GMaxMove:
+    slug: str
+    name: str
+    type_name: str
+    effect: tuple
+    fixed_power: int | None = None
+    ignores_ability: bool = False
+    breaks_protect: bool = False
+
+
+def _g(slug: str, name: str, type_name: str, *effect, **kw) -> GMaxMove:
+    return GMaxMove(slug, name, type_name, tuple(effect), **kw)
+
+
+GMAX_MOVES: dict[str, GMaxMove] = {m.slug: m for m in (
+    _g("g-max-befuddle", "G-Max Befuddle", "Bug", "foe_status_random", ("sleep", "paralysis", "poison")),
+    _g("g-max-cannonade", "G-Max Cannonade", "Water", "foe_dot", "Water"),
+    _g("g-max-centiferno", "G-Max Centiferno", "Fire", "foe_bind", "Fire Spin"),
+    _g("g-max-chi-strike", "G-Max Chi Strike", "Fighting", "allies_crit"),
+    _g("g-max-cuddle", "G-Max Cuddle", "Normal", "foe_attract"),
+    _g("g-max-depletion", "G-Max Depletion", "Dragon", "foe_pp", 2),
+    _g("g-max-drum-solo", "G-Max Drum Solo", "Grass", fixed_power=160, ignores_ability=True),
+    _g("g-max-finale", "G-Max Finale", "Fairy", "allies_heal"),
+    _g("g-max-fireball", "G-Max Fireball", "Fire", fixed_power=160, ignores_ability=True),
+    _g("g-max-foam-burst", "G-Max Foam Burst", "Water", "foes", "spe", -2),
+    _g("g-max-gold-rush", "G-Max Gold Rush", "Normal", "foe_confuse"),
+    _g("g-max-gravitas", "G-Max Gravitas", "Psychic", "gravity"),
+    _g("g-max-hydrosnipe", "G-Max Hydrosnipe", "Water", fixed_power=160, ignores_ability=True),
+    _g("g-max-malodor", "G-Max Malodor", "Poison", "foe_status", "poison"),
+    _g("g-max-meltdown", "G-Max Meltdown", "Steel", "foe_torment"),
+    _g("g-max-one-blow", "G-Max One Blow", "Dark", breaks_protect=True),
+    _g("g-max-rapid-flow", "G-Max Rapid Flow", "Water", breaks_protect=True),
+    _g("g-max-replenish", "G-Max Replenish", "Normal", "replenish"),
+    _g("g-max-resonance", "G-Max Resonance", "Ice", "aurora_veil"),
+    _g("g-max-sandblast", "G-Max Sandblast", "Ground", "foe_bind", "Sand Tomb"),
+    _g("g-max-smite", "G-Max Smite", "Fairy", "foe_confuse"),
+    _g("g-max-snooze", "G-Max Snooze", "Dark", "target_yawn"),
+    _g("g-max-steelsurge", "G-Max Steelsurge", "Steel", "foe_hazard", "steelsurge"),
+    _g("g-max-stonesurge", "G-Max Stonesurge", "Water", "foe_hazard", "stealth-rock"),
+    _g("g-max-stun-shock", "G-Max Stun Shock", "Electric", "foe_status_random", ("paralysis", "poison")),
+    _g("g-max-sweetness", "G-Max Sweetness", "Grass", "side_cure"),
+    _g("g-max-tartness", "G-Max Tartness", "Grass", "foes", "eva", -1),
+    _g("g-max-terror", "G-Max Terror", "Ghost", "foe_trap"),
+    _g("g-max-vine-lash", "G-Max Vine Lash", "Grass", "foe_dot", "Grass"),
+    _g("g-max-volcalith", "G-Max Volcalith", "Rock", "foe_dot", "Rock"),
+    _g("g-max-volt-crash", "G-Max Volt Crash", "Electric", "foe_status", "paralysis"),
+    _g("g-max-wildfire", "G-Max Wildfire", "Fire", "foe_dot", "Fire"),
+    _g("g-max-wind-rage", "G-Max Wind Rage", "Flying", "clear_field")
+)}
+
+GMAX_SPECIES: dict[int, dict[str | None, str]] = {
+    3: { "*": "g-max-vine-lash" }, 6: { "*": "g-max-wildfire" }, 9: { "*": "g-max-cannonade" },
+    12: { "*": "g-max-befuddle" }, 25: { "*": "g-max-volt-crash" }, 52: { None: "g-max-gold-rush" },
+    68: { "*": "g-max-chi-strike" }, 94: { "*": "g-max-terror" }, 99: { "*": "g-max-foam-burst" },
+    131: { "*": "g-max-resonance" }, 133: { "*": "g-max-cuddle" }, 143: { "*": "g-max-replenish" },
+    569: { "*": "g-max-malodor" }, 809: { "*": "g-max-meltdown" }, 812: { "*": "g-max-drum-solo" },
+    815: { "*": "g-max-fireball" }, 818: { "*": "g-max-hydrosnipe" }, 823: { "*": "g-max-wind-rage" },
+    826: { "*": "g-max-gravitas" }, 834: { "*": "g-max-stonesurge" }, 839: { "*": "g-max-volcalith" },
+    841: { "*": "g-max-tartness" }, 842: { "*": "g-max-sweetness" }, 844: { "*": "g-max-sandblast" },
+    849: { "*": "g-max-stun-shock" }, 851: { "*": "g-max-centiferno" }, 858: { "*": "g-max-smite" },
+    861: { "*": "g-max-snooze" }, 869: { "*": "g-max-finale" }, 879: { "*": "g-max-steelsurge" },
+    884: { "*": "g-max-depletion" },
+    892: {None: "g-max-one-blow", "urshifu-rapid-strike": "g-max-rapid-flow" }
+}
+
+
+def gmax_move_for(species_id: int, form_slug: str | None) -> GMaxMove | None:
+    options = GMAX_SPECIES.get(species_id)
+    if not options:
+        return None
+    slug = options.get(form_slug) or options.get("*")
+    return GMAX_MOVES.get(slug) if slug else None
+
+
+MAX_CANDY = "Max Candy"
+MAX_SOUP = "Max Soup"
+TERA_SHARD = "Tera Shard"
+TERA_SHARDS_PER_CHANGE = 50

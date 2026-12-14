@@ -64,6 +64,12 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
         return False
 
     target.vitals.status = status
+    if status == "bad_poison":
+        target.vitals.toxic_counter = 0
+    if status == "paralysis":
+        target.g1_speed_quarters = 1
+    elif status == "burn":
+        target.g1_attack_halves = 1
     if status == "sleep":
         mech = ctx.ruleset.mechanics
         lo, hi = mech.sleep_turns_range

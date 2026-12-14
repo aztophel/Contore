@@ -9,7 +9,7 @@ from discord import PartialEmoji
 
 from core import i18n
 
-from pokemon.battle.gimmick_data import SIGNATURE_Z, Z_CRYSTAL_TYPES
+from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, SIGNATURE_Z, TERA_SHARD, TERA_SHARDS_PER_CHANGE, Z_CRYSTAL_TYPES
 from pokemon.dex.gamedata import items_data
 from pokemon.generations.ruleset import GenerationRuleset
 
@@ -81,7 +81,7 @@ BATTLE_ITEMS: ItemTable = {
     "X Sp. Def":       { "price": 1000,  "emoji": PartialEmoji(name="x_sp_def",      id=1519186067335544876), "type": "stat",   "stat": "spd", "stages": 1, "gen": 3, "desc": _TR },
     "X Speed":         { "price": 1000,  "emoji": PartialEmoji(name="x_speed",       id=1519186074247626872), "type": "stat",   "stat": "spe", "stages": 1, "gen": 1, "desc": _TR },
     "X Accuracy":      { "price": 1000,  "emoji": PartialEmoji(name="x_accuracy",    id=1519186080627429506), "type": "stat",   "stat": "acc", "stages": 1, "gen": 1, "desc": _TR },
-    "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                                "gen": 6, "desc": _TR },
+    "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                               "gen": 6, "desc": _TR },
     "Z-Power Ring":    { "price": 10000, "emoji": "💍",                                                       "type": "gear",                               "gen": 7, "desc": _TR },
     "Dynamax Band":    { "price": 10000, "emoji": "🔴",                                                       "type": "gear",                               "gen": 8, "desc": _TR },
     "Tera Orb":        { "price": 10000, "emoji": "🔮",                                                       "type": "gear",                               "gen": 9, "desc": _TR }    
@@ -299,19 +299,19 @@ SPECIES_MEGA_STONES: dict[int, list[str]] = _species_mega_stones
 
 EV_VITAMINS: ItemTable = {
     "HP Up":   { "emoji": PartialEmoji(name="hp_up",   id=1519188275439337562), "stat": "hp",  "price": 2000, "gen": 1, "desc": _TR },
-    "Protein": { "emoji": PartialEmoji(name="protein", id=1519188280015589557), "stat": "atk", "price": 2000, "gen": 1, "desc": _TR },
-    "Iron":    { "emoji": PartialEmoji(name="iron",    id=1519188283794657321), "stat": "def", "price": 2000, "gen": 1, "desc": _TR },
-    "Calcium": { "emoji": PartialEmoji(name="calcium", id=1519188288190021642), "stat": "spa", "price": 2000, "gen": 1, "desc": _TR },
-    "Zinc":    { "emoji": PartialEmoji(name="zinc",    id=1519188292418011268), "stat": "spd", "price": 2000, "gen": 1, "desc": _TR },
-    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "spe", "price": 2000, "gen": 1, "desc": _TR }
+    "Protein": { "emoji": PartialEmoji(name="protein", id=1519188280015589557), "stat": "attack", "price": 2000, "gen": 1, "desc": _TR },
+    "Iron":    { "emoji": PartialEmoji(name="iron",    id=1519188283794657321), "stat": "defense", "price": 2000, "gen": 1, "desc": _TR },
+    "Calcium": { "emoji": PartialEmoji(name="calcium", id=1519188288190021642), "stat": "special-attack", "price": 2000, "gen": 1, "desc": _TR },
+    "Zinc":    { "emoji": PartialEmoji(name="zinc",    id=1519188292418011268), "stat": "special-defense", "price": 2000, "gen": 1, "desc": _TR },
+    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "speed", "price": 2000, "gen": 1, "desc": _TR }
 }
 EV_BERRIES: ItemTable = {
     "Pomeg Berry":  { "emoji": PartialEmoji(name="pomeg_berry",  id=1519188304501801136), "stat": "hp",  "price": 500, "gen": 3, "desc": _TR },
-    "Kelpsy Berry": { "emoji": PartialEmoji(name="kelpsy_berry", id=1519188312550543413), "stat": "atk", "price": 500, "gen": 3, "desc": _TR },
-    "Qualot Berry": { "emoji": PartialEmoji(name="qualot_berry", id=1519188319999623188), "stat": "def", "price": 500, "gen": 3, "desc": _TR },
-    "Hondew Berry": { "emoji": PartialEmoji(name="hondew_berry", id=1519188326895063070), "stat": "spa", "price": 500, "gen": 3, "desc": _TR },
-    "Grepa Berry":  { "emoji": PartialEmoji(name="grepa_berry",  id=1519188333643956398), "stat": "spd", "price": 500, "gen": 3, "desc": _TR },
-    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "spe", "price": 500, "gen": 3, "desc": _TR }
+    "Kelpsy Berry": { "emoji": PartialEmoji(name="kelpsy_berry", id=1519188312550543413), "stat": "attack", "price": 500, "gen": 3, "desc": _TR },
+    "Qualot Berry": { "emoji": PartialEmoji(name="qualot_berry", id=1519188319999623188), "stat": "defense", "price": 500, "gen": 3, "desc": _TR },
+    "Hondew Berry": { "emoji": PartialEmoji(name="hondew_berry", id=1519188326895063070), "stat": "special-attack", "price": 500, "gen": 3, "desc": _TR },
+    "Grepa Berry":  { "emoji": PartialEmoji(name="grepa_berry",  id=1519188333643956398), "stat": "special-defense", "price": 500, "gen": 3, "desc": _TR },
+    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "speed", "price": 500, "gen": 3, "desc": _TR }
 }
 CUSTOM_TRAINING_ITEMS: ItemTable = {
     "IV Booster":       { "emoji": "🧬",                                                         "price": 80000,  "gen": 6, "desc": _TR },
@@ -319,6 +319,9 @@ CUSTOM_TRAINING_ITEMS: ItemTable = {
     "PP Up":            { "emoji": PartialEmoji(name="pp_up",           id=1522722481134243972), "price": 4000,   "gen": 2, "desc": _TR },
     "PP Max":           { "emoji": PartialEmoji(name="pp_max",          id=1522722485232075022), "price": 10000,  "gen": 3, "desc": _TR },
     "Nature Capsule":   { "emoji": "🌿",                                                         "price": 40000,  "gen": 6, "desc": _TR },
+    MAX_CANDY:          { "emoji": "🍬",                                                         "price": 30000,  "gen": 8, "desc": _TR, "desc_args": { "max": DYNAMAX_MAX_LEVEL } },
+    MAX_SOUP:           { "emoji": "🍲",                                                         "price": 60000,  "gen": 8, "desc": _TR },
+    TERA_SHARD:         { "emoji": "💠",                                                         "price": 1000,   "gen": 9, "desc": _TR, "desc_args": { "count": TERA_SHARDS_PER_CHANGE } },
     "Ability Capsule":  { "emoji": PartialEmoji(name="ability_capsule", id=1535869544915148840), "price": 5000,   "gen": 6, "desc": _TR }
 }
 
@@ -382,7 +385,8 @@ def _attach_descriptions() -> None:
             if name in Z_CRYSTAL_TYPES:
                 data["desc_key"], data["desc_args"] = _DESC_KEY_PREFIX + "desc.z_crystal", {"type": Z_CRYSTAL_TYPES[name]}
             else:
-                data["desc_key"], data["desc_args"] = f"{_DESC_KEY_PREFIX}desc.{table_key}.{_desc_slug(name)}", {}
+                data["desc_key"] = f"{_DESC_KEY_PREFIX}desc.{table_key}.{_desc_slug(name)}"
+                data["desc_args"] = data.get("desc_args", {})
             data["desc"] = i18n.tr(i18n.DEFAULT_LANGUAGE, data["desc_key"], **data["desc_args"])
 
 

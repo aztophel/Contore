@@ -71,6 +71,8 @@ def attacker_breaks_mold(ctx: Context) -> bool:
     user = ctx.user if isinstance(ctx, MoveContext) else None
     if user is None:
         return False
+    if getattr(ctx.move, "ignores_ability", False):
+        return True
     if user.has(GastroAcid):
         return False
     return user.identity.ability_slug in MOLD_BREAKER_SLUGS

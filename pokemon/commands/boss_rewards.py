@@ -344,7 +344,8 @@ def snapshot_boss_pokemon(p: dict, *, level: int | None, shiny: bool) -> dict:
         "species_id": p["species_id"], "nickname": p.get("nickname"), "level": level or p["level"],
         "gender": p.get("gender") or "genderless", "nature": p.get("nature") or "Hardy", "ability": p.get("ability") or "",
         "held_item": p.get("held_item"), "moves": moves, "evs": repository.parse_evs(p.get("evs")),
-        "ivs": repository.parse_ivs(p.get("ivs")), "shiny": shiny, "ball": "Cherish Ball"
+        "ivs": repository.parse_ivs(p.get("ivs")), "shiny": shiny, "ball": "Cherish Ball",
+        "tera_type": p.get("tera_type"), "gigantamax": bool(p.get("gigantamax"))
     }
 
 
@@ -369,7 +370,10 @@ async def grant_pokemon(trainer_id: int, snap: dict, *, original_trainer_id: int
     pid = await repository.add_pokemon(
         trainer_id, snap["species_id"], snap["level"], snap["ivs"], snap["nature"], shiny=bool(snap["shiny"]),
         ball_type=snap.get("ball") or "Poké Ball", initial_moves=moves, ability=snap.get("ability") or "",
-        gender=snap.get("gender"), held_item=snap.get("held_item"), friendship=255 if snap.get("ball") == "Cherish Ball" else None)
+        gender=snap.get("gender"), held_item=snap.get("held_item"), friendship=255 if snap.get("ball") == "Cherish Ball" else None,
+        tera_type=snap.get("tera_type"))
+    if snap.get("gigantamax"):
+        await repository.set_pokemon_gigantamax(pid, True)
     if snap.get("evs"):
         await repository.set_pokemon_evs(pid, snap["evs"])
     if snap.get("nickname"):
@@ -433,7 +437,7 @@ class BossPokemonChoiceView(View):
             await grant_pokemon(self.trainer_id, snap, original_trainer_id=self.boss_user_id)
             lines.append(f"{species_emoji(snap['species_id'], bool(snap['shiny']))} **{_snap_label(snap)}** (Lv.{snap['level']})")
         fgen = picks[0].get("gender")
-        who = "he" if fgen == "Male" else "she" if fgen == "Female" else "it"
+        who = "he" if fgen == "male" else "she" if fgen == "female" else "it"
         embed = Embed(title="🏆 " + i18n.tr(lang, "pokemon.boss_rewards.join_many" if len(picks) > 1 else f"pokemon.boss_rewards.joins_{who}"), description="\n".join(lines), color=0xF7B71E)
 
         await ctx.response.edit_message(content=None, embed=embed, view=None)

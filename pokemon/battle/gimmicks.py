@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING
 
 from ..dex.gamedata import moves_data
 from .gimmick_data import (
-    DYNAMAX_IMMUNE_TO, DYNAMAX_LEVEL_RATIO, DYNAMAX_TURNS, GEAR, MAX_GUARD_BYPASS, MAX_GUARD_NAME,
-    MAX_GUARD_SLUG, MAX_MOVES, SIGNATURE_Z, TERA_TYPES, Z_CRYSTAL_TYPES, Z_MOVES,
+    CANNOT_DYNAMAX_SPECIES, DYNAMAX_IMMUNE_TO, DYNAMAX_TURNS, GEAR, GMAX_MOVES, MAX_GUARD_BYPASS, MAX_GUARD_NAME,
+    MAX_GUARD_SLUG, MAX_MOVES, SIGNATURE_Z, TERA_TYPES, Z_CRYSTAL_TYPES, Z_MOVES, GMaxMove, dynamax_hp_ratio,
+    gmax_move_for, max_move_power
 )
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
 from .volatile_base import DynamaxState
@@ -15,6 +16,7 @@ from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
+    from .context import MoveContext
     from .engine import BattleEngine
 
 
@@ -34,7 +36,7 @@ def gimmick_status(engine: BattleEngine, battler: Battler, kind: str) -> str | N
     side, owner = battler.side, gimmick_owner(battler)
     if owner not in side.gear.get(kind, ()):
         return None
-    if kind == "dynamax" and (battler.dynamax_turns or battler.transformed_into is not None):
+    if kind == "dynamax" and battler.dynamax_turns or battler.transformed_into is not None or battler.identity.species_id in CANNOT_DYNAMAX_SPECIES:
         return None
     if kind == "tera" and (battler.terastallized or not battler.tera_type or battler.mega_evolved):
         return None
@@ -84,13 +86,23 @@ def z_option(engine: BattleEngine, battler: Battler, base_slug: str) -> ZOption 
     return ZOption(slug, name, spec.type_name, spec.category, data["bp"])
 
 
-def max_move_info(engine: BattleEngine, base_slug: str) -> tuple[str, str, str, MoveCategory, int | None, tuple]:
+def gmax_for(user: Battler | None) -> GMaxMove | None:
+    if user is None or not user.gigantamax:
+        return None
+    return gmax_move_for(user.identity.species_id, user.identity.form_slug)
+
+
+def max_move_info(engine: BattleEngine, base_slug: str, user: Battler | None = None) -> tuple[str, str, str, MoveCategory, int | None, tuple, GMaxMove | None]:
     spec = engine.moves.spec(base_slug)
     if spec.category is MoveCategory.STATUS:
-        return MAX_GUARD_SLUG, MAX_GUARD_NAME, spec.type_name, spec.category, None, ("guard",)
-    power = _gimmick(base_slug).get("max") or max(70, min(150, (spec.base_power or 0)))
+        return MAX_GUARD_SLUG, MAX_GUARD_NAME, spec.type_name, spec.category, None, ("guard",), None
+    power = _gimmick(base_slug).get("max") or max_move_power(spec.base_power, spec.type_name)
+
+    gmax = gmax_for(user)
+    if gmax is not None and gmax.type_name == spec.type_name:
+        return gmax.slug, gmax.name, spec.type_name, spec.category, gmax.fixed_power or power, ("gmax", *gmax.effect), gmax
     slug, name, effect = MAX_MOVES.get(spec.type_name, MAX_MOVES["Normal"])
-    return slug, name, spec.type_name, spec.category, power, effect
+    return slug, name, spec.type_name, spec.category, power, effect, None
 
 
 def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
@@ -104,6 +116,13 @@ def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
     user.dynamax_turns = 0
     user.undynamaxed_max_hp = None
     user.remove(DynamaxState, engine.events if engine is not None else None)
+    if user.gmax_form_active:
+        user.gmax_form_active = False
+        user.current_species = None
+        user.render_form = None
+        if engine is not None:
+            from .forms import _refresh_emoji # TODO: remove lazy import
+            _refresh_emoji(user)
     if engine is not None:
         engine.log.append(bt("gimmicks.user_returned_normal_size", user=user.name))
 
@@ -128,7 +147,18 @@ def original_types(user: Battler) -> list[str]:
     return list(cs["types"]) if cs and cs.get("types") else list(user.identity.types)
 
 
-def stab_multiplier(user: Battler, move_type: str) -> float:
+def stab_multiplier(user: Battler, move_type: str, ctx: MoveContext = None) -> float:
+    if user.terastallized and user.tera_type == "Stellar":
+        own = move_type in original_types(user)
+        spent_by_this_move = ctx is not None and ctx.stellar_boost == move_type
+        if move_type not in user.stellar_boosted or spent_by_this_move:
+            if ctx is not None:
+                ctx.stellar_boost = move_type
+            if user.identity.species_id != 1024:
+                user.stellar_boosted.add(move_type)
+            return 2.0 if own else 1.2
+        return 1.5 if own else 1.0
+
     if user.terastallized and user.tera_type:
         original = original_types(user)
         if move_type == user.tera_type:

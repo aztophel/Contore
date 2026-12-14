@@ -132,13 +132,10 @@ async def pokemon_hunt(ctx: Interaction, area: Choice[str] | None = None):
         ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id,
         hunt_trainer_id=ctx.user.id
     )
-    if view is None:
-        embed.title = i18n.tr(lang, "pokemon.hunt.encounter_in", area=area.name) if area else i18n.tr(lang, "pokemon.hunt.encounter")
-        message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
-        view.message = message
-    else:
-        message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
-        view.message = message
+    # set on the view too, or the first turn's redraw would put the generic title back
+    view.title = embed.title = i18n.tr(view.lang, "pokemon.hunt.encounter_in", area=area.name) if area else i18n.tr(view.lang, "pokemon.hunt.encounter")
+    message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
+    view.message = message
 
 
 async def setup(bot) -> None:

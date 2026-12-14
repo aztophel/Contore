@@ -18,11 +18,11 @@ _STATUS_BALL_TINT = {
 _CUSTOM_EMOJI_RE = re.compile(r"^<a?:(\w{2,32}):(\d{15,21})>$")
 _CDN_POW2_SIZES = (16, 32, 64, 128, 256, 512, 1024, 2048, 4096)
 
-BG_BASE_DIR = "data/Contore/bgs"
-PLATFORM_BASE_DIR = "data/Contore/platforms"
-SPRITE_CACHE_DIR = "data/Contore/pokemon"
-ICON_SPRITE_CACHE_DIR = "data/Contore/icons"
-SUBSTITUTE_SPRITE_DIR = "data/Contore/substitute"
+BG_BASE_DIR = "data/bgs"
+PLATFORM_BASE_DIR = "data/platforms"
+SPRITE_CACHE_DIR = "data/pokemon"
+ICON_SPRITE_CACHE_DIR = "data/icons"
+SUBSTITUTE_SPRITE_DIR = "data/substitute"
 SUBSTITUTE_SPRITE_URL = "https://play.pokemonshowdown.com/sprites/gen5/substitute.png"
 
 _BG_SLOT_AVAIL: dict[str, frozenset] = {

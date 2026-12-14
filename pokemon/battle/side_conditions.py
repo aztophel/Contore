@@ -83,6 +83,51 @@ class StickyWeb(Effect):
     pass
 
 
+@dataclass
+class SteelSurge(Effect):
+    pass
+
+
+@dataclass
+class GMaxDot(Effect):
+    element: str = ""
+    move_name: str = ""
+    turns_remaining: int = 4
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:
+        for b in owner.alive_active():
+            if self.element in b.effective_types() or b.effective_ability() == "magic-guard":
+                continue
+            dmg = max(1, b.vitals.max_hp // 6)
+            b.vitals.hp = max(0, b.vitals.hp - dmg)
+            ctx.log(bt("side_conditions.gmax_dot_hurt", name=b.name, move=self.move_name, dmg=dmg))
+        self.turns_remaining -= 1
+        if self.turns_remaining <= 0:
+            owner.remove(type(self), ctx.engine.events)
+            ctx.log(bt("side_conditions.gmax_dot_subsided", move=self.move_name))
+
+
+class GMaxVineLashDot(GMaxDot):
+    pass
+
+
+class GMaxWildfireDot(GMaxDot):
+    pass
+
+
+class GMaxCannonadeDot(GMaxDot):
+    pass
+
+
+class GMaxVolcalithDot(GMaxDot):
+    pass
+
+
+GMAX_DOT_TYPES: dict[str, type[GMaxDot]] = {
+    "Grass": GMaxVineLashDot, "Fire": GMaxWildfireDot, "Water": GMaxCannonadeDot, "Rock": GMaxVolcalithDot
+}
+
+
 _SCREEN_TYPES: dict[str, type[_TimedScreen]] = {
     "reflect": Reflect, "light_screen": LightScreen, "aurora_veil": AuroraVeil,
     "tailwind": Tailwind, "safeguard": Safeguard, "mist": Mist, "lucky_chant": LuckyChant
@@ -126,6 +171,12 @@ async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) 
         dmg = max(1, int(battler.vitals.max_hp * frac))
         battler.vitals.hp = max(0, battler.vitals.hp - dmg)
         msgs.append(bt("side_conditions.pointed_stones_dug_into", name=name, dmg=dmg))
+
+    if side.get(SteelSurge) is not None and not immune_indirect and not boots:
+        eff = type_effectiveness("Steel", types)
+        dmg = max(1, int(battler.vitals.max_hp * eff / 8.0))
+        battler.vitals.hp = max(0, battler.vitals.hp - dmg)
+        msgs.append(bt("side_conditions.steelsurge_bit_into", name=name, dmg=dmg))
 
     grounded = battler.is_grounded(types, ctx.field if hasattr(ctx, "field") else None)
 

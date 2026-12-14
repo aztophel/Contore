@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ..ecs.events import EventBus
 from ..generations.ruleset import GenerationRuleset
 from .move import Move
+from .text import bt
 
 if TYPE_CHECKING:
     from .battler import Battler
@@ -80,10 +81,13 @@ class MoveContext:
     natural_gift: dict = field(default_factory=dict)
     fling: tuple[str, dict[str, Any]] = field(init=False, repr=False, compare=False)
     gen1_first_hit: tuple[bool, int] | None = None
+    stellar_boost: str | None = None
 
     result: MoveResult = field(default_factory=MoveResult)
 
     def log(self, message: str) -> None:
+        if message == bt("common.but_failed"):
+            self.result.failed = True
         self.result.log(message)
 
     @property

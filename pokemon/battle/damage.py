@@ -184,7 +184,7 @@ async def _early_damage(
         dfe = max(1, int(await target.stat_async(dk, ctx, ignore_stages=True)))
     if gen == 1 and is_crit:
         level *= 2
-    if user.vitals.status == "burn" and physical and not (is_crit and gen == 2):
+    if gen == 2 and user.vitals.status == "burn" and physical and not is_crit:
         atk = max(1, atk // 2)
     if not (is_crit or bypasses_screens) and screen_mult(ctx.target_side(target), spec.category.value, is_crit=False, bypasses_screens=False) != 1.0:
         dfe *= 2
@@ -415,12 +415,12 @@ async def _resolve_one_hit(
         atk, dfe = final_stats
 
     crit_mult = await ctx.events.reduce("on_modify_crit_multiplier", ctx, (1.5 if ctx.ruleset.number >= 6 else 2.0) if is_crit else 1.0)
-    stab = stab_multiplier(user, move_type)
+    stab = stab_multiplier(user, move_type, ctx)
     stab = await ctx.events.reduce("on_modify_stab", ctx, stab)
 
     power = spec.base_power or 0
     power = await move.on_base_power(ctx, target) or power
-    if spec.slug == "triple-kick":
+    if spec.slug in ("triple-kick", "triple-axel"):
         power = power * (hit_i + 1)
     power = await move.on_modify_power(ctx, target, power) or power
     power = int(await ctx.events.reduce("on_modify_power", ctx, power))
@@ -549,6 +549,7 @@ async def _resolve_one_hit(
 
     if dealt > 0:
         target.last_damage_taken = dealt
+        target.times_hit += 1
         target.last_damage_category = spec.category
         target.last_damage_type = move_type
         target.last_damage_from = user

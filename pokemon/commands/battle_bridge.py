@@ -50,6 +50,7 @@ from pokemon.commands.spawning import WildEncounter
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.species import Species
+from pokemon.dex.tera import default_tera_type, roll_tera_type
 from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset
@@ -72,12 +73,6 @@ def _moveslots_from_stored(raw_moves: list[dict] | str | None) -> list[MoveSlot]
 
 def _moveslots_from_rolled(rolled: list[moveset_mod.MoveSlot]) -> list[MoveSlot]:
     return [MoveSlot(move_slug=m.name, pp=m.pp, max_pp=m.max_pp) for m in rolled]
-
-
-# TODO: remove this and grant a tera type to every pokemon currently logged in the database
-#       and also add some item that allows you to change a pokemon's tera type to something other than Stellar
-def default_tera_type(types: list[str], seed: int) -> str | None:
-    return list(types)[seed % len(types)] if types else None
 
 
 def battler_from_owned(battler_id: str, p: dict, species: Species | None = None) -> Battler:
@@ -103,7 +98,10 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     vitals = Vitals(hp=current_hp, max_hp=max_hp, status=p.get("status_cond"))
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_stored(p.get("moves"))))
     battler.origin_ball = p.get("ball_type")
-    battler.tera_type = p.get("tera_type") or default_tera_type(species.types, p.get("id", 0))
+    battler.tera_type = p.get("tera_type") or default_tera_type(species, p.get("form"), p.get("id", 0))
+    level_stored = p.get("dynamax_level")
+    battler.dynamax_level = 10 if level_stored is None else max(0, min(10, int(level_stored)))
+    battler.gigantamax = bool(p.get("gigantamax"))
     return battler
 
 
@@ -128,7 +126,7 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Ba
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
     rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level)
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
-    battler.tera_type = choice(list(species.types)) if species.types else None
+    battler.tera_type = roll_tera_type(species, encounter.form_slug)
     return battler
 
 
@@ -464,7 +462,9 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
         uid, species.id, enc.level, enc.ivs, enc.nature, shiny=enc.shiny, caught_guild_id=guild_id,
         ball_type=ball, initial_moves=moves, ability=wild.identity.ability_slug, gender=enc.gender,
         form=enc.form_slug, held_item=wild.identity.held_item or None,
-        friendship=200 if ball == "Friend Ball" else species.base_friendship)
+        friendship=200 if ball == "Friend Ball" else species.base_friendship,
+        tera_type=wild.tera_type
+    )
     if heal_ball:
         await set_pokemon_hp_status(pid, None, None)
     else:

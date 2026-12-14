@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from ..ecs.component import Effect
 from .context import BattleContext, MoveContext
-from .gimmick_data import DYNAMAX_IMMUNE_TO
+from .gimmick_data import DYNAMAX_DOUBLE_DAMAGE, DYNAMAX_IMMUNE_TO
 from .text import bt
 
 if TYPE_CHECKING:
@@ -74,4 +74,9 @@ class DynamaxState(Volatile):
         if ctx.move.slug in DYNAMAX_IMMUNE_TO or ctx.move.spec.is_ohko:
             ctx.log(bt("volatile.owner_dynamaxed_unaffected", owner=owner.name))
             return True
+        return None
+
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
+        if owner is ctx.current_target and ctx.move.slug in DYNAMAX_DOUBLE_DAMAGE:
+            return damage * 2
         return None

@@ -663,3 +663,7 @@ FodyWeavers.xsd
 docs/
 logs/
 .boss_lab/
+.pokeapi_cache/
+
+/data/pokemon/
+/data/avis/

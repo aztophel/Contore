@@ -12,7 +12,7 @@ from core.i18n import DEFAULT_LANGUAGE
 from core.text import cmd_mention
 
 from pokemon.commands import repository
-from pokemon.commands.boss import get_boss_team, is_boss, start_boss_battle
+from pokemon.commands.boss import get_boss_team, is_boss, server_generation, start_boss_battle
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.commands.team import get_battle_team
@@ -20,6 +20,7 @@ from pokemon.dex.items_repo import BATTLE_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 from pokemon.ui.battle_view import start_pvp_encounter
+from pokemon.ui.dm_panel import open_dm_panels
 
 
 def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_condition: bool) -> dict:
@@ -164,7 +165,8 @@ async def _handle_boss_duel(
         return
 
     cfg = await repository.get_boss_config(opponent.id)
-    boss_team = await get_boss_team(opponent.id)
+    guild_cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else None
+    boss_team = await get_boss_team(opponent.id, server_generation(guild_cfg))
     if not boss_team:
         await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.duel.boss_no_team", cfg=cfg['display_name']), ephemeral=True)
         return
@@ -363,6 +365,11 @@ async def pokemon_duel(
     else:
         message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
         view.message = message
+        if private and format == "Doubles 2v2":
+            failed = await open_dm_panels((view, view.sibling))
+            users = ", ".join(f"<@{uid}>" for uid in failed)
+            await ctx.followup.send(
+                _t(lang, "dm_failed", users=users) if failed else _t(lang, "dm_sent"), allowed_mentions=AllowedMentions.none())
 
 
 async def setup(bot) -> None:

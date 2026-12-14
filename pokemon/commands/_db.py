@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS pokemon_owned (
     status_cond         TEXT,
     favorite            INTEGER NOT NULL DEFAULT 0,
     team_left_at        TEXT,
-    tera_type TEXT
+    tera_type           TEXT,
+    dynamax_level       INTEGER NOT NULL DEFAULT 0,
+    gigantamax          INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS pokemon_trainer (
@@ -163,7 +165,11 @@ CREATE TABLE IF NOT EXISTS pokemon_boss_team_slots (
     evs          TEXT NOT NULL DEFAULT '{}',
     ivs          TEXT NOT NULL DEFAULT '{}',
     shiny        BOOLEAN NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (boss_user_id, slot)
+    tera_type    TEXT,
+    dynamax_level INTEGER NOT NULL DEFAULT 10,
+    gigantamax   INTEGER NOT NULL DEFAULT 0,
+    generation   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (boss_user_id, generation, slot)
 );
 
 CREATE TABLE IF NOT EXISTS pokemon_boss_reward_claims (

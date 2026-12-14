@@ -1,3 +1,5 @@
+# TODO: delete this
+
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
@@ -76,9 +78,13 @@ class ThunderWaveMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if type_effectiveness(self.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
             ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            ctx.result.failed = True
             return
         immune = await target.consult_first("on_type_immunity", ctx, self.spec.type_name)
         if immune:
             ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            ctx.result.failed = True
             return
-        await inflict_status(ctx, target, "paralysis")
+        landed = await inflict_status(ctx, target, "paralysis")
+        if not landed and not ctx.result.messages:
+            ctx.log(bt("common.but_failed"))

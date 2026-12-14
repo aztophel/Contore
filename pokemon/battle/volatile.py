@@ -45,7 +45,7 @@ class LeechSeed(Volatile):
         source = ctx.field.battler_by_id(self.source_id)
         if source is None or source.fainted:
             return
-        drain = max(1, owner.vitals.max_hp // 8)
+        drain = owner.gen1_residual() if ctx.ruleset.number == 1 else max(1, owner.vitals.max_hp // 8)
         drain = await owner.consult_reduce("on_indirect_damage", ctx, drain, "leech-seed")
         if drain <= 0:
             return
@@ -123,13 +123,18 @@ class ProtectionActive(Volatile):
         if self.kind == "max_guard" and move.slug in MAX_GUARD_BYPASS:
             return None
 
+        if getattr(move, "breaks_protect", False):
+            owner.remove(ProtectionActive, ctx.engine.events)
+            ctx.log(bt("volatile.owner_fell_for_move", owner=owner.name, move=move.spec.display_name) if hasattr(owner, "name") else bt("volatile.team_fell_for_move", move=move.spec.display_name))
+            return None
+
         powered = getattr(move, "powered", None)
         if powered and self.kind != "max_guard" and move.category is not MoveCategory.STATUS:
             ctx.log(bt("volatile.owner_couldnt_fully_protect", owner=owner.name) if hasattr(owner, "name") else bt("volatile.team_couldnt_fully_protect"))
             ctx.__dict__["protect_broken"] = True
             return None
 
-        if self.kind in ("king_shield", "obstruct", "silk_trap", "mat_block") and move.category is MoveCategory.STATUS:
+        if self.kind in ("king_shield", "obstruct", "silk_trap", "burning_bulwark", "mat_block") and move.category is MoveCategory.STATUS:
             return None
         if self.kind == "wide_guard" and ctx.ruleset.number <= 6 and move.category is MoveCategory.STATUS:
             return None
@@ -143,7 +148,7 @@ class ProtectionActive(Volatile):
         display_name = owner.name if hasattr(owner, "name") else str(owner.trainer_id)
         ctx.log(bt("volatile.display_name_protected_itself", display_name=display_name) if self.kind == "protect"
                  else bt("volatile.display_name_protected_against", display_name=display_name, title=self.kind.replace('_', ' ').title()))
-        if self.kind in ("spiky_shield", "king_shield", "baneful_bunker") and makes_contact(ctx):
+        if self.kind in ("spiky_shield", "king_shield", "baneful_bunker", "silk_trap", "burning_bulwark", "obstruct") and makes_contact(ctx):
             user = ctx.user
             if self.kind == "spiky_shield":
                 amount = max(1, user.vitals.max_hp // 8)
@@ -155,6 +160,12 @@ class ProtectionActive(Volatile):
                 await apply_stat_change(ctx, user, "attack", -2 if ctx.ruleset.number <= 7 else -1)
             elif self.kind == "baneful_bunker":
                 await inflict_status(ctx, user, "poison")
+            elif self.kind == "silk_trap":
+                await apply_stat_change(ctx, user, "speed", -1)
+            elif self.kind == "obstruct":
+                await apply_stat_change(ctx, user, "defense", -2)
+            elif self.kind == "burning_bulwark":
+                await inflict_status(ctx, user, "burn")
 
         return True
 
@@ -369,6 +380,29 @@ class Yawn(Volatile):
 
 
 @dataclass
+class Trapped(Volatile):
+    source_id: object = None
+    slug: str = "trapped"
+    traps_switching: bool = True
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        source = next((b for b in ctx.field.all_battlers() if b.id == self.source_id), None)
+        if source is None or source.fainted or source.side is None or source not in source.side.active:
+            owner.remove(Trapped, ctx.engine.events)
+
+
+@dataclass
+class GMaxChiStrike(Volatile):
+    layers: int = 1
+    slug: str = "g-max-chi-strike"
+
+    async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
+        if ctx.user is owner:
+            return stage + self.layers
+        return None
+
+
+@dataclass
 class Binding(Volatile):
     source_id: object = None
     bound_divisor: int = 8
@@ -417,6 +451,10 @@ class Curse(Volatile):
     slug: str = "curse"
 
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if ctx.ruleset.number != 2:
+            await self.hurt(ctx, owner)
+
+    async def hurt(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted:
             return
         dmg = max(1, owner.vitals.max_hp // 4)

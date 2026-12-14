@@ -1,16 +1,25 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from random import choice, random
 
-from ..abilities.field_effects import set_terrain, set_weather
+from ..abilities.field_effects import Terrain, set_terrain, set_weather
+from ..ability_util import ally_blocks
 from ..basic_move import BasicMove
+from ..confusion import apply_confusion
 from ..context import MoveContext
 from ..gimmicks import ZOption, _gimmick, max_move_info, powered_spec
 from ..move import Move
 from ..move_spec import MoveCategory, MoveFlag, MoveTarget
+from ..side_conditions import (
+    GMAX_DOT_TYPES, AuroraVeil, LightScreen, Mist, Reflect, Safeguard, Spikes, StealthRock, SteelSurge, StickyWeb,
+    ToxicSpikes, set_screen
+)
 from ..stats import apply_stat_change
+from ..status import inflict_status
 from ..registry import register_move
-from ..volatile import FocusEnergy, ProtectionActive
+from ..volatile import Attract, Binding, FocusEnergy, GMaxChiStrike, ProtectionActive, Torment, Trapped, Yawn
+from .field_effects import GravityMove
 from .misc_status import FollowMeActive
 from ..text import bt
 
@@ -116,9 +125,154 @@ def powered_spec_keep(base: MoveSpec, name: str) -> MoveSpec:
     return dataclasses.replace(base, display_name=name)
 
 
+def _alive_foes(ctx: MoveContext) -> list:
+    return [b for b in ctx.field.opponents_of(ctx.user) if not b.fainted]
+
+
+def _foe_sides(ctx: MoveContext) -> list:
+    seen, out = set(), []
+    for foe in ctx.field.opponents_of(ctx.user):
+        side = ctx.field.side_of(foe)
+        if id(side) not in seen:
+            seen.add(id(side))
+            out.append(side)
+    return out or [ctx.field.side_of(t) for t in ctx.targets[:1]]
+
+
+def _allies_and_self(ctx: MoveContext) -> list:
+    return [b for b in ctx.user_side.active if b is not None and not b.fainted]
+
+
+async def _try_attract(ctx: MoveContext, source, target) -> bool:
+    opposite = { "male": "female", "female": "male" }.get(target.identity.gender)
+    if target.has(Attract) or opposite is None or source.identity.gender != opposite:
+        return False
+    if await ally_blocks(ctx, target, "volatile:attract"):
+        return False
+    target.add(Attract(source_id=source.id), ctx.events)
+    ctx.log(bt("moves.volatile_status.target_fell_love", target=target.name))
+    return True
+
+
+async def _bind(ctx: MoveContext, target, move_name: str) -> None:
+    if target.has(Binding) or target.fainted:
+        return
+    target.add(Binding(source_id=ctx.user.id, bound_divisor=8, turns_remaining=4), ctx.events)
+    ctx.log(bt("moves.binding.target_trapped_move", target=target.name, move=move_name))
+
+
+async def apply_gmax_effect(ctx: MoveContext, kind: str, args: tuple) -> None:
+    user, events = ctx.user, ctx.events
+    foes = _alive_foes(ctx)
+
+    if kind == "foe_status":
+        for foe in foes:
+            await inflict_status(ctx, foe, args[0])
+    elif kind == "foe_status_random":
+        for foe in foes:
+            await inflict_status(ctx, foe, choice(args[0]))
+    elif kind == "foe_confuse":
+        for foe in foes:
+            await apply_confusion(ctx, foe, announce_failure=False)
+    elif kind == "foe_attract":
+        for foe in foes:
+            await _try_attract(ctx, user, foe)
+    elif kind == "foe_trap":
+        for foe in foes:
+            if not foe.has(Trapped):
+                foe.add(Trapped(source_id=user.id), events)
+                ctx.log(bt("moves.gimmick_moves.target_cant_escape", target=foe.name))
+    elif kind == "foe_bind":
+        for foe in foes:
+            await _bind(ctx, foe, args[0])
+    elif kind == "foes":
+        for foe in foes:
+            await apply_stat_change(ctx, foe, args[0], args[1])
+    elif kind == "foe_torment":
+        for foe in foes:
+            if not foe.dynamax_turns and not foe.has(Torment):
+                foe.add(Torment(), events)
+                ctx.log(bt("moves.misc_status.target_subjected_torment", target=foe.name))
+    elif kind == "foe_pp":
+        for foe in foes:
+            slot = next((sl for sl in foe.moves.slots if sl.move_slug == foe.last_move_slug), None)
+            if slot is not None and slot.pp > 0:
+                lost = min(args[0], slot.pp)
+                slot.pp -= lost
+                ctx.log(bt("moves.gimmick_moves.target_lost_pp", target=foe.name, move=slot.move_slug.replace("-", " ").title(), lost=lost))
+    elif kind == "foe_dot":
+        cls = GMAX_DOT_TYPES[args[0]]
+        name = ctx.move.spec.display_name
+        for side in _foe_sides(ctx):
+            if not side.has(cls):
+                side.add(cls(element=args[0], move_name=name), events)
+                ctx.log(bt("moves.gimmick_moves.team_caught_in_move", name=name))
+    elif kind == "foe_hazard":
+        for side in _foe_sides(ctx):
+            if args[0] == "steelsurge":
+                if not side.has(SteelSurge):
+                    side.add(SteelSurge(), events)
+                    ctx.log(bt("moves.gimmick_moves.steelsurge_scattered"))
+            elif not side.has(StealthRock):
+                side.add(StealthRock(), events)
+                ctx.log(bt("moves.examples.pointed_stones_float_air"))
+    elif kind == "allies_crit":
+        for ally in _allies_and_self(ctx):
+            layer = ally.get(GMaxChiStrike)
+            if layer is None:
+                ally.add(GMaxChiStrike(), events)
+            elif layer.layers < 3:
+                layer.layers += 1
+            else:
+                continue
+            ctx.log(bt("common.user_getting_pumped", user=ally.name))
+    elif kind == "allies_heal":
+        for ally in _allies_and_self(ctx):
+            healed = ally.heal(max(1, ally.vitals.max_hp // 6))
+            if healed:
+                ctx.log(bt("common.target_had_hp_restored", target=ally.name, healed=healed))
+    elif kind == "side_cure":
+        for ally in ctx.user_side.roster:
+            if not ally.fainted and ally.vitals.status is not None:
+                ally.vitals.status = None
+                ctx.log(bt("moves.gimmick_moves.target_cured_status", target=ally.name))
+    elif kind == "replenish":
+        if random() < 0.5:
+            return
+        for ally in _allies_and_self(ctx):
+            berry = ally.last_item
+            if ally.identity.held_item or not berry or not berry.endswith("Berry"):
+                continue
+            ally.identity.held_item, ally.last_item = berry, None
+            ctx.engine.sync_ability_and_item(ally)
+            ctx.log(bt("moves.volatile_moves.user_found_one_item", user=ally.name, item=berry))
+    elif kind == "aurora_veil":
+        turns = 8 if user.effective_item() == "Light Clay" else 5
+        ctx.log(set_screen(ctx.user_side, "aurora_veil", turns, events))
+    elif kind == "gravity":
+        if ctx.field.gravity_turns <= 0:
+            ctx.field.gravity_turns = 5
+            ctx.log(bt("moves.field_effects.gravity_start"))
+            await GravityMove.after_start(GravityMove(ctx.move.spec), ctx)
+    elif kind == "clear_field":
+        removable = (Reflect, LightScreen, AuroraVeil, Safeguard, Mist, StealthRock, Spikes, ToxicSpikes, StickyWeb, SteelSurge)
+        for foe_side in _foe_sides(ctx):
+            foe = next((b for b in foes if ctx.field.side_of(b) is foe_side), None)
+            for cond in removable:
+                if foe_side.remove(cond, events) is not None and foe is not None:
+                    ctx.log(bt("moves.misc_status.name_around_target_side", name=cond.__name__, target=foe.name))
+        for cond in (StealthRock, Spikes, ToxicSpikes, StickyWeb, SteelSurge):
+            if ctx.user_side.remove(cond, events) is not None:
+                ctx.log(bt("common.name_around_user_side", name=cond.__name__, user=user.name))
+        if ctx.field.remove(Terrain, events) is not None:
+            ctx.log(bt("moves.misc_status.terrain_disappeared"))
+
+
 class MaxDamageMove(BasicMove):
     powered = "max"
     effect: tuple[Any, ...] = ()
+    ignores_ability: bool = False
+    breaks_protect: bool = False
 
     async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
         await super().on_after_move(ctx, connected)
@@ -127,13 +281,20 @@ class MaxDamageMove(BasicMove):
 
         kind, *args = self.effect
         user = ctx.user
-        if kind == "side":
+        if kind == "gmax":
+            await apply_gmax_effect(ctx, args[0] if args else "", tuple(args[1:]))
+            if args and args[0] == "target_yawn":
+                for t in ctx.targets:
+                    if (not t.fainted and t.vitals.status is None and not t.has(Yawn) and random() < 0.5
+                            and not await t.consult_first("on_status_immunity", ctx, "sleep")):
+                        t.add(Yawn(), ctx.events)
+                        ctx.log(bt("moves.binding.target_grew_drowsy", target=t.name))
+        elif kind == "side":
             for b in user.require_side().active:
                 if b is not None and not b.fainted:
                     await apply_stat_change(ctx, b, args[0], args[1])
         elif kind == "foes":
-            foes = [t for t in ctx.targets if not t.fainted and t is not user]
-            for t in foes:
+            for t in _alive_foes(ctx):
                 await apply_stat_change(ctx, t, args[0], args[1])
         elif kind == "weather":
             if set_weather(ctx.field, args[0], user, 5):
@@ -160,14 +321,18 @@ class MaxGuardMove(Move):
 
 
 def make_max_move(engine: BattleEngine, user: Battler, base_move: Move) -> Move:
-    slug, name, type_name, category, power, effect = max_move_info(engine, base_move.slug)
+    slug, name, type_name, category, power, effect, gmax = max_move_info(engine, base_move.slug, user)
     base = base_move.spec
     if effect == ("guard",):
         spec = powered_spec(base, slug=slug, name=name, type_name=type_name, category=category, power=None, target=MoveTarget.USER)
         return MaxGuardMove(spec)
 
     spec = powered_spec(base, slug=slug, name=name, type_name=type_name, category=category, power=power, target=MoveTarget.SELECTED_POKEMON)
-    cls = type(name.replace(" ", ""), (MaxDamageMove,), {"effect": effect})
+    attrs = {
+        "effect": effect, "ignores_ability": bool(gmax and gmax.ignores_ability),
+        "breaks_protect": bool(gmax and gmax.breaks_protect)
+    }
+    cls = type(name.replace(" ", "").replace("-", ""), (MaxDamageMove,), attrs)
     return cls(spec)
 
 
@@ -183,3 +348,19 @@ class TeraBlastMove(BasicMove):
             return None
         atk, spa = await user.stat_async("atk", ctx), await user.stat_async("spa", ctx)
         return MoveCategory.PHYSICAL if atk > spa else MoveCategory.SPECIAL
+
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        user = ctx.user
+        return 100 if user.terastallized and user.tera_type == "Stellar" else None
+
+    async def on_modify_type_effectiveness(self, ctx: MoveContext, target: Battler, effectiveness: float) -> float | None:
+        user = ctx.user
+        if user.terastallized and user.tera_type == "Stellar" and target.terastallized:
+            return effectiveness * 2.0
+        return None
+
+    async def _apply_stat_changes(self, ctx: MoveContext, target: Battler, on_body: bool = True, hit_index: int = 0) -> None:
+        user = ctx.user
+        if user.terastallized and user.tera_type == "Stellar" and hit_index == 0:
+            for sc in self.spec.stat_changes:
+                await apply_stat_change(ctx, user, sc.stat, sc.change)

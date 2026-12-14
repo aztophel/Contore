@@ -18,9 +18,12 @@ class Move(ABC):
         self.spec = spec
 
     @property
-    def slug(self) -> str: return self.spec.slug
+    def slug(self) -> str:
+        return self.spec.slug
+
     @property
-    def category(self) -> MoveCategory: return self.spec.category
+    def category(self) -> MoveCategory:
+        return self.spec.category
 
     def has_flag(self, flag: MoveFlag) -> bool:
         return bool(self.spec.flags & flag)

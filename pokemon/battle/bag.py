@@ -44,8 +44,7 @@ class BagItem(ABC):
         return None
 
     @abstractmethod
-    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side,
-                  action: ItemAction) -> bool: ...
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction) -> bool: ...
 
     def _refuse(self, engine: BattleEngine, reason: str) -> bool:
         engine.log.append(reason)
@@ -68,7 +67,7 @@ class HealItem(BagItem):
         super().__init__(name, data)
         self.full_cure = data["type"] == "full"
 
-    def blocked_reason(self, engine, side, target):
+    def blocked_reason(self, engine: BattleEngine, side: Side, target: Battler):
         if target.fainted:
             return bt("bag.target_has_fainted", target=target.name)
         v = target.vitals
@@ -76,7 +75,7 @@ class HealItem(BagItem):
             return bt("bag.no_effect")
         return None
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
@@ -86,6 +85,7 @@ class HealItem(BagItem):
             text += " " + bt("bag.healed_suffix", healed=healed)
         if self.full_cure and target.vitals.status:
             target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+            target.reset_status_penalties()
             text += " " + bt("bag.status_cured_suffix")
         engine.log.append(text)
         return True
@@ -94,16 +94,17 @@ class HealItem(BagItem):
 class ReviveItem(BagItem):
     category, target_kind = "medicine", "fainted_ally"
 
-    def blocked_reason(self, engine, side, target):
+    def blocked_reason(self, engine: BattleEngine, side: Side, target: Battler):
         return None if target.fainted else bt("bag.no_effect")
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         v = target.vitals
         v.hp = v.max_hp if self.data["type"] == "max_revive" else max(1, v.max_hp // 2)
         v.status, v.status_turns, v.toxic_counter = None, 0, 0
+        target.reset_status_penalties()
         _rejoin_bench(side, target)
         engine.log.append(bt("bag.used_name_target_hp", article=_a(self.name), name=self.name, target=target.name, hp=v.hp))
         return True
@@ -116,16 +117,17 @@ class CureItem(BagItem):
         wanted = self.data["cures"]
         return bool(status) and (wanted == "all" or status in _CURES.get(wanted, {wanted}))
 
-    def blocked_reason(self, engine, side, target):
+    def blocked_reason(self, engine: BattleEngine, side: Side, target: Battler):
         if target.fainted:
             return bt("bag.target_has_fainted", target=target.name)
         return None if self._cures(target.vitals.status) else bt("bag.no_effect")
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
         target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+        target.reset_status_penalties()
         engine.log.append(bt("bag.used_name_target_status", article=_a(self.name), name=self.name, target=target.name))
         return True
 
@@ -137,7 +139,7 @@ class PPItem(BagItem):
     def needs_move_choice(self) -> bool:
         return self.data["type"] == "pp"
 
-    def _slots(self, target, move_slug: str | None = None):
+    def _slots(self, target: Battler, move_slug: str | None = None):
         slots = [s for s in target.moves.slots if s.pp < s.max_pp]
         if self.needs_move_choice:
             if move_slug is not None:
@@ -146,12 +148,12 @@ class PPItem(BagItem):
                 return [min(slots, key=lambda s: s.pp)]
         return slots
 
-    def blocked_reason(self, engine, side, target):
+    def blocked_reason(self, engine: BattleEngine, side: Side, target: Battler):
         if target.fainted:
             return bt("bag.target_has_fainted", target=target.name)
         return None if self._slots(target) else bt("bag.no_effect")
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
         target = action.target or action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
@@ -175,10 +177,10 @@ class PPItem(BagItem):
 class StatItem(BagItem):
     category = "battle"
 
-    def blocked_reason(self, engine, side, target):
+    def blocked_reason(self, engine: BattleEngine, side: Side, target: Battler):
         return bt("bag.no_effect") if target.stages[self.data["stat"]] >= 6 else None
 
-    async def use(self, engine, ctx, side, action):
+    async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
         target = action.user
         if (why := self.blocked_reason(engine, side, target)):
             return self._refuse(engine, why)
@@ -208,7 +210,6 @@ class PokeBall(BagItem):
                 await hook(0.5, True)
 
     async def use(self, engine: BattleEngine, ctx: BattleContext, side: Side, action: ItemAction):
-
         foe_side = next(s for s in engine.sides if s is not side)
         foes = [b for b in foe_side.active if b is not None and not b.fainted]
         if len(foes) != 1:

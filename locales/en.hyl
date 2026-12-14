@@ -1761,6 +1761,7 @@ pokemon: {
             user_dynamaxed: **{user}** Dynamaxed!
             user_terastallized_into_tera: **{user}** terastallized into the **{tera_type}** type!
             user_returned_normal_size: **{user}** returned to its normal size!
+            user_gigantamaxed: **{user}** Gigantamaxed!
         }
         held_items: {
             combat_items: {
@@ -1893,6 +1894,11 @@ pokemon: {
                 z_redirect: **{user}** became the center of attention!
                 user_returned_decreased_stats: **{user}** returned its decreased stats to normal!
                 user_restored_hp_healed: **{user}** restored its HP! (+**{healed:,}** HP)
+                steelsurge_scattered: Sharp pieces of steel are scattered around the opposing team!
+                target_cant_escape: **{target}** can no longer escape!
+                target_cured_status: **{target}** was cured of its status condition!
+                target_lost_pp: **{target}**'s {move} lost **{lost}** PP!
+                team_caught_in_move: The opposing team is caught in **{name}**!
             }
             grounding: {
                 target_fell_straight_down: **{target}** fell straight down!
@@ -1994,12 +2000,35 @@ pokemon: {
                 freeze_shock: **{name}** became cloaked in a freezing light!
                 ice_burn: **{name}** became cloaked in freezing air!
                 geomancy: **{name}** is absorbing power!
+                electro_shot: **{name}** absorbed electricity!
+                meteor_beam: **{name}** is overflowing with space power!
             }
             protect: {
                 wide_guard: Wide Guard protected the team!
                 quick_guard: Quick Guard protected the team!
                 crafty_shield: Crafty Shield protected the team!
                 mat_block: **{name}** intends to flip up a mat and block incoming attacks!
+            }
+            later_gen: {
+                court_change_swapped: **{user}** swapped the battle effects affecting each side of the field!
+                cut_own_hp: **{user}** cut its own HP!
+                cut_own_hp_power_up: **{user}** cut its own HP to power up!
+                hurt_by_recoil: **{user}** was hurt by the recoil!
+                neither_can_switch: Neither **{user}** nor **{target}** can switch out!
+                owner_hurt_salt_cure: **{owner}** is hurt by Salt Cure! (−**{amount:,}** HP)
+                target_burn_healed: **{target}**'s burn was healed!
+                target_regained_health: **{target}** regained health!
+                target_regained_health_cured: **{target}** regained health! Its status was cured!
+                target_salt_cured: **{target}** is being salt cured!
+                target_sticky_syrup: **{target}** was covered in sticky syrup!
+                target_type_changed_psychic: **{target}**'s type changed to Psychic!
+                target_weaker_to_fire: **{target}** became weaker to fire!
+                tidying_up_complete: Tidying up complete!
+                user_burned_out: **{user}** burned itself out and is no longer {type}-type!
+                user_concentrated: **{user}** concentrated intensely!
+                user_corroded_item: **{user}** corroded **{target}**'s {item}!
+                user_cured_status: **{user}** was cured of its status!
+                user_shattered_barrier: **{user}** shattered the {name} barrier!
             }
         }
         side_conditions: {
@@ -2009,6 +2038,9 @@ pokemon: {
             toxic_spikes_were_absorbed: Toxic Spikes were absorbed by {name}!
             name_badly_poisoned_toxic: {name} was badly poisoned by the Toxic Spikes!
             name_poisoned_toxic_spikes: {name} was poisoned by the Toxic Spikes!
+            gmax_dot_hurt: **{name}** is hurt by {move}'s ravage! (−**{dmg:,}** HP)
+            gmax_dot_subsided: The ravage of {move} subsided!
+            steelsurge_bit_into: The sharp steel bit into {name}! (−**{dmg:,}** HP)
         }
         status: {
             but_uproar_kept_from: But the uproar kept it from falling asleep!
@@ -2204,6 +2236,7 @@ pokemon: {
                 no_other_pokemon: No other Pokémon available
                 undo: Undo
                 waiting_replacement: Waiting on {opponent} to send out their next Pokémon.
+                waiting_partner: Waiting on the others...
                 fight_actor: Fight ({name})
                 fight: Fight
                 bag: Bag
@@ -2220,6 +2253,7 @@ pokemon: {
                 cant_escape: **{name}** can't escape!
                 choice_locked: ✅ Choice locked in.
                 cancelled: Cancelled.
+                menu_expired: That menu is out of date. Please use the latest one.
             }
             prompt: {
                 fight: What will **{name}** do?
@@ -2393,6 +2427,23 @@ pokemon: {
                 **Facts**
                 {facts}
             }
+            list_line_extra: <@{id}> - **{name}** ({count}/6 Pokémon, +{extra} generation teams)
+            list_line_extra_one: <@{id}> - **{name}** ({count}/6 Pokémon, +1 generation team)
+            mon_added_gen: Added **{name}** (Lv.{level} {species}) to **{boss}**'s {team}, slot {number}/6.
+Moves\: {moves}
+Tera type\: {tera}
+            no_gmax_form: **{species}** has no Gigantamax form. Pass `force` to set the factor anyway.
+            slot_empty_gen: {user} doesn't have a Pokémon in slot {slot} of their {team}.
+            slot_removed_gen: Removed slot {slot} from {user}'s {team}.
+            team_full_gen: **{cfg}**'s {team} is already full (6/6).
+            team_label_default: default team
+            team_label_gen: {name} team
+            team_suffix_gigantamax: \ · Gigantamax
+            team_suffix_tera: \ · Tera {tera}
+            teams_configured: Teams configured: {teams}
+            tera_fixed: **{species}**'s Tera type is fixed and can't be changed.
+            tera_rolled: one of its own types, rolled when it joins a team
+            tera_set: Slot {slot} ({species}) will now Terastallize into **{tera}**.
         }
         cr: {
             no_pokemon_found: No Pokémon found matching `{pokemon}`.
@@ -2439,6 +2490,8 @@ pokemon: {
                 declined: Offer declined.
                 cancelled: Offer cancelled.
             }
+            dm_sent: -# Your battle menus are in your DMs, and everyone chooses at the same time. The buttons above also work.
+            dm_failed: -# I couldn't DM {users}. Use the buttons above instead: the menus they open are only visible to you.
             boss_defy: DEFY
             boss_back_down: BACK DOWN
             boss_challenge_line: You will fail.
@@ -2662,6 +2715,9 @@ pokemon: {
                     pp_max: Instantly maxes out a single move's PP, as if it had 3 PP Ups.
                     nature_capsule: Lets you change the Nature of a Legendary or Mythical Pokémon.
                     ability_capsule: Swaps a Pokémon between its two standard Abilities.
+                    max_candy: Raises a Pokémon's Dynamax Level by 1 (max {max}). A higher level means a bigger HP boost while Dynamaxed.
+                    max_soup: Gives or removes the Gigantamax factor of a Pokémon that has a G-Max form, letting it use its G-Max Move.
+                    tera_shard: Spend {count} to change a Pokémon's Tera type to any type except Stellar.
                 }
                 z_crystal: Held: once per battle, turns a {type}-type move into its Z-Move (needs a Z-Power Ring).
             }
@@ -2974,6 +3030,19 @@ pokemon: {
         all_zero: all zero
         cured_all_conditions: cured all status conditions
         cured_one: cured {condition}
+        choose_tera_type: Choose a new Tera type...
+        max_candy_maxed: {pokemon}'s Dynamax Level is already maxed out.
+        max_candy_used: Used {item} on {pokemon}! Dynamax Level **{level}/{max}**.
+        max_soup_added: Used {item} on {pokemon}! It now has the **Gigantamax factor**!
+        max_soup_removed: Used {item} on {pokemon}! Its Gigantamax factor faded.
+        need_tera_shards: You need {count} {item}.
+        no_gmax_form: {pokemon} has no Gigantamax form.
+        tera_changed: 💠 {pokemon}'s Tera type changed from **{current}** to **{tera}**!
+        tera_fixed: {pokemon}'s Tera type is fixed and can't be changed.
+        tera_locked: That Pokémon's Tera type can't be changed right now.
+        tera_none: None
+        tera_shards_needed: Changing a Tera type takes **{count}** {item}.
+        which_tera: Which Tera type should {pokemon} have? (Currently **{current}**; costs {count} shards)
     }
 
     relearn: {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +20,8 @@ READY_ENV = "DEPLOY_READY_FILE"
 READY_TIMEOUT = 180.0
 STABLE_SECONDS = 5.0
 PIP_TIMEOUT = 900.0
+
+PRESERVED_DIRS = ("data/pokemon", "data/avis")
 
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 _COMMIT_RE = re.compile(r"^[0-9a-fA-F]{4,40}$")
@@ -50,6 +53,37 @@ async def _run(*args: str, cwd: Path | None = None, timeout: float | None = 120)
 
 async def _git(*args: str) -> tuple[int, str, str]:
     return await _run("git", *args)
+
+
+def _stash_preserved(stash: Path) -> None:
+    for rel in PRESERVED_DIRS:
+        source = REPO_ROOT / rel
+        if source.is_dir():
+            shutil.copytree(source, stash / rel)
+
+
+def _unstash_preserved(stash: Path) -> None:
+    for rel in PRESERVED_DIRS:
+        saved = stash / rel
+        if saved.is_dir():
+            shutil.copytree(saved, REPO_ROOT / rel, dirs_exist_ok=True)
+
+
+async def _reset_hard(ref: str) -> tuple[int, str, str]:
+    stash = Path(mkdtemp(prefix="contore-preserve-"))
+    try:
+        await asyncio.to_thread(_stash_preserved, stash)
+    except OSError as exc:
+        shutil.rmtree(stash, ignore_errors=True)
+        return 1, "", f"could not back up {', '.join(PRESERVED_DIRS)}, so nothing was reset: {exc}"
+
+    result = await _git("reset", "--hard", ref)
+    try:
+        await asyncio.to_thread(_unstash_preserved, stash)
+    except OSError as exc:
+        return 1, "", f"reset ran, but restoring the preserved folders failed; a copy is in {stash}: {exc}"
+    shutil.rmtree(stash, ignore_errors=True)
+    return result
 
 
 async def check_for_updates(branch: str = "master", *, lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[bool, str]:
@@ -135,8 +169,7 @@ async def _start_and_verify(lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[bool, st
 
 
 async def _restore(previous: str, target: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
-    """Hard-reset to the last known good commit, reinstalling dependencies if they differ. Returns a status line."""
-    rc, _, err = await _git("reset", "--hard", previous)
+    rc, _, err = await _reset_hard(previous)
     if rc != 0:
         return i18n.tr(lang, "deploy.restore.failed", previous=previous, error=err.strip()[:1200])
     note = ""
@@ -172,10 +205,11 @@ async def _apply(
         return DeployOutcome(True, i18n.tr(lang, "deploy.apply.up_to_date", commit=await _short(previous), label=label))
 
     _, dirty, _ = await _git("status", "--porcelain", "--untracked-files=no")
-    discarded = [line[3:] for line in dirty.splitlines() if line.strip()]
+    preserved = tuple(f"{rel}/" for rel in PRESERVED_DIRS)
+    discarded = [line[3:] for line in dirty.splitlines() if line.strip() and not line[3:].startswith(preserved)]
 
     changes = await _describe_changes(previous, target, lang) if previous != target else ""
-    rc, _, err = await _git("reset", "--hard", target)
+    rc, _, err = await _reset_hard(target)
     if rc != 0:
         return DeployOutcome(False, i18n.tr(lang, "deploy.apply.reset_failed", label=label), err)
 

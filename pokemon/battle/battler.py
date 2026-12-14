@@ -144,8 +144,12 @@ class Battler(Entity):
         self.faced: set[str] = set()
         self.dynamax_turns: int = 0
         self.undynamaxed_max_hp: int | None = None
+        self.dynamax_level: int = 10
+        self.gigantamax: bool = False
+        self.gmax_form_active: bool = False
         self.tera_type: str | None = None
         self.terastallized: bool = False
+        self.stellar_boosted: set[str] = set()
         self.current_species: dict | None = None
         self.transformed_into: str | None = None
         self.stat_override: dict[str, int] | None = None
@@ -167,6 +171,9 @@ class Battler(Entity):
         self.last_move_slug: str | None = None
         self.last_damage_from: Battler | None = None
         self.last_damage_turn: int | None = None
+        self.last_move_failed: bool = False
+        self.stat_lowered_turn: int | None = None
+        self.times_hit: int = 0
         self.last_damage_taken: int = 0
         self.last_damage_category: MoveCategory | None = None
         self.last_damage_type: str | None = None
@@ -181,6 +188,24 @@ class Battler(Entity):
         self.faint_seq_done: int = 0
         self.choice_locked_move: str | None = None
         self.illusion: Battler | None = None
+        self.g1_speed_quarters: int = 0
+        self.g1_attack_halves: int = 0
+
+    def reset_status_penalties(self) -> None:
+        self.g1_speed_quarters = int(self.vitals.status == "paralysis")
+        self.g1_attack_halves = int(self.vitals.status == "burn")
+
+    def gen1_penalized(self, stat_key: str, value: int) -> int:
+        shift = 2 * self.g1_speed_quarters if stat_key == "spe" else self.g1_attack_halves if stat_key == "atk" else 0
+        return max(1, value >> shift) if shift else value
+
+    def gen1_residual(self) -> int:
+        v = self.vitals
+        damage = max(1, v.max_hp // 16)
+        if v.status == "bad_poison" or v.toxic_counter:
+            v.toxic_counter += 1
+            damage *= v.toxic_counter
+        return damage
 
     def require_side(self) -> Side:
         if self.side is None:
@@ -238,7 +263,7 @@ class Battler(Entity):
         return self.identity.ability_slug
 
     def effective_types(self, base_types: list[str] | None = None) -> list[str]:
-        if self.terastallized and self.tera_type:
+        if self.terastallized and self.tera_type and self.tera_type != "Stellar":
             return [self.tera_type]
         if self.type_override is not None:
             return self.type_override
@@ -393,16 +418,19 @@ class Battler(Entity):
         if key in ("atk", "def", "spa", "spd", "spe"):
             raw = float(await self.consult_reduce("on_modify_" + key, ctx, int(raw)))
 
+        gen1 = ctx.engine.ruleset.number == 1
         if key == "spe":
             if self.side is not None and self.side.has(Tailwind):
                 raw *= 2
-            if self.vitals.status == "paralysis":
+            if self.vitals.status == "paralysis" and not gen1:
                 negated = await self.consult_first("on_negates_paralysis_penalty", ctx)
                 if not negated:
                     raw *= ctx.engine.ruleset.mechanics.paralysis_speed_mult
 
         if ctx.engine.ruleset.mechanics.stat_cap_999:
             raw = min(raw, 999.0)
+        if gen1 and not ignore_stages:
+            return self.gen1_penalized(key, max(1, int(raw)))
         return max(1, int(raw))
 
     def is_grounded(
@@ -455,6 +483,12 @@ class Battler(Entity):
         if unified_special:
             boosts.stages["spd"] = boosts.stages[key]
 
+        if diff < 0:
+            self.stat_lowered_turn = ctx.engine.turn_number
+
+        if diff and ctx.ruleset.number == 1:
+            self._gen1_recalculate(ctx, key)
+
         if from_foe and diff < 0:
             await self.consult("on_stat_lowered", ctx, key, diff)
         if diff < 0:
@@ -466,6 +500,21 @@ class Battler(Entity):
             return bt(f"{group}.{'cant_go_higher' if delta > 0 else 'cant_go_lower'}", name=self.name, stat=stat)
         mag = max(-3, min(3, diff))
         return bt(f"{group}.{_STAT_CHANGE_KEYS.get(mag, 'changed')}", name=self.name, stat=stat)
+
+    def _gen1_recalculate(self, ctx: Context, key: str) -> None:
+        if key == "spe":
+            self.g1_speed_quarters = 0
+        elif key == "atk":
+            self.g1_attack_halves = 0
+
+        user = getattr(ctx, "user", None)
+        if user is None or user.side is None:
+            return
+        for foe in ctx.field.opponents_of(user):
+            if foe.vitals.status == "paralysis":
+                foe.g1_speed_quarters += 1
+            elif foe.vitals.status == "burn":
+                foe.g1_attack_halves += 1
 
     def clear_temp(self, bus: EventBus | None = None) -> None:
         if self.undynamaxed_max_hp is not None:
@@ -480,6 +529,7 @@ class Battler(Entity):
         self.ability_override = None
         self.type_override = None
         self.last_move_slug = None
+        self.last_move_failed = False
         self.choice_locked_move = None
         self.protect_consecutive_uses = 0
         self.render_species_id = None

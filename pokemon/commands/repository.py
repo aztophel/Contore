@@ -10,6 +10,7 @@ from pokemon.commands._db import affected, pool
 from pokemon.commands.leveling import level_from_xp
 from pokemon.dex.species import Species, get_default_repository as get_species_repo, resolve_form_change
 from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
+from pokemon.dex.tera import default_tera_type, roll_tera_type
 
 _FRIENDSHIP_RESTORE_WEEKS = 4
 
@@ -38,8 +39,8 @@ def parse_evs(raw: str | dict | None) -> dict[str, int]:
         d = raw
     else:
         d = {}
-    d = {CANONICAL_STAT.get(k, k): v for k, v in d.items()}
-    return {k: int(d.get(k, 0)) for k in STAT_KEYS}
+    d = { CANONICAL_STAT.get(k, k): v for k, v in d.items() }
+    return { k: int(d.get(k, 0)) for k in STAT_KEYS }
 
 
 async def get_pokemon_config(guild_id: int) -> dict:
@@ -84,7 +85,8 @@ async def add_pokemon(
     gender: str | None = None,
     form: str | None = None,
     held_item: str | None = None,
-    friendship: int | None = None
+    friendship: int | None = None,
+    tera_type: str | None = None
 ) -> int:
     species: Species | None = get_species_repo().get(species_id)
 
@@ -96,6 +98,8 @@ async def add_pokemon(
         gender = spawning.roll_gender(species) if species else "genderless"
     if friendship is None:
         friendship = species.base_friendship if species else 70
+    if tera_type is None and species is not None:
+        tera_type = roll_tera_type(species, form)
     growth_rate = species.growth_rate if species else "medium"
     initial_xp = leveling.total_xp_for_level(level, growth_rate)
 
@@ -105,11 +109,11 @@ async def add_pokemon(
     return await p.fetchval(
         "INSERT INTO pokemon_owned"
         "(owner_id, original_trainer_id, species_id, form, gender, level, xp, ivs, evs, nature, shiny,"
-        " friendship, caught_at, caught_guild_id, ball_type, moves, ability, held_item, pp_reset_at)"
-        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id",
+        " friendship, caught_at, caught_guild_id, ball_type, moves, ability, held_item, pp_reset_at, tera_type)"
+        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id",
         owner_id, owner_id, species_id, form, gender, level, initial_xp, dumps(ivs), "{}", nature,
         int(shiny), friendship, datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
-        caught_guild_id, ball_type, moves_json, ability, held_item, datetime.now().isoformat()
+        caught_guild_id, ball_type, moves_json, ability, held_item, datetime.now().isoformat(), tera_type
     )
 
 
@@ -282,6 +286,38 @@ async def set_pokemon_evs(pokemon_id: int, evs: dict) -> None:
 async def set_pokemon_nature(pokemon_id: int, nature: str) -> None:
     p = await pool()
     await p.execute("UPDATE pokemon_owned SET nature=$1 WHERE id=$2", nature, pokemon_id)
+
+
+async def set_pokemon_tera_type(pokemon_id: int, tera_type: str) -> None:
+    p = await pool()
+    await p.execute("UPDATE pokemon_owned SET tera_type=$1 WHERE id=$2", tera_type, pokemon_id)
+
+
+async def set_pokemon_dynamax_level(pokemon_id: int, level: int) -> None:
+    p = await pool()
+    await p.execute("UPDATE pokemon_owned SET dynamax_level=$1 WHERE id=$2", level, pokemon_id)
+
+
+async def set_pokemon_gigantamax(pokemon_id: int, factor: bool) -> None:
+    p = await pool()
+    await p.execute("UPDATE pokemon_owned SET gigantamax=$1 WHERE id=$2", int(factor), pokemon_id)
+
+
+async def backfill_tera_types() -> int:
+    p = await pool()
+    rows = await p.fetch("SELECT id, species_id, form FROM pokemon_owned WHERE tera_type IS NULL")
+    if not rows:
+        return 0
+    species_repo = get_species_repo()
+    updates: list[tuple[str, int]] = []
+    for r in rows:
+        species = species_repo.get(r["species_id"])
+        tera = default_tera_type(species, r["form"], r["id"]) if species else None
+        if tera:
+            updates.append((tera, r["id"]))
+    if updates:
+        await p.executemany("UPDATE pokemon_owned SET tera_type=$1 WHERE id=$2", updates)
+    return len(updates)
 
 
 async def set_pokemon_ability(pokemon_id: int, ability: str) -> None:
@@ -957,51 +993,89 @@ async def delete_boss_config(user_id: int) -> bool:
     return affected(status) > 0
 
 
-async def get_boss_team_slots(user_id: int) -> list[dict]:
+async def get_boss_team_slots(user_id: int, generation: int = 0) -> list[dict]:
     p = await pool()
-    rows = await p.fetch("SELECT * FROM pokemon_boss_team_slots WHERE boss_user_id=$1 ORDER BY slot", user_id)
+    rows = await p.fetch(
+        "SELECT * FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND generation=$2 ORDER BY slot",
+        user_id, generation
+    )
     return [dict(r) for r in rows]
+
+
+async def get_boss_team_generations(user_id: int) -> list[int]:
+    p = await pool()
+    rows = await p.fetch("SELECT DISTINCT generation FROM pokemon_boss_team_slots WHERE boss_user_id=$1 ORDER BY generation", user_id)
+    return sorted({0, *(r["generation"] for r in rows)})
+
+
+async def get_boss_team_slots_for_generation(user_id: int, server_generation: int | None) -> list[dict]:
+    if server_generation:
+        candidates = [g for g in await get_boss_team_generations(user_id) if 0 < g <= server_generation]
+        if candidates:
+            return await get_boss_team_slots(user_id, max(candidates))
+    return await get_boss_team_slots(user_id, 0)
 
 
 async def add_boss_team_slot(
     user_id: int, *, species_id: int, level: int, nickname: str | None, gender: str, moves: list[dict],
-    held_item: str | None, nature: str, ability: str | None, evs: dict, ivs: dict, shiny: bool
+    held_item: str | None, nature: str, ability: str | None, evs: dict, ivs: dict, shiny: bool,
+    tera_type: str | None = None, dynamax_level: int = 10, gigantamax: bool = False, generation: int = 0
 ) -> int:
     p = await pool()
-    next_slot = await p.fetchval("SELECT COALESCE(MAX(slot), -1) + 1 FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
+    next_slot = await p.fetchval(
+        "SELECT COALESCE(MAX(slot), -1) + 1 FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND generation=$2",
+        user_id, generation
+    )
     if next_slot >= 6:
         raise ValueError("A boss team can only have 6 Pokémon.")
     await p.execute(
         "INSERT INTO pokemon_boss_team_slots"
-        "(boss_user_id, slot, species_id, level, nickname, gender, moves, held_item, nature, ability, evs, ivs, shiny) "
-        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
-        user_id, next_slot, species_id, level, nickname, gender, dumps(moves), held_item, nature, ability,
-        dumps(evs), dumps(ivs), shiny
+        "(boss_user_id, generation, slot, species_id, level, nickname, gender, moves, held_item, nature, ability,"
+        " evs, ivs, shiny, tera_type, dynamax_level, gigantamax) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
+        user_id, generation, next_slot, species_id, level, nickname, gender, dumps(moves), held_item, nature, ability,
+        dumps(evs), dumps(ivs), shiny, tera_type, dynamax_level, int(gigantamax)
     )
     return next_slot
 
 
-async def remove_boss_team_slot(user_id: int, slot: int) -> bool:
+async def set_boss_slot_tera_type(user_id: int, slot: int, tera_type: str | None, generation: int = 0) -> bool:
+    p = await pool()
+    status = await p.execute(
+        "UPDATE pokemon_boss_team_slots SET tera_type=$1 WHERE boss_user_id=$2 AND generation=$3 AND slot=$4",
+        tera_type, user_id, generation, slot
+    )
+    return affected(status) > 0
+
+
+async def remove_boss_team_slot(user_id: int, slot: int, generation: int = 0) -> bool:
     p = await pool()
     async with p.acquire() as conn, conn.transaction():
         status = await conn.execute(
-            "DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND slot=$2", user_id, slot)
+            "DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND generation=$2 AND slot=$3",
+            user_id, generation, slot
+        )
         if affected(status) <= 0:
             return False
         remaining = await conn.fetch(
-            "SELECT slot FROM pokemon_boss_team_slots WHERE boss_user_id=$1 ORDER BY slot", user_id)
+            "SELECT slot FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND generation=$2 ORDER BY slot",
+            user_id, generation
+        )
         for new_slot, row in enumerate(remaining):
             if row["slot"] != new_slot:
                 await conn.execute(
-                    "UPDATE pokemon_boss_team_slots SET slot=$1 WHERE boss_user_id=$2 AND slot=$3",
-                    new_slot, user_id, row["slot"]
+                    "UPDATE pokemon_boss_team_slots SET slot=$1 WHERE boss_user_id=$2 AND generation=$3 AND slot=$4",
+                    new_slot, user_id, generation, row["slot"]
                 )
     return True
 
 
-async def clear_boss_team(user_id: int) -> None:
+async def clear_boss_team(user_id: int, generation: int | None = None) -> None:
     p = await pool()
-    await p.execute("DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
+    if generation is None:
+        await p.execute("DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1", user_id)
+    else:
+        await p.execute("DELETE FROM pokemon_boss_team_slots WHERE boss_user_id=$1 AND generation=$2", user_id, generation)
 
 
 async def get_boss_rewards_doc(boss_user_id: int) -> str:

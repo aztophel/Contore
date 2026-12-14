@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, replace
 
 from core.i18n import DEFAULT_LANGUAGE
 
-import random
+from random import choice, randint, random
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.species import get_default_repository
@@ -12,7 +13,7 @@ from ..ecs.events import EventBus
 from ..generations.base_stats import apply_to_battler
 from ..generations.ruleset import GenerationRuleset
 from ..generations.species_types import apply_to_battler as apply_types
-from ..ui.actions import BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, RunAction, SwitchAction
+from ..ui.actions import BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, PassAction, RunAction, SwitchAction
 from . import damage as _damage_mod
 from . import forms
 from .ability import Ability
@@ -89,6 +90,10 @@ class BattleEngine:
         self.busy_messages = 0
         self.last_busy_message_id: int | None = None
         self.faint_records: list[FaintRecord] = []
+        # menus on several messages can submit at once: one resolves at a time, and picks from an older epoch are dropped
+        self.ui_lock = asyncio.Lock()
+        self.ui_epoch = 0
+        self.forfeited_by = None
 
         for battler in self.field.all_battlers():
             self.sync_ability_and_item(battler)
@@ -151,7 +156,7 @@ class BattleEngine:
         mine = await battler.stat_async("spe", battle_ctx)
         theirs = await foe.stat_async("spe", battle_ctx)
         odds = (mine * 32) // max(1, theirs // 4) + 30 * self.escape_attempts
-        return odds >= 256 or random.randint(0, 255) < odds
+        return odds >= 256 or randint(0, 255) < odds
 
     async def _run_update(self, battle_ctx: BattleContext) -> None:
         for b in self.field.all_battlers():
@@ -370,6 +375,7 @@ class BattleEngine:
         for side in self.sides:
             for b in side.active:
                 if b is not None:
+                    b.reset_status_penalties()
                     await b.consult("on_before_switch_in", battle_ctx)
 
         for side in self.sides:
@@ -474,6 +480,11 @@ class BattleEngine:
             if isinstance(a, ItemAction):
                 await use_bag_item(self, battle_ctx, a)
 
+        if self.ruleset.number == 2:
+            for a in actions.values():
+                if isinstance(a, (ItemAction, RunAction, PassAction)):  # turns that never reach the move queue
+                    await self._gen2_curse(battle_ctx, a.user, self.field.opponents_of(a.user))
+
         move_actions = [a for a in actions.values() if isinstance(a, MoveAction)]
         self._queued = {id(a.user): a for a in move_actions}
         self.last_successful_move_this_turn = None
@@ -499,7 +510,7 @@ class BattleEngine:
     async def _run_gimmicks(self, battle_ctx: BattleContext, move_actions: list) -> None:
         for kind, perform in (("dynamax", perform_dynamax), ("tera", perform_terastallize)):
             chosen = [a for a in move_actions if getattr(a, "gimmick", None) == kind]
-            keyed = [(await a.user.stat_async("spe", battle_ctx), random.random(), a) for a in chosen]
+            keyed = [(await a.user.stat_async("spe", battle_ctx), random(), a) for a in chosen]
             keyed.sort(key=lambda e: (e[0] if self.field.trick_room else -e[0], e[1]))
             for _, _, action in keyed:
                 if gimmick_status(self, action.user, kind) == "ready":
@@ -513,7 +524,7 @@ class BattleEngine:
         if not megas:
             return
 
-        keyed = [(await a.user.stat_async("spe", battle_ctx), random.random(), a) for a in megas]
+        keyed = [(await a.user.stat_async("spe", battle_ctx), random(), a) for a in megas]
         keyed.sort(key=lambda e: (e[0] if self.field.trick_room else -e[0], e[1]))
         for _, _, action in keyed:
             status = self.mega_status(action.user)
@@ -532,9 +543,12 @@ class BattleEngine:
                 self._queued.pop(id(user), None)
                 if user.fainted or self.is_over or user.side is None:
                     continue
+                foes = self.field.opponents_of(user) if self.ruleset.number == 2 else None
                 await self._execute_move(battle_ctx, user, action)
                 await self._eject_packs(battle_ctx)
                 await self._process_faints(battle_ctx)
+                if foes is not None:
+                    await self._gen2_curse(battle_ctx, user, foes)
                 await self._run_update(battle_ctx)
                 await forms.reconcile(self, battle_ctx)
                 if self._begin_pivot(list(queue), was_fainted):
@@ -547,6 +561,20 @@ class BattleEngine:
             self._queue = None
         self._queued = {}
         await self._finish_turn(battle_ctx, was_fainted)
+
+    async def _gen2_curse(self, battle_ctx: BattleContext, user: Battler, foes: list[Battler]) -> None:
+        """Gen II: a cursed Pokémon is hurt right after its own turn, unless there's no foe left standing from it."""
+        curse = user.get(Curse)
+        if curse is None or user.fainted or user.side is None or self.is_over:
+            return
+        if not foes or any(f.fainted for f in foes):
+            return
+        if self._pending_pivot is not None and self._pending_pivot["user"] is user:
+            return  # it's on its way out (Baton Pass); the curse moves with it
+        await curse.hurt(battle_ctx, user)
+        if user.fainted:
+            self.log.append(bt("engine.battler_fainted", battler=user.name))
+        await self._process_faints(battle_ctx)
 
     def _begin_faint_replacement(self, rest: list, was_fainted: dict) -> bool:
         if self.is_over:
@@ -612,7 +640,7 @@ class BattleEngine:
     def _meta(self, a) -> dict:
         m = self._qmeta.get(id(a))
         if m is None:
-            m = self._qmeta[id(a)] = dict(order=200, tie=random.random(), source=None)
+            m = self._qmeta[id(a)] = dict(order=200, tie=random(), source=None)
         return m
 
     async def _resort_queue(self, battle_ctx: BattleContext, queue: list) -> None:
@@ -673,9 +701,9 @@ class BattleEngine:
 
         if user.vitals.status == "freeze":
             if self.ruleset.number >= 2 and ctx.move.has_flag(MoveFlag.DEFROST):
-                user.vitals.status = None  # Flame Wheel, Sacred Fire, Flare Blitz...: the user thaws and moves
+                user.vitals.status = None
                 self.log.append(bt("engine.user_thawed_out", user=user.name))
-            elif random.random() < self.ruleset.mechanics.freeze_thaw_chance:
+            elif random() < self.ruleset.mechanics.freeze_thaw_chance:
                 user.vitals.status = None
                 self.log.append(bt("engine.user_thawed_out", user=user.name))
             else:
@@ -713,7 +741,7 @@ class BattleEngine:
                     self.log.append(bt("engine.user_cant_use_sealed", user=user.name, move=ctx.move.spec.display_name))
                     return False
 
-        if user.vitals.status == "paralysis" and random.random() < self.ruleset.mechanics.full_paralysis_chance:
+        if user.vitals.status == "paralysis" and random() < self.ruleset.mechanics.full_paralysis_chance:
             self.log.append(bt("engine.user_fully_paralyzed", user=user.name))
             return False
 
@@ -725,6 +753,8 @@ class BattleEngine:
                 level = user.identity.level
                 no_mods = dict(ignore_stages=False, crit_ignore_neg=False, crit_ignore_pos=False)
                 atk = user._staged(int(user._raw_stat("atk")), "atk", **no_mods)
+                if self.ruleset.number == 1:
+                    atk = user.gen1_penalized("atk", atk)
                 dfe = user._staged(int(user._raw_stat("def")), "def", **no_mods)
                 base = (((2 * level // 5 + 2) * 40 * atk) // max(1, dfe)) // 50 + 2
                 dmg = max(1, ((base % 65536) * _damage_mod._damage_roll()) // 100)
@@ -735,7 +765,7 @@ class BattleEngine:
 
         if user.has(Attract):
             self.log.append(bt("engine.user_love", user=user.name))
-            if random.random() < 0.5:
+            if random() < 0.5:
                 self.log.append(bt("engine.user_immobilized_love", user=user.name))
                 return False
         if ctx.move.slug != "destiny-bond":
@@ -849,6 +879,7 @@ class BattleEngine:
         if fail_msg:
             self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
             user.last_move_slug = move_slug
+            user.last_move_failed = True
             ctx.log(fail_msg)
             self.log.extend(ctx.result.messages)
             return
@@ -868,6 +899,7 @@ class BattleEngine:
         if not targets:
             self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
             ctx.log(bt("common.but_failed"))
+            user.last_move_failed = True
             await move.on_after_move(ctx, False)
             self.log.extend(ctx.result.messages)
             return
@@ -901,6 +933,7 @@ class BattleEngine:
             self.last_successful_move_this_turn = move.slug
             if not ctx.called_move_used or ctx.ruleset.number <= 4:
                 self.last_move_global = move.slug
+        user.last_move_failed = not (connected and not ctx.result.failed)
         await move.on_after_move(ctx, connected)
         self.log.extend(ctx.result.messages)
         await forms.after_move(self, user, move)
@@ -1008,7 +1041,7 @@ class BattleEngine:
                 ctx.log(bt("common.but_failed"))
             return
         slot = side.active.index(target)
-        replacement = random.choice(side.alive_bench())
+        replacement = choice(side.alive_bench())
         ctx.log(bt("engine.target_dragged_out", target=target.name))
         await self._do_switch(ctx.battle, side, slot, replacement)
 
@@ -1030,6 +1063,8 @@ class BattleEngine:
                 self._left_slot[id(leaving)] = (side, slot)
             leaving.clear_temp(self.events)
             leaving.vitals.toxic_counter = 0
+            if self.ruleset.number == 1 and leaving.vitals.status == "bad_poison":
+                leaving.vitals.status = "poison"
             if leaving in side.bench:
                 side.bench.remove(leaving)
             side.bench.append(leaving)
@@ -1073,6 +1108,7 @@ class BattleEngine:
         if battle_ctx.ruleset.mechanics.sleep_counter_resets_on_switch and replacement.vitals.status == "sleep":
             replacement.vitals.status_turns = replacement.vitals.status_turns_start
         replacement.protean_used = False
+        replacement.reset_status_penalties()
         replacement.move_actions = 0
         for s in replacement.moves.slots:
             s.used = False
@@ -1112,12 +1148,15 @@ class BattleEngine:
             return
         status = battler.vitals.status
         if status == "freeze":
-            if random.random() < battle_ctx.ruleset.mechanics.freeze_residual_thaw_chance:
+            if random() < battle_ctx.ruleset.mechanics.freeze_residual_thaw_chance:
                 battler.vitals.status = None
                 self.log.append(bt("engine.battler_thawed_out", battler=battler.name))
             return
+        gen1 = battle_ctx.ruleset.number == 1
         if status in ("poison", "bad_poison"):
-            if status == "bad_poison":
+            if gen1:
+                dmg = battler.gen1_residual()
+            elif status == "bad_poison":
                 if battler.vitals.toxic_counter < 15:
                     battler.vitals.toxic_counter += 1
                 dmg = max(1, battler.vitals.max_hp // 16) * battler.vitals.toxic_counter
@@ -1133,7 +1172,7 @@ class BattleEngine:
                     self.log.append(bt("engine.battler_poison_heal_restored", battler=battler.name, healed=healed))
         elif status == "burn":
             fraction = battle_ctx.ruleset.mechanics.burn_damage_fraction
-            dmg = max(1, int(battler.vitals.max_hp * fraction))
+            dmg = battler.gen1_residual() if gen1 else max(1, int(battler.vitals.max_hp * fraction))
             dmg = await battler.consult_reduce("on_indirect_damage", battle_ctx, dmg, "status")
             if dmg > 0:
                 battler.vitals.hp = max(0, battler.vitals.hp - dmg)
@@ -1170,9 +1209,11 @@ class BattleEngine:
             alive = [b for b in self.field.all_battlers() if not b.fainted]
             speeds = {id(b): await b.stat_async("spe", battle_ctx) for b in alive}
             for b in sorted(alive, key=lambda x: -speeds[id(x)]):
-                await self.events.run("on_end_turn", battle_ctx, order_range=(0, status_key), owner_filter=lambda o, b=b: o is b)
+                # Gen I takes poison/burn damage before Leech Seed, which matters once they share a counter
+                split = 0 if self.ruleset.number == 1 else status_key
+                await self.events.run("on_end_turn", battle_ctx, order_range=(0, split), owner_filter=lambda o, b=b: o is b)
                 await self._status_residual(battle_ctx, b)
-                await self.events.run("on_end_turn", battle_ctx, order_range=(status_key, 1000), owner_filter=lambda o, b=b: o is b)
+                await self.events.run("on_end_turn", battle_ctx, order_range=(split, 1000), owner_filter=lambda o, b=b: o is b)
             await self.events.run("on_end_turn", battle_ctx, order_range=(10, 1000), owner_filter=not_battler)
         else:
             await self.events.run("on_end_turn", battle_ctx, order_range=(5, status_key))

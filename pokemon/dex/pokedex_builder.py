@@ -26,10 +26,10 @@ from pokemon.dex.stat_keys import SHORT_TO_LONG
 
 DEX_DIR = Path(__file__).resolve().parent
 
-NATIONAL_DEX_MAX = 721
+NATIONAL_DEX_MAX = 1025
 
 GEN_DEX_CUTOFFS: list[tuple[int, int]] = [
-    (1, 151), (2, 251), (3, 386), (4, 493), (5, 649), (6, 721)
+    (1, 151), (2, 251), (3, 386), (4, 493), (5, 649), (6, 721), (7, 809), (8, 905), (9, 1025)
 ]
 
 _POST_GEN6_FORME_MARKERS = (
@@ -739,7 +739,7 @@ def _ps_fields(m: dict) -> dict:
         "base_power": m["basePower"] if m["basePower"] > 1 else None,
         "accuracy": "always" if m["accuracy"] is True else m["accuracy"],
         "type_name": m["type"], "category": m["category"].lower(), "pp": m["pp"], "priority": m["priority"],
-        "target": _PS_TARGETS.get(m["target"], "selected-pokemon"), "crit_rate_stage": m["critRatio"] - 1,
+        "target": _PS_TARGETS.get(m["target"], "selected-pokemon"), "crit_rate_stage": 6 if m.get("willCrit") else m["critRatio"] - 1,
         "min_hits": lo, "max_hits": hi, "drain": drain,
         "healing": round(100 * m["heal"][0] / m["heal"][1]) if m.get("heal") else 0,
         "is_ohko": bool(m.get("ohko")), "flags": _ps_flags(m), **_ps_effects(m)
@@ -860,6 +860,84 @@ def apply_showdown_move_generations(showdown_dir: Path) -> dict[str, dict]:
     return moves
 
 
+_PS_STATIC_FLAGS = (
+    "contact", "sound", "bullet", "punch", "bite", "pulse", "powder", "dance", "recharge", "slicing",
+    "wind", "bypasssub", "protect", "charge", "heal", "reflectable", "snatch", "mirror", "gravity", "defrost"
+)
+
+
+def _normalize_static_showdown_move(m: dict) -> dict:
+    secondaries = m.get("secondaries") or ([m["secondary"]] if m.get("secondary") else [])
+    return {
+        "type": m["type"], "category": m["category"], "basePower": m.get("basePower", 0), "accuracy": m.get("accuracy", True),
+        "pp": m.get("pp", 5), "priority": m.get("priority", 0), "target": m.get("target", "normal"),
+        "critRatio": m.get("critRatio") or 1, "willCrit": m.get("willCrit"), "multihit": m.get("multihit"), "drain": m.get("drain"),
+        "recoil": m.get("recoil"), "heal": m.get("heal"), "status": m.get("status"), "boosts": m.get("boosts"),
+        "selfBoost": (m.get("selfBoost") or {}).get("boosts"), "selfBoosts": (m.get("self") or {}).get("boosts"),
+        "secondaries": [{
+            "chance": sec.get("chance", 100), "status": sec.get("status"),
+            "volatileStatus": sec.get("volatileStatus"), "boosts": sec.get("boosts"),
+            "self": sec.get("self")
+        } for sec in secondaries],
+        "ohko": bool(m.get("ohko")), "flags": [f for f in _PS_STATIC_FLAGS if (m.get("flags") or {}).get(f)],
+        "thawsTarget": bool(m.get("thawsTarget")), "zMove": m.get("zMove"), "maxMove": m.get("maxMove")
+    }
+
+
+_MOVE_KEY_ORDER = (
+    "slug", "display_name", "type_name", "category", "base_power", "accuracy", "pp", "priority", "target", "flags",
+    "min_hits", "max_hits", "crit_rate_stage", "always_hits", "is_ohko", "ailment", "ailment_chance", "stat_changes",
+    "stat_chance", "flinch_chance", "drain", "healing"
+)
+
+
+def build_missing_moves_from_showdown(showdown_dir: Path, existing: dict[str, dict]) -> dict[str, dict]:
+    raw = _load_showdown_json(showdown_dir, "Moves")
+    out: dict[str, dict] = {}
+    for m in raw.values():
+        if m.get("num", 0) <= 0 or m.get("isZ") or m.get("isMax") or m.get("isNonstandard"):
+            continue
+        slug = _slugify(m["name"].replace("'", ""))
+        if slug in existing or slug in _PS_NAME_ALIASES or m["name"] in _PS_NAME_ALIASES.values():
+            continue
+        norm = _normalize_static_showdown_move(m)
+        fields = _ps_fields(norm)
+        fields["always_hits"] = fields["accuracy"] == "always"
+        fields["accuracy"] = None if fields["always_hits"] else fields["accuracy"]
+        entry = {k: v for k in _MOVE_KEY_ORDER if (v := {"slug": slug, "display_name": m["name"], **fields}.get(k, ...)) is not ...}
+        gimmick = build_move_gimmick_data({"7": {m["name"]: norm}, "8": {m["name"]: norm}}).get(slug)
+        if gimmick:
+            entry["gimmick"] = gimmick
+        out[slug] = entry
+    return out
+
+
+_MOVE_NUM_GEN_STARTS = ((827, 9), (743, 8), (622, 7), (560, 6), (468, 5), (355, 4), (252, 3), (166, 2), (1, 1))
+
+
+def move_generation_from_num(num: int) -> int:
+    return next(gen for start, gen in _MOVE_NUM_GEN_STARTS if num >= start)
+
+
+def run_add_missing_moves_pass(showdown_dir: Path) -> None:
+    existing = read_data_json(MOVES_PATH)
+    added = build_missing_moves_from_showdown(showdown_dir, existing)
+    print(f"[pokedex_builder] {len(added)} Showdown moves missing from moves.json")
+    _write_json(MOVES_PATH, { **existing, **added })
+
+    nums = { _slugify(m["name"].replace("'", "")): m["num"] for m in _load_showdown_json(showdown_dir, "Moves").values() }
+    availability_path = DATA_DIR / "generation_availability.json"
+    availability = read_data_json(availability_path, { "species": {}, "moves": {}, "abilities": {} })
+    dated = 0
+    for slug in added:
+        key = slug.replace("-", "")
+        if key not in availability["moves"] and slug in nums:
+            availability["moves"][key] = move_generation_from_num(nums[slug])
+            dated += 1
+    if dated:
+        _write_json(availability_path, availability)
+
+
 def merge_ability_descriptions(descriptions: dict[str, str], slugs: list[str] | None = None) -> dict[str, dict]:
     existing = read_data_json(ABILITIES_PATH)
     out = {}
@@ -969,9 +1047,9 @@ POKEAPI_POKEMON_CSV = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/
 
 
 def build_sprite_ids(species_records: list[dict], csv_text: str) -> dict[str, int]:
-    pokeapi_ids = {row["identifier"].replace("-", ""): int(row["id"]) for row in csv.DictReader(io.StringIO(csv_text))}
+    pokeapi_ids = { row["identifier"]: int(row["id"]) for row in csv.DictReader(io.StringIO(csv_text)) }
     slugs = (form["slug"] for rec in species_records for form in (*rec["forms"], *rec["mega_forms"]))
-    return {slug: pokeapi_ids[slug] for slug in slugs if slug in pokeapi_ids}
+    return { slug: pokeapi_ids[slug] for slug in slugs if slug in pokeapi_ids }
 
 
 def run_sprite_ids_pass() -> None:
@@ -1048,14 +1126,11 @@ _POKEAPI_AILMENT_MAP = {
 }
 
 
-async def _fetch_move_from_api(session, move_name: str) -> dict:
-    data = await _fetch_json(session, f"{POKEAPI_BASE}/move/{move_name}")
-    if not data:
-        return {"name": move_name}
+def move_dict_from_pokeapi(data: dict) -> dict:
     ailment_raw = ((data.get("meta") or {}).get("ailment") or {}).get("name", "none")
     return {
         "name": data["name"],
-        "display_name": None,
+        "display_name": next((n["name"] for n in data.get("names", []) if n["language"]["name"] == "en"), None),
         "generation": (data.get("generation") or {}).get("name", "generation-i"),
         "description": _pick_move_flavor_text(data.get("flavor_text_entries", [])),
         "type": data["type"]["name"].title(),
@@ -1077,18 +1152,23 @@ async def _fetch_move_from_api(session, move_name: str) -> dict:
         ],
         "stat_chance": (data.get("meta") or {}).get("stat_chance", 0),
         "always_hits": data["accuracy"] is None,
-        "is_ohko": (data.get("meta") or {}).get("category", {}).get("name") == "ohko",
+        "is_ohko": ((data.get("meta") or {}).get("category") or {}).get("name") == "ohko",
         "target": data["target"]["name"],
-        "recharge": any(f["name"] == "recharge" for f in data.get("flags", [])),
-        "makes_contact": any(f["name"] == "contact" for f in data.get("flags", [])),
-        "powder": any(f["name"] == "powder" for f in data.get("flags", [])),
-        "punch": any(f["name"] == "punch" for f in data.get("flags", [])),
-        "bite": any(f["name"] == "bite" for f in data.get("flags", [])),
-        "bullet": any(f["name"] == "bullet" for f in data.get("flags", [])),
-        "sound": any(f["name"] == "sound" for f in data.get("flags", [])),
-        "pulse": any(f["name"] == "pulse" for f in data.get("flags", [])),
-        "dance": any(f["name"] == "dance" for f in data.get("flags", []))
+        **{ key: any(f["name"] == flag for f in data.get("flags", []))
+           for key, flag in (
+            ("recharge", "recharge"), ("makes_contact", "contact"), ("powder", "powder"),
+            ("punch", "punch"), ("bite", "bite"), ("bullet", "bullet"), ("sound", "sound"),
+            ("pulse", "pulse"), ("dance", "dance")
+           )
+        }
     }
+
+
+async def _fetch_move_from_api(session, move_name: str) -> dict:
+    data = await _fetch_json(session, f"{POKEAPI_BASE}/move/{move_name}")
+    if not data:
+        return {"name": move_name}
+    return move_dict_from_pokeapi(data)
 
 
 def _pick_move_flavor_text(entries: list[dict]) -> str | None:
@@ -1185,7 +1265,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pokeapi-cache", type=Path, default=None,
                          help="Directory containing the original bot's pokedex_cache.json / "
                               "moves_cache.json / evolution_cache.json (and optionally move_descs.json / "
-                              "ability_cache.json). These are build inputs: keep them out of data/.")
+                              "ability_cache.json). Legacy Gen 1-6 build inputs.")
     parser.add_argument("--showdown-json", type=Path, default=None,
                          help="Directory of JSON produced by tools/showdown_extract.js. Only "
                               "needed for generation_availability.json (cross-gen data) if "
@@ -1194,6 +1274,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="A *built* Pokemon Showdown checkout (run `node build` in it). Rebuilds every move's "
                              "flags and its per-generation differences (gens 1-9) in data/moves.json from Showdown's "
                              "generation mods. Needs node.")
+    parser.add_argument("--add-missing-moves", action="store_true",
+                        help="With --showdown-json: add every standard Showdown move that data/moves.json lacks "
+                             "(later-generation moves) to moves.json. Existing entries are left untouched.")
     parser.add_argument("--sprite-ids", action="store_true",
                          help="Fetch PokeAPI's pokemon.csv and write data/sprite_ids.json (form slug -> sprite id). "
                               "Run after the pokedex.json pass.")
@@ -1204,6 +1287,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if not (args.showdown_json or args.pokeapi or args.pokeapi_cache or args.sprite_ids or args.showdown_gens):
         parser.error("Nothing to do — pass --pokeapi-cache <dir>, --showdown-json <dir>, --sprite-ids and/or --pokeapi")
+
+    if args.add_missing_moves:
+        if not args.showdown_json:
+            parser.error("--add-missing-moves needs --showdown-json <dir>")
+        run_add_missing_moves_pass(args.showdown_json)
+        if not (args.pokeapi_cache or args.pokeapi or args.sprite_ids or args.showdown_gens):
+            return 0
+        args.showdown_json = None if not args.pokeapi_cache else args.showdown_json
 
     cache_species_records = None
     if args.pokeapi_cache:

@@ -24,7 +24,7 @@ _MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID)
 
 
 def _download_image_from_url(url: str) -> str:
-    folder = "data/Contore/avis/"
+    folder = "data/avis/"
     os.makedirs(folder, exist_ok=True)
     filename = os.path.join(folder, f"{url.split('/')[-2]}-{url.split('/')[-1].split('?')[0]}.png")
     if not os.path.exists(filename):
