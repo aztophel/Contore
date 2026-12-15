@@ -93,6 +93,19 @@ def tr(code: str, key: str, /, **fmt: Any) -> str:
         return text
 
 
+_FIRST, _SECOND = "\x00", "\x01"
+
+
+def sentence_separator(code: str) -> str:
+    joined = tr(code, "text.join_sentences", first=_FIRST, second=_SECOND)
+    start, end = joined.find(_FIRST), joined.find(_SECOND)
+    return joined[start + 1:end] if 0 <= start < end else " "
+
+
+def join_sentences(code: str, *parts: str) -> str:
+    return sentence_separator(code).join(p for p in parts if p)
+
+
 def lookup(code: str, key: str, /) -> str | None:
     return _catalog(code).get(key)
 

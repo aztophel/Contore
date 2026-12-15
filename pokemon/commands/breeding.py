@@ -394,8 +394,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     different_ot = different_original_trainers(mine, partner)
     predicted_cost = breed_cost_for_species(predicted_child, different_ot=different_ot)
     public = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
-    discount_note = " " + i18n.tr(lang, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
-    public_discount_note = " " + i18n.tr(public, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
+    discount_note = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
+    public_discount_note = i18n.sentence_separator(public) + i18n.tr(public, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
     predicted_sp = species_repo.get(predicted_child)
 
     balance = await repository.get_pokedollars(ctx.user.id)

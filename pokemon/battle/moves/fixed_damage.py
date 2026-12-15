@@ -8,7 +8,7 @@ from ..registry import register_move
 from ..types import type_effectiveness
 from ..volatile import Substitute
 from ..volatile_base import EndureActive
-from ..text import bt
+from ..text import bt, bt_join
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -38,7 +38,7 @@ async def apply_fixed_damage(ctx: MoveContext, target: Battler, amount: int) -> 
         ctx.hit_substitute = True
         if broke:
             target.remove(Substitute, ctx.events)
-        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (" " + bt("common.broke") if broke else ""))
+        ctx.log(bt_join(bt("common.substitute_took_damage_target", target=target.name), bt("common.broke") if broke else ""))
         return
     ctx.hit_substitute = False
     amount = int(await ctx.events.reduce("on_modify_damage_taken", ctx, amount))

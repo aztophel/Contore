@@ -7,6 +7,7 @@ from ..moves.misc_status import Imprison
 from ..side_conditions import AuroraVeil, LightScreen, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, Tailwind, ToxicSpikes
 from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
 from ..abilities.field_effects import Weather, Terrain
+from ..move_spec import MoveCategory, MoveFlag, MoveTarget
 from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_ALIASES, STAGE_KEYS
 from pokemon.dex.moves_repo import FORCE_SWITCH_MOVES
 
@@ -91,7 +92,6 @@ def move_info(engine, slug: str) -> MoveInfo:
 
 
 def _build_move_info(engine, slug: str) -> MoveInfo:
-    from ..move_spec import MoveCategory, MoveFlag, MoveTarget
     spec = engine.moves.spec(slug)
     cat = {MoveCategory.PHYSICAL: PHYS, MoveCategory.SPECIAL: SPEC, MoveCategory.STATUS: STAT}[spec.category]
     never = spec.always_hits or spec.accuracy is None

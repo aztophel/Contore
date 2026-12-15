@@ -357,7 +357,7 @@ class MiscCog(commands.Cog):
         if result["mode"] == "group":
             embed = Embed(title=f"🎲 {dice.strip()}", color=custom_hash(ctx.user.id))
             lines = [
-                f"**#{i}:** {r['total']:,}" + ("" if r.get("kept", True) else " ~~(" + i18n.tr(lang, "misc.dice.dropped") + ")~~")
+                f"**#{i}:** {r['total']:,}" + ("" if r.get("kept", True) else i18n.sentence_separator(lang) + "~~(" + i18n.tr(lang, "misc.dice.dropped") + ")~~")
                 for i, r in enumerate(result["results"], 1)
             ]
             list_text = "\n".join(lines)

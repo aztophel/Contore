@@ -14,6 +14,10 @@
 
 *--
 
+text: {
+    join_sentences: {first} {second}
+}
+
 language: {
     title: Language
     choose: Choose a language
@@ -3346,7 +3350,7 @@ Tera type\: {tera}
         learnable_footer: Page {page}/{count}  ·  {evolution_count:,} evolution  ·  {level_count:,} level-up  ·  {egg_count:,} egg  ·  {other_count:,} TM/tutor
         no_ability_data: No ability data available.
         abilities_title: {emoji} {species} ​ · ​ Abilities
-        hidden_ability: *(Hidden Ability)*
+        hidden_ability_label: {name}  *(Hidden Ability)*
         type: Type
         base_stats: Base Stats (BST: {bst:,})
         abilities: Abilities
@@ -3383,7 +3387,7 @@ Tera type\: {tera}
         no_match: You don't own any Pokémon matching `{pokemon}`.
         trade_with: Trade + {item}
         unnamed: Unnamed
-        hidden_short: (Hidden)
+        hidden_short_label: {name} (Hidden)
         hidden_tag: *(Hidden)*
         abilities_bold: **Abilities**
         mega_title: {

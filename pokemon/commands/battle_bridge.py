@@ -13,6 +13,7 @@ from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot,
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
 from pokemon.battle.gimmicks import GEAR, end_dynamax
+from pokemon.battle.gimmick_data import default_tera_type, roll_tera_type
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
 from pokemon.commands.display import pokedisplay, species_emoji
@@ -50,7 +51,6 @@ from pokemon.commands.spawning import WildEncounter
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.species import Species
-from pokemon.dex.tera import default_tera_type, roll_tera_type
 from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset

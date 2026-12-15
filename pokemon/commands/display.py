@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import re
-from unicodedata import normalize
-
 from discord import PartialEmoji
+
+from core.emoji import emoji_name as _emoji_name, fetch_emoji_server_emojis
 
 from pokemon.dex.items_repo import find_item
 from pokemon.dex.species import get_default_repository as get_species_repo
@@ -44,8 +43,8 @@ def egg_emoji() -> str:
 
 
 async def load_pokemon_emojis(bot) -> None:
-    emojis = await bot.fetch_application_emojis()
-    by_name = {e.name: e for e in emojis}
+    by_name = { e.name: e for e in await fetch_emoji_server_emojis(bot) }
+    by_name.update({ e.name: e for e in await bot.fetch_application_emojis() })
     if "egg" in by_name:
         _EGG_EMOJI[0] = str(by_name["egg"])
     for sp in get_species_repo().all():
@@ -57,15 +56,6 @@ async def load_pokemon_emojis(bot) -> None:
                 _POKEMON_EMOJIS[(sp.id, False, slug)] = emoji
             if shiny_emoji:
                 _POKEMON_EMOJIS[(sp.id, True, slug)] = shiny_emoji
-
-
-def _emoji_name(text: str) -> str:
-    base = normalize("NFKD", text).encode("ascii", "ignore").decode()
-    base = re.sub(r"[^a-zA-Z0-9_]+", "_", base.replace("-", "_").replace("'", "")).strip("_")
-    name = re.sub(r"_+", "_", base.strip("_"))
-    if len(name) < 2:
-        name = (name + "_x")[:2]
-    return name[:32].lower()
 
 
 def pokemoji(p: dict) -> PartialEmoji | str:
@@ -93,10 +83,10 @@ def gender_str(gender: str) -> str | None:
 
 def get_pronouns(gender: str) -> dict[str, str]:
     if gender == "male":
-        return {"s": "he", "S": "He", "o": "him", "O": "Him", "p": "his", "P": "His"}
+        return { "s": "he", "S": "He", "o": "him", "O": "Him", "p": "his", "P": "His" }
     if gender == "female":
-        return {"s": "she", "S": "She", "o": "her", "O": "Her", "p": "her", "P": "Her"}
-    return {"s": "it", "S": "It", "o": "it", "O": "It", "p": "its", "P": "Its"}
+        return { "s": "she", "S": "She", "o": "her", "O": "Her", "p": "her", "P": "Her" }
+    return { "s": "it", "S": "It", "o": "it", "O": "It", "p": "its", "P": "Its" }
 
 
 def pokemon_display_name(p: dict) -> str:

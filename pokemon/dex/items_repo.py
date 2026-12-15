@@ -360,7 +360,7 @@ SHOP_CATEGORIES: list[tuple[str, PartialEmoji | str, ItemTable]] = [
     ("Held Items", PartialEmoji(name="life_orb", id=1519186136445091861), HELD_ITEMS),
     ("Evolution Items", PartialEmoji(name="water_stone", id=1519187551108333580), { **EVOLUTION_ITEMS, **TRADE_EVOLUTION_ITEMS }),
     ("Training Items", PartialEmoji(name="hp_up", id=1519188275439337562), { **EV_VITAMINS, **EV_BERRIES, **CUSTOM_TRAINING_ITEMS }),
-    ("Mega Stones", PartialEmoji(name="mega_o", id=1525712362257121381), MEGA_STONES),
+    ("Mega Stones", PartialEmoji(name="mega_o", id=1582249198844125184), MEGA_STONES),
     ("TMs", TM_EMOJIS["Dragon"], {}),
     ("Miscellaneous", PartialEmoji(name="gracidea", id=1519186229340405910), { **FORM_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES })
 ]

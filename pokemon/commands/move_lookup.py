@@ -124,7 +124,7 @@ async def pokemon_move(ctx: Interaction, move: str, ephemeral: bool = True):
         embed.add_field(name=i18n.tr(lang, "pokemon.move_lookup.flinch_chance"), value=f"{spec.flinch_chance}%", inline=True)
     if spec.stat_changes:
         sc_lines = [f"{sc.stat.replace('-', ' ').title()} {sc.change:+d}" for sc in spec.stat_changes]
-        chance = " " + i18n.tr(lang, "pokemon.move_lookup.stat_chance", stat_chance=spec.stat_chance) if spec.stat_chance else ""
+        chance = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.move_lookup.stat_chance", stat_chance=spec.stat_chance) if spec.stat_chance else ""
         embed.add_field(name=i18n.tr(lang, "pokemon.move_lookup.stat_changes"), value="\n".join(sc_lines) + chance, inline=True)
 
     await ctx.response.send_message(embed=embed, ephemeral=ephemeral)

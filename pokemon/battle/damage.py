@@ -16,7 +16,7 @@ from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute
 from .volatile_base import EndureActive, SmackedDown, negates_type_immunity
-from .text import bt
+from .text import bt, bt_join
 
 _ALWAYS_CRIT_MOVES = frozenset({ "storm-throw", "frost-breath" })
 _PSYSHOCK_FAMILY = frozenset({ "psyshock", "psystrike", "secret-sword" })
@@ -519,7 +519,7 @@ async def _resolve_one_hit(
             target.remove(Substitute, ctx.events)
         # TODO: unhardcode this space somehow (some languages do not use spaces)
         #       also unhardcode everywhere else that manually prepends spaces
-        ctx.log(bt("common.substitute_took_damage_target", target=target.name) + (" " + bt("common.broke") if broke else ""))
+        ctx.log(bt_join(bt("common.substitute_took_damage_target", target=target.name), bt("common.broke") if broke else ""))
         return
 
     if target.has(EndureActive) and target.vitals.hp > 0 and damage >= target.vitals.hp:
@@ -539,10 +539,10 @@ async def _resolve_one_hit(
         ctx.log(bt("damage.target_thawed_out", target=target.name))
 
     pct = int(damage * 100 / max(1, target.vitals.max_hp))
-    crit_note = f" {bt('damage.critical_hit')}" if is_crit else ""
-    eff_note = (f" {bt('damage.super_effective')}" if eff > 1.0 else
-                f" {bt('damage.not_very_effective')}" if eff < 1.0 else "")
-    ctx.log(bt("damage.took_damage", target=target.name, damage=damage, pct=pct) + crit_note + eff_note)
+    crit_note = bt("damage.critical_hit") if is_crit else ""
+    eff_note = (bt("damage.super_effective") if eff > 1.0 else
+                bt("damage.not_very_effective") if eff < 1.0 else "")
+    ctx.log(bt_join(bt("damage.took_damage", target=target.name, damage=damage, pct=pct), crit_note, eff_note))
 
     if target.fainted and target not in ctx.result.fainted:
         ctx.result.fainted.append(target)

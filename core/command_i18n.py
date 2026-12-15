@@ -33,6 +33,7 @@ import difflib
 import re
 import sys
 import unicodedata
+import asyncio
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator
 from importlib import import_module
@@ -312,7 +313,6 @@ async def _load_tree():
 
 
 def main(argv: list[str]) -> int:
-    import asyncio
 
     if not argv or argv[0] not in ("audit", "template") or (argv[0] == "template" and len(argv) != 2):
         print("usage: python -m core.command_i18n audit\n       python -m core.command_i18n template LANGUAGE_CODE")

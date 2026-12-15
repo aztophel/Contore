@@ -523,7 +523,7 @@ async def _grant_reward(
     elif mode == "random":
         picks = random.sample(snaps, count)
     else:
-        level_note = " " + i18n.tr(lang, "pokemon.boss_rewards.level_note", level=reward['level']) if reward.get("level") else ""
+        level_note = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.boss_rewards.level_note", level=reward['level']) if reward.get("level") else ""
         default = (i18n.tr(lang, "pokemon.boss_rewards.prize", boss_name=boss_name, count=count, level_note=level_note))
         text = str(reward.get("message") or default).replace("{boss}", boss_name).replace("{count}", str(count)) \
             .replace("{level}", str(reward.get("level", "")))

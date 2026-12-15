@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pokemon.ui.actions import BattleAction, MoveAction, SwitchAction
 
 from . import legacy
-from .evaluate import Weights, clear_caches, matchup
+from .evaluate import Weights, clear_caches, evaluate, matchup
 from .model import State, snapshot
 from .profile import DEFAULT_PROFILE, AIProfile, Personality, pick_by_goodness
 from .search import Budget, BudgetExceeded, Searcher, action_score, legal_actions, solve_game
@@ -218,12 +218,10 @@ def decide_replacement(engine, side, opp_side, profile: AIProfile) -> tuple[list
         s = Searcher(weights, budget)
         try:
             if t.winner() is not None or not legal_actions(t, 0, root=False):
-                from .evaluate import evaluate
                 v = evaluate(t, weights)
             else:
                 v = s.solve(t, depth)
         except BudgetExceeded:
-            from .evaluate import evaluate
             v = evaluate(t, weights)
         used += budget.used
         vals.append(v)

@@ -1,5 +1,43 @@
 from __future__ import annotations
 
+import os
+import re
+from unicodedata import normalize
+
+from discord import HTTPException
+
+
+EMOJI_SERVER_PREFIX = "Contore Emojis"
+
+
+def emoji_name(text: str) -> str:
+    base = normalize("NFKD", text).encode("ascii", "ignore").decode()
+    base = re.sub(r"[^a-zA-Z0-9_]+", "_", base.replace("-", "_").replace("'", "")).strip("_")
+    name = re.sub(r"_+", "_", base.strip("_"))
+    if len(name) < 2:
+        name = (name + "_x")[:2]
+    return name[:32].lower()
+
+
+async def emoji_server_guild_ids(bot, prefix: str = EMOJI_SERVER_PREFIX) -> list[int]:
+    ids = [int(raw) for raw in re.split(r"[,\s]+", os.environ.get("EMOJI_GUILD_IDS", "")) if raw.isdigit()]
+    async for guild in bot.fetch_guilds(limit=None):
+        if guild.name.startswith(prefix):
+            ids.append(guild.id)
+    return list(dict.fromkeys(ids))
+
+
+async def fetch_emoji_server_emojis(bot) -> list:
+    found: list = []
+    for guild_id in await emoji_server_guild_ids(bot):
+        try:
+            guild = await bot.fetch_guild(guild_id)
+        except HTTPException as exc:
+            print(f"[emoji] cannot read emoji server {guild_id} ({exc.status}); is the bot in it?")
+            continue
+        found.extend(guild.emojis)
+    return found
+
 
 def descape(name: str) -> str:
     return (name.replace("\\", "\\\\")

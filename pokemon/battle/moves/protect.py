@@ -32,6 +32,8 @@ def stall_failure(ctx: MoveContext) -> str | None:
 def _protect_move(slug: str, kind: str) -> type[Move]:
     @register_move(slug)
     class _ProtectMove(Move):
+        stalls = True
+
         async def on_try_use(self, ctx: MoveContext) -> str | None:
             return stall_failure(ctx)
 
@@ -56,6 +58,8 @@ BanefulBunkerMove = _protect_move("baneful-bunker", "baneful_bunker")
 def _side_protect_move(slug: str, kind: str, message: str) -> type[Move]:
     @register_move(slug)
     class _SideProtectMove(Move):
+        stalls = True
+
         async def on_try_use(self, ctx: MoveContext) -> str | None:
             return stall_failure(ctx)
 
@@ -79,6 +83,8 @@ MatBlockMove = _side_protect_move("mat-block", "mat_block", "moves.protect.mat_b
 
 @register_move("endure")
 class EndureMove(Move):
+    stalls = True
+
     async def on_try_use(self, ctx: MoveContext) -> str | None:
         return stall_failure(ctx)
 

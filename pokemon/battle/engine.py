@@ -808,10 +808,7 @@ class BattleEngine:
         if user.side is not None:
             user.side.moves_used += 1
 
-        # TODO: unhardcode this?
-        _PROTECT_SLUGS = ("protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker",
-                          "wide-guard", "quick-guard", "crafty-shield", "mat-block")
-        if action.move_slug not in _PROTECT_SLUGS:
+        if not move.stalls:
             user.protect_consecutive_uses = 0
 
         if not await self._can_act(ctx, user):

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
+from typing import Any
 
 from .move_spec import MoveCategory
 
@@ -168,3 +170,44 @@ MAX_CANDY = "Max Candy"
 MAX_SOUP = "Max Soup"
 TERA_SHARD = "Tera Shard"
 TERA_SHARDS_PER_CHANGE = 50
+
+TERAPAGOS_ID = 1024
+OGERPON_ID = 1017
+STELLAR = "Stellar"
+
+_OGERPON_MASK_TYPES = {
+    "wellspring": "Water", "hearthflame": "Fire", "cornerstone": "Rock"
+}
+
+
+def _native_types(species: Any, form_slug: str | None) -> list[str]:
+    form = species.form(form_slug) if form_slug else None
+    return list(form.types if form is not None and form.types else species.types)
+
+
+def fixed_tera_type(species: Any, form_slug: str | None = None) -> str | None:
+    if species.id == TERAPAGOS_ID:
+        return STELLAR
+    if species.id == OGERPON_ID:
+        slug = form_slug or ""
+        for mask, tera in _OGERPON_MASK_TYPES.items():
+            if mask in slug:
+                return tera
+        return "Grass"
+    return None
+
+
+def roll_tera_type(species: Any, form_slug: str | None = None, rng: random.Random | None = None) -> str | None:
+    fixed = fixed_tera_type(species, form_slug)
+    if fixed:
+        return fixed
+    types = _native_types(species, form_slug)
+    return (rng or random).choice(types) if types else None
+
+
+def default_tera_type(species: Any, form_slug: str | None, seed: int) -> str | None:
+    fixed = fixed_tera_type(species, form_slug)
+    if fixed:
+        return fixed
+    types = _native_types(species, form_slug)
+    return types[seed % len(types)] if types else None

@@ -3,6 +3,9 @@ from __future__ import annotations
 import asyncio
 import re
 import threading
+import nltk
+import pykakasi
+from nltk.corpus import cmudict
 from collections import defaultdict, deque
 
 import pyphen
@@ -23,9 +26,6 @@ _SYLLABLE_DATA_READY = threading.Event()
 
 def _load_syllable_data() -> None:
     global _CMUDICT, _KAKASI
-    import nltk
-    import pykakasi
-    from nltk.corpus import cmudict
 
     try:
         nltk.data.find("corpora/cmudict")

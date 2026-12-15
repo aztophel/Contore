@@ -10,6 +10,7 @@ from .gimmick_data import (
     MAX_GUARD_SLUG, MAX_MOVES, SIGNATURE_Z, TERA_TYPES, Z_CRYSTAL_TYPES, Z_MOVES, GMaxMove, dynamax_hp_ratio,
     gmax_move_for, max_move_power
 )
+from .forms import refresh_emoji
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
 from .volatile_base import DynamaxState
 from .text import bt
@@ -121,8 +122,7 @@ def end_dynamax(engine: BattleEngine | None, user: Battler) -> None:
         user.current_species = None
         user.render_form = None
         if engine is not None:
-            from .forms import _refresh_emoji # TODO: remove lazy import
-            _refresh_emoji(user)
+            refresh_emoji(user)
     if engine is not None:
         engine.log.append(bt("gimmicks.user_returned_normal_size", user=user.name))
 

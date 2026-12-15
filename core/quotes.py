@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import os
 import re
+import colorsys
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import datetime
 from io import BytesIO
@@ -11,6 +12,7 @@ from typing import Any
 import numpy as np
 from discord import PartialEmoji
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+from pilmoji import Pilmoji
 
 from core.imaging import get_http_session
 
@@ -351,7 +353,6 @@ def _placeholder_avatar(seed: str) -> Image.Image:
 
 
 def _hsv(h: float, s: float, v: float) -> tuple[float, float, float]:
-    import colorsys
     return colorsys.hsv_to_rgb(h, s, v)
 
 
@@ -518,7 +519,6 @@ def _draw_lines(layer: Image.Image, lines: list[tuple[str, Any, tuple[int, int, 
                 draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0, 170))
             if emoji and has_emoji:
                 try:
-                    from pilmoji import Pilmoji
                     with Pilmoji(layer) as p:
                         p.text((x, y), shown, colour, font)
                 except Exception:

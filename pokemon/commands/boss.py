@@ -12,6 +12,7 @@ from core.text import cmd_mention
 from core.permissions import is_owner
 
 from pokemon.battle.ai.profile import PRESETS, TRAITS, PersonalityError, parse_personality, trait_help
+from pokemon.battle.gimmick_data import fixed_tera_type, gmax_move_for
 from pokemon.commands import boss_rewards, repository
 from pokemon.commands.choice_sets import GENDER, NATURE, RANDOM_TERA, TERA_TYPE
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
@@ -22,8 +23,6 @@ from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.dex.species import get_default_repository as get_species_repo
-from pokemon.dex.tera import fixed_tera_type
-from pokemon.battle.gimmick_data import gmax_move_for
 from pokemon.generations.ruleset import ALL_GENERATIONS
 from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
 from pokemon.ui.battle_view import start_boss_encounter

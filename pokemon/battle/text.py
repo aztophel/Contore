@@ -25,6 +25,14 @@ def bt_in(lang: str, key: str, /, **fmt: Any) -> str:
     return i18n.tr(lang, PREFIX + key, **fmt)
 
 
+def bt_join(*parts: str) -> str:
+    return i18n.join_sentences(_language.get(), *parts)
+
+
+def bt_sep() -> str:
+    return i18n.sentence_separator(_language.get())
+
+
 def current_language() -> str:
     return _language.get()
 

@@ -28,7 +28,7 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
         owner_hint = ""
         other = await repository.get_pokemon(their_pokemon_id)
         if other and other["owner_id"] != ctx.user.id:
-            owner_hint = " " + i18n.tr(lang, "pokemon.trading.owner_hint", their_pokemon_id=their_pokemon_id, owner_id=other['owner_id'])
+            owner_hint = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.trading.owner_hint", their_pokemon_id=their_pokemon_id, owner_id=other['owner_id'])
         await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.self_trade", owner_hint=owner_hint), ephemeral=True, allowed_mentions=AllowedMentions.none())
         return
 

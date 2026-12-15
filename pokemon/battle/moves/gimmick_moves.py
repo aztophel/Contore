@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from random import choice, random
+import dataclasses
 
 from ..abilities.field_effects import Terrain, set_terrain, set_weather
 from ..ability_util import ally_blocks
@@ -22,6 +23,7 @@ from ..volatile import Attract, Binding, FocusEnergy, GMaxChiStrike, ProtectionA
 from .field_effects import GravityMove
 from .misc_status import FollowMeActive
 from ..text import bt
+from .protect import stall_failure
 
 if TYPE_CHECKING:
     from typing import Any
@@ -121,7 +123,6 @@ def make_z_move(engine: BattleEngine, user: Battler, base_move: Move, option: ZO
 
 
 def powered_spec_keep(base: MoveSpec, name: str) -> MoveSpec:
-    import dataclasses
     return dataclasses.replace(base, display_name=name)
 
 
@@ -306,9 +307,9 @@ class MaxDamageMove(BasicMove):
 
 class MaxGuardMove(Move):
     powered = "max"
+    stalls = True
 
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        from .protect import stall_failure
         return stall_failure(ctx)
 
     async def get_targets(self, ctx: MoveContext) -> list[Battler]:

@@ -1045,9 +1045,9 @@ class BattleView(View):
         elif self.boss_name and winner is not self.my_side:
             embed.color = _BOSS_WIN_COLOR
             if forfeiter is not None:
-                suffix = " " + ut(self.lang, "battle_view.end.forfeited", name=forfeiter.display_name)
+                suffix = i18n.sentence_separator(self.lang) + ut(self.lang, "battle_view.end.forfeited", name=forfeiter.display_name)
             elif conclusion == "timeout":
-                suffix = " " + ut(self.lang, "battle_view.end.ran_out_of_time")
+                suffix = i18n.sentence_separator(self.lang) + ut(self.lang, "battle_view.end.ran_out_of_time")
             else:
                 suffix = ""
             text = prefix + ut(self.lang, "battle_view.end.boss_won", boss=self.boss_name, trainers=self._side_mentions(self.my_side), suffix=suffix)
@@ -1059,9 +1059,9 @@ class BattleView(View):
                 text = prefix + ut(self.lang, "battle_view.end.boss_beaten", winners=winners, boss=self.boss_name)
             else:
                 if forfeiter is not None:
-                    suffix = " " + ut(self.lang, "battle_view.end.forfeited", name=forfeiter.mention)
+                    suffix = i18n.sentence_separator(self.lang) + ut(self.lang, "battle_view.end.forfeited", name=forfeiter.mention)
                 elif conclusion == "timeout":
-                    suffix = " " + ut(self.lang, "battle_view.end.side_ran_out_of_time", side=self._side_mentions(next(x for x in eng.sides if x is not winner)))
+                    suffix = i18n.sentence_separator(self.lang) + ut(self.lang, "battle_view.end.side_ran_out_of_time", side=self._side_mentions(next(x for x in eng.sides if x is not winner)))
                 else:
                     suffix = ""
                 text = prefix + ut(self.lang, "battle_view.end.winner", winners=winners, suffix=suffix)

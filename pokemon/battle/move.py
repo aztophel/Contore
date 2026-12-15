@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .targeting import resolve_targets
 
@@ -14,6 +14,8 @@ from .text import bt
 
 
 class Move(ABC):
+    stalls: ClassVar[bool] = False
+
     def __init__(self, spec: MoveSpec):
         self.spec = spec
 

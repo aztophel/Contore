@@ -1149,7 +1149,7 @@ class AchievementsCog(commands.Cog):
 
         msg = i18n.tr(lang, "achievements.delete.done", name=ach_def["name"])
         if not keep_progress:
-            msg += " " + i18n.tr(lang, "achievements.delete.revoked.one" if revoked_count == 1 else "achievements.delete.revoked.other", count=revoked_count)
+            msg = i18n.join_sentences(lang, msg, i18n.tr(lang, "achievements.delete.revoked.one" if revoked_count == 1 else "achievements.delete.revoked.other", count=revoked_count))
 
         await ctx.response.send_message(msg)
 

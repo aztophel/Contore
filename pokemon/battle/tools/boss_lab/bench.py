@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import multiprocessing as mp
 import time
+import random
+from dataclasses import replace
 
 from pokemon.battle.ai import AIProfile
 
@@ -10,7 +12,6 @@ from . import arena, teamgen
 
 
 def _controller(name: str, seed: int):
-    import random
     if name.startswith("new"):
         # new[:goodness[:personality]]
         parts = name.split(":")
@@ -19,7 +20,6 @@ def _controller(name: str, seed: int):
         fore = float(parts[3]) if len(parts) > 3 else None
         prof = AIProfile.build(g, pers, seed=seed)
         if fore is not None:
-            from dataclasses import replace
             prof = replace(prof, personality=replace(prof.personality, foresight=fore))
         return arena.ctrl_new(prof)
     if name == "legacy":

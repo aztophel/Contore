@@ -96,7 +96,7 @@ async def notify_milestone_unlocked(bot, user_id: int, milestone: dict) -> None:
             reward_bits.append(f"{qty:,}× {item_display(item)}")
         embed = Embed(
             title=i18n.tr(lang, "pokemon.milestones.unlocked", name=milestone['name']),
-            description=i18n.tr(lang, "pokemon.milestones.unlocked_body", lo=lo, hi=hi) + " " + ", ".join(reward_bits),
+            description=i18n.join_sentences(lang, i18n.tr(lang, "pokemon.milestones.unlocked_body", lo=lo, hi=hi), ", ".join(reward_bits)),
             color=0xF7B71E
         )
         await user.send(embed=embed)

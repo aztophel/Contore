@@ -30,8 +30,8 @@ def get_nlp():
     if _nlp is None:
         with _nlp_lock:
             if _nlp is None:
-                from spacy import load
-                _nlp = load(SPACY_MODEL)
+                from spacy import load as load_spacy_model
+                _nlp = load_spacy_model(SPACY_MODEL)
     return _nlp
 
 

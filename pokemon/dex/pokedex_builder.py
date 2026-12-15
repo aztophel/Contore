@@ -22,6 +22,7 @@ from pokemon.dex.gamedata import ABILITIES_PATH, ITEMS_PATH, MOVES_PATH, read_da
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
 from pokemon.dex.species import SPRITE_KEYS
+from pokemon.dex.stat_keys import SHORT_TO_LONG, STAGE_ALIASES
 from pokemon.dex.stat_keys import SHORT_TO_LONG
 
 DEX_DIR = Path(__file__).resolve().parent
@@ -679,7 +680,7 @@ _PS_TARGETS = {
     "allies": "user-and-allies"
 }
 _OWN_SIDE_PS_TARGETS = frozenset({ "self", "allySide", "allyTeam", "allies", "all", "foeSide", "adjacentAllyOrSelf" })
-_PS_STATS = { "atk": "attack", "def": "defense", "spa": "special-attack", "spd": "special-defense", "spe": "speed", "accuracy": "accuracy", "evasion": "evasion" }
+_PS_STATS = {k: v for k, v in SHORT_TO_LONG.items() if k != "hp"} | { "accuracy": "accuracy", "evasion": "evasion" }
 _PS_STATUS = { "par": "paralysis", "brn": "burn", "psn": "poison", "tox": "poison", "slp": "sleep", "frz": "freeze" }
 _PS_FLAG_BITS = {
     "contact": MoveFlag.CONTACT, "sound": MoveFlag.SOUND, "bullet": MoveFlag.BULLET, "punch": MoveFlag.PUNCH,
@@ -802,12 +803,6 @@ def build_move_generations(gen_moves: dict[str, dict[str, dict]]) -> tuple[dict[
     return {"flags": base_flags, "fixes": base_fixes}, overrides, notes
 
 
-# TODO: this can probably be removed and replaced with dictionaries found in some other file
-_PS_BOOST_KEYS = {
-    "atk": "atk", "def": "def", "spa": "spa", "spd": "spd", "spe": "spe", "accuracy": "acc", "evasion": "eva"
-}
-
-
 def build_move_gimmick_data(gen_moves: dict[str, dict[str, dict]]) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for gen, key in (("7", "zMove"), ("8", "maxMove")):
@@ -823,7 +818,7 @@ def build_move_gimmick_data(gen_moves: dict[str, dict[str, dict]]) -> dict[str, 
             elif data.get("effect"):
                 out.setdefault(slug, {})["z"] = {"effect": data["effect"]}
             elif data.get("boost"):
-                out.setdefault(slug, {})["z"] = {"boost": {_PS_BOOST_KEYS[k]: v for k, v in data["boost"].items()}}
+                out.setdefault(slug, {})["z"] = {"boost": {STAGE_ALIASES[k]: v for k, v in data["boost"].items()}}
     return out
 
 

@@ -12,6 +12,7 @@ from core.choices import ChoiceSet
 from core.text import cmd_mention
 from core.scheduling import spawn_task
 
+from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, TERA_SHARD, TERA_SHARDS_PER_CHANGE, TERA_TYPES, fixed_tera_type, gmax_move_for
 from pokemon.commands import repository
 from pokemon.commands.display import item_display, item_display_plural, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, evolve_pokemon
@@ -21,8 +22,6 @@ from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond,
 from pokemon.commands.stats import iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.dex.natures import NATURES, NATURE_MODS
-from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, TERA_SHARD, TERA_SHARDS_PER_CHANGE, TERA_TYPES, gmax_move_for
-from pokemon.dex.tera import fixed_tera_type
 from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
@@ -206,7 +205,7 @@ async def _handle_dna_splicers(ctx: Interaction, p: dict) -> tuple[bool, str]:
     if p.get("form") in ("kyurem-white", "kyurem-black"):
         partner_id = await repository.unfuse_partner(p["id"])
         await repository.set_pokemon_form(p["id"], None)
-        suffix = " " + i18n.tr(lang, "pokemon.item_use.absorbed_returned") if partner_id else ""
+        suffix = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.item_use.absorbed_returned") if partner_id else ""
         return True, i18n.tr(lang, "pokemon.item_use.separated", suffix=suffix)
 
     user_pokemon = await repository.get_user_pokemon(ctx.user.id)
@@ -920,8 +919,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await repository.set_hurt_at(pokemon_id, None)
         await repository.set_pokemon_hp_status(pokemon_id, cur, status)
         joined = ", ".join(parts)
-        await respond(ctx, i18n.tr(lang, "pokemon.item_use.used_on", item=item_display(item_clean), pokemon=pokedisplay(p)) + " "
-                     + joined[:1].upper() + joined[1:] + ".", ephemeral=True)
+        await respond(ctx, i18n.join_sentences(
+            lang, i18n.tr(lang, "pokemon.item_use.used_on", item=item_display(item_clean), pokemon=pokedisplay(p)), joined[:1].upper() + joined[1:] + "."
+        ), ephemeral=True)
         return
 
     if item_clean.startswith("TM: "):

@@ -4,12 +4,18 @@ from pokemon.dex.abilities_repo import NORMAL_CONVERT_ABILITY, PINCH_ABILITY_TYP
 from pokemon.dex.items_repo import PLATE_TYPES, TYPE_BOOST_ITEMS
 
 from ..types import type_effectiveness
-from .model import PHYS, SPEC, STAT, Mon, MoveInfo, State
+from .model import PHYS, SPEC, STAT, FIXED_DAMAGE, Mon, MoveInfo, State
 
-STAGE_MULT = {-6: 2 / 8, -5: 2 / 7, -4: 2 / 6, -3: 2 / 5, -2: 2 / 4, -1: 2 / 3, 0: 1.0, 1: 3 / 2, 2: 2.0, 3: 5 / 2,
-              4: 3.0, 5: 7 / 2, 6: 4.0}
-ACC_MULT = {-6: 3 / 9, -5: 3 / 8, -4: 3 / 7, -3: 3 / 6, -2: 3 / 5, -1: 3 / 4, 0: 1.0, 1: 4 / 3, 2: 5 / 3, 3: 2.0,
-            4: 7 / 3, 5: 8 / 3, 6: 3.0}
+STAGE_MULT = {
+    -6: 2 / 8, -5: 2 / 7, -4: 2 / 6, -3: 2 / 5,
+    -2: 2 / 4, -1: 2 / 3, 0: 1.0, 1: 3 / 2,
+    2: 2.0, 3: 5 / 2, 4: 3.0, 5: 7 / 2, 6: 4.0
+}
+ACC_MULT = {
+    -6: 3 / 9, -5: 3 / 8, -4: 3 / 7, -3: 3 / 6,
+    -2: 3 / 5, -1: 3 / 4, 0: 1.0, 1: 4 / 3,
+    2: 5 / 3, 3: 2.0, 4: 7 / 3, 5: 8 / 3, 6: 3.0
+}
 
 TYPE_ITEMS = TYPE_BOOST_ITEMS | PLATE_TYPES
 ABSORB_ABILITY = {
@@ -233,7 +239,6 @@ def calc_damage(state: State, asi: int, att: Mon, dfn: Mon, mv: MoveInfo) -> tup
         return 0.0, 1.0, 0.0
     if slug in ("seismic-toss", "night-shade"):
         return (0.0 if immune_to(state, att, dfn, mv) else float(att.level)), 1.0, 0.0
-    from .model import FIXED_DAMAGE
     if slug in FIXED_DAMAGE:
         return (0.0 if immune_to(state, att, dfn, mv) else float(FIXED_DAMAGE[slug])), 1.0, 0.0
     if slug == "super-fang":

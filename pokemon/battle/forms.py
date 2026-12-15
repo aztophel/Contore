@@ -36,7 +36,7 @@ def _eligible(battler: Battler) -> bool:
     return not battler.fainted and battler.transformed_into is None and battler.side is not None
 
 
-def _refresh_emoji(battler: Battler) -> None:
+def refresh_emoji(battler: Battler) -> None:
     ident = battler.identity
     ident.emoji = str(species_emoji(ident.species_id, ident.shiny, effective_form_slug(battler)))
     battler.form_emoji_dirty = True
@@ -53,7 +53,7 @@ def set_battle_form(engine: BattleEngine, battler: Battler, slug: str | None, *,
     base_stats = dict(form.base_stats) if form else dict(species.base_stats)
     battler.current_species = { "types": types, "base_stats": base_stats }
     battler.render_form = slug if slug else BASE_FORM
-    _refresh_emoji(battler)
+    refresh_emoji(battler)
     if announce:
         if form is not None:
             engine.log.append(bt("forms.battler_changed_form_form", battler=battler.name, form=form.name))

@@ -15,7 +15,7 @@ from .battler import Battler
 from .context import BattleContext, MoveContext
 from .field import Side
 from .stats import apply_stat_change
-from .text import bt
+from .text import bt, bt_join
 
 if TYPE_CHECKING:
     from .engine import BattleEngine
@@ -82,11 +82,11 @@ class HealItem(BagItem):
         healed = target.heal(self.data["hp"])
         text = bt("bag.used_item_on_target", article=_a(self.name), item=self.name, target=target.name)
         if healed:
-            text += " " + bt("bag.healed_suffix", healed=healed)
+            text = bt_join(text, bt("bag.healed_suffix", healed=healed))
         if self.full_cure and target.vitals.status:
             target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
             target.reset_status_penalties()
-            text += " " + bt("bag.status_cured_suffix")
+            text = bt_join(text, bt("bag.status_cured_suffix"))
         engine.log.append(text)
         return True
 
@@ -167,9 +167,9 @@ class PPItem(BagItem):
             restored.append(bt("bag.pp_gain", move=engine.moves.spec(s.move_slug).display_name, pp=gained))
         text = bt("bag.used_name_target", article=_a(self.name), name=self.name, target=target.name)
         if self.needs_move_choice:
-            text += " " + bt("bag.pp_restored_one", move=restored[0])
+            text = bt_join(text, bt("bag.pp_restored_one", move=restored[0]))
         else:
-            text += " " + bt("bag.pp_restored_all", moves=", ".join(restored))
+            text = bt_join(text, bt("bag.pp_restored_all", moves=", ".join(restored)))
         engine.log.append(text)
         return True
 
@@ -243,16 +243,17 @@ class PokeBall(BagItem):
 
         await self._animate_shakes(engine, shakes, critical)
         if caught:
-            engine.log.append((bt("bag.critical_capture") + " " if critical else "") +
-                              bt("bag.gotcha_wild_caught", wild=wild.name))
+            engine.log.append(bt_join(bt("bag.critical_capture") if critical else "", bt("bag.gotcha_wild_caught", wild=wild.name)))
             wild.caught_ball = self.name
             engine.catch = CatchOutcome(self.name, wild, critical, shakes)
             engine.conclude(side, "caught")
         elif critical:
             engine.log.append(bt("bag.so_close_broke_free"))
         else:
-            engine.log.append((bt("bag.oh_no_pok_mon"), bt("bag.aww_appeared_be_caught"),
-                               bt("bag.aargh_almost_had"), bt("bag.gah_so_close_too"))[min(shakes, 3)])
+            engine.log.append((
+                bt("bag.oh_no_pok_mon"), bt("bag.aww_appeared_be_caught"),
+                bt("bag.aargh_almost_had"), bt("bag.gah_so_close_too")
+            )[min(shakes, 3)])
         return True
 
 

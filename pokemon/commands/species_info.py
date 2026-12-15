@@ -633,7 +633,7 @@ class SpeciesButtons(ui.ActionRow):
         for ab in sorted_abilities(self.species):
             label = move_display_name(ab.name)
             if ab.is_hidden:
-                label += "  " + i18n.tr(self.lang, "pokemon.species_info.hidden_ability")
+                label = i18n.tr(self.lang, "pokemon.species_info.hidden_ability_label", name=label)
             embed.add_field(name=label, value=flavor_repo.get(ab.name) or "—", inline=False)
         await ctx.edit_original_response(embed=embed)
 
@@ -766,7 +766,7 @@ class SpeciesLayout(ui.LayoutView):
         if len(abilities) >= 2 and any(affects_type_chart(a.name) for a in abilities):
             options = [
                 SelectOption(
-                    label=move_display_name(a.name) + (" " + i18n.tr(self.lang, "pokemon.species_info.hidden_short") if a.is_hidden else ""), value=a.name,
+                    label=i18n.tr(self.lang, "pokemon.species_info.hidden_short_label", name=move_display_name(a.name)) if a.is_hidden else move_display_name(a.name), value=a.name,
                     description=_ability_effect_summary(a.name, self.lang)[:100] if affects_type_chart(a.name) else i18n.tr(self.lang, "pokemon.species_info.no_effect"), default=a.name == self.ability
                 ) for a in abilities
             ]

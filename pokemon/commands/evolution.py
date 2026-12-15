@@ -199,7 +199,7 @@ class EvolutionView(View):
         if keep_look and not crumbled:
             text = i18n.tr(lang, "pokemon.evolution.charm_gone") + "\n" + text
         if crumbled:
-            text += " " + i18n.tr(lang, "pokemon.evolution.charm_crumbled")
+            text = i18n.join_sentences(lang, text, i18n.tr(lang, "pokemon.evolution.charm_crumbled"))
         await evolve_pokemon(self.bot, self.pokemon_id, to_species_id)
         await ctx.response.edit_message(content=text, embed=None, view=None)
         await self._resume(to_species_id)

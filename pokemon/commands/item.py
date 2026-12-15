@@ -210,8 +210,10 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
     await _apply_held_item_form(pokemon_id, matched)
 
     await respond(
-        ctx, i18n.tr(lang, "pokemon.item.now_holding", pokemon=pokedisplay(p), item=item_display(matched))
-        + (" " + i18n.tr(lang, "pokemon.item.returned", item=item_display(current)) if current else ""),
+        ctx, i18n.join_sentences(
+            lang, i18n.tr(lang, "pokemon.item.now_holding", pokemon=pokedisplay(p), item=item_display(matched)),
+            i18n.tr(lang, "pokemon.item.returned", item=item_display(current)) if current else ""
+        ),
         ephemeral=True
     )
 

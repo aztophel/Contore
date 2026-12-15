@@ -24,6 +24,7 @@ from pokemon.battle.ai.model import snapshot
 
 from . import teamgen
 from .session import LAB_DIR, Battle, Live, clean
+from .fairness import make_fair_pair
 
 ROUNDS = LAB_DIR / "rounds"
 
@@ -38,7 +39,6 @@ def new_round(goodness: float, personality: str, seed: int | None, verify: bool 
     n = (latest_round() or 0) + 1
     base_seed = seed if seed is not None else random.SystemRandom().randrange(10 ** 6)
     if verify:
-        from .fairness import make_fair_pair
         pairs = []
         for i in range(3):
             print(f"  building pair {i + 1}/3 (verifying fairness with AI-vs-AI mirror games)...", flush=True)
