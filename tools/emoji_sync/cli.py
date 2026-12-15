@@ -9,7 +9,7 @@ from pathlib import Path
 import config
 from core.emoji import EMOJI_SERVER_PREFIX
 
-from . import discord_ops, rewrite, servers, state
+from . import discord_ops, rewrite, state
 from .detect import Detection, detect
 from .plan import Plan, make_plan
 from .pokesprite import Pokesprite, ensure_checkout
@@ -76,10 +76,7 @@ def print_plan(plan: Plan, inv: discord_ops.Inventory, prefix: str) -> None:
     if plan.overflow:
         need = plan.servers_needed(SLOTS_PER_SERVER)
         print(f"\nNot enough room for {len(plan.overflow)} emojis -> create {need} more server(s) by hand, named "
-              f"'{prefix} <number>' (50 emoji slots each), then add Contore to each:")
-        cid = servers.client_id_from_token(contore_token())
-        if cid:
-            print(f"  {servers.invite_url(cid)}")
+              f"'{prefix} <number>' (50 emoji slots each), then add Contore to each.")
         print("  Alternatively, rerun with --skip-groups form shiny_form (those fall back to the base emoji).")
 
 

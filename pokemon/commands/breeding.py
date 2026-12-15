@@ -20,11 +20,10 @@ from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import MoveSlot, move_pp
 from pokemon.commands.resolve import PokemonPickView, find_pokemon_by_query, resolve_owned_pokemon, respond
 from pokemon.commands.spawning import pick_ability, roll_gender, roll_ivs
-from pokemon.dex.items_repo import POWER_ITEM_IV_STAT, find_item
+from pokemon.dex.items_repo import POWER_ITEM_IV_STAT, UNINHERITABLE_BALLS, find_item
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURES
-from pokemon.dex.species import Species
-from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.species import Species, get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
@@ -33,7 +32,6 @@ BREED_COST_BY_RARITY: dict[str, int] = {
     "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000
 }
 DIFFERENT_OT_DISCOUNT = 0.25
-_UNINHERITABLE_BALLS: frozenset[str] = frozenset({ "Master Ball", "Cherish Ball" })
 
 _INHERITABLE_FORM_LINES: dict[int, set[int]] = {
     201: { 201},
@@ -142,7 +140,7 @@ def determine_egg_species(mine: dict, partner: dict) -> int:
 def egg_ball_type(mine: dict, partner: dict) -> str:
     def _clean(ball: str | None) -> str:
         ball = ball or "Poké Ball"
-        return ball if ball not in _UNINHERITABLE_BALLS else "Poké Ball"
+        return ball if ball not in UNINHERITABLE_BALLS else "Poké Ball"
 
     ditto_mine, ditto_partner = _is_ditto(mine), _is_ditto(partner)
     if ditto_mine and ditto_partner:

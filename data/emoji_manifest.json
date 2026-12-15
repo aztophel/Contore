@@ -45,11 +45,6 @@
       "id": 1519195562962976889,
       "where": "application"
     },
-    "aegislash_blade": {
-      "animated": false,
-      "id": 1582250937270009998,
-      "where": "1582246795126243461"
-    },
     "aerodactyl": {
       "animated": false,
       "id": 1519189594883625020,
@@ -89,16 +84,6 @@
       "animated": false,
       "id": 1519187838468362400,
       "where": "application"
-    },
-    "alcremie": {
-      "animated": false,
-      "id": 1582249564876840992,
-      "where": "1582242347255865419"
-    },
-    "alcremie_gmax": {
-      "animated": false,
-      "id": 1582251060087758971,
-      "where": "1582246837920866445"
     },
     "alomomola": {
       "animated": false,
@@ -140,11 +125,6 @@
       "id": 1519187935394795650,
       "where": "application"
     },
-    "annihilape": {
-      "animated": false,
-      "id": 1582249807920111666,
-      "where": "1582243018906407096"
-    },
     "anorith": {
       "animated": false,
       "id": 1519191739246842008,
@@ -155,40 +135,15 @@
       "id": 1519186004198690866,
       "where": "application"
     },
-    "appletun": {
-      "animated": false,
-      "id": 1582249505385087137,
-      "where": "1582242347255865419"
-    },
-    "applin": {
-      "animated": false,
-      "id": 1582249501002043445,
-      "where": "1582242347255865419"
-    },
-    "araquanid": {
-      "animated": false,
-      "id": 1582249291639033927,
-      "where": "1582241425834250330"
-    },
     "arbok": {
       "animated": false,
       "id": 1519188548425744457,
       "where": "application"
     },
-    "arboliva": {
-      "animated": false,
-      "id": 1582249693839106078,
-      "where": "1582242696049991723"
-    },
     "arcanine": {
       "animated": false,
       "id": 1519188851137183924,
       "where": "application"
-    },
-    "arcanine_hisui": {
-      "animated": false,
-      "id": 1582250735347957861,
-      "where": "1582246490556862576"
     },
     "arceus": {
       "animated": false,
@@ -285,11 +240,6 @@
       "id": 1519193422114717747,
       "where": "application"
     },
-    "archaludon": {
-      "animated": false,
-      "id": 1582249905739530333,
-      "where": "1582243866457808898"
-    },
     "archen": {
       "animated": false,
       "id": 1519194135465033858,
@@ -299,21 +249,6 @@
       "animated": false,
       "id": 1519194146470887424,
       "where": "application"
-    },
-    "arctibax": {
-      "animated": false,
-      "id": 1582249851721097256,
-      "where": "1582243866457808898"
-    },
-    "arctovish": {
-      "animated": false,
-      "id": 1582249595004653770,
-      "where": "1582242347255865419"
-    },
-    "arctozolt": {
-      "animated": false,
-      "id": 1582249590437052478,
-      "where": "1582242347255865419"
     },
     "ariados": {
       "animated": false,
@@ -325,11 +260,6 @@
       "id": 1519191748243492955,
       "where": "application"
     },
-    "armarouge": {
-      "animated": false,
-      "id": 1582249709194444840,
-      "where": "1582242696049991723"
-    },
     "aromatisse": {
       "animated": false,
       "id": 1519195580385988688,
@@ -340,20 +270,10 @@
       "id": 1519191347775537153,
       "where": "application"
     },
-    "arrokuda": {
-      "animated": false,
-      "id": 1582249514583072768,
-      "where": "1582242347255865419"
-    },
     "articuno": {
       "animated": false,
       "id": 1519189612826853426,
       "where": "application"
-    },
-    "articuno_galar": {
-      "animated": false,
-      "id": 1582250802423271475,
-      "where": "1582246490556862576"
     },
     "assault_vest": {
       "animated": false,
@@ -379,11 +299,6 @@
       "animated": false,
       "id": 1519195913023787008,
       "where": "application"
-    },
-    "avalugg_hisui": {
-      "animated": false,
-      "id": 1582250944371101776,
-      "where": "1582246795126243461"
     },
     "awakening": {
       "animated": false,
@@ -440,21 +355,6 @@
       "id": 1519191666022551613,
       "where": "application"
     },
-    "barraskewda": {
-      "animated": false,
-      "id": 1582249516378361988,
-      "where": "1582242347255865419"
-    },
-    "basculegion": {
-      "animated": false,
-      "id": 1582249631243440229,
-      "where": "1582242696049991723"
-    },
-    "basculegion_female": {
-      "animated": false,
-      "id": 1582251084867702916,
-      "where": "1582246837920866445"
-    },
     "basculin": {
       "animated": false,
       "id": 1519193968360034434,
@@ -474,11 +374,6 @@
       "animated": false,
       "id": 1519192361253605407,
       "where": "application"
-    },
-    "baxcalibur": {
-      "animated": false,
-      "id": 1582249854305042453,
-      "where": "1582243866457808898"
     },
     "bayleef": {
       "animated": false,
@@ -515,11 +410,6 @@
       "id": 1519191988178653234,
       "where": "application"
     },
-    "bellibolt": {
-      "animated": false,
-      "id": 1582249716509311056,
-      "where": "1582242696049991723"
-    },
     "bellossom": {
       "animated": false,
       "id": 1519189950594027520,
@@ -534,11 +424,6 @@
       "animated": false,
       "id": 1519195904500826173,
       "where": "application"
-    },
-    "bewear": {
-      "animated": false,
-      "id": 1582249309468885114,
-      "where": "1582241425834250330"
     },
     "beyond": {
       "animated": false,
@@ -565,11 +450,6 @@
       "id": 1519194777072173139,
       "where": "application"
     },
-    "blacephalon": {
-      "animated": false,
-      "id": 1582249415152766976,
-      "where": "1582242044401680485"
-    },
     "black_belt": {
       "animated": false,
       "id": 1525763978674835506,
@@ -590,11 +470,6 @@
       "id": 1519188413520285726,
       "where": "application"
     },
-    "blastoise_gmax": {
-      "animated": false,
-      "id": 1582250690250674287,
-      "where": "1582245718599405670"
-    },
     "blastoisinite": {
       "animated": false,
       "id": 1519187808139477022,
@@ -609,11 +484,6 @@
       "animated": false,
       "id": 1519188007855460352,
       "where": "application"
-    },
-    "blipbug": {
-      "animated": false,
-      "id": 1582249463299313755,
-      "where": "1582242044401680485"
     },
     "blissey": {
       "animated": false,
@@ -640,16 +510,6 @@
       "id": 1519193732476305670,
       "where": "application"
     },
-    "boltund": {
-      "animated": false,
-      "id": 1582249490130280491,
-      "where": "1582242044401680485"
-    },
-    "bombirdier": {
-      "animated": false,
-      "id": 1582249770578092105,
-      "where": "1582243018906407096"
-    },
     "bonsly": {
       "animated": false,
       "id": 1519192708608950424,
@@ -660,35 +520,15 @@
       "id": 1519194787880894537,
       "where": "application"
     },
-    "bounsweet": {
-      "animated": false,
-      "id": 1582249311138226278,
-      "where": "1582241425834250330"
-    },
     "braixen": {
       "animated": false,
       "id": 1519195167448502282,
       "where": "application"
     },
-    "brambleghast": {
-      "animated": false,
-      "id": 1582249732871561248,
-      "where": "1582243018906407096"
-    },
-    "bramblin": {
-      "animated": false,
-      "id": 1582249729541279966,
-      "where": "1582243018906407096"
-    },
     "braviary": {
       "animated": false,
       "id": 1519194812857716816,
       "where": "application"
-    },
-    "braviary_hisui": {
-      "animated": false,
-      "id": 1582250882551119962,
-      "where": "1582246795126243461"
     },
     "breloom": {
       "animated": false,
@@ -715,20 +555,15 @@
       "id": 1519192690011541534,
       "where": "application"
     },
-    "brute_bonnet": {
-      "animated": false,
-      "id": 1582249823678111858,
-      "where": "1582243018906407096"
-    },
-    "bruxish": {
-      "animated": false,
-      "id": 1582249352066236430,
-      "where": "1582241425834250330"
-    },
     "budew": {
       "animated": false,
       "id": 1519192317934702653,
       "where": "application"
+    },
+    "buginium_z": {
+      "animated": false,
+      "id": 1582295779190767766,
+      "where": "1582247862811623486"
     },
     "buizel": {
       "animated": false,
@@ -780,16 +615,6 @@
       "id": 1519188436865650818,
       "where": "application"
     },
-    "butterfree_gmax": {
-      "animated": false,
-      "id": 1582250693316837547,
-      "where": "1582245718599405670"
-    },
-    "buzzwole": {
-      "animated": false,
-      "id": 1582249386656661614,
-      "where": "1582242044401680485"
-    },
     "cacnea": {
       "animated": false,
       "id": 1519191593507094621,
@@ -805,11 +630,6 @@
       "id": 1519188288190021642,
       "where": "application"
     },
-    "calyrex": {
-      "animated": false,
-      "id": 1582249624020983808,
-      "where": "1582242696049991723"
-    },
     "camerupt": {
       "animated": false,
       "id": 1519191521562329189,
@@ -820,11 +640,6 @@
       "id": 1519188104437563483,
       "where": "application"
     },
-    "capsakid": {
-      "animated": false,
-      "id": 1582249741628997783,
-      "where": "1582243018906407096"
-    },
     "carbink": {
       "animated": false,
       "id": 1519195767246553149,
@@ -834,11 +649,6 @@
       "animated": false,
       "id": 1519188296880754759,
       "where": "application"
-    },
-    "carkol": {
-      "animated": false,
-      "id": 1582249496832905297,
-      "where": "1582242044401680485"
     },
     "carnivine": {
       "animated": false,
@@ -865,21 +675,6 @@
       "id": 1519191775149953124,
       "where": "application"
     },
-    "castform_rainy": {
-      "animated": false,
-      "id": 1582250830436896818,
-      "where": "1582246490556862576"
-    },
-    "castform_snowy": {
-      "animated": false,
-      "id": 1582250834454904992,
-      "where": "1582246490556862576"
-    },
-    "castform_sunny": {
-      "animated": false,
-      "id": 1582250836535418970,
-      "where": "1582246490556862576"
-    },
     "caterpie": {
       "animated": false,
       "id": 1519188421996707972,
@@ -889,36 +684,6 @@
       "animated": false,
       "id": 1519190874033098893,
       "where": "application"
-    },
-    "celesteela": {
-      "animated": false,
-      "id": 1582249393606631434,
-      "where": "1582242044401680485"
-    },
-    "centiskorch": {
-      "animated": false,
-      "id": 1582249524179505273,
-      "where": "1582242347255865419"
-    },
-    "centiskorch_gmax": {
-      "animated": false,
-      "id": 1582251053498503280,
-      "where": "1582246837920866445"
-    },
-    "ceruledge": {
-      "animated": false,
-      "id": 1582249712348823655,
-      "where": "1582242696049991723"
-    },
-    "cetitan": {
-      "animated": false,
-      "id": 1582249799275647057,
-      "where": "1582243018906407096"
-    },
-    "cetoddle": {
-      "animated": false,
-      "id": 1582249796746350714,
-      "where": "1582243018906407096"
     },
     "chandelure": {
       "animated": false,
@@ -930,11 +695,6 @@
       "id": 1519189328956489828,
       "where": "application"
     },
-    "charcadet": {
-      "animated": false,
-      "id": 1582249706321346623,
-      "where": "1582242696049991723"
-    },
     "charcoal": {
       "animated": false,
       "id": 1525763940095627354,
@@ -944,11 +704,6 @@
       "animated": false,
       "id": 1519188388866035813,
       "where": "application"
-    },
-    "charizard_gmax": {
-      "animated": false,
-      "id": 1582250688505716856,
-      "where": "1582245718599405670"
     },
     "charizardite_x": {
       "animated": false,
@@ -1010,21 +765,6 @@
       "id": 1519195130702204988,
       "where": "application"
     },
-    "chewtle": {
-      "animated": false,
-      "id": 1582249483302076458,
-      "where": "1582242044401680485"
-    },
-    "chi_yu": {
-      "animated": false,
-      "id": 1582249867336622190,
-      "where": "1582243866457808898"
-    },
-    "chien_pao": {
-      "animated": false,
-      "id": 1582249862869553163,
-      "where": "1582243866457808898"
-    },
     "chikorita": {
       "animated": false,
       "id": 1519189681798123590,
@@ -1075,16 +815,6 @@
       "id": 1519194211604496505,
       "where": "application"
     },
-    "cinderace": {
-      "animated": false,
-      "id": 1582249441232945233,
-      "where": "1582242044401680485"
-    },
-    "cinderace_gmax": {
-      "animated": false,
-      "id": 1582251014000615516,
-      "where": "1582246837920866445"
-    },
     "clamperl": {
       "animated": false,
       "id": 1519191910517051402,
@@ -1120,30 +850,10 @@
       "id": 1519189868876529685,
       "where": "application"
     },
-    "clobbopus": {
-      "animated": false,
-      "id": 1582249528730460270,
-      "where": "1582242347255865419"
-    },
-    "clodsire": {
-      "animated": false,
-      "id": 1582249809715405000,
-      "where": "1582243018906407096"
-    },
     "cloyster": {
       "animated": false,
       "id": 1519189135833825301,
       "where": "application"
-    },
-    "coalossal": {
-      "animated": false,
-      "id": 1582249499349225652,
-      "where": "1582242044401680485"
-    },
-    "coalossal_gmax": {
-      "animated": false,
-      "id": 1582251029129330769,
-      "where": "1582246837920866445"
     },
     "cobalion": {
       "animated": false,
@@ -1165,11 +875,6 @@
       "id": 1519190918182207550,
       "where": "application"
     },
-    "comfey": {
-      "animated": false,
-      "id": 1582249319392743617,
-      "where": "1582241425834250330"
-    },
     "common": {
       "animated": false,
       "id": 1513007219036131449,
@@ -1179,16 +884,6 @@
       "animated": false,
       "id": 1519193820699562086,
       "where": "application"
-    },
-    "copperajah": {
-      "animated": false,
-      "id": 1582249587224084581,
-      "where": "1582242347255865419"
-    },
-    "copperajah_gmax": {
-      "animated": false,
-      "id": 1582251065817047170,
-      "where": "1582246837920866445"
     },
     "corphish": {
       "animated": false,
@@ -1200,36 +895,6 @@
       "id": 1519190571946737715,
       "where": "application"
     },
-    "corsola_galar": {
-      "animated": false,
-      "id": 1582250823889584358,
-      "where": "1582246490556862576"
-    },
-    "corviknight": {
-      "animated": false,
-      "id": 1582249460799639572,
-      "where": "1582242044401680485"
-    },
-    "corviknight_gmax": {
-      "animated": false,
-      "id": 1582251019818242138,
-      "where": "1582246837920866445"
-    },
-    "corvisquire": {
-      "animated": false,
-      "id": 1582249456416329771,
-      "where": "1582242044401680485"
-    },
-    "cosmoem": {
-      "animated": false,
-      "id": 1582249378444353536,
-      "where": "1582242044401680485"
-    },
-    "cosmog": {
-      "animated": false,
-      "id": 1582249376691003494,
-      "where": "1582241425834250330"
-    },
     "cottonee": {
       "animated": false,
       "id": 1519193932037361754,
@@ -1237,8 +902,8 @@
     },
     "crabominable": {
       "animated": false,
-      "id": 1582249261427462254,
-      "where": "1582241425834250330"
+      "id": 1582295849059360828,
+      "where": "1582247862811623486"
     },
     "crabrawler": {
       "animated": false,
@@ -1249,21 +914,6 @@
       "animated": false,
       "id": 1519191729386033222,
       "where": "application"
-    },
-    "cramorant": {
-      "animated": false,
-      "id": 1582249512259424287,
-      "where": "1582242347255865419"
-    },
-    "cramorant_gorging": {
-      "animated": false,
-      "id": 1582251036221907015,
-      "where": "1582246837920866445"
-    },
-    "cramorant_gulping": {
-      "animated": false,
-      "id": 1582251042702098442,
-      "where": "1582246837920866445"
     },
     "cranidos": {
       "animated": false,
@@ -1290,11 +940,6 @@
       "id": 1519189835171102792,
       "where": "application"
     },
-    "crocalor": {
-      "animated": false,
-      "id": 1582249648356065420,
-      "where": "1582242696049991723"
-    },
     "croconaw": {
       "animated": false,
       "id": 1519189745236836432,
@@ -1320,40 +965,25 @@
       "id": 1519189249570635928,
       "where": "application"
     },
-    "cufant": {
-      "animated": false,
-      "id": 1582249585345171657,
-      "where": "1582242347255865419"
-    },
-    "cursola": {
-      "animated": false,
-      "id": 1582249555112624138,
-      "where": "1582242347255865419"
-    },
     "cutiefly": {
       "animated": false,
-      "id": 1582249266045259827,
-      "where": "1582241425834250330"
+      "id": 1582295853282885712,
+      "where": "1582247862811623486"
     },
     "cycle": {
       "animated": false,
       "id": 1581089482659332177,
       "where": "application"
     },
-    "cyclizar": {
-      "animated": false,
-      "id": 1582249781370036294,
-      "where": "1582243018906407096"
-    },
     "cyndaquil": {
       "animated": false,
       "id": 1519189708075434028,
       "where": "application"
     },
-    "dachsbun": {
+    "darkinium_z": {
       "animated": false,
-      "id": 1582249683932422255,
-      "where": "1582242696049991723"
+      "id": 1582295781803561081,
+      "where": "1582247862811623486"
     },
     "darkrai": {
       "animated": false,
@@ -1365,16 +995,6 @@
       "id": 1519194032499069068,
       "where": "application"
     },
-    "darmanitan_galar_zen": {
-      "animated": false,
-      "id": 1582250862087241729,
-      "where": "1582246795126243461"
-    },
-    "darmanitan_zen": {
-      "animated": false,
-      "id": 1582250863932743710,
-      "where": "1582246795126243461"
-    },
     "dartrix": {
       "animated": false,
       "id": 1582249209053184080,
@@ -1385,11 +1005,6 @@
       "id": 1519194023246692362,
       "where": "application"
     },
-    "darumaka_galar": {
-      "animated": false,
-      "id": 1582250859176140830,
-      "where": "1582246795126243461"
-    },
     "dawn_stone": {
       "animated": false,
       "id": 1519187622356844547,
@@ -1399,11 +1014,6 @@
       "animated": false,
       "id": 1582249211066585269,
       "where": "application"
-    },
-    "decidueye_hisui": {
-      "animated": false,
-      "id": 1582250953648767036,
-      "where": "1582246795126243461"
     },
     "dedenne": {
       "animated": false,
@@ -1495,25 +1105,10 @@
       "id": 1519193525122502676,
       "where": "application"
     },
-    "dewpider": {
-      "animated": false,
-      "id": 1582249289621577799,
-      "where": "1582241425834250330"
-    },
-    "dhelmise": {
-      "animated": false,
-      "id": 1582249356445224970,
-      "where": "1582241425834250330"
-    },
     "dialga": {
       "animated": false,
       "id": 1519193169542123591,
       "where": "application"
-    },
-    "dialga_origin": {
-      "animated": false,
-      "id": 1582250847176364143,
-      "where": "1582246795126243461"
     },
     "diancie": {
       "animated": false,
@@ -1534,16 +1129,6 @@
       "animated": false,
       "id": 1519188774243012651,
       "where": "application"
-    },
-    "diglett_alola": {
-      "animated": false,
-      "id": 1582250713860415609,
-      "where": "1582246490556862576"
-    },
-    "dipplin": {
-      "animated": false,
-      "id": 1582249884487123004,
-      "where": "1582243866457808898"
     },
     "ditto": {
       "animated": false,
@@ -1570,25 +1155,10 @@
       "id": 1519189074081222738,
       "where": "application"
     },
-    "dolliv": {
-      "animated": false,
-      "id": 1582249687849898094,
-      "where": "1582242696049991723"
-    },
-    "dondozo": {
-      "animated": false,
-      "id": 1582249804090708130,
-      "where": "1582243018906407096"
-    },
     "donphan": {
       "animated": false,
       "id": 1519190699583737887,
       "where": "application"
-    },
-    "dottler": {
-      "animated": false,
-      "id": 1582249466034126878,
-      "where": "1582242044401680485"
     },
     "doublade": {
       "animated": false,
@@ -1605,25 +1175,10 @@
       "id": 1519187456585633904,
       "where": "application"
     },
-    "dracovish": {
-      "animated": false,
-      "id": 1582249592957702257,
-      "where": "1582242347255865419"
-    },
-    "dracozolt": {
-      "animated": false,
-      "id": 1582249588922785914,
-      "where": "1582242347255865419"
-    },
     "dragalge": {
       "animated": false,
       "id": 1519195652830265394,
       "where": "application"
-    },
-    "dragapult": {
-      "animated": false,
-      "id": 1582249603342934157,
-      "where": "1582242347255865419"
     },
     "dragon_fang": {
       "animated": false,
@@ -1645,15 +1200,10 @@
       "id": 1519189654736343072,
       "where": "application"
     },
-    "drakloak": {
+    "dragonium_z": {
       "animated": false,
-      "id": 1582249601585647727,
-      "where": "1582242347255865419"
-    },
-    "drampa": {
-      "animated": false,
-      "id": 1582249354566049903,
-      "where": "1582241425834250330"
+      "id": 1582295783565299762,
+      "where": "1582247862811623486"
     },
     "drapion": {
       "animated": false,
@@ -1675,21 +1225,6 @@
       "id": 1519185513876029550,
       "where": "application"
     },
-    "drednaw": {
-      "animated": false,
-      "id": 1582249486384631838,
-      "where": "1582242044401680485"
-    },
-    "drednaw_gmax": {
-      "animated": false,
-      "id": 1582251024079655054,
-      "where": "1582246837920866445"
-    },
-    "dreepy": {
-      "animated": false,
-      "id": 1582249599819710618,
-      "where": "1582242347255865419"
-    },
     "drifblim": {
       "animated": false,
       "id": 1519192587062476822,
@@ -1704,11 +1239,6 @@
       "animated": false,
       "id": 1519193775883161610,
       "where": "application"
-    },
-    "drizzile": {
-      "animated": false,
-      "id": 1582249446035558410,
-      "where": "1582242044401680485"
     },
     "drowzee": {
       "animated": false,
@@ -1725,35 +1255,15 @@
       "id": 1519187668519485610,
       "where": "application"
     },
-    "dubwool": {
-      "animated": false,
-      "id": 1582249481083297842,
-      "where": "1582242044401680485"
-    },
     "ducklett": {
       "animated": false,
       "id": 1519194281133346887,
       "where": "application"
     },
-    "dudunsparce": {
-      "animated": false,
-      "id": 1582249814559817900,
-      "where": "1582243018906407096"
-    },
-    "dudunsparce_three_segment": {
-      "animated": false,
-      "id": 1582251105071665192,
-      "where": "1582246837920866445"
-    },
     "dugtrio": {
       "animated": false,
       "id": 1519188782903988331,
       "where": "application"
-    },
-    "dugtrio_alola": {
-      "animated": false,
-      "id": 1582250718557896875,
-      "where": "1582246490556862576"
     },
     "dunsparce": {
       "animated": false,
@@ -1764,16 +1274,6 @@
       "animated": false,
       "id": 1519194263072804945,
       "where": "application"
-    },
-    "duraludon": {
-      "animated": false,
-      "id": 1582249597286223963,
-      "where": "1582242347255865419"
-    },
-    "duraludon_gmax": {
-      "animated": false,
-      "id": 1582251067641438288,
-      "where": "1582246837920866445"
     },
     "durant": {
       "animated": false,
@@ -1815,6 +1315,16 @@
       "id": 1519194050480046170,
       "where": "application"
     },
+    "dynamax_band": {
+      "animated": false,
+      "id": 1582295785507397783,
+      "where": "1582247862811623486"
+    },
+    "dynamax_candy": {
+      "animated": false,
+      "id": 1582295787193372753,
+      "where": "1582247862811623486"
+    },
     "earth_plate": {
       "animated": false,
       "id": 1519187380253491312,
@@ -1835,25 +1345,15 @@
       "id": 1519189511198998540,
       "where": "application"
     },
-    "eevee_gmax": {
+    "eevium_z": {
       "animated": false,
-      "id": 1582250797691830332,
-      "where": "1582246490556862576"
+      "id": 1582295788774498477,
+      "where": "1582247862811623486"
     },
     "egg": {
       "animated": false,
       "id": 1582249194247291022,
       "where": "application"
-    },
-    "eiscue": {
-      "animated": false,
-      "id": 1582249579452301352,
-      "where": "1582242347255865419"
-    },
-    "eiscue_noice": {
-      "animated": false,
-      "id": 1582251062352547940,
-      "where": "1582246837920866445"
     },
     "eject_button": {
       "animated": false,
@@ -1864,11 +1364,6 @@
       "animated": false,
       "id": 1519188539043086419,
       "where": "application"
-    },
-    "eldegoss": {
-      "animated": false,
-      "id": 1582249477232787466,
-      "where": "1582242044401680485"
     },
     "electabuzz": {
       "animated": false,
@@ -1890,15 +1385,15 @@
       "id": 1519191399050772610,
       "where": "application"
     },
+    "electrium_z": {
+      "animated": false,
+      "id": 1582295791345868871,
+      "where": "1582247862811623486"
+    },
     "electrode": {
       "animated": false,
       "id": 1519189223876595878,
       "where": "application"
-    },
-    "electrode_hisui": {
-      "animated": false,
-      "id": 1582250771838144704,
-      "where": "1582246490556862576"
     },
     "elekid": {
       "animated": false,
@@ -1930,16 +1425,6 @@
       "id": 1519192214771732712,
       "where": "application"
     },
-    "enamorus": {
-      "animated": false,
-      "id": 1582249637853798552,
-      "where": "1582242696049991723"
-    },
-    "enamorus_therian": {
-      "animated": false,
-      "id": 1582251087765700648,
-      "where": "1582246837920866445"
-    },
     "entei": {
       "animated": false,
       "id": 1519190807410643077,
@@ -1955,11 +1440,6 @@
       "id": 1519194437266440222,
       "where": "application"
     },
-    "espathra": {
-      "animated": false,
-      "id": 1582249751397802026,
-      "where": "1582243018906407096"
-    },
     "espeon": {
       "animated": false,
       "id": 1519190069301481493,
@@ -1969,11 +1449,6 @@
       "animated": false,
       "id": 1519195523226140683,
       "where": "application"
-    },
-    "eternatus": {
-      "animated": false,
-      "id": 1582249609340780574,
-      "where": "1582242696049991723"
     },
     "ether": {
       "animated": false,
@@ -2005,11 +1480,6 @@
       "id": 1519189241077301389,
       "where": "application"
     },
-    "exeggutor_alola": {
-      "animated": false,
-      "id": 1582250775080599657,
-      "where": "1582246490556862576"
-    },
     "exp_share": {
       "animated": false,
       "id": 1522722460712042517,
@@ -2030,25 +1500,15 @@
       "id": 1519552447477973003,
       "where": "application"
     },
-    "falinks": {
+    "fairium_z": {
       "animated": false,
-      "id": 1582249567108333701,
-      "where": "1582242347255865419"
+      "id": 1582295793879089172,
+      "where": "1582247862811623486"
     },
     "farfetchd": {
       "animated": false,
       "id": 1519189066027896832,
       "where": "application"
-    },
-    "farfetchd_galar": {
-      "animated": false,
-      "id": 1582250754683572274,
-      "where": "1582246490556862576"
-    },
-    "farigiraf": {
-      "animated": false,
-      "id": 1582249812063952926,
-      "where": "1582243018906407096"
     },
     "fast_ball": {
       "animated": false,
@@ -2090,20 +1550,10 @@
       "id": 1519194527380803715,
       "where": "application"
     },
-    "fezandipiti": {
+    "fightinium_z": {
       "animated": false,
-      "id": 1582249901419405423,
-      "where": "1582243866457808898"
-    },
-    "fidough": {
-      "animated": false,
-      "id": 1582249681008857148,
-      "where": "1582242696049991723"
-    },
-    "finizen": {
-      "animated": false,
-      "id": 1582249772679430286,
-      "where": "1582243018906407096"
+      "id": 1582295796559118367,
+      "where": "1582247862811623486"
     },
     "finneon": {
       "animated": false,
@@ -2114,6 +1564,11 @@
       "animated": false,
       "id": 1519187542799548617,
       "where": "application"
+    },
+    "firium_z": {
+      "animated": false,
+      "id": 1582295798643818516,
+      "where": "1582247862811623486"
     },
     "fist_plate": {
       "animated": false,
@@ -2160,21 +1615,6 @@
       "id": 1519187288603627590,
       "where": "application"
     },
-    "flamigo": {
-      "animated": false,
-      "id": 1582249795156840610,
-      "where": "1582243018906407096"
-    },
-    "flapple": {
-      "animated": false,
-      "id": 1582249503627419778,
-      "where": "1582242347255865419"
-    },
-    "flapple_gmax": {
-      "animated": false,
-      "id": 1582251031012708556,
-      "where": "1582246837920866445"
-    },
     "flareon": {
       "animated": false,
       "id": 1519189537425985626,
@@ -2189,11 +1629,6 @@
       "animated": false,
       "id": 1519195232749748326,
       "where": "application"
-    },
-    "flittle": {
-      "animated": false,
-      "id": 1582249749409566812,
-      "where": "1582243018906407096"
     },
     "floatzel": {
       "animated": false,
@@ -2230,11 +1665,6 @@
       "id": 1519195381227978803,
       "where": "application"
     },
-    "floragato": {
-      "animated": false,
-      "id": 1582249641225752586,
-      "where": "1582242696049991723"
-    },
     "florges": {
       "animated": false,
       "id": 1519195422504128652,
@@ -2260,15 +1690,15 @@
       "id": 1519195438350336060,
       "where": "application"
     },
-    "flutter_mane": {
-      "animated": false,
-      "id": 1582249825716539424,
-      "where": "1582243018906407096"
-    },
     "flygon": {
       "animated": false,
       "id": 1519191585495973939,
       "where": "application"
+    },
+    "flyinium_z": {
+      "animated": false,
+      "id": 1582295800682250270,
+      "where": "1582247862811623486"
     },
     "focus_band": {
       "animated": false,
@@ -2279,11 +1709,6 @@
       "animated": false,
       "id": 1519186151976730745,
       "where": "application"
-    },
-    "fomantis": {
-      "animated": false,
-      "id": 1582249293379805284,
-      "where": "1582241425834250330"
     },
     "foongus": {
       "animated": false,
@@ -2305,11 +1730,6 @@
       "id": 1519185421802803235,
       "where": "application"
     },
-    "frigibax": {
-      "animated": false,
-      "id": 1582249849003184218,
-      "where": "1582243866457808898"
-    },
     "frillish": {
       "animated": false,
       "id": 1519194471919521873,
@@ -2329,16 +1749,6 @@
       "animated": false,
       "id": 1519193079297474621,
       "where": "application"
-    },
-    "frosmoth": {
-      "animated": false,
-      "id": 1582249574784045068,
-      "where": "1582242347255865419"
-    },
-    "fuecoco": {
-      "animated": false,
-      "id": 1582249646418427924,
-      "where": "1582242696049991723"
     },
     "full_heal": {
       "animated": false,
@@ -2390,11 +1800,6 @@
       "id": 1519194165265825875,
       "where": "application"
     },
-    "garbodor_gmax": {
-      "animated": false,
-      "id": 1582250868814647348,
-      "where": "1582246795126243461"
-    },
     "garchomp": {
       "animated": false,
       "id": 1519192774484824167,
@@ -2414,11 +1819,6 @@
       "animated": false,
       "id": 1519188028197699624,
       "where": "application"
-    },
-    "garganacl": {
-      "animated": false,
-      "id": 1582249704283177155,
-      "where": "1582242696049991723"
     },
     "gastly": {
       "animated": false,
@@ -2465,11 +1865,6 @@
       "id": 1519189162316533782,
       "where": "application"
     },
-    "gengar_gmax": {
-      "animated": false,
-      "id": 1582250762283655238,
-      "where": "1582246490556862576"
-    },
     "gengarite": {
       "animated": false,
       "id": 1519187862787194880,
@@ -2480,15 +1875,10 @@
       "id": 1519188984683696241,
       "where": "application"
     },
-    "geodude_alola": {
+    "ghostium_z": {
       "animated": false,
-      "id": 1582250739797987358,
-      "where": "1582246490556862576"
-    },
-    "gholdengo": {
-      "animated": false,
-      "id": 1582249857886720142,
-      "where": "1582243866457808898"
+      "id": 1582295802984923267,
+      "where": "1582247862811623486"
     },
     "gible": {
       "animated": false,
@@ -2500,11 +1890,6 @@
       "id": 1519193741364297758,
       "where": "application"
     },
-    "gimmighoul": {
-      "animated": false,
-      "id": 1582249856334827651,
-      "where": "1582243866457808898"
-    },
     "girafarig": {
       "animated": false,
       "id": 1519190392124477650,
@@ -2514,11 +1899,6 @@
       "animated": false,
       "id": 1519193207160963183,
       "where": "application"
-    },
-    "giratina_origin": {
-      "animated": false,
-      "id": 1582250851471458455,
-      "where": "1582246795126243461"
     },
     "glaceon": {
       "animated": false,
@@ -2540,25 +1920,10 @@
       "id": 1519192642410516621,
       "where": "application"
     },
-    "glastrier": {
-      "animated": false,
-      "id": 1582249620136927298,
-      "where": "1582242696049991723"
-    },
     "gligar": {
       "animated": false,
       "id": 1519190430988894369,
       "where": "application"
-    },
-    "glimmet": {
-      "animated": false,
-      "id": 1582249785308745930,
-      "where": "1582243018906407096"
-    },
-    "glimmora": {
-      "animated": false,
-      "id": 1582249787909218436,
-      "where": "1582243018906407096"
     },
     "gliscor": {
       "animated": false,
@@ -2595,20 +1960,10 @@
       "id": 1519189002190590082,
       "where": "application"
     },
-    "golem_alola": {
-      "animated": false,
-      "id": 1582250744164384798,
-      "where": "1582246490556862576"
-    },
     "golett": {
       "animated": false,
       "id": 1519194749741830295,
       "where": "application"
-    },
-    "golisopod": {
-      "animated": false,
-      "id": 1582249326518861867,
-      "where": "1582241425834250330"
     },
     "golurk": {
       "animated": false,
@@ -2620,11 +1975,6 @@
       "id": 1519195795578945678,
       "where": "application"
     },
-    "goodra_hisui": {
-      "animated": false,
-      "id": 1582250941254475880,
-      "where": "1582246795126243461"
-    },
     "goomy": {
       "animated": false,
       "id": 1519195777174470866,
@@ -2634,11 +1984,6 @@
       "animated": false,
       "id": 1519191926207938752,
       "where": "application"
-    },
-    "gossifleur": {
-      "animated": false,
-      "id": 1582249474615541831,
-      "where": "1582242044401680485"
     },
     "gothita": {
       "animated": false,
@@ -2654,11 +1999,6 @@
       "animated": false,
       "id": 1519194233947426928,
       "where": "application"
-    },
-    "gouging_fire": {
-      "animated": false,
-      "id": 1582249910281965660,
-      "where": "1582243866457808898"
     },
     "gourgeist": {
       "animated": false,
@@ -2685,65 +2025,30 @@
       "id": 1519186229340405910,
       "where": "application"
     },
-    "grafaiai": {
-      "animated": false,
-      "id": 1582249727813095464,
-      "where": "1582243018906407096"
-    },
     "granbull": {
       "animated": false,
       "id": 1519190458624905418,
       "where": "application"
     },
-    "grapploct": {
+    "grassium_z": {
       "animated": false,
-      "id": 1582249530877812742,
-      "where": "1582242347255865419"
+      "id": 1582295804901724203,
+      "where": "1582247862811623486"
     },
     "graveler": {
       "animated": false,
       "id": 1519188994154303498,
       "where": "application"
     },
-    "graveler_alola": {
-      "animated": false,
-      "id": 1582250741291159564,
-      "where": "1582246490556862576"
-    },
     "great_ball": {
       "animated": false,
       "id": 1519185393306566727,
       "where": "application"
     },
-    "great_tusk": {
-      "animated": false,
-      "id": 1582249819794317374,
-      "where": "1582243018906407096"
-    },
-    "greavard": {
-      "animated": false,
-      "id": 1582249790563942400,
-      "where": "1582243018906407096"
-    },
-    "greedent": {
-      "animated": false,
-      "id": 1582249451349872760,
-      "where": "1582242044401680485"
-    },
     "greninja": {
       "animated": false,
       "id": 1519195203628699718,
       "where": "application"
-    },
-    "greninja_ash": {
-      "animated": false,
-      "id": 1582250886481059933,
-      "where": "1582246795126243461"
-    },
-    "greninja_battle_bond": {
-      "animated": false,
-      "id": 1582250888582664222,
-      "where": "1582246795126243461"
     },
     "grepa_berry": {
       "animated": false,
@@ -2755,30 +2060,10 @@
       "id": 1519189108587630592,
       "where": "application"
     },
-    "grimer_alola": {
-      "animated": false,
-      "id": 1582250757359411351,
-      "where": "1582246490556862576"
-    },
-    "grimmsnarl": {
-      "animated": false,
-      "id": 1582249550024941679,
-      "where": "1582242347255865419"
-    },
-    "grimmsnarl_gmax": {
-      "animated": false,
-      "id": 1582251057386360940,
-      "where": "1582246837920866445"
-    },
     "griseous_orb": {
       "animated": false,
       "id": 1519186218787799051,
       "where": "application"
-    },
-    "grookey": {
-      "animated": false,
-      "id": 1582249426951610562,
-      "where": "1582242044401680485"
     },
     "grotle": {
       "animated": false,
@@ -2790,10 +2075,10 @@
       "id": 1519192071376994336,
       "where": "application"
     },
-    "groudon_primal": {
+    "groundium_z": {
       "animated": false,
-      "id": 1582250842822676551,
-      "where": "1582246795126243461"
+      "id": 1582295806701215775,
+      "where": "1582247862811623486"
     },
     "grovyle": {
       "animated": false,
@@ -2804,11 +2089,6 @@
       "animated": false,
       "id": 1519188842463101039,
       "where": "application"
-    },
-    "growlithe_hisui": {
-      "animated": false,
-      "id": 1582250729924731030,
-      "where": "1582246490556862576"
     },
     "grubbin": {
       "animated": false,
@@ -2835,11 +2115,6 @@
       "id": 1519193810662330439,
       "where": "application"
     },
-    "guzzlord": {
-      "animated": false,
-      "id": 1582249397243220079,
-      "where": "1582242044401680485"
-    },
     "gyarados": {
       "animated": false,
       "id": 1519189481758920724,
@@ -2849,11 +2124,6 @@
       "animated": false,
       "id": 1519187892369363007,
       "where": "application"
-    },
-    "hakamo_o": {
-      "animated": false,
-      "id": 1582249360962363456,
-      "where": "1582241425834250330"
     },
     "happiny": {
       "animated": false,
@@ -2869,26 +2139,6 @@
       "animated": false,
       "id": 1519191286576316557,
       "where": "application"
-    },
-    "hatenna": {
-      "animated": false,
-      "id": 1582249536414289940,
-      "where": "1582242347255865419"
-    },
-    "hatterene": {
-      "animated": false,
-      "id": 1582249540734427226,
-      "where": "1582242347255865419"
-    },
-    "hatterene_gmax": {
-      "animated": false,
-      "id": 1582251055385808906,
-      "where": "1582246837920866445"
-    },
-    "hattrem": {
-      "animated": false,
-      "id": 1582249538817622086,
-      "where": "1582242347255865419"
     },
     "haunter": {
       "animated": false,
@@ -3045,11 +2295,6 @@
       "id": 1519190664582270986,
       "where": "application"
     },
-    "houndstone": {
-      "animated": false,
-      "id": 1582249792417833024,
-      "where": "1582243018906407096"
-    },
     "hp_up": {
       "animated": false,
       "id": 1519188275439337562,
@@ -3059,11 +2304,6 @@
       "animated": false,
       "id": 1519191918209269852,
       "where": "application"
-    },
-    "hydrapple": {
-      "animated": false,
-      "id": 1582249908457570434,
-      "where": "1582243866457808898"
     },
     "hydreigon": {
       "animated": false,
@@ -3090,6 +2330,11 @@
       "id": 1519187335936348190,
       "where": "application"
     },
+    "icium_z": {
+      "animated": false,
+      "id": 1582295809213341786,
+      "where": "1582247862811623486"
+    },
     "igglybuff": {
       "animated": false,
       "id": 1519189878758309980,
@@ -3100,20 +2345,10 @@
       "id": 1519191442336251995,
       "where": "application"
     },
-    "impidimp": {
-      "animated": false,
-      "id": 1582249545251954741,
-      "where": "1582242347255865419"
-    },
     "incineroar": {
       "animated": false,
       "id": 1582249218783838368,
       "where": "application"
-    },
-    "indeedee": {
-      "animated": false,
-      "id": 1582249581129769100,
-      "where": "1582242347255865419"
     },
     "infernape": {
       "animated": false,
@@ -3130,85 +2365,20 @@
       "id": 1519187418996015166,
       "where": "application"
     },
-    "inteleon": {
-      "animated": false,
-      "id": 1582249447750901840,
-      "where": "1582242044401680485"
-    },
-    "inteleon_gmax": {
-      "animated": false,
-      "id": 1582251017083297834,
-      "where": "1582246837920866445"
-    },
     "iron": {
       "animated": false,
       "id": 1519188283794657321,
       "where": "application"
-    },
-    "iron_boulder": {
-      "animated": false,
-      "id": 1582249914853892169,
-      "where": "1582243866457808898"
-    },
-    "iron_bundle": {
-      "animated": false,
-      "id": 1582249836432855172,
-      "where": "1582243866457808898"
-    },
-    "iron_crown": {
-      "animated": false,
-      "id": 1582249917395636224,
-      "where": "1582243866457808898"
-    },
-    "iron_hands": {
-      "animated": false,
-      "id": 1582249839457079456,
-      "where": "1582243866457808898"
-    },
-    "iron_jugulis": {
-      "animated": false,
-      "id": 1582249841688576090,
-      "where": "1582243866457808898"
-    },
-    "iron_leaves": {
-      "animated": false,
-      "id": 1582249882075529307,
-      "where": "1582243866457808898"
-    },
-    "iron_moth": {
-      "animated": false,
-      "id": 1582249844116820010,
-      "where": "1582243866457808898"
     },
     "iron_plate": {
       "animated": false,
       "id": 1519187483298893968,
       "where": "application"
     },
-    "iron_thorns": {
-      "animated": false,
-      "id": 1582249846289600683,
-      "where": "1582243866457808898"
-    },
-    "iron_treads": {
-      "animated": false,
-      "id": 1582249833383596254,
-      "where": "1582243866457808898"
-    },
-    "iron_valiant": {
-      "animated": false,
-      "id": 1582249872348938281,
-      "where": "1582243866457808898"
-    },
     "ivysaur": {
       "animated": false,
       "id": 1519188355286306969,
       "where": "application"
-    },
-    "jangmo_o": {
-      "animated": false,
-      "id": 1582249358554824836,
-      "where": "1582241425834250330"
     },
     "jellicent": {
       "animated": false,
@@ -3280,11 +2450,6 @@
       "id": 1519194428508606548,
       "where": "application"
     },
-    "kartana": {
-      "animated": false,
-      "id": 1582249395368366190,
-      "where": "1582242044401680485"
-    },
     "kecleon": {
       "animated": false,
       "id": 1519191783722979488,
@@ -3305,16 +2470,6 @@
       "id": 1519188312550543413,
       "where": "application"
     },
-    "kilowattrel": {
-      "animated": false,
-      "id": 1582249720624193568,
-      "where": "1582243018906407096"
-    },
-    "kingambit": {
-      "animated": false,
-      "id": 1582249816526950420,
-      "where": "1582243018906407096"
-    },
     "kingdra": {
       "animated": false,
       "id": 1519190682596675775,
@@ -3324,11 +2479,6 @@
       "animated": false,
       "id": 1519189205937422507,
       "where": "application"
-    },
-    "kingler_gmax": {
-      "animated": false,
-      "id": 1582250764389195877,
-      "where": "1582246490556862576"
     },
     "kings_rock": {
       "animated": false,
@@ -3344,16 +2494,6 @@
       "animated": false,
       "id": 1519194546326732920,
       "where": "application"
-    },
-    "klawf": {
-      "animated": false,
-      "id": 1582249739938697357,
-      "where": "1582243018906407096"
-    },
-    "kleavor": {
-      "animated": false,
-      "id": 1582249627787202620,
-      "where": "1582242696049991723"
     },
     "klefki": {
       "animated": false,
@@ -3374,21 +2514,6 @@
       "animated": false,
       "id": 1519189294617460827,
       "where": "application"
-    },
-    "komala": {
-      "animated": false,
-      "id": 1582249343317184674,
-      "where": "1582241425834250330"
-    },
-    "kommo_o": {
-      "animated": false,
-      "id": 1582249364292902955,
-      "where": "1582241425834250330"
-    },
-    "koraidon": {
-      "animated": false,
-      "id": 1582249874404151456,
-      "where": "1582243866457808898"
     },
     "krabby": {
       "animated": false,
@@ -3415,20 +2540,10 @@
       "id": 1519194014933323848,
       "where": "application"
     },
-    "kubfu": {
-      "animated": false,
-      "id": 1582249610976436284,
-      "where": "1582242696049991723"
-    },
     "kyogre": {
       "animated": false,
       "id": 1519192062912626808,
       "where": "application"
-    },
-    "kyogre_primal": {
-      "animated": false,
-      "id": 1582250838762721381,
-      "where": "1582246490556862576"
     },
     "kyurem": {
       "animated": false,
@@ -3474,11 +2589,6 @@
       "animated": false,
       "id": 1519189492756381827,
       "where": "application"
-    },
-    "lapras_gmax": {
-      "animated": false,
-      "id": 1582250789936824512,
-      "where": "1582246490556862576"
     },
     "larvesta": {
       "animated": false,
@@ -3529,11 +2639,6 @@
       "animated": false,
       "id": 1519193895941181591,
       "where": "application"
-    },
-    "lechonk": {
-      "animated": false,
-      "id": 1582249658166550689,
-      "where": "1582242696049991723"
     },
     "ledian": {
       "animated": false,
@@ -3590,11 +2695,6 @@
       "id": 1519193959614648360,
       "where": "application"
     },
-    "lilligant_hisui": {
-      "animated": false,
-      "id": 1582250856450105446,
-      "where": "1582246795126243461"
-    },
     "lillipup": {
       "animated": false,
       "id": 1519193562955255910,
@@ -3604,11 +2704,6 @@
       "animated": false,
       "id": 1519190995319656649,
       "where": "application"
-    },
-    "linoone_galar": {
-      "animated": false,
-      "id": 1582250828255862814,
-      "where": "1582246490556862576"
     },
     "litleo": {
       "animated": false,
@@ -3624,11 +2719,6 @@
       "animated": false,
       "id": 1519194608603500615,
       "where": "application"
-    },
-    "lokix": {
-      "animated": false,
-      "id": 1582249668597780521,
-      "where": "1582242696049991723"
     },
     "lombre": {
       "animated": false,
@@ -3690,20 +2780,10 @@
       "id": 1519192882953584722,
       "where": "application"
     },
-    "lunala": {
-      "animated": false,
-      "id": 1582249382848233502,
-      "where": "1582242044401680485"
-    },
     "lunatone": {
       "animated": false,
       "id": 1519191646447861811,
       "where": "application"
-    },
-    "lurantis": {
-      "animated": false,
-      "id": 1582249295925481584,
-      "where": "1582241425834250330"
     },
     "lure_ball": {
       "animated": false,
@@ -3730,35 +2810,10 @@
       "id": 1519185484763631717,
       "where": "application"
     },
-    "lycanroc": {
-      "animated": false,
-      "id": 1582249274643583076,
-      "where": "1582241425834250330"
-    },
-    "lycanroc_dusk": {
-      "animated": false,
-      "id": 1582250966827405352,
-      "where": "1582246795126243461"
-    },
-    "lycanroc_midnight": {
-      "animated": false,
-      "id": 1582250970736496700,
-      "where": "1582246795126243461"
-    },
-    "mabosstiff": {
-      "animated": false,
-      "id": 1582249724159725622,
-      "where": "1582243018906407096"
-    },
     "machamp": {
       "animated": false,
       "id": 1519188928286949376,
       "where": "application"
-    },
-    "machamp_gmax": {
-      "animated": false,
-      "id": 1582250738040446976,
-      "where": "1582246490556862576"
     },
     "machoke": {
       "animated": false,
@@ -3779,16 +2834,6 @@
       "animated": false,
       "id": 1519190544599875604,
       "where": "application"
-    },
-    "magearna": {
-      "animated": false,
-      "id": 1582249403832471608,
-      "where": "1582242044401680485"
-    },
-    "magearna_original": {
-      "animated": false,
-      "id": 1582251005481844858,
-      "where": "1582246837920866445"
     },
     "magikarp": {
       "animated": false,
@@ -3890,11 +2935,6 @@
       "id": 1519194042062340138,
       "where": "application"
     },
-    "mareanie": {
-      "animated": false,
-      "id": 1582249279529947136,
-      "where": "1582241425834250330"
-    },
     "mareep": {
       "animated": false,
       "id": 1519189923260006534,
@@ -3910,25 +2950,10 @@
       "id": 1519189260182360084,
       "where": "application"
     },
-    "marowak_alola": {
-      "animated": false,
-      "id": 1582250776775102547,
-      "where": "1582246490556862576"
-    },
-    "marshadow": {
-      "animated": false,
-      "id": 1582249406030291136,
-      "where": "1582242044401680485"
-    },
     "marshtomp": {
       "animated": false,
       "id": 1519190948842835968,
       "where": "application"
-    },
-    "maschiff": {
-      "animated": false,
-      "id": 1582249722268356779,
-      "where": "1582243018906407096"
     },
     "masquerain": {
       "animated": false,
@@ -3939,11 +2964,6 @@
       "animated": false,
       "id": 1519185404685975643,
       "where": "application"
-    },
-    "maushold": {
-      "animated": false,
-      "id": 1582249678827683850,
-      "where": "1582242696049991723"
     },
     "mawile": {
       "animated": false,
@@ -4015,40 +3035,15 @@
       "id": 1519189699510534244,
       "where": "application"
     },
-    "melmetal": {
-      "animated": false,
-      "id": 1582249422996119675,
-      "where": "1582242044401680485"
-    },
-    "melmetal_gmax": {
-      "animated": false,
-      "id": 1582251008380108944,
-      "where": "1582246837920866445"
-    },
     "meloetta": {
       "animated": false,
       "id": 1519195072325877880,
       "where": "application"
     },
-    "meloetta_pirouette": {
-      "animated": false,
-      "id": 1582250884283236463,
-      "where": "1582246795126243461"
-    },
-    "meltan": {
-      "animated": false,
-      "id": 1582249421008142488,
-      "where": "1582242044401680485"
-    },
     "mental_herb": {
       "animated": false,
       "id": 1522722440663400591,
       "where": "application"
-    },
-    "meowscarada": {
-      "animated": false,
-      "id": 1582249643209662584,
-      "where": "1582242696049991723"
     },
     "meowstic": {
       "animated": false,
@@ -4059,21 +3054,6 @@
       "animated": false,
       "id": 1519188791812952206,
       "where": "application"
-    },
-    "meowth_alola": {
-      "animated": false,
-      "id": 1582250720768295012,
-      "where": "1582246490556862576"
-    },
-    "meowth_galar": {
-      "animated": false,
-      "id": 1582250724098834452,
-      "where": "1582246490556862576"
-    },
-    "meowth_gmax": {
-      "animated": false,
-      "id": 1582250725881155654,
-      "where": "1582246490556862576"
     },
     "mesprit": {
       "animated": false,
@@ -4115,6 +3095,11 @@
       "id": 1519189671744245881,
       "where": "application"
     },
+    "mewnium_z": {
+      "animated": false,
+      "id": 1582295811117678643,
+      "where": "1582247862811623486"
+    },
     "mewtwo": {
       "animated": false,
       "id": 1519189663032807444,
@@ -4145,11 +3130,6 @@
       "id": 1519190977145733180,
       "where": "application"
     },
-    "milcery": {
-      "animated": false,
-      "id": 1582249562691739709,
-      "where": "1582242347255865419"
-    },
     "milotic": {
       "animated": false,
       "id": 1519191766434320525,
@@ -4165,11 +3145,6 @@
       "id": 1519192718595723374,
       "where": "application"
     },
-    "mimikyu": {
-      "animated": false,
-      "id": 1582249350359158955,
-      "where": "1582241425834250330"
-    },
     "minccino": {
       "animated": false,
       "id": 1519194201202364496,
@@ -4180,46 +3155,6 @@
       "id": 1519187406887063584,
       "where": "application"
     },
-    "minior": {
-      "animated": false,
-      "id": 1582249339542183946,
-      "where": "1582241425834250330"
-    },
-    "minior_blue": {
-      "animated": false,
-      "id": 1582250976579162134,
-      "where": "1582246837920866445"
-    },
-    "minior_green": {
-      "animated": false,
-      "id": 1582250978152022051,
-      "where": "1582246837920866445"
-    },
-    "minior_indigo": {
-      "animated": false,
-      "id": 1582250980840579186,
-      "where": "1582246837920866445"
-    },
-    "minior_orange": {
-      "animated": false,
-      "id": 1582250982681608243,
-      "where": "1582246837920866445"
-    },
-    "minior_red": {
-      "animated": false,
-      "id": 1582250985995116555,
-      "where": "1582246837920866445"
-    },
-    "minior_violet": {
-      "animated": false,
-      "id": 1582250988981715077,
-      "where": "1582246837920866445"
-    },
-    "minior_yellow": {
-      "animated": false,
-      "id": 1582250990776885422,
-      "where": "1582246837920866445"
-    },
     "minun": {
       "animated": false,
       "id": 1519191425495863296,
@@ -4229,11 +3164,6 @@
       "animated": false,
       "id": 1525763955258294325,
       "where": "application"
-    },
-    "miraidon": {
-      "animated": false,
-      "id": 1582249878422290543,
-      "where": "1582243866457808898"
     },
     "misdreavus": {
       "animated": false,
@@ -4250,11 +3180,6 @@
       "id": 1519189630065574128,
       "where": "application"
     },
-    "moltres_galar": {
-      "animated": false,
-      "id": 1582250806202208256,
-      "where": "1582246490556862576"
-    },
     "monferno": {
       "animated": false,
       "id": 1519192176385593475,
@@ -4270,26 +3195,6 @@
       "id": 1519187579562360932,
       "where": "application"
     },
-    "morelull": {
-      "animated": false,
-      "id": 1582249298803032154,
-      "where": "1582241425834250330"
-    },
-    "morgrem": {
-      "animated": false,
-      "id": 1582249547516616865,
-      "where": "1582242347255865419"
-    },
-    "morpeko": {
-      "animated": false,
-      "id": 1582249582799102083,
-      "where": "1582242347255865419"
-    },
-    "morpeko_hangry": {
-      "animated": false,
-      "id": 1582251063799582931,
-      "where": "1582246837920866445"
-    },
     "mothim": {
       "animated": false,
       "id": 1519192426420633670,
@@ -4300,50 +3205,20 @@
       "id": 1519189410480918550,
       "where": "application"
     },
-    "mr_mime_galar": {
-      "animated": false,
-      "id": 1582250780616953908,
-      "where": "1582246490556862576"
-    },
-    "mr_rime": {
-      "animated": false,
-      "id": 1582249559340490802,
-      "where": "1582242347255865419"
-    },
-    "mudbray": {
-      "animated": false,
-      "id": 1582249285263691836,
-      "where": "1582241425834250330"
-    },
     "mudkip": {
       "animated": false,
       "id": 1519190938851868813,
       "where": "application"
-    },
-    "mudsdale": {
-      "animated": false,
-      "id": 1582249287755239504,
-      "where": "1582241425834250330"
     },
     "muk": {
       "animated": false,
       "id": 1519189119434100786,
       "where": "application"
     },
-    "muk_alola": {
-      "animated": false,
-      "id": 1582250759473463450,
-      "where": "1582246490556862576"
-    },
     "munchlax": {
       "animated": false,
       "id": 1519192783645315223,
       "where": "application"
-    },
-    "munkidori": {
-      "animated": false,
-      "id": 1582249897195868241,
-      "where": "1582243866457808898"
     },
     "munna": {
       "animated": false,
@@ -4370,45 +3245,10 @@
       "id": 1513007354285785189,
       "where": "application"
     },
-    "nacli": {
-      "animated": false,
-      "id": 1582249697777688678,
-      "where": "1582242696049991723"
-    },
-    "naclstack": {
-      "animated": false,
-      "id": 1582249700336210052,
-      "where": "1582242696049991723"
-    },
-    "naganadel": {
-      "animated": false,
-      "id": 1582249410816118827,
-      "where": "1582242044401680485"
-    },
     "natu": {
       "animated": false,
       "id": 1519189905861775401,
       "where": "application"
-    },
-    "necrozma": {
-      "animated": false,
-      "id": 1582249399055024238,
-      "where": "1582242044401680485"
-    },
-    "necrozma_dawn": {
-      "animated": false,
-      "id": 1582250993704378522,
-      "where": "1582246837920866445"
-    },
-    "necrozma_dusk": {
-      "animated": false,
-      "id": 1582250999156834354,
-      "where": "1582246837920866445"
-    },
-    "necrozma_ultra": {
-      "animated": false,
-      "id": 1582251003129102466,
-      "where": "1582246837920866445"
     },
     "nest_ball": {
       "animated": false,
@@ -4424,11 +3264,6 @@
       "animated": false,
       "id": 1525763970227765318,
       "where": "application"
-    },
-    "nickit": {
-      "animated": false,
-      "id": 1582249470798864465,
-      "where": "1582242044401680485"
     },
     "nidoking": {
       "animated": false,
@@ -4460,11 +3295,6 @@
       "id": 1519188624111833088,
       "where": "application"
     },
-    "nihilego": {
-      "animated": false,
-      "id": 1582249384739995709,
-      "where": "1582242044401680485"
-    },
     "nincada": {
       "animated": false,
       "id": 1519191224760930325,
@@ -4474,11 +3304,6 @@
       "animated": false,
       "id": 1519188666277302334,
       "where": "application"
-    },
-    "ninetales_alola": {
-      "animated": false,
-      "id": 1582250711448690688,
-      "where": "1582246490556862576"
     },
     "ninjask": {
       "animated": false,
@@ -4500,6 +3325,11 @@
       "id": 1519195935169576970,
       "where": "application"
     },
+    "normalium_z": {
+      "animated": false,
+      "id": 1582295814221332674,
+      "where": "1582247862811623486"
+    },
     "nosepass": {
       "animated": false,
       "id": 1519191304050053251,
@@ -4514,16 +3344,6 @@
       "animated": false,
       "id": 1519191084628971530,
       "where": "application"
-    },
-    "nymble": {
-      "animated": false,
-      "id": 1582249666269937714,
-      "where": "1582242696049991723"
-    },
-    "obstagoon": {
-      "animated": false,
-      "id": 1582249551757049896,
-      "where": "1582242347255865419"
     },
     "octillery": {
       "animated": false,
@@ -4540,41 +3360,6 @@
       "id": 1519188709851922505,
       "where": "application"
     },
-    "ogerpon": {
-      "animated": false,
-      "id": 1582249903139193004,
-      "where": "1582243866457808898"
-    },
-    "ogerpon_cornerstone_mask": {
-      "animated": false,
-      "id": 1582251106967224432,
-      "where": "1582247255111377000"
-    },
-    "ogerpon_hearthflame_mask": {
-      "animated": false,
-      "id": 1582251109244866590,
-      "where": "1582247255111377000"
-    },
-    "ogerpon_wellspring_mask": {
-      "animated": false,
-      "id": 1582251111182766252,
-      "where": "1582247255111377000"
-    },
-    "oinkologne": {
-      "animated": false,
-      "id": 1582249659882152056,
-      "where": "1582242696049991723"
-    },
-    "oinkologne_female": {
-      "animated": false,
-      "id": 1582251089565323324,
-      "where": "1582246837920866445"
-    },
-    "okidogi": {
-      "animated": false,
-      "id": 1582249891902787584,
-      "where": "1582243866457808898"
-    },
     "omanyte": {
       "animated": false,
       "id": 1519189557684473866,
@@ -4590,55 +3375,15 @@
       "id": 1519189170684428419,
       "where": "application"
     },
-    "oranguru": {
-      "animated": false,
-      "id": 1582249321384906773,
-      "where": "1582241425834250330"
-    },
-    "orbeetle": {
-      "animated": false,
-      "id": 1582249468554780682,
-      "where": "1582242044401680485"
-    },
-    "orbeetle_gmax": {
-      "animated": false,
-      "id": 1582251021990756452,
-      "where": "1582246837920866445"
-    },
     "oricorio": {
       "animated": false,
-      "id": 1582249264329920675,
-      "where": "1582241425834250330"
-    },
-    "oricorio_pau": {
-      "animated": false,
-      "id": 1582250957037895770,
-      "where": "1582246795126243461"
-    },
-    "oricorio_pom_pom": {
-      "animated": false,
-      "id": 1582250959751479469,
-      "where": "1582246795126243461"
-    },
-    "oricorio_sensu": {
-      "animated": false,
-      "id": 1582250962293104791,
-      "where": "1582246795126243461"
-    },
-    "orthworm": {
-      "animated": false,
-      "id": 1582249783656190014,
-      "where": "1582243018906407096"
+      "id": 1582295851261497394,
+      "where": "1582247862811623486"
     },
     "oshawott": {
       "animated": false,
       "id": 1519193515408752681,
       "where": "application"
-    },
-    "overqwil": {
-      "animated": false,
-      "id": 1582249634808598630,
-      "where": "1582242696049991723"
     },
     "pachirisu": {
       "animated": false,
@@ -4710,30 +3455,10 @@
       "id": 1581089516868083712,
       "where": "application"
     },
-    "palafin": {
-      "animated": false,
-      "id": 1582249775070318602,
-      "where": "1582243018906407096"
-    },
-    "palafin_hero": {
-      "animated": false,
-      "id": 1582251097756803082,
-      "where": "1582246837920866445"
-    },
     "palkia": {
       "animated": false,
       "id": 1519193178903806123,
       "where": "application"
-    },
-    "palkia_origin": {
-      "animated": false,
-      "id": 1582250848975855737,
-      "where": "1582246795126243461"
-    },
-    "palossand": {
-      "animated": false,
-      "id": 1582249331782852688,
-      "where": "1582241425834250330"
     },
     "palpitoad": {
       "animated": false,
@@ -4780,60 +3505,25 @@
       "id": 1519188746287976619,
       "where": "application"
     },
-    "passimian": {
-      "animated": false,
-      "id": 1582249323104833629,
-      "where": "1582241425834250330"
-    },
     "patrat": {
       "animated": false,
       "id": 1519193543816646860,
       "where": "application"
-    },
-    "pawmi": {
-      "animated": false,
-      "id": 1582249670342877316,
-      "where": "1582242696049991723"
-    },
-    "pawmo": {
-      "animated": false,
-      "id": 1582249672003682426,
-      "where": "1582242696049991723"
-    },
-    "pawmot": {
-      "animated": false,
-      "id": 1582249674419470387,
-      "where": "1582242696049991723"
     },
     "pawniard": {
       "animated": false,
       "id": 1519194768330985518,
       "where": "application"
     },
-    "pecharunt": {
-      "animated": false,
-      "id": 1582249922491588689,
-      "where": "1582243866457808898"
-    },
     "pelipper": {
       "animated": false,
       "id": 1519191128367169748,
       "where": "application"
     },
-    "perrserker": {
-      "animated": false,
-      "id": 1582249553359405146,
-      "where": "1582242347255865419"
-    },
     "persian": {
       "animated": false,
       "id": 1519188800096571434,
       "where": "application"
-    },
-    "persian_alola": {
-      "animated": false,
-      "id": 1582250727714328586,
-      "where": "1582246490556862576"
     },
     "petilil": {
       "animated": false,
@@ -4849,11 +3539,6 @@
       "animated": false,
       "id": 1519195812280926390,
       "where": "application"
-    },
-    "pheromosa": {
-      "animated": false,
-      "id": 1582249388586172508,
-      "where": "1582242044401680485"
     },
     "phione": {
       "animated": false,
@@ -4900,10 +3585,10 @@
       "id": 1519188556684464171,
       "where": "application"
     },
-    "pikachu_gmax": {
+    "pikanium_z": {
       "animated": false,
-      "id": 1582250701059522655,
-      "where": "1582245718599405670"
+      "id": 1582295816322809938,
+      "where": "1582247862811623486"
     },
     "pikipek": {
       "animated": false,
@@ -4914,11 +3599,6 @@
       "animated": false,
       "id": 1519190561922351245,
       "where": "application"
-    },
-    "pincurchin": {
-      "animated": false,
-      "id": 1582249569092247733,
-      "where": "1582242347255865419"
     },
     "pineco": {
       "animated": false,
@@ -4950,15 +3630,15 @@
       "id": 1519191416616783932,
       "where": "application"
     },
-    "poipole": {
-      "animated": false,
-      "id": 1582249408425369701,
-      "where": "1582242044401680485"
-    },
     "poison_barb": {
       "animated": false,
       "id": 1525763987176947903,
       "where": "application"
+    },
+    "poisonium_z": {
+      "animated": false,
+      "id": 1582295818743058463,
+      "where": "1582247862811623486"
     },
     "poke_ball": {
       "animated": false,
@@ -4985,16 +3665,6 @@
       "id": 1519188877057855538,
       "where": "application"
     },
-    "poltchageist": {
-      "animated": false,
-      "id": 1582249887439917067,
-      "where": "1582243866457808898"
-    },
-    "polteageist": {
-      "animated": false,
-      "id": 1582249534703140925,
-      "where": "1582242347255865419"
-    },
     "pomeg_berry": {
       "animated": false,
       "id": 1519188304501801136,
@@ -5004,11 +3674,6 @@
       "animated": false,
       "id": 1519189011359334450,
       "where": "application"
-    },
-    "ponyta_galar": {
-      "animated": false,
-      "id": 1582250746546622475,
-      "where": "1582246490556862576"
     },
     "poochyena": {
       "animated": false,
@@ -5100,6 +3765,11 @@
       "id": 1519188280015589557,
       "where": "application"
     },
+    "psychium_z": {
+      "animated": false,
+      "id": 1582295821108388000,
+      "where": "1582247862811623486"
+    },
     "psyduck": {
       "animated": false,
       "id": 1519188808887701544,
@@ -5150,11 +3820,6 @@
       "id": 1519195296163172353,
       "where": "application"
     },
-    "pyukumuku": {
-      "animated": false,
-      "id": 1582249333401587734,
-      "where": "1582241425834250330"
-    },
     "quagsire": {
       "animated": false,
       "id": 1519190060334055536,
@@ -5164,21 +3829,6 @@
       "animated": false,
       "id": 1519188319999623188,
       "where": "application"
-    },
-    "quaquaval": {
-      "animated": false,
-      "id": 1582249656577167411,
-      "where": "1582242696049991723"
-    },
-    "quaxly": {
-      "animated": false,
-      "id": 1582249652303167648,
-      "where": "1582242696049991723"
-    },
-    "quaxwell": {
-      "animated": false,
-      "id": 1582249653917847633,
-      "where": "1582242696049991723"
     },
     "quick_ball": {
       "animated": false,
@@ -5200,35 +3850,10 @@
       "id": 1519190467609362483,
       "where": "application"
     },
-    "qwilfish_hisui": {
-      "animated": false,
-      "id": 1582250817627492443,
-      "where": "1582246490556862576"
-    },
-    "raboot": {
-      "animated": false,
-      "id": 1582249439702024372,
-      "where": "1582242044401680485"
-    },
-    "rabsca": {
-      "animated": false,
-      "id": 1582249747601952918,
-      "where": "1582243018906407096"
-    },
-    "raging_bolt": {
-      "animated": false,
-      "id": 1582249912303747105,
-      "where": "1582243866457808898"
-    },
     "raichu": {
       "animated": false,
       "id": 1519188565022609489,
       "where": "application"
-    },
-    "raichu_alola": {
-      "animated": false,
-      "id": 1582250703219331072,
-      "where": "1582245718599405670"
     },
     "raikou": {
       "animated": false,
@@ -5250,11 +3875,6 @@
       "id": 1519189019961852014,
       "where": "application"
     },
-    "rapidash_galar": {
-      "animated": false,
-      "id": 1582250748282929243,
-      "where": "1582246490556862576"
-    },
     "rare": {
       "animated": false,
       "id": 1513007320936878112,
@@ -5265,20 +3885,10 @@
       "id": 1519188511775789166,
       "where": "application"
     },
-    "raticate_alola": {
-      "animated": false,
-      "id": 1582250697733316670,
-      "where": "1582245718599405670"
-    },
     "rattata": {
       "animated": false,
       "id": 1519188503265673307,
       "where": "application"
-    },
-    "rattata_alola": {
-      "animated": false,
-      "id": 1582250695950864414,
-      "where": "1582245718599405670"
     },
     "rayquaza": {
       "animated": false,
@@ -5315,16 +3925,6 @@
       "id": 1519192027613368392,
       "where": "application"
     },
-    "regidrago": {
-      "animated": false,
-      "id": 1582249618127982692,
-      "where": "1582242696049991723"
-    },
-    "regieleki": {
-      "animated": false,
-      "id": 1582249616152334386,
-      "where": "1582242696049991723"
-    },
     "regigigas": {
       "animated": false,
       "id": 1519193197413273730,
@@ -5345,11 +3945,6 @@
       "id": 1519191935791661147,
       "where": "application"
     },
-    "rellor": {
-      "animated": false,
-      "id": 1582249745143824418,
-      "where": "1582243018906407096"
-    },
     "remoraid": {
       "animated": false,
       "id": 1519190580205453452,
@@ -5369,11 +3964,6 @@
       "animated": false,
       "id": 1519194271318671380,
       "where": "application"
-    },
-    "revavroom": {
-      "animated": false,
-      "id": 1582249779524804710,
-      "where": "1582243018906407096"
     },
     "reveal_glass": {
       "animated": false,
@@ -5402,18 +3992,8 @@
     },
     "ribombee": {
       "animated": false,
-      "id": 1582249268083818516,
-      "where": "1582241425834250330"
-    },
-    "rillaboom": {
-      "animated": false,
-      "id": 1582249435868700784,
-      "where": "1582242044401680485"
-    },
-    "rillaboom_gmax": {
-      "animated": false,
-      "id": 1582251011404206110,
-      "where": "1582246837920866445"
+      "id": 1582295855942205491,
+      "where": "1582247862811623486"
     },
     "ring_target": {
       "animated": false,
@@ -5425,20 +4005,15 @@
       "id": 1519192793023516672,
       "where": "application"
     },
-    "roaring_moon": {
-      "animated": false,
-      "id": 1582249870587076710,
-      "where": "1582243866457808898"
-    },
     "rock_incense": {
       "animated": false,
       "id": 1519527157746106561,
       "where": "application"
     },
-    "rockruff": {
+    "rockium_z": {
       "animated": false,
-      "id": 1582249270134710383,
-      "where": "1582241425834250330"
+      "id": 1582295822928711787,
+      "where": "1582247862811623486"
     },
     "rocky_helmet": {
       "animated": false,
@@ -5449,16 +4024,6 @@
       "animated": false,
       "id": 1519193723185922158,
       "where": "application"
-    },
-    "rolycoly": {
-      "animated": false,
-      "id": 1582249494659993673,
-      "where": "1582242044401680485"
-    },
-    "rookidee": {
-      "animated": false,
-      "id": 1582249453824507976,
-      "where": "1582242044401680485"
     },
     "rose_incense": {
       "animated": false,
@@ -5479,6 +4044,11 @@
       "animated": false,
       "id": 1519193087962910760,
       "where": "application"
+    },
+    "rotom_catalog": {
+      "animated": false,
+      "id": 1582295825583710350,
+      "where": "1582247862811623486"
     },
     "rotom_fan": {
       "animated": false,
@@ -5515,11 +4085,6 @@
       "id": 1519194804058198056,
       "where": "application"
     },
-    "runerigus": {
-      "animated": false,
-      "id": 1582249561068412961,
-      "where": "1582242347255865419"
-    },
     "s_abomasnow": {
       "animated": false,
       "id": 1519192913727455243,
@@ -5545,11 +4110,6 @@
       "id": 1519195567400554526,
       "where": "application"
     },
-    "s_aegislash_blade": {
-      "animated": false,
-      "id": 1582251370684088341,
-      "where": "1582247510301220884"
-    },
     "s_aerodactyl": {
       "animated": false,
       "id": 1519189598930997319,
@@ -5569,16 +4129,6 @@
       "animated": false,
       "id": 1519188905918730290,
       "where": "application"
-    },
-    "s_alcremie": {
-      "animated": false,
-      "id": 1582250303569526804,
-      "where": "1582244375822344264"
-    },
-    "s_alcremie_gmax": {
-      "animated": false,
-      "id": 1582251477517475971,
-      "where": "1582247510301220884"
     },
     "s_alomomola": {
       "animated": false,
@@ -5610,50 +4160,20 @@
       "id": 1519189946429214770,
       "where": "application"
     },
-    "s_annihilape": {
-      "animated": false,
-      "id": 1582250567999299675,
-      "where": "1582244892837417081"
-    },
     "s_anorith": {
       "animated": false,
       "id": 1519191743336157334,
       "where": "application"
-    },
-    "s_appletun": {
-      "animated": false,
-      "id": 1582250226864099388,
-      "where": "1582244375822344264"
-    },
-    "s_applin": {
-      "animated": false,
-      "id": 1582250221318967376,
-      "where": "1582244375822344264"
-    },
-    "s_araquanid": {
-      "animated": false,
-      "id": 1582249997783797903,
-      "where": "1582244120305336420"
     },
     "s_arbok": {
       "animated": false,
       "id": 1519188552779305093,
       "where": "application"
     },
-    "s_arboliva": {
-      "animated": false,
-      "id": 1582250454275063898,
-      "where": "1582244633398739075"
-    },
     "s_arcanine": {
       "animated": false,
       "id": 1519188855201333299,
       "where": "application"
-    },
-    "s_arcanine_hisui": {
-      "animated": false,
-      "id": 1582251164324597781,
-      "where": "1582247255111377000"
     },
     "s_arceus": {
       "animated": false,
@@ -5750,11 +4270,6 @@
       "id": 1519193426938167326,
       "where": "application"
     },
-    "s_archaludon": {
-      "animated": false,
-      "id": 1582250669463576759,
-      "where": "1582245718599405670"
-    },
     "s_archen": {
       "animated": false,
       "id": 1519194141278470277,
@@ -5764,21 +4279,6 @@
       "animated": false,
       "id": 1519194150870843504,
       "where": "application"
-    },
-    "s_arctibax": {
-      "animated": false,
-      "id": 1582250612815298630,
-      "where": "1582245718599405670"
-    },
-    "s_arctovish": {
-      "animated": false,
-      "id": 1582250336448413779,
-      "where": "1582244375822344264"
-    },
-    "s_arctozolt": {
-      "animated": false,
-      "id": 1582250332719808583,
-      "where": "1582244375822344264"
     },
     "s_ariados": {
       "animated": false,
@@ -5790,11 +4290,6 @@
       "id": 1519191752458764300,
       "where": "application"
     },
-    "s_armarouge": {
-      "animated": false,
-      "id": 1582250466450866266,
-      "where": "1582244892837417081"
-    },
     "s_aromatisse": {
       "animated": false,
       "id": 1519195585075347636,
@@ -5805,20 +4300,10 @@
       "id": 1519191352523362304,
       "where": "application"
     },
-    "s_arrokuda": {
-      "animated": false,
-      "id": 1582250242445811762,
-      "where": "1582244375822344264"
-    },
     "s_articuno": {
       "animated": false,
       "id": 1519189617293660200,
       "where": "application"
-    },
-    "s_articuno_galar": {
-      "animated": false,
-      "id": 1582251238492340244,
-      "where": "1582247458858078208"
     },
     "s_audino": {
       "animated": false,
@@ -5834,11 +4319,6 @@
       "animated": false,
       "id": 1519195917511688202,
       "where": "application"
-    },
-    "s_avalugg_hisui": {
-      "animated": false,
-      "id": 1582251377902751816,
-      "where": "1582247510301220884"
     },
     "s_axew": {
       "animated": false,
@@ -5885,21 +4365,6 @@
       "id": 1519191670770634772,
       "where": "application"
     },
-    "s_barraskewda": {
-      "animated": false,
-      "id": 1582250244240969879,
-      "where": "1582244375822344264"
-    },
-    "s_basculegion": {
-      "animated": false,
-      "id": 1582250382472642681,
-      "where": "1582244633398739075"
-    },
-    "s_basculegion_female": {
-      "animated": false,
-      "id": 1582251509234532475,
-      "where": "1582247862811623486"
-    },
     "s_basculin": {
       "animated": false,
       "id": 1519193972218658867,
@@ -5919,11 +4384,6 @@
       "animated": false,
       "id": 1519192365330596040,
       "where": "application"
-    },
-    "s_baxcalibur": {
-      "animated": false,
-      "id": 1582250614547816588,
-      "where": "1582245718599405670"
     },
     "s_bayleef": {
       "animated": false,
@@ -5955,11 +4415,6 @@
       "id": 1519191992435871954,
       "where": "application"
     },
-    "s_bellibolt": {
-      "animated": false,
-      "id": 1582250474349002903,
-      "where": "1582244892837417081"
-    },
     "s_bellossom": {
       "animated": false,
       "id": 1519189954645856337,
@@ -5974,11 +4429,6 @@
       "animated": false,
       "id": 1519195908204400712,
       "where": "application"
-    },
-    "s_bewear": {
-      "animated": false,
-      "id": 1582250015571706057,
-      "where": "1582244120305336420"
     },
     "s_bibarel": {
       "animated": false,
@@ -6000,30 +4450,15 @@
       "id": 1519194783086809198,
       "where": "application"
     },
-    "s_blacephalon": {
-      "animated": false,
-      "id": 1582250132676804631,
-      "where": "1582244195626913814"
-    },
     "s_blastoise": {
       "animated": false,
       "id": 1519188417999667250,
       "where": "application"
     },
-    "s_blastoise_gmax": {
-      "animated": false,
-      "id": 1582251122993791057,
-      "where": "1582247255111377000"
-    },
     "s_blaziken": {
       "animated": false,
       "id": 1519190932828717096,
       "where": "application"
-    },
-    "s_blipbug": {
-      "animated": false,
-      "id": 1582250177291616436,
-      "where": "1582244195626913814"
     },
     "s_blissey": {
       "animated": false,
@@ -6040,16 +4475,6 @@
       "id": 1519193737153085571,
       "where": "application"
     },
-    "s_boltund": {
-      "animated": false,
-      "id": 1582250207083503760,
-      "where": "1582244375822344264"
-    },
-    "s_bombirdier": {
-      "animated": false,
-      "id": 1582250525104279723,
-      "where": "1582244892837417081"
-    },
     "s_bonsly": {
       "animated": false,
       "id": 1519192713134739537,
@@ -6060,45 +4485,20 @@
       "id": 1519194791978733588,
       "where": "application"
     },
-    "s_bounsweet": {
-      "animated": false,
-      "id": 1582250017337511987,
-      "where": "1582244120305336420"
-    },
     "s_braixen": {
       "animated": false,
       "id": 1519195171592474784,
       "where": "application"
-    },
-    "s_brambleghast": {
-      "animated": false,
-      "id": 1582250490308206593,
-      "where": "1582244892837417081"
-    },
-    "s_bramblin": {
-      "animated": false,
-      "id": 1582250488756445326,
-      "where": "1582244892837417081"
     },
     "s_braviary": {
       "animated": false,
       "id": 1519194816901021766,
       "where": "application"
     },
-    "s_braviary_hisui": {
-      "animated": false,
-      "id": 1582251318779838635,
-      "where": "1582247458858078208"
-    },
     "s_breloom": {
       "animated": false,
       "id": 1519191192808587294,
       "where": "application"
-    },
-    "s_brionne": {
-      "animated": false,
-      "id": 1582249942112534689,
-      "where": "1582243866457808898"
     },
     "s_bronzong": {
       "animated": false,
@@ -6109,16 +4509,6 @@
       "animated": false,
       "id": 1519192694239395952,
       "where": "application"
-    },
-    "s_brute_bonnet": {
-      "animated": false,
-      "id": 1582250586202443919,
-      "where": "1582245718599405670"
-    },
-    "s_bruxish": {
-      "animated": false,
-      "id": 1582250061025247313,
-      "where": "1582244120305336420"
     },
     "s_budew": {
       "animated": false,
@@ -6165,16 +4555,6 @@
       "id": 1519188441118674985,
       "where": "application"
     },
-    "s_butterfree_gmax": {
-      "animated": false,
-      "id": 1582251124734300221,
-      "where": "1582247255111377000"
-    },
-    "s_buzzwole": {
-      "animated": false,
-      "id": 1582250100812554318,
-      "where": "1582244195626913814"
-    },
     "s_cacnea": {
       "animated": false,
       "id": 1519191599073071204,
@@ -6185,30 +4565,15 @@
       "id": 1519191607596023918,
       "where": "application"
     },
-    "s_calyrex": {
-      "animated": false,
-      "id": 1582250373756747817,
-      "where": "1582244633398739075"
-    },
     "s_camerupt": {
       "animated": false,
       "id": 1519191526129926206,
       "where": "application"
     },
-    "s_capsakid": {
-      "animated": false,
-      "id": 1582250499242205256,
-      "where": "1582244892837417081"
-    },
     "s_carbink": {
       "animated": false,
       "id": 1519195772552482846,
       "where": "application"
-    },
-    "s_carkol": {
-      "animated": false,
-      "id": 1582250214461411351,
-      "where": "1582244375822344264"
     },
     "s_carnivine": {
       "animated": false,
@@ -6235,21 +4600,6 @@
       "id": 1519191779444789348,
       "where": "application"
     },
-    "s_castform_rainy": {
-      "animated": false,
-      "id": 1582251269806886945,
-      "where": "1582247458858078208"
-    },
-    "s_castform_snowy": {
-      "animated": false,
-      "id": 1582251274538197004,
-      "where": "1582247458858078208"
-    },
-    "s_castform_sunny": {
-      "animated": false,
-      "id": 1582251277566484573,
-      "where": "1582247458858078208"
-    },
     "s_caterpie": {
       "animated": false,
       "id": 1519188425587298416,
@@ -6259,36 +4609,6 @@
       "animated": false,
       "id": 1519190878244179968,
       "where": "application"
-    },
-    "s_celesteela": {
-      "animated": false,
-      "id": 1582250108534136922,
-      "where": "1582244195626913814"
-    },
-    "s_centiskorch": {
-      "animated": false,
-      "id": 1582250253481025577,
-      "where": "1582244375822344264"
-    },
-    "s_centiskorch_gmax": {
-      "animated": false,
-      "id": 1582251470387155034,
-      "where": "1582247510301220884"
-    },
-    "s_ceruledge": {
-      "animated": false,
-      "id": 1582250468673847397,
-      "where": "1582244892837417081"
-    },
-    "s_cetitan": {
-      "animated": false,
-      "id": 1582250553948246149,
-      "where": "1582244892837417081"
-    },
-    "s_cetoddle": {
-      "animated": false,
-      "id": 1582250552019124346,
-      "where": "1582244892837417081"
     },
     "s_chandelure": {
       "animated": false,
@@ -6300,25 +4620,10 @@
       "id": 1519189333305983107,
       "where": "application"
     },
-    "s_charcadet": {
-      "animated": false,
-      "id": 1582250463628099698,
-      "where": "1582244633398739075"
-    },
     "s_charizard": {
       "animated": false,
       "id": 1519188392670138408,
       "where": "application"
-    },
-    "s_charizard_gmax": {
-      "animated": false,
-      "id": 1582251120221364314,
-      "where": "1582247255111377000"
-    },
-    "s_charjabug": {
-      "animated": false,
-      "id": 1582249964233560115,
-      "where": "1582244120305336420"
     },
     "s_charmander": {
       "animated": false,
@@ -6360,21 +4665,6 @@
       "id": 1519195135202824262,
       "where": "application"
     },
-    "s_chewtle": {
-      "animated": false,
-      "id": 1582250200632660059,
-      "where": "1582244195626913814"
-    },
-    "s_chi_yu": {
-      "animated": false,
-      "id": 1582250636433424425,
-      "where": "1582245718599405670"
-    },
-    "s_chien_pao": {
-      "animated": false,
-      "id": 1582250625075380234,
-      "where": "1582245718599405670"
-    },
     "s_chikorita": {
       "animated": false,
       "id": 1519189686835482704,
@@ -6404,16 +4694,6 @@
       "animated": false,
       "id": 1519194217761734786,
       "where": "application"
-    },
-    "s_cinderace": {
-      "animated": false,
-      "id": 1582250155699208272,
-      "where": "1582244195626913814"
-    },
-    "s_cinderace_gmax": {
-      "animated": false,
-      "id": 1582251433020100718,
-      "where": "1582247510301220884"
     },
     "s_clamperl": {
       "animated": false,
@@ -6450,30 +4730,10 @@
       "id": 1519189874035654758,
       "where": "application"
     },
-    "s_clobbopus": {
-      "animated": false,
-      "id": 1582250255154417837,
-      "where": "1582244375822344264"
-    },
-    "s_clodsire": {
-      "animated": false,
-      "id": 1582250570201309196,
-      "where": "1582244892837417081"
-    },
     "s_cloyster": {
       "animated": false,
       "id": 1519189140950880258,
       "where": "application"
-    },
-    "s_coalossal": {
-      "animated": false,
-      "id": 1582250217493766215,
-      "where": "1582244375822344264"
-    },
-    "s_coalossal_gmax": {
-      "animated": false,
-      "id": 1582251445107949589,
-      "where": "1582247510301220884"
     },
     "s_cobalion": {
       "animated": false,
@@ -6495,25 +4755,10 @@
       "id": 1519190923647520868,
       "where": "application"
     },
-    "s_comfey": {
-      "animated": false,
-      "id": 1582250024367292527,
-      "where": "1582244120305336420"
-    },
     "s_conkeldurr": {
       "animated": false,
       "id": 1519193826932031588,
       "where": "application"
-    },
-    "s_copperajah": {
-      "animated": false,
-      "id": 1582250327548362863,
-      "where": "1582244375822344264"
-    },
-    "s_copperajah_gmax": {
-      "animated": false,
-      "id": 1582251486304534609,
-      "where": "1582247510301220884"
     },
     "s_corphish": {
       "animated": false,
@@ -6525,70 +4770,15 @@
       "id": 1519190575771811880,
       "where": "application"
     },
-    "s_corsola_galar": {
-      "animated": false,
-      "id": 1582251261657616577,
-      "where": "1582247458858078208"
-    },
-    "s_corviknight": {
-      "animated": false,
-      "id": 1582250175072702535,
-      "where": "1582244195626913814"
-    },
-    "s_corviknight_gmax": {
-      "animated": false,
-      "id": 1582251437470122054,
-      "where": "1582247510301220884"
-    },
-    "s_corvisquire": {
-      "animated": false,
-      "id": 1582250172795322369,
-      "where": "1582244195626913814"
-    },
-    "s_cosmoem": {
-      "animated": false,
-      "id": 1582250089303515216,
-      "where": "1582244195626913814"
-    },
-    "s_cosmog": {
-      "animated": false,
-      "id": 1582250087659212820,
-      "where": "1582244195626913814"
-    },
     "s_cottonee": {
       "animated": false,
       "id": 1519193937221390446,
       "where": "application"
     },
-    "s_crabominable": {
-      "animated": false,
-      "id": 1582249972424769557,
-      "where": "1582244120305336420"
-    },
-    "s_crabrawler": {
-      "animated": false,
-      "id": 1582249970914951168,
-      "where": "1582244120305336420"
-    },
     "s_cradily": {
       "animated": false,
       "id": 1519191734863527947,
       "where": "application"
-    },
-    "s_cramorant": {
-      "animated": false,
-      "id": 1582250236292898927,
-      "where": "1582244375822344264"
-    },
-    "s_cramorant_gorging": {
-      "animated": false,
-      "id": 1582251460132077748,
-      "where": "1582247510301220884"
-    },
-    "s_cramorant_gulping": {
-      "animated": false,
-      "id": 1582251462120046702,
-      "where": "1582247510301220884"
     },
     "s_cranidos": {
       "animated": false,
@@ -6615,11 +4805,6 @@
       "id": 1519189839906476162,
       "where": "application"
     },
-    "s_crocalor": {
-      "animated": false,
-      "id": 1582250403704213625,
-      "where": "1582244633398739075"
-    },
     "s_croconaw": {
       "animated": false,
       "id": 1519189749523550341,
@@ -6645,35 +4830,10 @@
       "id": 1519189254683623444,
       "where": "application"
     },
-    "s_cufant": {
-      "animated": false,
-      "id": 1582250325685960796,
-      "where": "1582244375822344264"
-    },
-    "s_cursola": {
-      "animated": false,
-      "id": 1582250287278587955,
-      "where": "1582244375822344264"
-    },
-    "s_cutiefly": {
-      "animated": false,
-      "id": 1582249976438726686,
-      "where": "1582244120305336420"
-    },
-    "s_cyclizar": {
-      "animated": false,
-      "id": 1582250536567181402,
-      "where": "1582244892837417081"
-    },
     "s_cyndaquil": {
       "animated": false,
       "id": 1519189713456599090,
       "where": "application"
-    },
-    "s_dachsbun": {
-      "animated": false,
-      "id": 1582250445135413348,
-      "where": "1582244633398739075"
     },
     "s_darkrai": {
       "animated": false,
@@ -6685,40 +4845,10 @@
       "id": 1519194036978716683,
       "where": "application"
     },
-    "s_darmanitan_galar_zen": {
-      "animated": false,
-      "id": 1582251303147544637,
-      "where": "1582247458858078208"
-    },
-    "s_darmanitan_zen": {
-      "animated": false,
-      "id": 1582251305613664277,
-      "where": "1582247458858078208"
-    },
-    "s_dartrix": {
-      "animated": false,
-      "id": 1582249927336136714,
-      "where": "1582243866457808898"
-    },
     "s_darumaka": {
       "animated": false,
       "id": 1519194028355227719,
       "where": "application"
-    },
-    "s_darumaka_galar": {
-      "animated": false,
-      "id": 1582251301402837093,
-      "where": "1582247458858078208"
-    },
-    "s_decidueye": {
-      "animated": false,
-      "id": 1582249929496203295,
-      "where": "1582243866457808898"
-    },
-    "s_decidueye_hisui": {
-      "animated": false,
-      "id": 1582251386215866448,
-      "where": "1582247510301220884"
     },
     "s_dedenne": {
       "animated": false,
@@ -6795,25 +4925,10 @@
       "id": 1519193530051067975,
       "where": "application"
     },
-    "s_dewpider": {
-      "animated": false,
-      "id": 1582249995996758016,
-      "where": "1582244120305336420"
-    },
-    "s_dhelmise": {
-      "animated": false,
-      "id": 1582250064896852060,
-      "where": "1582244120305336420"
-    },
     "s_dialga": {
       "animated": false,
       "id": 1519193174365442139,
       "where": "application"
-    },
-    "s_dialga_origin": {
-      "animated": false,
-      "id": 1582251287829807104,
-      "where": "1582247458858078208"
     },
     "s_diancie": {
       "animated": false,
@@ -6830,16 +4945,6 @@
       "id": 1519188779188097095,
       "where": "application"
     },
-    "s_diglett_alola": {
-      "animated": false,
-      "id": 1582251147744514201,
-      "where": "1582247255111377000"
-    },
-    "s_dipplin": {
-      "animated": false,
-      "id": 1582250651671601264,
-      "where": "1582245718599405670"
-    },
     "s_ditto": {
       "animated": false,
       "id": 1519189507591770132,
@@ -6855,50 +4960,20 @@
       "id": 1519189077965012992,
       "where": "application"
     },
-    "s_dolliv": {
-      "animated": false,
-      "id": 1582250451460686044,
-      "where": "1582244633398739075"
-    },
-    "s_dondozo": {
-      "animated": false,
-      "id": 1582250561716228237,
-      "where": "1582244892837417081"
-    },
     "s_donphan": {
       "animated": false,
       "id": 1519190703664791712,
       "where": "application"
-    },
-    "s_dottler": {
-      "animated": false,
-      "id": 1582250179199893576,
-      "where": "1582244195626913814"
     },
     "s_doublade": {
       "animated": false,
       "id": 1519195559028719616,
       "where": "application"
     },
-    "s_dracovish": {
-      "animated": false,
-      "id": 1582250334540271616,
-      "where": "1582244375822344264"
-    },
-    "s_dracozolt": {
-      "animated": false,
-      "id": 1582250330291437709,
-      "where": "1582244375822344264"
-    },
     "s_dragalge": {
       "animated": false,
       "id": 1519195657389478038,
       "where": "application"
-    },
-    "s_dragapult": {
-      "animated": false,
-      "id": 1582250344853807164,
-      "where": "1582244633398739075"
     },
     "s_dragonair": {
       "animated": false,
@@ -6910,16 +4985,6 @@
       "id": 1519189658909540462,
       "where": "application"
     },
-    "s_drakloak": {
-      "animated": false,
-      "id": 1582250342073237575,
-      "where": "1582244633398739075"
-    },
-    "s_drampa": {
-      "animated": false,
-      "id": 1582250063105757214,
-      "where": "1582244120305336420"
-    },
     "s_drapion": {
       "animated": false,
       "id": 1519192840889172010,
@@ -6929,21 +4994,6 @@
       "animated": false,
       "id": 1519189642614935572,
       "where": "application"
-    },
-    "s_drednaw": {
-      "animated": false,
-      "id": 1582250202448924753,
-      "where": "1582244195626913814"
-    },
-    "s_drednaw_gmax": {
-      "animated": false,
-      "id": 1582251441823809626,
-      "where": "1582247510301220884"
-    },
-    "s_dreepy": {
-      "animated": false,
-      "id": 1582250340277952542,
-      "where": "1582244375822344264"
     },
     "s_drifblim": {
       "animated": false,
@@ -6960,11 +5010,6 @@
       "id": 1519193779997769738,
       "where": "application"
     },
-    "s_drizzile": {
-      "animated": false,
-      "id": 1582250159683805304,
-      "where": "1582244195626913814"
-    },
     "s_drowzee": {
       "animated": false,
       "id": 1519189184311464106,
@@ -6975,35 +5020,15 @@
       "id": 1519194743962079343,
       "where": "application"
     },
-    "s_dubwool": {
-      "animated": false,
-      "id": 1582250198363672709,
-      "where": "1582244195626913814"
-    },
     "s_ducklett": {
       "animated": false,
       "id": 1519194286028099625,
       "where": "application"
     },
-    "s_dudunsparce": {
-      "animated": false,
-      "id": 1582250576987557978,
-      "where": "1582244892837417081"
-    },
-    "s_dudunsparce_three_segment": {
-      "animated": false,
-      "id": 1582251533339205782,
-      "where": "1582247862811623486"
-    },
     "s_dugtrio": {
       "animated": false,
       "id": 1519188786683187222,
       "where": "application"
-    },
-    "s_dugtrio_alola": {
-      "animated": false,
-      "id": 1582251149707452547,
-      "where": "1582247255111377000"
     },
     "s_dunsparce": {
       "animated": false,
@@ -7014,16 +5039,6 @@
       "animated": false,
       "id": 1519194267460042843,
       "where": "application"
-    },
-    "s_duraludon": {
-      "animated": false,
-      "id": 1582250338193514638,
-      "where": "1582244375822344264"
-    },
-    "s_duraludon_gmax": {
-      "animated": false,
-      "id": 1582251489944936520,
-      "where": "1582247510301220884"
     },
     "s_durant": {
       "animated": false,
@@ -7070,30 +5085,10 @@
       "id": 1519189515883774093,
       "where": "application"
     },
-    "s_eevee_gmax": {
-      "animated": false,
-      "id": 1582251232972771550,
-      "where": "1582247255111377000"
-    },
-    "s_eiscue": {
-      "animated": false,
-      "id": 1582250318358650922,
-      "where": "1582244375822344264"
-    },
-    "s_eiscue_noice": {
-      "animated": false,
-      "id": 1582251479220101371,
-      "where": "1582247510301220884"
-    },
     "s_ekans": {
       "animated": false,
       "id": 1519188543686053938,
       "where": "application"
-    },
-    "s_eldegoss": {
-      "animated": false,
-      "id": 1582250190620991589,
-      "where": "1582244195626913814"
     },
     "s_electabuzz": {
       "animated": false,
@@ -7114,11 +5109,6 @@
       "animated": false,
       "id": 1519189227986747603,
       "where": "application"
-    },
-    "s_electrode_hisui": {
-      "animated": false,
-      "id": 1582251213930369105,
-      "where": "1582247255111377000"
     },
     "s_elekid": {
       "animated": false,
@@ -7145,16 +5135,6 @@
       "id": 1519192219410759690,
       "where": "application"
     },
-    "s_enamorus": {
-      "animated": false,
-      "id": 1582250389368078390,
-      "where": "1582244633398739075"
-    },
-    "s_enamorus_therian": {
-      "animated": false,
-      "id": 1582251511361044592,
-      "where": "1582247862811623486"
-    },
     "s_entei": {
       "animated": false,
       "id": 1519190812112453643,
@@ -7165,11 +5145,6 @@
       "id": 1519194441683042375,
       "where": "application"
     },
-    "s_espathra": {
-      "animated": false,
-      "id": 1582250509526499328,
-      "where": "1582244892837417081"
-    },
     "s_espeon": {
       "animated": false,
       "id": 1519190073705234432,
@@ -7179,11 +5154,6 @@
       "animated": false,
       "id": 1519195527265259520,
       "where": "application"
-    },
-    "s_eternatus": {
-      "animated": false,
-      "id": 1582250354391654400,
-      "where": "1582244633398739075"
     },
     "s_excadrill": {
       "animated": false,
@@ -7200,35 +5170,15 @@
       "id": 1519189245133328445,
       "where": "application"
     },
-    "s_exeggutor_alola": {
-      "animated": false,
-      "id": 1582251216275243079,
-      "where": "1582247255111377000"
-    },
     "s_exploud": {
       "animated": false,
       "id": 1519191272634450020,
       "where": "application"
     },
-    "s_falinks": {
-      "animated": false,
-      "id": 1582250307184885905,
-      "where": "1582244375822344264"
-    },
     "s_farfetchd": {
       "animated": false,
       "id": 1519189069488328725,
       "where": "application"
-    },
-    "s_farfetchd_galar": {
-      "animated": false,
-      "id": 1582251197539029092,
-      "where": "1582247255111377000"
-    },
-    "s_farigiraf": {
-      "animated": false,
-      "id": 1582250574995529949,
-      "where": "1582244892837417081"
     },
     "s_fearow": {
       "animated": false,
@@ -7259,21 +5209,6 @@
       "animated": false,
       "id": 1519194531260530809,
       "where": "application"
-    },
-    "s_fezandipiti": {
-      "animated": false,
-      "id": 1582250664204042392,
-      "where": "1582245718599405670"
-    },
-    "s_fidough": {
-      "animated": false,
-      "id": 1582250442971156584,
-      "where": "1582244633398739075"
-    },
-    "s_finizen": {
-      "animated": false,
-      "id": 1582250526651981978,
-      "where": "1582244892837417081"
     },
     "s_finneon": {
       "animated": false,
@@ -7310,21 +5245,6 @@
       "id": 1519195325544402964,
       "where": "application"
     },
-    "s_flamigo": {
-      "animated": false,
-      "id": 1582250549842022450,
-      "where": "1582244892837417081"
-    },
-    "s_flapple": {
-      "animated": false,
-      "id": 1582250224657891379,
-      "where": "1582244375822344264"
-    },
-    "s_flapple_gmax": {
-      "animated": false,
-      "id": 1582251449000132769,
-      "where": "1582247510301220884"
-    },
     "s_flareon": {
       "animated": false,
       "id": 1519189542404489238,
@@ -7339,11 +5259,6 @@
       "animated": false,
       "id": 1519195237677793340,
       "where": "application"
-    },
-    "s_flittle": {
-      "animated": false,
-      "id": 1582250507148460143,
-      "where": "1582244892837417081"
     },
     "s_floatzel": {
       "animated": false,
@@ -7380,11 +5295,6 @@
       "id": 1519195387020185610,
       "where": "application"
     },
-    "s_floragato": {
-      "animated": false,
-      "id": 1582250394632061044,
-      "where": "1582244633398739075"
-    },
     "s_florges": {
       "animated": false,
       "id": 1519195428254519387,
@@ -7410,20 +5320,10 @@
       "id": 1519195443198820472,
       "where": "application"
     },
-    "s_flutter_mane": {
-      "animated": false,
-      "id": 1582250588606046264,
-      "where": "1582245718599405670"
-    },
     "s_flygon": {
       "animated": false,
       "id": 1519191589631557703,
       "where": "application"
-    },
-    "s_fomantis": {
-      "animated": false,
-      "id": 1582249999478161498,
-      "where": "1582244120305336420"
     },
     "s_foongus": {
       "animated": false,
@@ -7439,11 +5339,6 @@
       "animated": false,
       "id": 1519194649032396851,
       "where": "application"
-    },
-    "s_frigibax": {
-      "animated": false,
-      "id": 1582250610445783062,
-      "where": "1582245718599405670"
     },
     "s_frillish": {
       "animated": false,
@@ -7464,16 +5359,6 @@
       "animated": false,
       "id": 1519193083387052093,
       "where": "application"
-    },
-    "s_frosmoth": {
-      "animated": false,
-      "id": 1582250313774006292,
-      "where": "1582244375822344264"
-    },
-    "s_fuecoco": {
-      "animated": false,
-      "id": 1582250399812026510,
-      "where": "1582244633398739075"
     },
     "s_furfrou": {
       "animated": false,
@@ -7505,11 +5390,6 @@
       "id": 1519194178335277126,
       "where": "application"
     },
-    "s_garbodor_gmax": {
-      "animated": false,
-      "id": 1582251310953144471,
-      "where": "1582247458858078208"
-    },
     "s_garchomp": {
       "animated": false,
       "id": 1519192779140632776,
@@ -7519,11 +5399,6 @@
       "animated": false,
       "id": 1519191158801174641,
       "where": "application"
-    },
-    "s_garganacl": {
-      "animated": false,
-      "id": 1582250462009098240,
-      "where": "1582244633398739075"
     },
     "s_gastly": {
       "animated": false,
@@ -7570,25 +5445,10 @@
       "id": 1519189166523551886,
       "where": "application"
     },
-    "s_gengar_gmax": {
-      "animated": false,
-      "id": 1582251207601430589,
-      "where": "1582247255111377000"
-    },
     "s_geodude": {
       "animated": false,
       "id": 1519188989880307752,
       "where": "application"
-    },
-    "s_geodude_alola": {
-      "animated": false,
-      "id": 1582251173665054813,
-      "where": "1582247255111377000"
-    },
-    "s_gholdengo": {
-      "animated": false,
-      "id": 1582250619383709817,
-      "where": "1582245718599405670"
     },
     "s_gible": {
       "animated": false,
@@ -7600,11 +5460,6 @@
       "id": 1519193746359582730,
       "where": "application"
     },
-    "s_gimmighoul": {
-      "animated": false,
-      "id": 1582250617542410400,
-      "where": "1582245718599405670"
-    },
     "s_girafarig": {
       "animated": false,
       "id": 1519190397451112448,
@@ -7614,11 +5469,6 @@
       "animated": false,
       "id": 1519193211082641525,
       "where": "application"
-    },
-    "s_giratina_origin": {
-      "animated": false,
-      "id": 1582251294067003492,
-      "where": "1582247458858078208"
     },
     "s_glaceon": {
       "animated": false,
@@ -7635,25 +5485,10 @@
       "id": 1519192647758123118,
       "where": "application"
     },
-    "s_glastrier": {
-      "animated": false,
-      "id": 1582250369747128381,
-      "where": "1582244633398739075"
-    },
     "s_gligar": {
       "animated": false,
       "id": 1519190435912745100,
       "where": "application"
-    },
-    "s_glimmet": {
-      "animated": false,
-      "id": 1582250540677603429,
-      "where": "1582244892837417081"
-    },
-    "s_glimmora": {
-      "animated": false,
-      "id": 1582250542162378926,
-      "where": "1582244892837417081"
     },
     "s_gliscor": {
       "animated": false,
@@ -7690,20 +5525,10 @@
       "id": 1519189006460518481,
       "where": "application"
     },
-    "s_golem_alola": {
-      "animated": false,
-      "id": 1582251178496888882,
-      "where": "1582247255111377000"
-    },
     "s_golett": {
       "animated": false,
       "id": 1519194754209026048,
       "where": "application"
-    },
-    "s_golisopod": {
-      "animated": false,
-      "id": 1582250038430531694,
-      "where": "1582244120305336420"
     },
     "s_golurk": {
       "animated": false,
@@ -7715,11 +5540,6 @@
       "id": 1519195799844552724,
       "where": "application"
     },
-    "s_goodra_hisui": {
-      "animated": false,
-      "id": 1582251375444885594,
-      "where": "1582247510301220884"
-    },
     "s_goomy": {
       "animated": false,
       "id": 1519195781104537692,
@@ -7729,11 +5549,6 @@
       "animated": false,
       "id": 1519191930699907162,
       "where": "application"
-    },
-    "s_gossifleur": {
-      "animated": false,
-      "id": 1582250188549132458,
-      "where": "1582244195626913814"
     },
     "s_gothita": {
       "animated": false,
@@ -7749,11 +5564,6 @@
       "animated": false,
       "id": 1519194239123193886,
       "where": "application"
-    },
-    "s_gouging_fire": {
-      "animated": false,
-      "id": 1582250673892757646,
-      "where": "1582245718599405670"
     },
     "s_gourgeist": {
       "animated": false,
@@ -7775,85 +5585,25 @@
       "id": 1519195900239413329,
       "where": "application"
     },
-    "s_grafaiai": {
-      "animated": false,
-      "id": 1582250486420213760,
-      "where": "1582244892837417081"
-    },
     "s_granbull": {
       "animated": false,
       "id": 1519190463100223631,
       "where": "application"
-    },
-    "s_grapploct": {
-      "animated": false,
-      "id": 1582250260481310831,
-      "where": "1582244375822344264"
     },
     "s_graveler": {
       "animated": false,
       "id": 1519188997828640848,
       "where": "application"
     },
-    "s_graveler_alola": {
-      "animated": false,
-      "id": 1582251176152277002,
-      "where": "1582247255111377000"
-    },
-    "s_great_tusk": {
-      "animated": false,
-      "id": 1582250581593030737,
-      "where": "1582244892837417081"
-    },
-    "s_greavard": {
-      "animated": false,
-      "id": 1582250544800600205,
-      "where": "1582244892837417081"
-    },
-    "s_greedent": {
-      "animated": false,
-      "id": 1582250167107846225,
-      "where": "1582244195626913814"
-    },
     "s_greninja": {
       "animated": false,
       "id": 1519195207730466856,
       "where": "application"
     },
-    "s_greninja_ash": {
-      "animated": false,
-      "id": 1582251323037061221,
-      "where": "1582247458858078208"
-    },
-    "s_greninja_battle_bond": {
-      "animated": false,
-      "id": 1582251324974563418,
-      "where": "1582247458858078208"
-    },
     "s_grimer": {
       "animated": false,
       "id": 1519189113939693608,
       "where": "application"
-    },
-    "s_grimer_alola": {
-      "animated": false,
-      "id": 1582251203209732096,
-      "where": "1582247255111377000"
-    },
-    "s_grimmsnarl": {
-      "animated": false,
-      "id": 1582250280513446000,
-      "where": "1582244375822344264"
-    },
-    "s_grimmsnarl_gmax": {
-      "animated": false,
-      "id": 1582251475353210930,
-      "where": "1582247510301220884"
-    },
-    "s_grookey": {
-      "animated": false,
-      "id": 1582250142717968535,
-      "where": "1582244195626913814"
     },
     "s_grotle": {
       "animated": false,
@@ -7865,11 +5615,6 @@
       "id": 1519192076024152267,
       "where": "application"
     },
-    "s_groudon_primal": {
-      "animated": false,
-      "id": 1582251284927488130,
-      "where": "1582247458858078208"
-    },
     "s_grovyle": {
       "animated": false,
       "id": 1519190895461924985,
@@ -7879,16 +5624,6 @@
       "animated": false,
       "id": 1519188846237978724,
       "where": "application"
-    },
-    "s_growlithe_hisui": {
-      "animated": false,
-      "id": 1582251161547710557,
-      "where": "1582247255111377000"
-    },
-    "s_grubbin": {
-      "animated": false,
-      "id": 1582249962316759182,
-      "where": "1582244120305336420"
     },
     "s_grumpig": {
       "animated": false,
@@ -7900,30 +5635,15 @@
       "id": 1519191463953698979,
       "where": "application"
     },
-    "s_gumshoos": {
-      "animated": false,
-      "id": 1582249959753912522,
-      "where": "1582243866457808898"
-    },
     "s_gurdurr": {
       "animated": false,
       "id": 1519193815611871263,
       "where": "application"
     },
-    "s_guzzlord": {
-      "animated": false,
-      "id": 1582250112950730854,
-      "where": "1582244195626913814"
-    },
     "s_gyarados": {
       "animated": false,
       "id": 1519189486897201273,
       "where": "application"
-    },
-    "s_hakamo_o": {
-      "animated": false,
-      "id": 1582250070542393354,
-      "where": "1582244120305336420"
     },
     "s_happiny": {
       "animated": false,
@@ -7934,26 +5654,6 @@
       "animated": false,
       "id": 1519191290414366780,
       "where": "application"
-    },
-    "s_hatenna": {
-      "animated": false,
-      "id": 1582250266168655933,
-      "where": "1582244375822344264"
-    },
-    "s_hatterene": {
-      "animated": false,
-      "id": 1582250272686870598,
-      "where": "1582244375822344264"
-    },
-    "s_hatterene_gmax": {
-      "animated": false,
-      "id": 1582251473369305249,
-      "where": "1582247510301220884"
-    },
-    "s_hattrem": {
-      "animated": false,
-      "id": 1582250269272576041,
-      "where": "1582244375822344264"
     },
     "s_haunter": {
       "animated": false,
@@ -8075,20 +5775,10 @@
       "id": 1519190669468368976,
       "where": "application"
     },
-    "s_houndstone": {
-      "animated": false,
-      "id": 1582250548046864454,
-      "where": "1582244892837417081"
-    },
     "s_huntail": {
       "animated": false,
       "id": 1519191922479206430,
       "where": "application"
-    },
-    "s_hydrapple": {
-      "animated": false,
-      "id": 1582250671900598292,
-      "where": "1582245718599405670"
     },
     "s_hydreigon": {
       "animated": false,
@@ -8110,21 +5800,6 @@
       "id": 1519191446379298826,
       "where": "application"
     },
-    "s_impidimp": {
-      "animated": false,
-      "id": 1582250274343489689,
-      "where": "1582244375822344264"
-    },
-    "s_incineroar": {
-      "animated": false,
-      "id": 1582249937402601593,
-      "where": "1582243866457808898"
-    },
-    "s_indeedee": {
-      "animated": false,
-      "id": 1582250321420353688,
-      "where": "1582244375822344264"
-    },
     "s_infernape": {
       "animated": false,
       "id": 1519192190931304540,
@@ -8135,75 +5810,10 @@
       "id": 1519195611721895937,
       "where": "application"
     },
-    "s_inteleon": {
-      "animated": false,
-      "id": 1582250161239756837,
-      "where": "1582244195626913814"
-    },
-    "s_inteleon_gmax": {
-      "animated": false,
-      "id": 1582251435394080929,
-      "where": "1582247510301220884"
-    },
-    "s_iron_boulder": {
-      "animated": false,
-      "id": 1582250677722284193,
-      "where": "1582245718599405670"
-    },
-    "s_iron_bundle": {
-      "animated": false,
-      "id": 1582250600165281862,
-      "where": "1582245718599405670"
-    },
-    "s_iron_crown": {
-      "animated": false,
-      "id": 1582250680033349803,
-      "where": "1582245718599405670"
-    },
-    "s_iron_hands": {
-      "animated": false,
-      "id": 1582250601947857028,
-      "where": "1582245718599405670"
-    },
-    "s_iron_jugulis": {
-      "animated": false,
-      "id": 1582250604053528606,
-      "where": "1582245718599405670"
-    },
-    "s_iron_leaves": {
-      "animated": false,
-      "id": 1582250649951666176,
-      "where": "1582245718599405670"
-    },
-    "s_iron_moth": {
-      "animated": false,
-      "id": 1582250606767116289,
-      "where": "1582245718599405670"
-    },
-    "s_iron_thorns": {
-      "animated": false,
-      "id": 1582250608558219474,
-      "where": "1582245718599405670"
-    },
-    "s_iron_treads": {
-      "animated": false,
-      "id": 1582250597342781553,
-      "where": "1582245718599405670"
-    },
-    "s_iron_valiant": {
-      "animated": false,
-      "id": 1582250641471053964,
-      "where": "1582245718599405670"
-    },
     "s_ivysaur": {
       "animated": false,
       "id": 1519188359111643267,
       "where": "application"
-    },
-    "s_jangmo_o": {
-      "animated": false,
-      "id": 1582250068222808116,
-      "where": "1582244120305336420"
     },
     "s_jellicent": {
       "animated": false,
@@ -8270,11 +5880,6 @@
       "id": 1519194432958627850,
       "where": "application"
     },
-    "s_kartana": {
-      "animated": false,
-      "id": 1582250111189262346,
-      "where": "1582244195626913814"
-    },
     "s_kecleon": {
       "animated": false,
       "id": 1519191788043243551,
@@ -8290,16 +5895,6 @@
       "id": 1519195068194619392,
       "where": "application"
     },
-    "s_kilowattrel": {
-      "animated": false,
-      "id": 1582250477930676345,
-      "where": "1582244892837417081"
-    },
-    "s_kingambit": {
-      "animated": false,
-      "id": 1582250579168600176,
-      "where": "1582244892837417081"
-    },
     "s_kingdra": {
       "animated": false,
       "id": 1519190686937907344,
@@ -8310,11 +5905,6 @@
       "id": 1519189210077200455,
       "where": "application"
     },
-    "s_kingler_gmax": {
-      "animated": false,
-      "id": 1582251209442725931,
-      "where": "1582247255111377000"
-    },
     "s_kirlia": {
       "animated": false,
       "id": 1519191150349652141,
@@ -8324,16 +5914,6 @@
       "animated": false,
       "id": 1519194550265184339,
       "where": "application"
-    },
-    "s_klawf": {
-      "animated": false,
-      "id": 1582250497518075967,
-      "where": "1582244892837417081"
-    },
-    "s_kleavor": {
-      "animated": false,
-      "id": 1582250378353713152,
-      "where": "1582244633398739075"
     },
     "s_klefki": {
       "animated": false,
@@ -8354,21 +5934,6 @@
       "animated": false,
       "id": 1519189299294109757,
       "where": "application"
-    },
-    "s_komala": {
-      "animated": false,
-      "id": 1582250053589016667,
-      "where": "1582244120305336420"
-    },
-    "s_kommo_o": {
-      "animated": false,
-      "id": 1582250073646178424,
-      "where": "1582244120305336420"
-    },
-    "s_koraidon": {
-      "animated": false,
-      "id": 1582250643647893594,
-      "where": "1582245718599405670"
     },
     "s_krabby": {
       "animated": false,
@@ -8395,20 +5960,10 @@
       "id": 1519194018993410162,
       "where": "application"
     },
-    "s_kubfu": {
-      "animated": false,
-      "id": 1582250357562810430,
-      "where": "1582244633398739075"
-    },
     "s_kyogre": {
       "animated": false,
       "id": 1519192066943488153,
       "where": "application"
-    },
-    "s_kyogre_primal": {
-      "animated": false,
-      "id": 1582251280137592842,
-      "where": "1582247458858078208"
     },
     "s_kyurem": {
       "animated": false,
@@ -8455,11 +6010,6 @@
       "id": 1519189497974100090,
       "where": "application"
     },
-    "s_lapras_gmax": {
-      "animated": false,
-      "id": 1582251230972092536,
-      "where": "1582247255111377000"
-    },
     "s_larvesta": {
       "animated": false,
       "id": 1519194903970844702,
@@ -8489,11 +6039,6 @@
       "animated": false,
       "id": 1519193901163085916,
       "where": "application"
-    },
-    "s_lechonk": {
-      "animated": false,
-      "id": 1582250417700479098,
-      "where": "1582244633398739075"
     },
     "s_ledian": {
       "animated": false,
@@ -8530,11 +6075,6 @@
       "id": 1519193964190761153,
       "where": "application"
     },
-    "s_lilligant_hisui": {
-      "animated": false,
-      "id": 1582251298886127696,
-      "where": "1582247458858078208"
-    },
     "s_lillipup": {
       "animated": false,
       "id": 1519193568051335258,
@@ -8545,30 +6085,15 @@
       "id": 1519190999220617447,
       "where": "application"
     },
-    "s_linoone_galar": {
-      "animated": false,
-      "id": 1582251266476740709,
-      "where": "1582247458858078208"
-    },
     "s_litleo": {
       "animated": false,
       "id": 1519195291885113444,
       "where": "application"
     },
-    "s_litten": {
-      "animated": false,
-      "id": 1582249932440739910,
-      "where": "1582243866457808898"
-    },
     "s_litwick": {
       "animated": false,
       "id": 1519194612470779954,
       "where": "application"
-    },
-    "s_lokix": {
-      "animated": false,
-      "id": 1582250430535311540,
-      "where": "1582244633398739075"
     },
     "s_lombre": {
       "animated": false,
@@ -8610,20 +6135,10 @@
       "id": 1519192887429042266,
       "where": "application"
     },
-    "s_lunala": {
-      "animated": false,
-      "id": 1582250093099089930,
-      "where": "1582244195626913814"
-    },
     "s_lunatone": {
       "animated": false,
       "id": 1519191651841609860,
       "where": "application"
-    },
-    "s_lurantis": {
-      "animated": false,
-      "id": 1582250001604673638,
-      "where": "1582244120305336420"
     },
     "s_luvdisc": {
       "animated": false,
@@ -8640,35 +6155,10 @@
       "id": 1519192313677484102,
       "where": "application"
     },
-    "s_lycanroc": {
-      "animated": false,
-      "id": 1582249984093323347,
-      "where": "1582244120305336420"
-    },
-    "s_lycanroc_dusk": {
-      "animated": false,
-      "id": 1582251396567404575,
-      "where": "1582247510301220884"
-    },
-    "s_lycanroc_midnight": {
-      "animated": false,
-      "id": 1582251399666868355,
-      "where": "1582247510301220884"
-    },
-    "s_mabosstiff": {
-      "animated": false,
-      "id": 1582250482037031002,
-      "where": "1582244892837417081"
-    },
     "s_machamp": {
       "animated": false,
       "id": 1519188931927609364,
       "where": "application"
-    },
-    "s_machamp_gmax": {
-      "animated": false,
-      "id": 1582251171517698130,
-      "where": "1582247255111377000"
     },
     "s_machoke": {
       "animated": false,
@@ -8689,16 +6179,6 @@
       "animated": false,
       "id": 1519190549586907156,
       "where": "application"
-    },
-    "s_magearna": {
-      "animated": false,
-      "id": 1582250118743068745,
-      "where": "1582244195626913814"
-    },
-    "s_magearna_original": {
-      "animated": false,
-      "id": 1582251427055796444,
-      "where": "1582247510301220884"
     },
     "s_magikarp": {
       "animated": false,
@@ -8780,11 +6260,6 @@
       "id": 1519194046386671796,
       "where": "application"
     },
-    "s_mareanie": {
-      "animated": false,
-      "id": 1582249988485025965,
-      "where": "1582244120305336420"
-    },
     "s_mareep": {
       "animated": false,
       "id": 1519189927852507237,
@@ -8800,35 +6275,15 @@
       "id": 1519189264527523910,
       "where": "application"
     },
-    "s_marowak_alola": {
-      "animated": false,
-      "id": 1582251218082734140,
-      "where": "1582247255111377000"
-    },
-    "s_marshadow": {
-      "animated": false,
-      "id": 1582250120806793288,
-      "where": "1582244195626913814"
-    },
     "s_marshtomp": {
       "animated": false,
       "id": 1519190953632465018,
       "where": "application"
     },
-    "s_maschiff": {
-      "animated": false,
-      "id": 1582250479679705209,
-      "where": "1582244892837417081"
-    },
     "s_masquerain": {
       "animated": false,
       "id": 1519191174638993445,
       "where": "application"
-    },
-    "s_maushold": {
-      "animated": false,
-      "id": 1582250441608142878,
-      "where": "1582244633398739075"
     },
     "s_mawile": {
       "animated": false,
@@ -8850,35 +6305,10 @@
       "id": 1519189704224936017,
       "where": "application"
     },
-    "s_melmetal": {
-      "animated": false,
-      "id": 1582250139286896671,
-      "where": "1582244195626913814"
-    },
-    "s_melmetal_gmax": {
-      "animated": false,
-      "id": 1582251428750299196,
-      "where": "1582247510301220884"
-    },
     "s_meloetta": {
       "animated": false,
       "id": 1519195076671176724,
       "where": "application"
-    },
-    "s_meloetta_pirouette": {
-      "animated": false,
-      "id": 1582251321015402670,
-      "where": "1582247458858078208"
-    },
-    "s_meltan": {
-      "animated": false,
-      "id": 1582250137181364244,
-      "where": "1582244195626913814"
-    },
-    "s_meowscarada": {
-      "animated": false,
-      "id": 1582250397274349579,
-      "where": "1582244633398739075"
     },
     "s_meowstic": {
       "animated": false,
@@ -8889,21 +6319,6 @@
       "animated": false,
       "id": 1519188796237680690,
       "where": "application"
-    },
-    "s_meowth_alola": {
-      "animated": false,
-      "id": 1582251151875899423,
-      "where": "1582247255111377000"
-    },
-    "s_meowth_galar": {
-      "animated": false,
-      "id": 1582251153784176720,
-      "where": "1582247255111377000"
-    },
-    "s_meowth_gmax": {
-      "animated": false,
-      "id": 1582251155944374312,
-      "where": "1582247255111377000"
     },
     "s_mesprit": {
       "animated": false,
@@ -8950,11 +6365,6 @@
       "id": 1519190982409719950,
       "where": "application"
     },
-    "s_milcery": {
-      "animated": false,
-      "id": 1582250300604022896,
-      "where": "1582244375822344264"
-    },
     "s_milotic": {
       "animated": false,
       "id": 1519191770876088381,
@@ -8970,65 +6380,15 @@
       "id": 1519192722974576751,
       "where": "application"
     },
-    "s_mimikyu": {
-      "animated": false,
-      "id": 1582250059435614328,
-      "where": "1582244120305336420"
-    },
     "s_minccino": {
       "animated": false,
       "id": 1519194206256758948,
       "where": "application"
     },
-    "s_minior": {
-      "animated": false,
-      "id": 1582250051701444699,
-      "where": "1582244120305336420"
-    },
-    "s_minior_blue": {
-      "animated": false,
-      "id": 1582251403680944228,
-      "where": "1582247510301220884"
-    },
-    "s_minior_green": {
-      "animated": false,
-      "id": 1582251405476102264,
-      "where": "1582247510301220884"
-    },
-    "s_minior_indigo": {
-      "animated": false,
-      "id": 1582251407187120229,
-      "where": "1582247510301220884"
-    },
-    "s_minior_orange": {
-      "animated": false,
-      "id": 1582251409196318833,
-      "where": "1582247510301220884"
-    },
-    "s_minior_red": {
-      "animated": false,
-      "id": 1582251411075366992,
-      "where": "1582247510301220884"
-    },
-    "s_minior_violet": {
-      "animated": false,
-      "id": 1582251415579918336,
-      "where": "1582247510301220884"
-    },
-    "s_minior_yellow": {
-      "animated": false,
-      "id": 1582251417547186207,
-      "where": "1582247510301220884"
-    },
     "s_minun": {
       "animated": false,
       "id": 1519191429098770503,
       "where": "application"
-    },
-    "s_miraidon": {
-      "animated": false,
-      "id": 1582250646277722282,
-      "where": "1582245718599405670"
     },
     "s_misdreavus": {
       "animated": false,
@@ -9045,35 +6405,10 @@
       "id": 1519189634956005457,
       "where": "application"
     },
-    "s_moltres_galar": {
-      "animated": false,
-      "id": 1582251244544856094,
-      "where": "1582247458858078208"
-    },
     "s_monferno": {
       "animated": false,
       "id": 1519192180827230230,
       "where": "application"
-    },
-    "s_morelull": {
-      "animated": false,
-      "id": 1582250003769069718,
-      "where": "1582244120305336420"
-    },
-    "s_morgrem": {
-      "animated": false,
-      "id": 1582250278587998300,
-      "where": "1582244375822344264"
-    },
-    "s_morpeko": {
-      "animated": false,
-      "id": 1582250323949650021,
-      "where": "1582244375822344264"
-    },
-    "s_morpeko_hangry": {
-      "animated": false,
-      "id": 1582251481246212216,
-      "where": "1582247510301220884"
     },
     "s_mothim": {
       "animated": false,
@@ -9085,50 +6420,20 @@
       "id": 1519189414998446100,
       "where": "application"
     },
-    "s_mr_mime_galar": {
-      "animated": false,
-      "id": 1582251222151467129,
-      "where": "1582247255111377000"
-    },
-    "s_mr_rime": {
-      "animated": false,
-      "id": 1582250294870278157,
-      "where": "1582244375822344264"
-    },
-    "s_mudbray": {
-      "animated": false,
-      "id": 1582249992519946351,
-      "where": "1582244120305336420"
-    },
     "s_mudkip": {
       "animated": false,
       "id": 1519190944304463992,
       "where": "application"
-    },
-    "s_mudsdale": {
-      "animated": false,
-      "id": 1582249994294136982,
-      "where": "1582244120305336420"
     },
     "s_muk": {
       "animated": false,
       "id": 1519189124068933722,
       "where": "application"
     },
-    "s_muk_alola": {
-      "animated": false,
-      "id": 1582251205197963316,
-      "where": "1582247255111377000"
-    },
     "s_munchlax": {
       "animated": false,
       "id": 1519192787877236856,
       "where": "application"
-    },
-    "s_munkidori": {
-      "animated": false,
-      "id": 1582250661964423218,
-      "where": "1582245718599405670"
     },
     "s_munna": {
       "animated": false,
@@ -9145,50 +6450,10 @@
       "id": 1519193674464886886,
       "where": "application"
     },
-    "s_nacli": {
-      "animated": false,
-      "id": 1582250457898688604,
-      "where": "1582244633398739075"
-    },
-    "s_naclstack": {
-      "animated": false,
-      "id": 1582250459769606214,
-      "where": "1582244633398739075"
-    },
-    "s_naganadel": {
-      "animated": false,
-      "id": 1582250128604139663,
-      "where": "1582244195626913814"
-    },
     "s_natu": {
       "animated": false,
       "id": 1519189910165389362,
       "where": "application"
-    },
-    "s_necrozma": {
-      "animated": false,
-      "id": 1582250114813001818,
-      "where": "1582244195626913814"
-    },
-    "s_necrozma_dawn": {
-      "animated": false,
-      "id": 1582251420306898944,
-      "where": "1582247510301220884"
-    },
-    "s_necrozma_dusk": {
-      "animated": false,
-      "id": 1582251423016550411,
-      "where": "1582247510301220884"
-    },
-    "s_necrozma_ultra": {
-      "animated": false,
-      "id": 1582251425344258108,
-      "where": "1582247510301220884"
-    },
-    "s_nickit": {
-      "animated": false,
-      "id": 1582250184249704649,
-      "where": "1582244195626913814"
     },
     "s_nidoking": {
       "animated": false,
@@ -9220,11 +6485,6 @@
       "id": 1519188627932839996,
       "where": "application"
     },
-    "s_nihilego": {
-      "animated": false,
-      "id": 1582250096152674447,
-      "where": "1582244195626913814"
-    },
     "s_nincada": {
       "animated": false,
       "id": 1519191229382787092,
@@ -9234,11 +6494,6 @@
       "animated": false,
       "id": 1519188670144319631,
       "where": "application"
-    },
-    "s_ninetales_alola": {
-      "animated": false,
-      "id": 1582251146033102959,
-      "where": "1582247255111377000"
     },
     "s_ninjask": {
       "animated": false,
@@ -9275,16 +6530,6 @@
       "id": 1519191089054089326,
       "where": "application"
     },
-    "s_nymble": {
-      "animated": false,
-      "id": 1582250428157132840,
-      "where": "1582244633398739075"
-    },
-    "s_obstagoon": {
-      "animated": false,
-      "id": 1582250282778099792,
-      "where": "1582244375822344264"
-    },
     "s_octillery": {
       "animated": false,
       "id": 1519190592448626788,
@@ -9294,41 +6539,6 @@
       "animated": false,
       "id": 1519188714536829008,
       "where": "application"
-    },
-    "s_ogerpon": {
-      "animated": false,
-      "id": 1582250667039399947,
-      "where": "1582245718599405670"
-    },
-    "s_ogerpon_cornerstone_mask": {
-      "animated": false,
-      "id": 1582251535377637397,
-      "where": "1582247862811623486"
-    },
-    "s_ogerpon_hearthflame_mask": {
-      "animated": false,
-      "id": 1582251537520926721,
-      "where": "1582247862811623486"
-    },
-    "s_ogerpon_wellspring_mask": {
-      "animated": false,
-      "id": 1582251540209737738,
-      "where": "1582247862811623486"
-    },
-    "s_oinkologne": {
-      "animated": false,
-      "id": 1582250419718193383,
-      "where": "1582244633398739075"
-    },
-    "s_oinkologne_female": {
-      "animated": false,
-      "id": 1582251513672376502,
-      "where": "1582247862811623486"
-    },
-    "s_okidogi": {
-      "animated": false,
-      "id": 1582250658999046174,
-      "where": "1582245718599405670"
     },
     "s_omanyte": {
       "animated": false,
@@ -9345,85 +6555,20 @@
       "id": 1519189174765486171,
       "where": "application"
     },
-    "s_oranguru": {
-      "animated": false,
-      "id": 1582250029232558123,
-      "where": "1582244120305336420"
-    },
-    "s_orbeetle": {
-      "animated": false,
-      "id": 1582250181804687511,
-      "where": "1582244195626913814"
-    },
-    "s_orbeetle_gmax": {
-      "animated": false,
-      "id": 1582251439470809282,
-      "where": "1582247510301220884"
-    },
-    "s_oricorio": {
-      "animated": false,
-      "id": 1582249974190579752,
-      "where": "1582244120305336420"
-    },
-    "s_oricorio_pau": {
-      "animated": false,
-      "id": 1582251389273505956,
-      "where": "1582247510301220884"
-    },
-    "s_oricorio_pom_pom": {
-      "animated": false,
-      "id": 1582251391106162812,
-      "where": "1582247510301220884"
-    },
-    "s_oricorio_sensu": {
-      "animated": false,
-      "id": 1582251393555628052,
-      "where": "1582247510301220884"
-    },
-    "s_orthworm": {
-      "animated": false,
-      "id": 1582250538932904047,
-      "where": "1582244892837417081"
-    },
     "s_oshawott": {
       "animated": false,
       "id": 1519193520785588304,
       "where": "application"
-    },
-    "s_overqwil": {
-      "animated": false,
-      "id": 1582250387187175454,
-      "where": "1582244633398739075"
     },
     "s_pachirisu": {
       "animated": false,
       "id": 1519192457152036965,
       "where": "application"
     },
-    "s_palafin": {
-      "animated": false,
-      "id": 1582250528795131934,
-      "where": "1582244892837417081"
-    },
-    "s_palafin_hero": {
-      "animated": false,
-      "id": 1582251526947348511,
-      "where": "1582247862811623486"
-    },
     "s_palkia": {
       "animated": false,
       "id": 1519193183978917958,
       "where": "application"
-    },
-    "s_palkia_origin": {
-      "animated": false,
-      "id": 1582251291176996894,
-      "where": "1582247458858078208"
-    },
-    "s_palossand": {
-      "animated": false,
-      "id": 1582250042113261681,
-      "where": "1582244120305336420"
     },
     "s_palpitoad": {
       "animated": false,
@@ -9465,60 +6610,25 @@
       "id": 1519188751140651009,
       "where": "application"
     },
-    "s_passimian": {
-      "animated": false,
-      "id": 1582250032848048208,
-      "where": "1582244120305336420"
-    },
     "s_patrat": {
       "animated": false,
       "id": 1519193547885117531,
       "where": "application"
-    },
-    "s_pawmi": {
-      "animated": false,
-      "id": 1582250432947036261,
-      "where": "1582244633398739075"
-    },
-    "s_pawmo": {
-      "animated": false,
-      "id": 1582250434683338763,
-      "where": "1582244633398739075"
-    },
-    "s_pawmot": {
-      "animated": false,
-      "id": 1582250437061509200,
-      "where": "1582244633398739075"
     },
     "s_pawniard": {
       "animated": false,
       "id": 1519194772105986198,
       "where": "application"
     },
-    "s_pecharunt": {
-      "animated": false,
-      "id": 1582250684160540854,
-      "where": "1582245718599405670"
-    },
     "s_pelipper": {
       "animated": false,
       "id": 1519191132674854982,
       "where": "application"
     },
-    "s_perrserker": {
-      "animated": false,
-      "id": 1582250284980375552,
-      "where": "1582244375822344264"
-    },
     "s_persian": {
       "animated": false,
       "id": 1519188804408311869,
       "where": "application"
-    },
-    "s_persian_alola": {
-      "animated": false,
-      "id": 1582251159064936451,
-      "where": "1582247255111377000"
     },
     "s_petilil": {
       "animated": false,
@@ -9534,11 +6644,6 @@
       "animated": false,
       "id": 1519195817947304036,
       "where": "application"
-    },
-    "s_pheromosa": {
-      "animated": false,
-      "id": 1582250103773863976,
-      "where": "1582244195626913814"
     },
     "s_phione": {
       "animated": false,
@@ -9580,25 +6685,10 @@
       "id": 1519188561503457410,
       "where": "application"
     },
-    "s_pikachu_gmax": {
-      "animated": false,
-      "id": 1582251133236158616,
-      "where": "1582247255111377000"
-    },
-    "s_pikipek": {
-      "animated": false,
-      "id": 1582249946965614714,
-      "where": "1582243866457808898"
-    },
     "s_piloswine": {
       "animated": false,
       "id": 1519190567517421730,
       "where": "application"
-    },
-    "s_pincurchin": {
-      "animated": false,
-      "id": 1582250309172985940,
-      "where": "1582244375822344264"
     },
     "s_pineco": {
       "animated": false,
@@ -9620,11 +6710,6 @@
       "id": 1519191421062484208,
       "where": "application"
     },
-    "s_poipole": {
-      "animated": false,
-      "id": 1582250126385090721,
-      "where": "1582244195626913814"
-    },
     "s_politoed": {
       "animated": false,
       "id": 1519189989190008993,
@@ -9645,35 +6730,15 @@
       "id": 1519188880480276572,
       "where": "application"
     },
-    "s_poltchageist": {
-      "animated": false,
-      "id": 1582250653328080916,
-      "where": "1582245718599405670"
-    },
-    "s_polteageist": {
-      "animated": false,
-      "id": 1582250264721752205,
-      "where": "1582244375822344264"
-    },
     "s_ponyta": {
       "animated": false,
       "id": 1519189015478407198,
       "where": "application"
     },
-    "s_ponyta_galar": {
-      "animated": false,
-      "id": 1582251180313284640,
-      "where": "1582247255111377000"
-    },
     "s_poochyena": {
       "animated": false,
       "id": 1519190971965767791,
       "where": "application"
-    },
-    "s_popplio": {
-      "animated": false,
-      "id": 1582249939889561610,
-      "where": "1582243866457808898"
     },
     "s_porygon": {
       "animated": false,
@@ -9689,11 +6754,6 @@
       "animated": false,
       "id": 1519193046942617640,
       "where": "application"
-    },
-    "s_primarina": {
-      "animated": false,
-      "id": 1582249945136898199,
-      "where": "1582243866457808898"
     },
     "s_primeape": {
       "animated": false,
@@ -9755,30 +6815,10 @@
       "id": 1519195301657972767,
       "where": "application"
     },
-    "s_pyukumuku": {
-      "animated": false,
-      "id": 1582250044742967428,
-      "where": "1582244120305336420"
-    },
     "s_quagsire": {
       "animated": false,
       "id": 1519190063571927174,
       "where": "application"
-    },
-    "s_quaquaval": {
-      "animated": false,
-      "id": 1582250415762702512,
-      "where": "1582244633398739075"
-    },
-    "s_quaxly": {
-      "animated": false,
-      "id": 1582250408305369170,
-      "where": "1582244633398739075"
-    },
-    "s_quaxwell": {
-      "animated": false,
-      "id": 1582250410222162074,
-      "where": "1582244633398739075"
     },
     "s_quilava": {
       "animated": false,
@@ -9795,35 +6835,10 @@
       "id": 1519190471770116097,
       "where": "application"
     },
-    "s_qwilfish_hisui": {
-      "animated": false,
-      "id": 1582251253445038205,
-      "where": "1582247458858078208"
-    },
-    "s_raboot": {
-      "animated": false,
-      "id": 1582250153912438856,
-      "where": "1582244195626913814"
-    },
-    "s_rabsca": {
-      "animated": false,
-      "id": 1582250505432997928,
-      "where": "1582244892837417081"
-    },
-    "s_raging_bolt": {
-      "animated": false,
-      "id": 1582250675968933978,
-      "where": "1582245718599405670"
-    },
     "s_raichu": {
       "animated": false,
       "id": 1519188569925619742,
       "where": "application"
-    },
-    "s_raichu_alola": {
-      "animated": false,
-      "id": 1582251135748677714,
-      "where": "1582247255111377000"
     },
     "s_raikou": {
       "animated": false,
@@ -9845,30 +6860,15 @@
       "id": 1519189024558940181,
       "where": "application"
     },
-    "s_rapidash_galar": {
-      "animated": false,
-      "id": 1582251184004145215,
-      "where": "1582247255111377000"
-    },
     "s_raticate": {
       "animated": false,
       "id": 1519188515798257684,
       "where": "application"
     },
-    "s_raticate_alola": {
-      "animated": false,
-      "id": 1582251128723087461,
-      "where": "1582247255111377000"
-    },
     "s_rattata": {
       "animated": false,
       "id": 1519188507359314032,
       "where": "application"
-    },
-    "s_rattata_alola": {
-      "animated": false,
-      "id": 1582251126911271014,
-      "where": "1582247255111377000"
     },
     "s_rayquaza": {
       "animated": false,
@@ -9879,16 +6879,6 @@
       "animated": false,
       "id": 1519192032147411054,
       "where": "application"
-    },
-    "s_regidrago": {
-      "animated": false,
-      "id": 1582250367452848259,
-      "where": "1582244633398739075"
-    },
-    "s_regieleki": {
-      "animated": false,
-      "id": 1582250364613173338,
-      "where": "1582244633398739075"
     },
     "s_regigigas": {
       "animated": false,
@@ -9910,11 +6900,6 @@
       "id": 1519191940602789949,
       "where": "application"
     },
-    "s_rellor": {
-      "animated": false,
-      "id": 1582250503201624105,
-      "where": "1582244892837417081"
-    },
     "s_remoraid": {
       "animated": false,
       "id": 1519190584546426940,
@@ -9929,11 +6914,6 @@
       "animated": false,
       "id": 1519194276834050161,
       "where": "application"
-    },
-    "s_revavroom": {
-      "animated": false,
-      "id": 1582250534201458781,
-      "where": "1582244892837417081"
     },
     "s_rhydon": {
       "animated": false,
@@ -9950,50 +6930,15 @@
       "id": 1519192950964228188,
       "where": "application"
     },
-    "s_ribombee": {
-      "animated": false,
-      "id": 1582249979781840916,
-      "where": "1582244120305336420"
-    },
-    "s_rillaboom": {
-      "animated": false,
-      "id": 1582250148145274940,
-      "where": "1582244195626913814"
-    },
-    "s_rillaboom_gmax": {
-      "animated": false,
-      "id": 1582251431182737539,
-      "where": "1582247510301220884"
-    },
     "s_riolu": {
       "animated": false,
       "id": 1519192797373005834,
       "where": "application"
     },
-    "s_roaring_moon": {
-      "animated": false,
-      "id": 1582250639482818610,
-      "where": "1582245718599405670"
-    },
-    "s_rockruff": {
-      "animated": false,
-      "id": 1582249982214406221,
-      "where": "1582244120305336420"
-    },
     "s_roggenrola": {
       "animated": false,
       "id": 1519193727703322634,
       "where": "application"
-    },
-    "s_rolycoly": {
-      "animated": false,
-      "id": 1582250208778002603,
-      "where": "1582244375822344264"
-    },
-    "s_rookidee": {
-      "animated": false,
-      "id": 1582250171084050442,
-      "where": "1582244195626913814"
     },
     "s_roselia": {
       "animated": false,
@@ -10035,20 +6980,10 @@
       "id": 1519193110897496175,
       "where": "application"
     },
-    "s_rowlet": {
-      "animated": false,
-      "id": 1582249925650022534,
-      "where": "1582243866457808898"
-    },
     "s_rufflet": {
       "animated": false,
       "id": 1519194808273338468,
       "where": "application"
-    },
-    "s_runerigus": {
-      "animated": false,
-      "id": 1582250298121134100,
-      "where": "1582244375822344264"
     },
     "s_sableye": {
       "animated": false,
@@ -10060,35 +6995,10 @@
       "id": 1519191983183102012,
       "where": "application"
     },
-    "s_salandit": {
-      "animated": false,
-      "id": 1582250008755970098,
-      "where": "1582244120305336420"
-    },
-    "s_salazzle": {
-      "animated": false,
-      "id": 1582250010848788562,
-      "where": "1582244120305336420"
-    },
     "s_samurott": {
       "animated": false,
       "id": 1519193539550904370,
       "where": "application"
-    },
-    "s_samurott_hisui": {
-      "animated": false,
-      "id": 1582251296063492167,
-      "where": "1582247458858078208"
-    },
-    "s_sandaconda": {
-      "animated": false,
-      "id": 1582250232983453797,
-      "where": "1582244375822344264"
-    },
-    "s_sandaconda_gmax": {
-      "animated": false,
-      "id": 1582251457124507669,
-      "where": "1582247510301220884"
     },
     "s_sandile": {
       "animated": false,
@@ -10100,30 +7010,10 @@
       "id": 1519188578142523543,
       "where": "application"
     },
-    "s_sandshrew_alola": {
-      "animated": false,
-      "id": 1582251137937973299,
-      "where": "1582247255111377000"
-    },
     "s_sandslash": {
       "animated": false,
       "id": 1519188587227123864,
       "where": "application"
-    },
-    "s_sandslash_alola": {
-      "animated": false,
-      "id": 1582251139926065233,
-      "where": "1582247255111377000"
-    },
-    "s_sandy_shocks": {
-      "animated": false,
-      "id": 1582250594687520870,
-      "where": "1582245718599405670"
-    },
-    "s_sandygast": {
-      "animated": false,
-      "id": 1582250040158584954,
-      "where": "1582244120305336420"
     },
     "s_sawk": {
       "animated": false,
@@ -10170,16 +7060,6 @@
       "id": 1519193927830339637,
       "where": "application"
     },
-    "s_scorbunny": {
-      "animated": false,
-      "id": 1582250150733291684,
-      "where": "1582244195626913814"
-    },
-    "s_scovillain": {
-      "animated": false,
-      "id": 1582250501217718482,
-      "where": "1582244892837417081"
-    },
     "s_scrafty": {
       "animated": false,
       "id": 1519194082562539590,
@@ -10189,11 +7069,6 @@
       "animated": false,
       "id": 1519194073775345774,
       "where": "application"
-    },
-    "s_scream_tail": {
-      "animated": false,
-      "id": 1582250583610626138,
-      "where": "1582244892837417081"
     },
     "s_scyther": {
       "animated": false,
@@ -10310,20 +7185,10 @@
       "id": 1519191098419970138,
       "where": "application"
     },
-    "s_shiinotic": {
-      "animated": false,
-      "id": 1582250005962432577,
-      "where": "1582244120305336420"
-    },
     "s_shinx": {
       "animated": false,
       "id": 1519192295545503827,
       "where": "application"
-    },
-    "s_shroodle": {
-      "animated": false,
-      "id": 1582250483639255080,
-      "where": "1582244892837417081"
     },
     "s_shroomish": {
       "animated": false,
@@ -10350,16 +7215,6 @@
       "id": 1519191018736455751,
       "where": "application"
     },
-    "s_silicobra": {
-      "animated": false,
-      "id": 1582250230789967932,
-      "where": "1582244375822344264"
-    },
-    "s_silvally": {
-      "animated": false,
-      "id": 1582250048710778930,
-      "where": "1582244120305336420"
-    },
     "s_simipour": {
       "animated": false,
       "id": 1519193656467132466,
@@ -10375,35 +7230,10 @@
       "id": 1519193639132205086,
       "where": "application"
     },
-    "s_sinistcha": {
-      "animated": false,
-      "id": 1582250657216462928,
-      "where": "1582245718599405670"
-    },
-    "s_sinistea": {
-      "animated": false,
-      "id": 1582250262763020329,
-      "where": "1582244375822344264"
-    },
-    "s_sirfetchd": {
-      "animated": false,
-      "id": 1582250292488048811,
-      "where": "1582244375822344264"
-    },
-    "s_sizzlipede": {
-      "animated": false,
-      "id": 1582250251677474978,
-      "where": "1582244375822344264"
-    },
     "s_skarmory": {
       "animated": false,
       "id": 1519190659628531883,
       "where": "application"
-    },
-    "s_skeledirge": {
-      "animated": false,
-      "id": 1582250406153683104,
-      "where": "1582244633398739075"
     },
     "s_skiddo": {
       "animated": false,
@@ -10435,11 +7265,6 @@
       "id": 1519192685221773463,
       "where": "application"
     },
-    "s_skwovet": {
-      "animated": false,
-      "id": 1582250164012326922,
-      "where": "1582244195626913814"
-    },
     "s_slaking": {
       "animated": false,
       "id": 1519191220331614258,
@@ -10455,45 +7280,20 @@
       "id": 1519195790537654303,
       "where": "application"
     },
-    "s_sliggoo_hisui": {
-      "animated": false,
-      "id": 1582251373234487398,
-      "where": "1582247510301220884"
-    },
-    "s_slither_wing": {
-      "animated": false,
-      "id": 1582250592238305340,
-      "where": "1582245718599405670"
-    },
     "s_slowbro": {
       "animated": false,
       "id": 1519189043479318660,
       "where": "application"
-    },
-    "s_slowbro_galar": {
-      "animated": false,
-      "id": 1582251192904454224,
-      "where": "1582247255111377000"
     },
     "s_slowking": {
       "animated": false,
       "id": 1519190098837770272,
       "where": "application"
     },
-    "s_slowking_galar": {
-      "animated": false,
-      "id": 1582251251532439553,
-      "where": "1582247458858078208"
-    },
     "s_slowpoke": {
       "animated": false,
       "id": 1519189033954312232,
       "where": "application"
-    },
-    "s_slowpoke_galar": {
-      "animated": false,
-      "id": 1582251189943271474,
-      "where": "1582247255111377000"
     },
     "s_slugma": {
       "animated": false,
@@ -10510,11 +7310,6 @@
       "id": 1519190730273329153,
       "where": "application"
     },
-    "s_smoliv": {
-      "animated": false,
-      "id": 1582250449304690749,
-      "where": "1582244633398739075"
-    },
     "s_smoochum": {
       "animated": false,
       "id": 1519190758253662271,
@@ -10525,35 +7320,15 @@
       "id": 1519190510558773278,
       "where": "application"
     },
-    "s_sneasel_hisui": {
-      "animated": false,
-      "id": 1582251259749208134,
-      "where": "1582247458858078208"
-    },
-    "s_sneasler": {
-      "animated": false,
-      "id": 1582250384431251597,
-      "where": "1582244633398739075"
-    },
     "s_snivy": {
       "animated": false,
       "id": 1519193464355557416,
       "where": "application"
     },
-    "s_snom": {
-      "animated": false,
-      "id": 1582250311437787176,
-      "where": "1582244375822344264"
-    },
     "s_snorlax": {
       "animated": false,
       "id": 1519189607684505623,
       "where": "application"
-    },
-    "s_snorlax_gmax": {
-      "animated": false,
-      "id": 1582251235090636862,
-      "where": "1582247255111377000"
     },
     "s_snorunt": {
       "animated": false,
@@ -10570,16 +7345,6 @@
       "id": 1519190453784809494,
       "where": "application"
     },
-    "s_sobble": {
-      "animated": false,
-      "id": 1582250157506961469,
-      "where": "1582244195626913814"
-    },
-    "s_solgaleo": {
-      "animated": false,
-      "id": 1582250091123707964,
-      "where": "1582244195626913814"
-    },
     "s_solosis": {
       "animated": false,
       "id": 1519194258479775874,
@@ -10595,11 +7360,6 @@
       "id": 1519188524505497620,
       "where": "application"
     },
-    "s_spectrier": {
-      "animated": false,
-      "id": 1582250371882160221,
-      "where": "1582244633398739075"
-    },
     "s_spewpa": {
       "animated": false,
       "id": 1519195274772480091,
@@ -10609,11 +7369,6 @@
       "animated": false,
       "id": 1519191889117446294,
       "where": "application"
-    },
-    "s_spidops": {
-      "animated": false,
-      "id": 1582250423677624461,
-      "where": "1582244633398739075"
     },
     "s_spinarak": {
       "animated": false,
@@ -10635,45 +7390,15 @@
       "id": 1519191544295461095,
       "where": "application"
     },
-    "s_sprigatito": {
-      "animated": false,
-      "id": 1582250391377018950,
-      "where": "1582244633398739075"
-    },
     "s_spritzee": {
       "animated": false,
       "id": 1519195575981965484,
       "where": "application"
     },
-    "s_squawkabilly": {
-      "animated": false,
-      "id": 1582250456145592331,
-      "where": "1582244633398739075"
-    },
-    "s_squawkabilly_blue_plumage": {
-      "animated": false,
-      "id": 1582251520206839808,
-      "where": "1582247862811623486"
-    },
-    "s_squawkabilly_white_plumage": {
-      "animated": false,
-      "id": 1582251522253791314,
-      "where": "1582247862811623486"
-    },
-    "s_squawkabilly_yellow_plumage": {
-      "animated": false,
-      "id": 1582251524200075484,
-      "where": "1582247862811623486"
-    },
     "s_squirtle": {
       "animated": false,
       "id": 1519188400798699623,
       "where": "application"
-    },
-    "s_stakataka": {
-      "animated": false,
-      "id": 1582250130541903893,
-      "where": "1582244195626913814"
     },
     "s_stantler": {
       "animated": false,
@@ -10710,35 +7435,15 @@
       "id": 1519190444733501581,
       "where": "application"
     },
-    "s_steenee": {
-      "animated": false,
-      "id": 1582250019434799116,
-      "where": "1582244120305336420"
-    },
-    "s_stonjourner": {
-      "animated": false,
-      "id": 1582250315472834714,
-      "where": "1582244375822344264"
-    },
     "s_stoutland": {
       "animated": false,
       "id": 1519193585881317506,
       "where": "application"
     },
-    "s_stufful": {
-      "animated": false,
-      "id": 1582250013059317850,
-      "where": "1582244120305336420"
-    },
     "s_stunfisk": {
       "animated": false,
       "id": 1519194715701121074,
       "where": "application"
-    },
-    "s_stunfisk_galar": {
-      "animated": false,
-      "id": 1582251316942737418,
-      "where": "1582247458858078208"
     },
     "s_stunky": {
       "animated": false,
@@ -10820,11 +7525,6 @@
       "id": 1519195744559431791,
       "where": "application"
     },
-    "s_tadbulb": {
-      "animated": false,
-      "id": 1582250471060676659,
-      "where": "1582244892837417081"
-    },
     "s_taillow": {
       "animated": false,
       "id": 1519191105718194330,
@@ -10834,11 +7534,6 @@
       "animated": false,
       "id": 1519195256170610810,
       "where": "application"
-    },
-    "s_tandemaus": {
-      "animated": false,
-      "id": 1582250439804461096,
-      "where": "1582244633398739075"
     },
     "s_tangela": {
       "animated": false,
@@ -10850,65 +7545,10 @@
       "id": 1519192960531697855,
       "where": "application"
     },
-    "s_tapu_bulu": {
-      "animated": false,
-      "id": 1582250083473428603,
-      "where": "1582244195626913814"
-    },
-    "s_tapu_fini": {
-      "animated": false,
-      "id": 1582250085926830132,
-      "where": "1582244195626913814"
-    },
-    "s_tapu_koko": {
-      "animated": false,
-      "id": 1582250079081730118,
-      "where": "1582244120305336420"
-    },
-    "s_tapu_lele": {
-      "animated": false,
-      "id": 1582250081514430557,
-      "where": "1582244195626913814"
-    },
-    "s_tarountula": {
-      "animated": false,
-      "id": 1582250421731328190,
-      "where": "1582244633398739075"
-    },
-    "s_tatsugiri": {
-      "animated": false,
-      "id": 1582250566015385611,
-      "where": "1582244892837417081"
-    },
-    "s_tatsugiri_droopy": {
-      "animated": false,
-      "id": 1582251529589760142,
-      "where": "1582247862811623486"
-    },
-    "s_tatsugiri_stretchy": {
-      "animated": false,
-      "id": 1582251531611152504,
-      "where": "1582247862811623486"
-    },
     "s_tauros": {
       "animated": false,
       "id": 1519189466995232848,
       "where": "application"
-    },
-    "s_tauros_paldea_aqua_breed": {
-      "animated": false,
-      "id": 1582251223933780008,
-      "where": "1582247255111377000"
-    },
-    "s_tauros_paldea_blaze_breed": {
-      "animated": false,
-      "id": 1582251226928779304,
-      "where": "1582247255111377000"
-    },
-    "s_tauros_paldea_combat_breed": {
-      "animated": false,
-      "id": 1582251228727877732,
-      "where": "1582247255111377000"
     },
     "s_teddiursa": {
       "animated": false,
@@ -10930,30 +7570,10 @@
       "id": 1519193492843397180,
       "where": "application"
     },
-    "s_terapagos": {
-      "animated": false,
-      "id": 1582250682197606500,
-      "where": "1582245718599405670"
-    },
-    "s_terapagos_stellar": {
-      "animated": false,
-      "id": 1582251547209764935,
-      "where": "1582247862811623486"
-    },
-    "s_terapagos_terastal": {
-      "animated": false,
-      "id": 1582251549948911807,
-      "where": "1582247862811623486"
-    },
     "s_terrakion": {
       "animated": false,
       "id": 1519194929794912496,
       "where": "application"
-    },
-    "s_thievul": {
-      "animated": false,
-      "id": 1582250186913357824,
-      "where": "1582244195626913814"
     },
     "s_throh": {
       "animated": false,
@@ -10970,55 +7590,15 @@
       "id": 1519194976683294760,
       "where": "application"
     },
-    "s_thwackey": {
-      "animated": false,
-      "id": 1582250146228609124,
-      "where": "1582244195626913814"
-    },
     "s_timburr": {
       "animated": false,
       "id": 1519193806585462876,
       "where": "application"
     },
-    "s_ting_lu": {
-      "animated": false,
-      "id": 1582250632176472075,
-      "where": "1582245718599405670"
-    },
-    "s_tinkatink": {
-      "animated": false,
-      "id": 1582250511254691900,
-      "where": "1582244892837417081"
-    },
-    "s_tinkaton": {
-      "animated": false,
-      "id": 1582250517575237895,
-      "where": "1582244892837417081"
-    },
-    "s_tinkatuff": {
-      "animated": false,
-      "id": 1582250514823774343,
-      "where": "1582244892837417081"
-    },
     "s_tirtouga": {
       "animated": false,
       "id": 1519194121900658848,
       "where": "application"
-    },
-    "s_toedscool": {
-      "animated": false,
-      "id": 1582250492573257949,
-      "where": "1582244892837417081"
-    },
-    "s_toedscruel": {
-      "animated": false,
-      "id": 1582250494984851618,
-      "where": "1582244892837417081"
-    },
-    "s_togedemaru": {
-      "animated": false,
-      "id": 1582250057653162034,
-      "where": "1582244120305336420"
     },
     "s_togekiss": {
       "animated": false,
@@ -11055,11 +7635,6 @@
       "id": 1519194957905133588,
       "where": "application"
     },
-    "s_torracat": {
-      "animated": false,
-      "id": 1582249935078825994,
-      "where": "1582243866457808898"
-    },
     "s_torterra": {
       "animated": false,
       "id": 1519192161772503095,
@@ -11070,45 +7645,10 @@
       "id": 1519189740044292247,
       "where": "application"
     },
-    "s_toucannon": {
-      "animated": false,
-      "id": 1582249955228123176,
-      "where": "1582243866457808898"
-    },
-    "s_toxapex": {
-      "animated": false,
-      "id": 1582249990884171776,
-      "where": "1582244120305336420"
-    },
-    "s_toxel": {
-      "animated": false,
-      "id": 1582250246040457236,
-      "where": "1582244375822344264"
-    },
     "s_toxicroak": {
       "animated": false,
       "id": 1519192859830390885,
       "where": "application"
-    },
-    "s_toxtricity": {
-      "animated": false,
-      "id": 1582250248602918912,
-      "where": "1582244375822344264"
-    },
-    "s_toxtricity_amped_gmax": {
-      "animated": false,
-      "id": 1582251463919538296,
-      "where": "1582247510301220884"
-    },
-    "s_toxtricity_low_key": {
-      "animated": false,
-      "id": 1582251465693470863,
-      "where": "1582247510301220884"
-    },
-    "s_toxtricity_low_key_gmax": {
-      "animated": false,
-      "id": 1582251468000333867,
-      "where": "1582247510301220884"
     },
     "s_tranquill": {
       "animated": false,
@@ -11140,21 +7680,6 @@
       "id": 1519194160807280750,
       "where": "application"
     },
-    "s_trumbeak": {
-      "animated": false,
-      "id": 1582249952677990531,
-      "where": "1582243866457808898"
-    },
-    "s_tsareena": {
-      "animated": false,
-      "id": 1582250022005637152,
-      "where": "1582244120305336420"
-    },
-    "s_turtonator": {
-      "animated": false,
-      "id": 1582250056017252362,
-      "where": "1582244120305336420"
-    },
     "s_turtwig": {
       "animated": false,
       "id": 1519192133968461947,
@@ -11170,20 +7695,10 @@
       "id": 1519194569420443701,
       "where": "application"
     },
-    "s_type_null": {
-      "animated": false,
-      "id": 1582250046462623754,
-      "where": "1582244120305336420"
-    },
     "s_typhlosion": {
       "animated": false,
       "id": 1519189731534049400,
       "where": "application"
-    },
-    "s_typhlosion_hisui": {
-      "animated": false,
-      "id": 1582251246708858976,
-      "where": "1582247458858078208"
     },
     "s_tyranitar": {
       "animated": false,
@@ -11355,35 +7870,10 @@
       "id": 1519190357898956861,
       "where": "application"
     },
-    "s_ursaluna": {
-      "animated": false,
-      "id": 1582250380014649484,
-      "where": "1582244633398739075"
-    },
-    "s_ursaluna_bloodmoon": {
-      "animated": false,
-      "id": 1582251507141714022,
-      "where": "1582247862811623486"
-    },
     "s_ursaring": {
       "animated": false,
       "id": 1519190530586574980,
       "where": "application"
-    },
-    "s_urshifu": {
-      "animated": false,
-      "id": 1582250360008089692,
-      "where": "1582244633398739075"
-    },
-    "s_urshifu_rapid_strike_gmax": {
-      "animated": false,
-      "id": 1582251500288217149,
-      "where": "1582247862811623486"
-    },
-    "s_urshifu_single_strike_gmax": {
-      "animated": false,
-      "id": 1582251502666252380,
-      "where": "1582247862811623486"
     },
     "s_uxie": {
       "animated": false,
@@ -11410,16 +7900,6 @@
       "id": 1519189523211223041,
       "where": "application"
     },
-    "s_varoom": {
-      "animated": false,
-      "id": 1582250531064254598,
-      "where": "1582244892837417081"
-    },
-    "s_veluza": {
-      "animated": false,
-      "id": 1582250557656014929,
-      "where": "1582244892837417081"
-    },
     "s_venipede": {
       "animated": false,
       "id": 1519193910239428660,
@@ -11439,11 +7919,6 @@
       "animated": false,
       "id": 1519188367559102494,
       "where": "application"
-    },
-    "s_venusaur_gmax": {
-      "animated": false,
-      "id": 1582251118187249684,
-      "where": "1582247255111377000"
     },
     "s_vespiquen": {
       "animated": false,
@@ -11470,11 +7945,6 @@
       "id": 1519191211423043756,
       "where": "application"
     },
-    "s_vikavolt": {
-      "animated": false,
-      "id": 1582249968779919462,
-      "where": "1582244120305336420"
-    },
     "s_vileplume": {
       "animated": false,
       "id": 1519188732450963507,
@@ -11489,101 +7959,6 @@
       "animated": false,
       "id": 1519195283651563570,
       "where": "application"
-    },
-    "s_vivillon_archipelago": {
-      "animated": false,
-      "id": 1582251326731980940,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_continental": {
-      "animated": false,
-      "id": 1582251328824942652,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_elegant": {
-      "animated": false,
-      "id": 1582251330662170694,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_fancy": {
-      "animated": false,
-      "id": 1582251332516188270,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_garden": {
-      "animated": false,
-      "id": 1582251335133171765,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_high_plains": {
-      "animated": false,
-      "id": 1582251337020743682,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_icy_snow": {
-      "animated": false,
-      "id": 1582251339260502066,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_jungle": {
-      "animated": false,
-      "id": 1582251341412311071,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_marine": {
-      "animated": false,
-      "id": 1582251344608231516,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_modern": {
-      "animated": false,
-      "id": 1582251347154313307,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_monsoon": {
-      "animated": false,
-      "id": 1582251349318303754,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_ocean": {
-      "animated": false,
-      "id": 1582251351302213632,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_poke_ball": {
-      "animated": false,
-      "id": 1582251353022005451,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_polar": {
-      "animated": false,
-      "id": 1582251355299520572,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_river": {
-      "animated": false,
-      "id": 1582251357661036574,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_sandstorm": {
-      "animated": false,
-      "id": 1582251361024876595,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_savanna": {
-      "animated": false,
-      "id": 1582251362974957618,
-      "where": "1582247458858078208"
-    },
-    "s_vivillon_sun": {
-      "animated": false,
-      "id": 1582251364849950770,
-      "where": "1582247510301220884"
-    },
-    "s_vivillon_tundra": {
-      "animated": false,
-      "id": 1582251368180092999,
-      "where": "1582247510301220884"
     },
     "s_volbeat": {
       "animated": false,
@@ -11605,11 +7980,6 @@
       "id": 1519189218834780162,
       "where": "application"
     },
-    "s_voltorb_hisui": {
-      "animated": false,
-      "id": 1582251211615244338,
-      "where": "1582247255111377000"
-    },
     "s_vullaby": {
       "animated": false,
       "id": 1519194825944072354,
@@ -11620,11 +7990,6 @@
       "id": 1519188661214777394,
       "where": "application"
     },
-    "s_vulpix_alola": {
-      "animated": false,
-      "id": 1582251141838938264,
-      "where": "1582247255111377000"
-    },
     "s_wailmer": {
       "animated": false,
       "id": 1519191499928244365,
@@ -11634,11 +7999,6 @@
       "animated": false,
       "id": 1519191508874694757,
       "where": "application"
-    },
-    "s_walking_wake": {
-      "animated": false,
-      "id": 1582250648005640362,
-      "where": "1582245718599405670"
     },
     "s_walrein": {
       "animated": false,
@@ -11654,11 +8014,6 @@
       "animated": false,
       "id": 1519193557951451226,
       "where": "application"
-    },
-    "s_wattrel": {
-      "animated": false,
-      "id": 1582250476294905906,
-      "where": "1582244892837417081"
     },
     "s_weavile": {
       "animated": false,
@@ -11679,11 +8034,6 @@
       "animated": false,
       "id": 1519189306613174273,
       "where": "application"
-    },
-    "s_weezing_galar": {
-      "animated": false,
-      "id": 1582251220285005824,
-      "where": "1582247255111377000"
     },
     "s_whimsicott": {
       "animated": false,
@@ -11710,35 +8060,10 @@
       "id": 1519188688540663809,
       "where": "application"
     },
-    "s_wiglett": {
-      "animated": false,
-      "id": 1582250520742199378,
-      "where": "1582244892837417081"
-    },
-    "s_wimpod": {
-      "animated": false,
-      "id": 1582250035079282729,
-      "where": "1582244120305336420"
-    },
     "s_wingull": {
       "animated": false,
       "id": 1519191124210614302,
       "where": "application"
-    },
-    "s_wishiwashi": {
-      "animated": false,
-      "id": 1582249985787826186,
-      "where": "1582244120305336420"
-    },
-    "s_wishiwashi_school": {
-      "animated": false,
-      "id": 1582251401910812782,
-      "where": "1582247510301220884"
-    },
-    "s_wo_chien": {
-      "animated": false,
-      "id": 1582250622491697337,
-      "where": "1582245718599405670"
     },
     "s_wobbuffet": {
       "animated": false,
@@ -11750,20 +8075,10 @@
       "id": 1519193763938046072,
       "where": "application"
     },
-    "s_wooloo": {
-      "animated": false,
-      "id": 1582250195201032253,
-      "where": "1582244195626913814"
-    },
     "s_wooper": {
       "animated": false,
       "id": 1519190056768639110,
       "where": "application"
-    },
-    "s_wooper_paldea": {
-      "animated": false,
-      "id": 1582251248919379988,
-      "where": "1582247458858078208"
     },
     "s_wormadam": {
       "animated": false,
@@ -11780,11 +8095,6 @@
       "id": 1519192421634932807,
       "where": "application"
     },
-    "s_wugtrio": {
-      "animated": false,
-      "id": 1582250523430752336,
-      "where": "1582244892837417081"
-    },
     "s_wurmple": {
       "animated": false,
       "id": 1519191007982522439,
@@ -11794,11 +8104,6 @@
       "animated": false,
       "id": 1519191859405263000,
       "where": "application"
-    },
-    "s_wyrdeer": {
-      "animated": false,
-      "id": 1582250376193777726,
-      "where": "1582244633398739075"
     },
     "s_xatu": {
       "animated": false,
@@ -11810,25 +8115,10 @@
       "id": 1519195951707979918,
       "where": "application"
     },
-    "s_xurkitree": {
-      "animated": false,
-      "id": 1582250105682002023,
-      "where": "1582244195626913814"
-    },
     "s_yamask": {
       "animated": false,
       "id": 1519194102111932526,
       "where": "application"
-    },
-    "s_yamask_galar": {
-      "animated": false,
-      "id": 1582251307861807267,
-      "where": "1582247458858078208"
-    },
-    "s_yamper": {
-      "animated": false,
-      "id": 1582250204151677113,
-      "where": "1582244195626913814"
     },
     "s_yanma": {
       "animated": false,
@@ -11840,35 +8130,10 @@
       "id": 1519192998406127706,
       "where": "application"
     },
-    "s_yungoos": {
-      "animated": false,
-      "id": 1582249957484666900,
-      "where": "1582243866457808898"
-    },
     "s_yveltal": {
       "animated": false,
       "id": 1519195961065210026,
       "where": "application"
-    },
-    "s_zacian": {
-      "animated": false,
-      "id": 1582250346871394326,
-      "where": "1582244633398739075"
-    },
-    "s_zacian_crowned": {
-      "animated": false,
-      "id": 1582251494550282370,
-      "where": "1582247510301220884"
-    },
-    "s_zamazenta": {
-      "animated": false,
-      "id": 1582250349866262650,
-      "where": "1582244633398739075"
-    },
-    "s_zamazenta_crowned": {
-      "animated": false,
-      "id": 1582251497628901456,
-      "where": "1582247862811623486"
     },
     "s_zangoose": {
       "animated": false,
@@ -11880,21 +8145,6 @@
       "id": 1519189625736790066,
       "where": "application"
     },
-    "s_zapdos_galar": {
-      "animated": false,
-      "id": 1582251242342719622,
-      "where": "1582247458858078208"
-    },
-    "s_zarude": {
-      "animated": false,
-      "id": 1582250362709213409,
-      "where": "1582244633398739075"
-    },
-    "s_zarude_dada": {
-      "animated": false,
-      "id": 1582251505074045038,
-      "where": "1582247862811623486"
-    },
     "s_zebstrika": {
       "animated": false,
       "id": 1519193719352332431,
@@ -11905,40 +8155,20 @@
       "id": 1519195003858059314,
       "where": "application"
     },
-    "s_zeraora": {
-      "animated": false,
-      "id": 1582250135100858418,
-      "where": "1582244195626913814"
-    },
     "s_zigzagoon": {
       "animated": false,
       "id": 1519190989967720488,
       "where": "application"
-    },
-    "s_zigzagoon_galar": {
-      "animated": false,
-      "id": 1582251264572399626,
-      "where": "1582247458858078208"
     },
     "s_zoroark": {
       "animated": false,
       "id": 1519194196882362609,
       "where": "application"
     },
-    "s_zoroark_hisui": {
-      "animated": false,
-      "id": 1582251315084525569,
-      "where": "1582247458858078208"
-    },
     "s_zorua": {
       "animated": false,
       "id": 1519194188120326214,
       "where": "application"
-    },
-    "s_zorua_hisui": {
-      "animated": false,
-      "id": 1582251313448747049,
-      "where": "1582247458858078208"
     },
     "s_zubat": {
       "animated": false,
@@ -11954,16 +8184,6 @@
       "animated": false,
       "id": 1519195971077017651,
       "where": "application"
-    },
-    "s_zygarde_10": {
-      "animated": false,
-      "id": 1582251379727269958,
-      "where": "1582247510301220884"
-    },
-    "s_zygarde_complete": {
-      "animated": false,
-      "id": 1582251382814281810,
-      "where": "1582247510301220884"
     },
     "sablenite": {
       "animated": false,
@@ -11995,35 +8215,10 @@
       "id": 1519188154861486250,
       "where": "application"
     },
-    "salandit": {
-      "animated": false,
-      "id": 1582249302980304977,
-      "where": "1582241425834250330"
-    },
-    "salazzle": {
-      "animated": false,
-      "id": 1582249305346015355,
-      "where": "1582241425834250330"
-    },
     "samurott": {
       "animated": false,
       "id": 1519193535511793856,
       "where": "application"
-    },
-    "samurott_hisui": {
-      "animated": false,
-      "id": 1582250854004555947,
-      "where": "1582246795126243461"
-    },
-    "sandaconda": {
-      "animated": false,
-      "id": 1582249510422188143,
-      "where": "1582242347255865419"
-    },
-    "sandaconda_gmax": {
-      "animated": false,
-      "id": 1582251033516843148,
-      "where": "1582246837920866445"
     },
     "sandile": {
       "animated": false,
@@ -12035,30 +8230,10 @@
       "id": 1519188573549629471,
       "where": "application"
     },
-    "sandshrew_alola": {
-      "animated": false,
-      "id": 1582250705375465583,
-      "where": "1582245718599405670"
-    },
     "sandslash": {
       "animated": false,
       "id": 1519188582999523378,
       "where": "application"
-    },
-    "sandslash_alola": {
-      "animated": false,
-      "id": 1582250707686268978,
-      "where": "1582245718599405670"
-    },
-    "sandy_shocks": {
-      "animated": false,
-      "id": 1582249830821003405,
-      "where": "1582243018906407096"
-    },
-    "sandygast": {
-      "animated": false,
-      "id": 1582249329861591220,
-      "where": "1582241425834250330"
     },
     "save": {
       "animated": false,
@@ -12125,16 +8300,6 @@
       "id": 1522722422858584064,
       "where": "application"
     },
-    "scorbunny": {
-      "animated": false,
-      "id": 1582249437630304377,
-      "where": "1582242044401680485"
-    },
-    "scovillain": {
-      "animated": false,
-      "id": 1582249743646466150,
-      "where": "1582243018906407096"
-    },
     "scrafty": {
       "animated": false,
       "id": 1519194077663461516,
@@ -12144,11 +8309,6 @@
       "animated": false,
       "id": 1519194068830392411,
       "where": "application"
-    },
-    "scream_tail": {
-      "animated": false,
-      "id": 1582249821664972881,
-      "where": "1582243018906407096"
     },
     "scyther": {
       "animated": false,
@@ -12280,11 +8440,6 @@
       "id": 1519191093206581319,
       "where": "application"
     },
-    "shiinotic": {
-      "animated": false,
-      "id": 1582249301466284062,
-      "where": "1582241425834250330"
-    },
     "shinx": {
       "animated": false,
       "id": 1519192291208597605,
@@ -12304,11 +8459,6 @@
       "animated": false,
       "id": 1519187532967841824,
       "where": "application"
-    },
-    "shroodle": {
-      "animated": false,
-      "id": 1582249726068138156,
-      "where": "1582243018906407096"
     },
     "shroomish": {
       "animated": false,
@@ -12335,20 +8485,10 @@
       "id": 1519191013925716088,
       "where": "application"
     },
-    "silicobra": {
-      "animated": false,
-      "id": 1582249507478048838,
-      "where": "1582242347255865419"
-    },
     "silk_scarf": {
       "animated": false,
       "id": 1525764070542934190,
       "where": "application"
-    },
-    "silvally": {
-      "animated": false,
-      "id": 1582249337730236476,
-      "where": "1582241425834250330"
     },
     "silver_powder": {
       "animated": false,
@@ -12370,40 +8510,15 @@
       "id": 1519193634937766040,
       "where": "application"
     },
-    "sinistcha": {
-      "animated": false,
-      "id": 1582249889142935707,
-      "where": "1582243866457808898"
-    },
-    "sinistea": {
-      "animated": false,
-      "id": 1582249532853321770,
-      "where": "1582242347255865419"
-    },
-    "sirfetchd": {
-      "animated": false,
-      "id": 1582249556978962662,
-      "where": "1582242347255865419"
-    },
     "sitrus_berry": {
       "animated": false,
       "id": 1519186159647985695,
       "where": "application"
     },
-    "sizzlipede": {
-      "animated": false,
-      "id": 1582249522355249243,
-      "where": "1582242347255865419"
-    },
     "skarmory": {
       "animated": false,
       "id": 1519190654360748173,
       "where": "application"
-    },
-    "skeledirge": {
-      "animated": false,
-      "id": 1582249650503688263,
-      "where": "1582242696049991723"
     },
     "skiddo": {
       "animated": false,
@@ -12435,11 +8550,6 @@
       "id": 1519192680238940214,
       "where": "application"
     },
-    "skwovet": {
-      "animated": false,
-      "id": 1582249449420488805,
-      "where": "1582242044401680485"
-    },
     "sky_plate": {
       "animated": false,
       "id": 1519187393184399520,
@@ -12460,25 +8570,10 @@
       "id": 1519195786167193650,
       "where": "application"
     },
-    "sliggoo_hisui": {
-      "animated": false,
-      "id": 1582250939115503705,
-      "where": "1582246795126243461"
-    },
-    "slither_wing": {
-      "animated": false,
-      "id": 1582249829126512650,
-      "where": "1582243018906407096"
-    },
     "slowbro": {
       "animated": false,
       "id": 1519189038446416012,
       "where": "application"
-    },
-    "slowbro_galar": {
-      "animated": false,
-      "id": 1582250751806283776,
-      "where": "1582246490556862576"
     },
     "slowbronite": {
       "animated": false,
@@ -12490,20 +8585,10 @@
       "id": 1519190095008366774,
       "where": "application"
     },
-    "slowking_galar": {
-      "animated": false,
-      "id": 1582250813798088876,
-      "where": "1582246490556862576"
-    },
     "slowpoke": {
       "animated": false,
       "id": 1519189029478727701,
       "where": "application"
-    },
-    "slowpoke_galar": {
-      "animated": false,
-      "id": 1582250749898002563,
-      "where": "1582246490556862576"
     },
     "slugma": {
       "animated": false,
@@ -12520,11 +8605,6 @@
       "id": 1519190726267768843,
       "where": "application"
     },
-    "smoliv": {
-      "animated": false,
-      "id": 1582249685723127889,
-      "where": "1582242696049991723"
-    },
     "smoochum": {
       "animated": false,
       "id": 1519190753769816185,
@@ -12535,35 +8615,20 @@
       "id": 1519190505693380698,
       "where": "application"
     },
-    "sneasel_hisui": {
-      "animated": false,
-      "id": 1582250821091852309,
-      "where": "1582246490556862576"
-    },
-    "sneasler": {
-      "animated": false,
-      "id": 1582249632988143738,
-      "where": "1582242696049991723"
-    },
     "snivy": {
       "animated": false,
       "id": 1519193458642780210,
       "where": "application"
-    },
-    "snom": {
-      "animated": false,
-      "id": 1582249572372054047,
-      "where": "1582242347255865419"
     },
     "snorlax": {
       "animated": false,
       "id": 1519189602693283860,
       "where": "application"
     },
-    "snorlax_gmax": {
+    "snorlium_z": {
       "animated": false,
-      "id": 1582250800195961003,
-      "where": "1582246490556862576"
+      "id": 1582295834912096307,
+      "where": "1582247862811623486"
     },
     "snorunt": {
       "animated": false,
@@ -12580,20 +8645,10 @@
       "id": 1519190449108287639,
       "where": "application"
     },
-    "sobble": {
-      "animated": false,
-      "id": 1582249443300876409,
-      "where": "1582242044401680485"
-    },
     "soft_sand": {
       "animated": false,
       "id": 1525763996156956702,
       "where": "application"
-    },
-    "solgaleo": {
-      "animated": false,
-      "id": 1582249380793290832,
-      "where": "1582242044401680485"
     },
     "solosis": {
       "animated": false,
@@ -12610,11 +8665,6 @@
       "id": 1519188519837237360,
       "where": "application"
     },
-    "spectrier": {
-      "animated": false,
-      "id": 1582249622385066115,
-      "where": "1582242696049991723"
-    },
     "spell_tag": {
       "animated": false,
       "id": 1525764042000437358,
@@ -12629,11 +8679,6 @@
       "animated": false,
       "id": 1519191881680949398,
       "where": "application"
-    },
-    "spidops": {
-      "animated": false,
-      "id": 1582249664470581331,
-      "where": "1582242696049991723"
     },
     "spinarak": {
       "animated": false,
@@ -12665,45 +8710,15 @@
       "id": 1519187444384272495,
       "where": "application"
     },
-    "sprigatito": {
-      "animated": false,
-      "id": 1582249639644762185,
-      "where": "1582242696049991723"
-    },
     "spritzee": {
       "animated": false,
       "id": 1519195571930271874,
       "where": "application"
     },
-    "squawkabilly": {
-      "animated": false,
-      "id": 1582249695860756590,
-      "where": "1582242696049991723"
-    },
-    "squawkabilly_blue_plumage": {
-      "animated": false,
-      "id": 1582251091188518946,
-      "where": "1582246837920866445"
-    },
-    "squawkabilly_white_plumage": {
-      "animated": false,
-      "id": 1582251093910364273,
-      "where": "1582246837920866445"
-    },
-    "squawkabilly_yellow_plumage": {
-      "animated": false,
-      "id": 1582251095663841310,
-      "where": "1582246837920866445"
-    },
     "squirtle": {
       "animated": false,
       "id": 1519188396457590804,
       "where": "application"
-    },
-    "stakataka": {
-      "animated": false,
-      "id": 1582249412892168322,
-      "where": "1582242044401680485"
     },
     "stantler": {
       "animated": false,
@@ -12735,6 +8750,11 @@
       "id": 1519189390868611236,
       "where": "application"
     },
+    "steelium_z": {
+      "animated": false,
+      "id": 1582295839911714836,
+      "where": "1582247862811623486"
+    },
     "steelix": {
       "animated": false,
       "id": 1519190440396460092,
@@ -12745,40 +8765,20 @@
       "id": 1519187944970260512,
       "where": "application"
     },
-    "steenee": {
-      "animated": false,
-      "id": 1582249313155809391,
-      "where": "1582241425834250330"
-    },
     "stone_plate": {
       "animated": false,
       "id": 1519187432145293382,
       "where": "application"
-    },
-    "stonjourner": {
-      "animated": false,
-      "id": 1582249577690697820,
-      "where": "1582242347255865419"
     },
     "stoutland": {
       "animated": false,
       "id": 1519193581795934399,
       "where": "application"
     },
-    "stufful": {
-      "animated": false,
-      "id": 1582249307359416360,
-      "where": "1582241425834250330"
-    },
     "stunfisk": {
       "animated": false,
       "id": 1519194711624126504,
       "where": "application"
-    },
-    "stunfisk_galar": {
-      "animated": false,
-      "id": 1582250880042930417,
-      "where": "1582246795126243461"
     },
     "stunky": {
       "animated": false,
@@ -12880,11 +8880,6 @@
       "id": 1519195739853422642,
       "where": "application"
     },
-    "tadbulb": {
-      "animated": false,
-      "id": 1582249714529865919,
-      "where": "1582242696049991723"
-    },
     "taillow": {
       "animated": false,
       "id": 1519191102345838624,
@@ -12900,11 +8895,6 @@
       "id": 1519188342519107715,
       "where": "application"
     },
-    "tandemaus": {
-      "animated": false,
-      "id": 1582249676911149097,
-      "where": "1582242696049991723"
-    },
     "tangela": {
       "animated": false,
       "id": 1519189337009291284,
@@ -12915,65 +8905,10 @@
       "id": 1519192955569836092,
       "where": "application"
     },
-    "tapu_bulu": {
-      "animated": false,
-      "id": 1582249372517933177,
-      "where": "1582241425834250330"
-    },
-    "tapu_fini": {
-      "animated": false,
-      "id": 1582249375005024398,
-      "where": "1582241425834250330"
-    },
-    "tapu_koko": {
-      "animated": false,
-      "id": 1582249366532657302,
-      "where": "1582241425834250330"
-    },
-    "tapu_lele": {
-      "animated": false,
-      "id": 1582249370714116166,
-      "where": "1582241425834250330"
-    },
-    "tarountula": {
-      "animated": false,
-      "id": 1582249661706805360,
-      "where": "1582242696049991723"
-    },
-    "tatsugiri": {
-      "animated": false,
-      "id": 1582249805890064536,
-      "where": "1582243018906407096"
-    },
-    "tatsugiri_droopy": {
-      "animated": false,
-      "id": 1582251099409096877,
-      "where": "1582246837920866445"
-    },
-    "tatsugiri_stretchy": {
-      "animated": false,
-      "id": 1582251102185988196,
-      "where": "1582246837920866445"
-    },
     "tauros": {
       "animated": false,
       "id": 1519189463354314832,
       "where": "application"
-    },
-    "tauros_paldea_aqua_breed": {
-      "animated": false,
-      "id": 1582250783561220146,
-      "where": "1582246490556862576"
-    },
-    "tauros_paldea_blaze_breed": {
-      "animated": false,
-      "id": 1582250785423495228,
-      "where": "1582246490556862576"
-    },
-    "tauros_paldea_combat_breed": {
-      "animated": false,
-      "id": 1582250787302547587,
-      "where": "1582246490556862576"
     },
     "teddiursa": {
       "animated": false,
@@ -12995,30 +8930,10 @@
       "id": 1519193487658979429,
       "where": "application"
     },
-    "terapagos": {
-      "animated": false,
-      "id": 1582249919849435337,
-      "where": "1582243866457808898"
-    },
-    "terapagos_stellar": {
-      "animated": false,
-      "id": 1582251113472589934,
-      "where": "1582247255111377000"
-    },
-    "terapagos_terastal": {
-      "animated": false,
-      "id": 1582251115955626116,
-      "where": "1582247255111377000"
-    },
     "terrakion": {
       "animated": false,
       "id": 1519194925974032424,
       "where": "application"
-    },
-    "thievul": {
-      "animated": false,
-      "id": 1582249472694419728,
-      "where": "1582242044401680485"
     },
     "throh": {
       "animated": false,
@@ -13040,11 +8955,6 @@
       "id": 1519194972509835344,
       "where": "application"
     },
-    "thwackey": {
-      "animated": false,
-      "id": 1582249433901568020,
-      "where": "1582242044401680485"
-    },
     "timburr": {
       "animated": false,
       "id": 1519193802508734584,
@@ -13054,26 +8964,6 @@
       "animated": false,
       "id": 1519185479461765161,
       "where": "application"
-    },
-    "ting_lu": {
-      "animated": false,
-      "id": 1582249865310773318,
-      "where": "1582243866457808898"
-    },
-    "tinkatink": {
-      "animated": false,
-      "id": 1582249753260068875,
-      "where": "1582243018906407096"
-    },
-    "tinkaton": {
-      "animated": false,
-      "id": 1582249762877472768,
-      "where": "1582243018906407096"
-    },
-    "tinkatuff": {
-      "animated": false,
-      "id": 1582249759136288790,
-      "where": "1582243018906407096"
     },
     "tirtouga": {
       "animated": false,
@@ -13170,21 +9060,6 @@
       "id": 1535556029247393792,
       "where": "application"
     },
-    "toedscool": {
-      "animated": false,
-      "id": 1582249734784024766,
-      "where": "1582243018906407096"
-    },
-    "toedscruel": {
-      "animated": false,
-      "id": 1582249737275310093,
-      "where": "1582243018906407096"
-    },
-    "togedemaru": {
-      "animated": false,
-      "id": 1582249348199354458,
-      "where": "1582241425834250330"
-    },
     "togekiss": {
       "animated": false,
       "id": 1519192984225185933,
@@ -13240,16 +9115,6 @@
       "id": 1582249235125117089,
       "where": "application"
     },
-    "toxapex": {
-      "animated": false,
-      "id": 1582249283581780009,
-      "where": "1582241425834250330"
-    },
-    "toxel": {
-      "animated": false,
-      "id": 1582249518106411038,
-      "where": "1582242347255865419"
-    },
     "toxic_orb": {
       "animated": false,
       "id": 1522722359205953638,
@@ -13264,26 +9129,6 @@
       "animated": false,
       "id": 1519192854545698886,
       "where": "application"
-    },
-    "toxtricity": {
-      "animated": false,
-      "id": 1582249519989661708,
-      "where": "1582242347255865419"
-    },
-    "toxtricity_amped_gmax": {
-      "animated": false,
-      "id": 1582251044459642933,
-      "where": "1582246837920866445"
-    },
-    "toxtricity_low_key": {
-      "animated": false,
-      "id": 1582251046670049301,
-      "where": "1582246837920866445"
-    },
-    "toxtricity_low_key_gmax": {
-      "animated": false,
-      "id": 1582251050495119412,
-      "where": "1582246837920866445"
     },
     "tranquill": {
       "animated": false,
@@ -13334,16 +9179,6 @@
       "animated": false,
       "id": 1582249232625172490,
       "where": "application"
-    },
-    "tsareena": {
-      "animated": false,
-      "id": 1582249316431564800,
-      "where": "1582241425834250330"
-    },
-    "turtonator": {
-      "animated": false,
-      "id": 1582249345594695802,
-      "where": "1582241425834250330"
     },
     "turtwig": {
       "animated": false,
@@ -13430,11 +9265,6 @@
       "id": 1518559897799622706,
       "where": "application"
     },
-    "type_null": {
-      "animated": false,
-      "id": 1582249335842672761,
-      "where": "1582241425834250330"
-    },
     "type_poison": {
       "animated": false,
       "id": 1518559912513372170,
@@ -13469,11 +9299,6 @@
       "animated": false,
       "id": 1519189726559731712,
       "where": "application"
-    },
-    "typhlosion_hisui": {
-      "animated": false,
-      "id": 1582250808450359346,
-      "where": "1582246490556862576"
     },
     "tyranitar": {
       "animated": false,
@@ -13665,35 +9490,10 @@
       "id": 1519187660504043594,
       "where": "application"
     },
-    "ursaluna": {
-      "animated": false,
-      "id": 1582249629318385782,
-      "where": "1582242696049991723"
-    },
-    "ursaluna_bloodmoon": {
-      "animated": false,
-      "id": 1582251081700868240,
-      "where": "1582246837920866445"
-    },
     "ursaring": {
       "animated": false,
       "id": 1519190526174429346,
       "where": "application"
-    },
-    "urshifu": {
-      "animated": false,
-      "id": 1582249612784181308,
-      "where": "1582242696049991723"
-    },
-    "urshifu_rapid_strike_gmax": {
-      "animated": false,
-      "id": 1582251075086450778,
-      "where": "1582246837920866445"
-    },
-    "urshifu_single_strike_gmax": {
-      "animated": false,
-      "id": 1582251078517264597,
-      "where": "1582246837920866445"
     },
     "uxie": {
       "animated": false,
@@ -13720,16 +9520,6 @@
       "id": 1519189519629553754,
       "where": "application"
     },
-    "varoom": {
-      "animated": false,
-      "id": 1582249777507213486,
-      "where": "1582243018906407096"
-    },
-    "veluza": {
-      "animated": false,
-      "id": 1582249801435578409,
-      "where": "1582243018906407096"
-    },
     "venipede": {
       "animated": false,
       "id": 1519193905373909002,
@@ -13749,11 +9539,6 @@
       "animated": false,
       "id": 1519188363939418242,
       "where": "application"
-    },
-    "venusaur_gmax": {
-      "animated": false,
-      "id": 1582250686546976879,
-      "where": "1582245718599405670"
     },
     "venusaurite": {
       "animated": false,
@@ -13805,101 +9590,6 @@
       "id": 1519195279121842176,
       "where": "application"
     },
-    "vivillon_archipelago": {
-      "animated": false,
-      "id": 1582250891766010019,
-      "where": "1582246795126243461"
-    },
-    "vivillon_continental": {
-      "animated": false,
-      "id": 1582250893569425572,
-      "where": "1582246795126243461"
-    },
-    "vivillon_elegant": {
-      "animated": false,
-      "id": 1582250895163269122,
-      "where": "1582246795126243461"
-    },
-    "vivillon_fancy": {
-      "animated": false,
-      "id": 1582250897147174972,
-      "where": "1582246795126243461"
-    },
-    "vivillon_garden": {
-      "animated": false,
-      "id": 1582250898686480384,
-      "where": "1582246795126243461"
-    },
-    "vivillon_high_plains": {
-      "animated": false,
-      "id": 1582250899940708487,
-      "where": "1582246795126243461"
-    },
-    "vivillon_icy_snow": {
-      "animated": false,
-      "id": 1582250902167888045,
-      "where": "1582246795126243461"
-    },
-    "vivillon_jungle": {
-      "animated": false,
-      "id": 1582250908174000178,
-      "where": "1582246795126243461"
-    },
-    "vivillon_marine": {
-      "animated": false,
-      "id": 1582250909943996569,
-      "where": "1582246795126243461"
-    },
-    "vivillon_modern": {
-      "animated": false,
-      "id": 1582250912414695424,
-      "where": "1582246795126243461"
-    },
-    "vivillon_monsoon": {
-      "animated": false,
-      "id": 1582250915702906940,
-      "where": "1582246795126243461"
-    },
-    "vivillon_ocean": {
-      "animated": false,
-      "id": 1582250917397532842,
-      "where": "1582246795126243461"
-    },
-    "vivillon_poke_ball": {
-      "animated": false,
-      "id": 1582250919175782500,
-      "where": "1582246795126243461"
-    },
-    "vivillon_polar": {
-      "animated": false,
-      "id": 1582250922287824997,
-      "where": "1582246795126243461"
-    },
-    "vivillon_river": {
-      "animated": false,
-      "id": 1582250924074733580,
-      "where": "1582246795126243461"
-    },
-    "vivillon_sandstorm": {
-      "animated": false,
-      "id": 1582250926213828698,
-      "where": "1582246795126243461"
-    },
-    "vivillon_savanna": {
-      "animated": false,
-      "id": 1582250928696721479,
-      "where": "1582246795126243461"
-    },
-    "vivillon_sun": {
-      "animated": false,
-      "id": 1582250931297321086,
-      "where": "1582246795126243461"
-    },
-    "vivillon_tundra": {
-      "animated": false,
-      "id": 1582250934937981010,
-      "where": "1582246795126243461"
-    },
     "volbeat": {
       "animated": false,
       "id": 1519191434329198673,
@@ -13920,11 +9610,6 @@
       "id": 1519189214267310222,
       "where": "application"
     },
-    "voltorb_hisui": {
-      "animated": false,
-      "id": 1582250767157301248,
-      "where": "1582246490556862576"
-    },
     "vullaby": {
       "animated": false,
       "id": 1519194821678338098,
@@ -13935,11 +9620,6 @@
       "id": 1519188657024667810,
       "where": "application"
     },
-    "vulpix_alola": {
-      "animated": false,
-      "id": 1582250709598867516,
-      "where": "1582246490556862576"
-    },
     "wailmer": {
       "animated": false,
       "id": 1519191495972880514,
@@ -13949,11 +9629,6 @@
       "animated": false,
       "id": 1519191504785244280,
       "where": "application"
-    },
-    "walking_wake": {
-      "animated": false,
-      "id": 1582249880338829312,
-      "where": "1582243866457808898"
     },
     "walrein": {
       "animated": false,
@@ -13975,10 +9650,10 @@
       "id": 1519187551108333580,
       "where": "application"
     },
-    "wattrel": {
+    "waterium_z": {
       "animated": false,
-      "id": 1582249718333968548,
-      "where": "1582243018906407096"
+      "id": 1582295843673743373,
+      "where": "1582247862811623486"
     },
     "wave_incense": {
       "animated": false,
@@ -14009,11 +9684,6 @@
       "animated": false,
       "id": 1519189302393835594,
       "where": "application"
-    },
-    "weezing_galar": {
-      "animated": false,
-      "id": 1582250779153141850,
-      "where": "1582246490556862576"
     },
     "wheel": {
       "animated": false,
@@ -14055,35 +9725,10 @@
       "id": 1519188683721539684,
       "where": "application"
     },
-    "wiglett": {
-      "animated": false,
-      "id": 1582249766509744199,
-      "where": "1582243018906407096"
-    },
-    "wimpod": {
-      "animated": false,
-      "id": 1582249324815843478,
-      "where": "1582241425834250330"
-    },
     "wingull": {
       "animated": false,
       "id": 1519191119714451487,
       "where": "application"
-    },
-    "wishiwashi": {
-      "animated": false,
-      "id": 1582249276791324745,
-      "where": "1582241425834250330"
-    },
-    "wishiwashi_school": {
-      "animated": false,
-      "id": 1582250974116978728,
-      "where": "1582246795126243461"
-    },
-    "wo_chien": {
-      "animated": false,
-      "id": 1582249860776599674,
-      "where": "1582243866457808898"
     },
     "wobbuffet": {
       "animated": false,
@@ -14095,20 +9740,10 @@
       "id": 1519193750708949002,
       "where": "application"
     },
-    "wooloo": {
-      "animated": false,
-      "id": 1582249479145398455,
-      "where": "1582242044401680485"
-    },
     "wooper": {
       "animated": false,
       "id": 1519190052545101947,
       "where": "application"
-    },
-    "wooper_paldea": {
-      "animated": false,
-      "id": 1582250810362830912,
-      "where": "1582246490556862576"
     },
     "wormadam": {
       "animated": false,
@@ -14125,11 +9760,6 @@
       "id": 1519192417280987136,
       "where": "application"
     },
-    "wugtrio": {
-      "animated": false,
-      "id": 1582249768216821841,
-      "where": "1582243018906407096"
-    },
     "wurmple": {
       "animated": false,
       "id": 1519191003922301062,
@@ -14139,11 +9769,6 @@
       "animated": false,
       "id": 1519191853197692959,
       "where": "application"
-    },
-    "wyrdeer": {
-      "animated": false,
-      "id": 1582249625794912266,
-      "where": "1582242696049991723"
     },
     "x_accuracy": {
       "animated": false,
@@ -14185,25 +9810,10 @@
       "id": 1519195946490138755,
       "where": "application"
     },
-    "xurkitree": {
-      "animated": false,
-      "id": 1582249390221959372,
-      "where": "1582242044401680485"
-    },
     "yamask": {
       "animated": false,
       "id": 1519194096730636508,
       "where": "application"
-    },
-    "yamask_galar": {
-      "animated": false,
-      "id": 1582250866549858374,
-      "where": "1582246795126243461"
-    },
-    "yamper": {
-      "animated": false,
-      "id": 1582249488209150043,
-      "where": "1582242044401680485"
     },
     "yanma": {
       "animated": false,
@@ -14225,25 +9835,10 @@
       "id": 1519195956204146728,
       "where": "application"
     },
-    "zacian": {
+    "z_power_ring": {
       "animated": false,
-      "id": 1582249605477830696,
-      "where": "1582242347255865419"
-    },
-    "zacian_crowned": {
-      "animated": false,
-      "id": 1582251069805694976,
-      "where": "1582246837920866445"
-    },
-    "zamazenta": {
-      "animated": false,
-      "id": 1582249607205879941,
-      "where": "1582242347255865419"
-    },
-    "zamazenta_crowned": {
-      "animated": false,
-      "id": 1582251072095912027,
-      "where": "1582246837920866445"
+      "id": 1582295846249299980,
+      "where": "1582247862811623486"
     },
     "zangoose": {
       "animated": false,
@@ -14260,21 +9855,6 @@
       "id": 1519189620934447224,
       "where": "application"
     },
-    "zapdos_galar": {
-      "animated": false,
-      "id": 1582250804335738920,
-      "where": "1582246490556862576"
-    },
-    "zarude": {
-      "animated": false,
-      "id": 1582249614311030835,
-      "where": "1582242696049991723"
-    },
-    "zarude_dada": {
-      "animated": false,
-      "id": 1582251079993655319,
-      "where": "1582246837920866445"
-    },
     "zebstrika": {
       "animated": false,
       "id": 1519193714856034344,
@@ -14285,20 +9865,10 @@
       "id": 1519194990704595075,
       "where": "application"
     },
-    "zeraora": {
-      "animated": false,
-      "id": 1582249417266958346,
-      "where": "1582242044401680485"
-    },
     "zigzagoon": {
       "animated": false,
       "id": 1519190986197176430,
       "where": "application"
-    },
-    "zigzagoon_galar": {
-      "animated": false,
-      "id": 1582250825433223228,
-      "where": "1582246490556862576"
     },
     "zinc": {
       "animated": false,
@@ -14310,20 +9880,10 @@
       "id": 1519194192499445760,
       "where": "application"
     },
-    "zoroark_hisui": {
-      "animated": false,
-      "id": 1582250877467492352,
-      "where": "1582246795126243461"
-    },
     "zorua": {
       "animated": false,
       "id": 1519194182781108254,
       "where": "application"
-    },
-    "zorua_hisui": {
-      "animated": false,
-      "id": 1582250874653380698,
-      "where": "1582246795126243461"
     },
     "zubat": {
       "animated": false,
@@ -14339,17 +9899,7 @@
       "animated": false,
       "id": 1519195965200924674,
       "where": "application"
-    },
-    "zygarde_10": {
-      "animated": false,
-      "id": 1582250946405212284,
-      "where": "1582246795126243461"
-    },
-    "zygarde_complete": {
-      "animated": false,
-      "id": 1582250951270465606,
-      "where": "1582246795126243461"
     }
   },
-  "generated_at": "2026-12-15T04:22:46+00:00"
+  "generated_at": "2026-12-15T07:18:59+00:00"
 }

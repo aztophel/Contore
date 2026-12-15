@@ -5,7 +5,7 @@ from datetime import datetime
 from functools import lru_cache
 from re import sub, split
 
-from discord import AllowedMentions, Embed, Interaction, User, app_commands
+from discord import AllowedMentions, Embed, Interaction, PartialEmoji, User, app_commands
 from discord.app_commands import Choice
 from discord.utils import MISSING
 
@@ -17,7 +17,7 @@ from core.views import SimplePageView, Yes
 
 from pokemon.commands import repository, transfer
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
-from pokemon.commands.display import FAINTED, HOLDING_ITEM, egg_emoji, gender_str, item_display, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
+from pokemon.commands.display import FAINTED, HOLDING_ITEM, gender_str, item_display, pokedisplay, pokedisplay_naked, pokemoji, pokemon_display_name
 from pokemon.commands.evolution import maybe_trigger_trade_evolution
 from pokemon.commands.groups import pokemon_group, profile_group
 from pokemon.commands.milestones import check_and_notify_milestones
@@ -450,7 +450,8 @@ async def pokemon_eggs(ctx: Interaction):
     for r in rows:
         hatch_dt = datetime.fromisoformat(r["hatch_at"])
         status = i18n.tr(lang, "pokemon.collection.egg_ready") if hatch_dt <= now else i18n.tr(lang, "pokemon.collection.egg_hatches", timestamp=int(hatch_dt.timestamp()))
-        lines.append(i18n.tr(lang, "pokemon.collection.egg_line", emoji=egg_emoji(), id=r['id'], status=status))
+        # TODO: manaphy egg emoji
+        lines.append(i18n.tr(lang, "pokemon.collection.egg_line", emoji=PartialEmoji(name="egg", id=1582249194247291022), id=r['id'], status=status))
     await ctx.response.send_message(
         embed=Embed(title=i18n.tr(lang, "pokemon.collection.eggs_title", user=ctx.user.display_name), description="\n".join(lines), color=0xF7E4C1),
         ephemeral=True

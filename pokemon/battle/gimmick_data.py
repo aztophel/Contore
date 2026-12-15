@@ -154,7 +154,7 @@ GMAX_SPECIES: dict[int, dict[str | None, str]] = {
     849: { "*": "g-max-stun-shock" }, 851: { "*": "g-max-centiferno" }, 858: { "*": "g-max-smite" },
     861: { "*": "g-max-snooze" }, 869: { "*": "g-max-finale" }, 879: { "*": "g-max-steelsurge" },
     884: { "*": "g-max-depletion" },
-    892: {None: "g-max-one-blow", "urshifu-rapid-strike": "g-max-rapid-flow" }
+    892: { None: "g-max-one-blow", "urshifu-rapid-strike": "g-max-rapid-flow" }
 }
 
 
@@ -166,8 +166,8 @@ def gmax_move_for(species_id: int, form_slug: str | None) -> GMaxMove | None:
     return GMAX_MOVES.get(slug) if slug else None
 
 
-MAX_CANDY = "Max Candy"
-MAX_SOUP = "Max Soup"
+MAX_CANDY = "Dynamax Candy"
+MAX_SOUP = "Dynamax Soup"
 TERA_SHARD = "Tera Shard"
 TERA_SHARDS_PER_CHANGE = 50
 

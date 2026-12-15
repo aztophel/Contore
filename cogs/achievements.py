@@ -490,17 +490,16 @@ async def check_message_achievements(bot: commands.Bot, message: Message):
         trigger = ach_def.get("trigger", {})
         if trigger.get("type") not in ("message", "command") or trigger.get("type") != "command" and message.author.id == bot.user.id:
             continue
-        if trigger.get("type") == "command" and (message._interaction is None or
-           (trigger.get("command") is not None and message._interaction.name != trigger["command"])):
+        if trigger.get("type") == "command" and (message._interaction is None or (trigger.get("command") is not None and message._interaction.name != trigger["command"])):
             continue
         if message.author.id != trigger.get("user_id"):
             continue
 
-        content_match = trigger.get("content_match", "")
+        content_match = trigger.get("content_match")
         match_type = trigger.get("match_type", "contains")
         mc_lower = message.content.lower()
         cm_lower = content_match.lower()
-        matches = (cm_lower in mc_lower if match_type == "contains" else
+        matches = content_match is None or (cm_lower in mc_lower if match_type == "contains" else
                    mc_lower.strip() == cm_lower.strip() if match_type == "exact" else
                    mc_lower.startswith(cm_lower) if match_type == "starts_with" else
                    mc_lower.endswith(cm_lower) if match_type == "ends_with" else
@@ -632,7 +631,7 @@ class AchievementsCog(commands.Cog):
             return
 
         if points is None:
-            points = {"COMMON": 10, "UNCOMMON": 15, "RARE": 25, "EPIC": 50, "LEGENDARY": 100, "MYTHIC": 200}.get(rarity, 10)
+            points = { "COMMON": 10, "UNCOMMON": 15, "RARE": 25, "EPIC": 50, "LEGENDARY": 100, "MYTHIC": 200 }.get(rarity, 10)
 
         achievement = {
             "achievement_id": achievement_id, "name": name, "description": description, "icon": icon,
@@ -705,7 +704,7 @@ class AchievementsCog(commands.Cog):
             await ctx.response.send_message(i18n.tr(lang, "achievements.not_found", id=achievement_id), ephemeral=True)
             return
 
-        trigger = {"type": trigger_type}
+        trigger = { "type": trigger_type }
         trigger_desc = ""
 
         if trigger_type == "messages":
@@ -752,8 +751,10 @@ class AchievementsCog(commands.Cog):
             if count:
                 trigger["count"] = count
 
-            trigger_desc = i18n.tr(lang, "achievements.auto.message_count" if count else "achievements.auto.message",
-                                   user=user.mention, match=_match_desc(lang, match_type), content=content_match, count=count)
+            trigger_desc = i18n.tr(
+                lang, "achievements.auto.message_count" if count else "achievements.auto.message",
+                user=user.mention, match=_match_desc(lang, match_type), content=content_match, count=count
+            )
 
         elif trigger_type == "command":
             if not user or not user.bot:
@@ -901,8 +902,8 @@ class AchievementsCog(commands.Cog):
     @app_commands.choices(gate=GATE.choices, trigger_type=CONDITION_TRIGGER.choices)
     async def achievement_addcondition(
         self, ctx: Interaction, achievement_id: str, gate: str,
-        trigger_type: str,
-        count: int = None, minutes: int = None, role: Role = None, level: int = None, xp: int = None, custom_metric: str = None
+        trigger_type: str, count: int = None, minutes: int = None,
+        role: Role = None, level: int = None, xp: int = None, custom_metric: str = None
     ):
         gate = GATE.resolve(gate)
         trigger_type = CONDITION_TRIGGER.resolve(trigger_type)
@@ -972,8 +973,10 @@ class AchievementsCog(commands.Cog):
     @achievement_group.command(name="schema", description="Reference for the achievement condition JSON schema")
     async def achievement_schema(self, ctx: Interaction):
         lang = await i18n.get_user_language(ctx.user.id)
-        embed = Embed(title=i18n.tr(lang, "achievements.schema.title"), color=0x5865F2,
-                      description=i18n.tr(lang, "achievements.schema.description", command=cmd_mention("achievement setcondition")))
+        embed = Embed(
+            title=i18n.tr(lang, "achievements.schema.title"), color=0x5865F2,
+            description=i18n.tr(lang, "achievements.schema.description", command=cmd_mention("achievement setcondition"))
+        )
         embed.add_field(name=i18n.tr(lang, "achievements.schema.leaf_types"), value=(
             "`messages` {\"type\":\"messages\",\"count\":N}\n"
             "`reactions` {\"type\":\"reactions\",\"count\":N}\n"

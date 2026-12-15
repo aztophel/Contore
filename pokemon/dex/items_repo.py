@@ -8,6 +8,7 @@ from typing import Any
 from discord import PartialEmoji
 
 from core import i18n
+from core.emoji import emoji_name
 
 from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, SIGNATURE_Z, TERA_SHARD, TERA_SHARDS_PER_CHANGE, Z_CRYSTAL_TYPES
 from pokemon.dex.gamedata import items_data
@@ -55,7 +56,7 @@ POKEBALL_DATA: ItemTable = {
     "Cherish Ball": { "price": None,  "base_mult": 1.0,   "cond": None,         "gen": 5, "emoji": POKEBALL_EMOJI["Cherish Ball"], "desc": _TR }
 }
 BUYABLE_BALLS = [n for n, d in POKEBALL_DATA.items() if d["price"] is not None]
-UNINHERITABLE_BALLS = frozenset({"Master Ball", "Cherish Ball"})
+UNINHERITABLE_BALLS = frozenset({ "Master Ball", "Cherish Ball" })
 
 BATTLE_ITEMS: ItemTable = {
     "Potion":          { "price": 300,   "emoji": PartialEmoji(name="potion",        id=1519185975195074730), "type": "heal",    "hp": 20,                  "gen": 1, "desc": _TR },
@@ -82,8 +83,8 @@ BATTLE_ITEMS: ItemTable = {
     "X Speed":         { "price": 1000,  "emoji": PartialEmoji(name="x_speed",       id=1519186074247626872), "type": "stat",   "stat": "spe", "stages": 1, "gen": 1, "desc": _TR },
     "X Accuracy":      { "price": 1000,  "emoji": PartialEmoji(name="x_accuracy",    id=1519186080627429506), "type": "stat",   "stat": "acc", "stages": 1, "gen": 1, "desc": _TR },
     "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                               "gen": 6, "desc": _TR },
-    "Z-Power Ring":    { "price": 10000, "emoji": "💍",                                                       "type": "gear",                               "gen": 7, "desc": _TR },
-    "Dynamax Band":    { "price": 10000, "emoji": "🔴",                                                       "type": "gear",                               "gen": 8, "desc": _TR },
+    "Z-Power Ring":    { "price": 10000, "emoji": PartialEmoji(name="z_power_ring",  id=1582295846249299980), "type": "gear",                               "gen": 7, "desc": _TR },
+    "Dynamax Band":    { "price": 10000, "emoji": PartialEmoji(name="dynamax_band",  id=1582295785507397783), "type": "gear",                               "gen": 8, "desc": _TR },
     "Tera Orb":        { "price": 10000, "emoji": "🔮",                                                       "type": "gear",                               "gen": 9, "desc": _TR }    
 }
 
@@ -151,14 +152,45 @@ HELD_ITEMS: ItemTable = {
 }
 
 
+EMOJI_IDS: dict[str, int] = {
+    "normalium_z": 1582295814221332674,
+    "fightinium_z": 1582295796559118367,
+    "flyinium_z": 1582295800682250270,
+    "poisonium_z": 1582295818743058463,
+    "groundium_z": 1582295806701215775,
+    "rockium_z": 1582295822928711787,
+    "buginium_z": 1582295779190767766,
+    "ghostium_z": 1582295802984923267,
+    "steelium_z": 1582295839911714836,
+    "firium_z": 1582295798643818516,
+    "waterium_z": 1582295843673743373,
+    "grassium_z": 1582295804901724203,
+    "electrium_z": 1582295791345868871,
+    "psychium_z": 1582295821108388000,
+    "icium_z": 1582295809213341786,
+    "dragonium_z": 1582295783565299762,
+    "darkinium_z": 1582295781803561081,
+    "fairium_z": 1582295793879089172,
+    "pikanium_z": 1582295816322809938,
+    "snorlium_z": 1582295834912096307,
+    "mewnium_z": 1582295811117678643,
+    "eevium_z": 1582295788774498477
+}
+
+
+def _z_crystal_emoji(name: str) -> PartialEmoji:
+    key = emoji_name(name)
+    return PartialEmoji(name=key, id=EMOJI_IDS[key])
+
+
 def _z_crystal_items() -> ItemTable:
     out: ItemTable = {
-        name: { "emoji": "💎", "price": 8000, "gen": 7, "desc": _TR }
+        name: { "emoji": _z_crystal_emoji(name), "price": 8000, "gen": 7, "desc": _TR }
         for name, t in Z_CRYSTAL_TYPES.items()
     }
     for name, sig in SIGNATURE_Z.items():
         out[name] = {
-            "emoji": "💎", "price": 15000, "gen": 7,
+            "emoji": _z_crystal_emoji(name), "price": 15000, "gen": 7,
             "desc": _TR
         }
     return out
@@ -222,7 +254,7 @@ FORM_ITEMS: ItemTable = {
     "DNA Splicers":  { "emoji": PartialEmoji(name="dna_splicers",  id=1519186240522682441), "price": 50000, "gen": 5, "desc": _TR },
     "Reveal Glass":  { "emoji": PartialEmoji(name="reveal_glass",  id=1519186254858555453), "price": 30000, "gen": 5, "desc": _TR },
     "Prison Bottle": { "emoji": PartialEmoji(name="prison_bottle", id=1519186267055718502), "price": 30000, "gen": 6, "desc": _TR },
-    "Rotom Catalog": { "emoji": "📱",                                                       "price": 30000, "gen": 8, "desc": _TR },
+    "Rotom Catalog": { "emoji": PartialEmoji(name="rotom_catalog", id=1582295825583710350),                "price": 30000, "gen": 8, "desc": _TR },
     "Meteorite":     { "emoji": PartialEmoji(name="meteorite",     id=1519186281756885102), "price": 30000, "gen": 3, "desc": _TR }
 }
 ARCEUS_PLATES: ItemTable = {
@@ -327,7 +359,7 @@ CUSTOM_TRAINING_ITEMS: ItemTable = {
     "PP Up":            { "emoji": PartialEmoji(name="pp_up",           id=1522722481134243972), "price": 4000,   "gen": 2, "desc": _TR },
     "PP Max":           { "emoji": PartialEmoji(name="pp_max",          id=1522722485232075022), "price": 10000,  "gen": 3, "desc": _TR },
     "Nature Capsule":   { "emoji": "🌿",                                                         "price": 40000,  "gen": 6, "desc": _TR },
-    MAX_CANDY:          { "emoji": "🍬",                                                         "price": 30000,  "gen": 8, "desc": _TR, "desc_args": { "max": DYNAMAX_MAX_LEVEL } },
+    MAX_CANDY:          { "emoji": PartialEmoji(name="dynamax_candy",   id=1582295787193372753), "price": 30000,  "gen": 8, "desc": _TR, "desc_args": { "max": DYNAMAX_MAX_LEVEL } },
     MAX_SOUP:           { "emoji": "🍲",                                                         "price": 60000,  "gen": 8, "desc": _TR },
     TERA_SHARD:         { "emoji": "💠",                                                         "price": 1000,   "gen": 9, "desc": _TR, "desc_args": { "count": TERA_SHARDS_PER_CHANGE } },
     "Ability Capsule":  { "emoji": PartialEmoji(name="ability_capsule", id=1535869544915148840), "price": 5000,   "gen": 6, "desc": _TR }

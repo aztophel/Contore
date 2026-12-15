@@ -5,7 +5,7 @@ STAGE_KEYS = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 CORE_STAGE_KEYS = STAGE_KEYS[:5]
 
 STAT_LABEL = { "hp": "HP", "attack": "Attack", "defense": "Defense", "special-attack": "Sp. Atk", "special-defense": "Sp. Def", "speed": "Speed" }
-STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "Sp.Atk", "special-defense": "Sp.Def", "speed": "Spe" }
+STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 SHORT_TO_LONG = { "hp": "hp", "atk": "attack", "def": "defense", "spa": "special-attack", "spd": "special-defense", "spe": "speed" }
 LONG_TO_SHORT = { long: short for short, long in SHORT_TO_LONG.items() }

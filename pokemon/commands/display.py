@@ -31,22 +31,15 @@ TYPE_EMOJI: dict[str, str] = {
     "Electric": "<:type_electric:1518559952497676288>", "Psychic": "<:type_psychic:1518559956293521428>",
     "Ice": "<:type_ice:1518559961137938564>", "Dragon": "<:type_dragon:1518559966116450387>",
     "Dark": "<:type_dark:1518559970835042314>", "Fairy": "<:type_fairy:1518559975318884393>",
-    "Typeless": "<:type_typeless:1543587296153174116>",
+    "Typeless": "<:type_typeless:1582249202031792241>",
 }
 
 _POKEMON_EMOJIS: dict[tuple[int, bool, str | None], object] = {}
-_EGG_EMOJI: list[str] = ["🥚"]
-
-
-def egg_emoji() -> str:
-    return _EGG_EMOJI[0]
 
 
 async def load_pokemon_emojis(bot) -> None:
     by_name = { e.name: e for e in await fetch_emoji_server_emojis(bot) }
     by_name.update({ e.name: e for e in await bot.fetch_application_emojis() })
-    if "egg" in by_name:
-        _EGG_EMOJI[0] = str(by_name["egg"])
     for sp in get_species_repo().all():
         for slug in (None, *(f.slug for f in sp.forms)):
             base = slug or sp.name

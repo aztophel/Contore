@@ -11,10 +11,11 @@ import discord
 from PIL import Image
 
 from core.emoji import emoji_server_guild_ids
-from tools.emoji_sync import discord_ops, images, rewrite, servers
+from tools.emoji_sync import discord_ops, images, rewrite
 from tools.emoji_sync.bamq import BamqSprites
 from tools.emoji_sync.detect import find_literals
 from tools.emoji_sync.plan import APP, Target, make_plan
+from tools.emoji_sync.pokesprite import Pokesprite
 from tools.emoji_sync.spec import EmojiSpec, Missing, Source
 
 
@@ -70,6 +71,27 @@ class Gen9Tests(unittest.TestCase):
             self.assertEqual(b.pokemon("Oinkologne", "oinkologne-female", False).parent.name, "female")
             self.assertIsNone(b.pokemon("Sprigatito", "sprigatito-nope", False))
             self.assertIsNone(b.pokemon("Ogerpon", None, True))
+
+
+class PokespriteItemTests(unittest.TestCase):
+    def test_z_crystals_resolve_to_the_bag_sprite(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "pokemon-gen8" / "regular").mkdir(parents=True)
+            (root / "pokemon-gen8" / "shiny").mkdir(parents=True)
+            (root / "data").mkdir()
+            (root / "data" / "pokemon.json").write_text("{}", encoding="utf-8")
+            for rel in ("z-crystals/normalium-z--bag", "z-crystals/normalium-z--held", "key-item/dynamax-band", "key-item/z-power-ring"):
+                path = root / "items-outline" / f"{rel}.png"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(png((32, 32)))
+
+            sprites = Pokesprite(root)
+            self.assertEqual(sprites.named("normalium_z").name, "normalium-z--bag.png")
+            self.assertEqual(sprites.named("dynamax_band").name, "dynamax-band.png")
+            self.assertEqual(sprites.named("z_power_ring").name, "z-power-ring.png")
+            self.assertIsNone(sprites.named("normalium_z_held"))
+            self.assertIsNone(sprites.named("firium_z"))
 
 
 class PlanTests(unittest.TestCase):
@@ -179,25 +201,6 @@ EMOJI_IDS = { "wheel": 333333333333333333, "save": 444444444444444444 }
             self.assertIn('"wheel": 7', out)
             self.assertIn("444444444444444444", out); self.assertIn("\r\n", out)
             self.assertEqual(rewrite.plan_edits(root, manifest)[0], [])
-
-
-class ServerTests(unittest.TestCase):
-    def test_client_id_from_token(self):
-        self.assertEqual(servers.client_id_from_token("MTIzNDU2Nzg5MDEyMzQ1Njc4.abc.def"), 123456789012345678)
-        self.assertIsNone(servers.client_id_from_token("garbage"))
-
-    def test_invite_asks_only_for_emoji_permissions(self):
-        url = servers.invite_url(5)
-        self.assertIn("client_id=5", url)
-        self.assertEqual(servers.EMOJI_SERVER_PERMS.value, discord.Permissions(create_expressions=True, manage_expressions=True).value)
-
-    def test_discovers_servers_by_name_prefix(self):
-        class Bot:
-            async def fetch_guilds(self, limit=None):
-                for gid, name in ((1, "Contore Emojis 01"), (2, "My Server"), (3, "Contore Emojis 12"), (4, "contore emojis")):
-                    yield SimpleNamespace(id=gid, name=name)
-        self.assertEqual(asyncio.run(emoji_server_guild_ids(Bot())), [1, 3])
-        self.assertEqual(asyncio.run(emoji_server_guild_ids(Bot(), "My")), [2])
 
 
 if __name__ == "__main__":

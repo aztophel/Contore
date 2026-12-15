@@ -2725,8 +2725,8 @@ Tera type\: {tera}
                     pp_max: Instantly maxes out a single move's PP, as if it had 3 PP Ups.
                     nature_capsule: Lets you change the Nature of a Legendary or Mythical Pokémon.
                     ability_capsule: Swaps a Pokémon between its two standard Abilities.
-                    max_candy: Raises a Pokémon's Dynamax Level by 1 (max {max}). A higher level means a bigger HP boost while Dynamaxed.
-                    max_soup: Gives or removes the Gigantamax factor of a Pokémon that has a G-Max form, letting it use its G-Max Move.
+                    dynamax_candy: Raises a Pokémon's Dynamax Level by 1 (max {max}). A higher level means a bigger HP boost while Dynamaxed.
+                    dynamax_soup: Gives or removes the Gigantamax factor of a Pokémon that has a G-Max form, letting it use its G-Max Move.
                     tera_shard: Spend {count} to change a Pokémon's Tera type to any type except Stellar.
                 }
                 z_crystal: Held: once per battle, turns a {type}-type move into its Z-Move (needs a Z-Power Ring).

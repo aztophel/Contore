@@ -21,6 +21,7 @@ EXPLICIT: dict[str, str] = {
 
 SUFFIX_CATEGORIES = { "ball": "_ball", "plate": "_plate", "berry": "_berry", "incense": "_incense" }
 NON_PLAIN_CATEGORIES = { "ball", "plate", "berry", "incense", "tm", "tr" }
+VARIANT_CATEGORIES = { "z-crystals": "--bag" }
 
 
 def ensure_checkout(cache_dir: Path, *, refresh: bool = False, url: str = REPO_URL) -> Path:
@@ -62,7 +63,11 @@ class Pokesprite:
                 continue
             for png in sorted(cat.glob("*.png")):
                 self._categories[f"{cat.name}/{png.stem}"] = png
-                if cat.name not in NON_PLAIN_CATEGORIES:
+                if cat.name in VARIANT_CATEGORIES:
+                    variant = VARIANT_CATEGORIES[cat.name]
+                    if png.stem.endswith(variant):
+                        self._items.setdefault(png.stem[: -len(variant)], png)
+                elif cat.name not in NON_PLAIN_CATEGORIES:
                     self._items.setdefault(png.stem, png)
 
     def pokemon(self, species_id: int, form_slug: str | None, shiny: bool) -> Path | None:
