@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
+import traceback
 from datetime import datetime
 from io import BytesIO
 from typing import Callable, Union
@@ -101,7 +103,89 @@ def _has_runtime_trigger(cond: dict) -> bool:
     return False
 
 
-async def evaluate_condition_tree(cond: dict, guild_id: int, user_id: int, context: dict = None) -> bool:
+def _child_path(path: str, index: int) -> str:
+    return f"{path}.{index}" if path else str(index)
+
+
+def _runtime_counter_key(achievement_id: str, path: str = "") -> str:
+    return "a_" + achievement_id + (("#" + path) if path else "")
+
+
+def _iter_runtime_leaves(cond: dict, path: str = ""):
+    t = cond.get("type")
+    if t in _RUNTIME_TYPES:
+        yield path, cond
+    elif t == "gate":
+        for i, child in enumerate(cond.get("conditions", [])):
+            yield from _iter_runtime_leaves(child, _child_path(path, i))
+
+
+def _as_int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _content_matches(leaf: dict, content: str) -> bool:
+    content_match = leaf.get("content_match")
+    if content_match is None:
+        return True
+    match_type = leaf.get("match_type", "contains")
+    content = content or ""
+    lowered, needle = content.lower(), str(content_match).lower()
+    if match_type == "contains":
+        return needle in lowered
+    if match_type == "exact":
+        return lowered.strip() == needle.strip()
+    if match_type == "starts_with":
+        return lowered.startswith(needle)
+    if match_type == "ends_with":
+        return lowered.endswith(needle)
+    if match_type == "regex":
+        try:
+            return bool(re.search(str(content_match), content))
+        except re.error:
+            return False
+    return False
+
+
+def _runtime_leaf_matches(leaf: dict, message: Message, bot_user_id: int | None) -> bool:
+    t = leaf.get("type")
+    if t == "message" and message.author.id == bot_user_id:
+        return False
+    if _as_int(leaf.get("user_id")) != message.author.id:
+        return False
+    if t == "command":
+        interaction = message._interaction
+        if interaction is None:
+            return False
+        command = leaf.get("command")
+        if command is not None and interaction.name.lower() != str(command).lower():
+            return False
+    return _content_matches(leaf, message.content)
+
+
+def _runtime_leaf_targets(leaf: dict, message: Message) -> list[int]:
+    if leaf.get("type") == "message":
+        return [u.id for u in message.mentions]
+    metadata = message.interaction_metadata
+    if metadata is not None:
+        return [metadata.user.id]
+    if message._interaction is not None:
+        return [message._interaction.user.id]
+    return []
+
+
+async def _clear_runtime_progress(guild_id: int, user_id: int, achievement_id: str):
+    prog = await db.db_get_all_progress(guild_id, user_id)
+    prefix = "a_" + achievement_id + "#"
+    keys = {"a_" + achievement_id, *(k for k in list(prog) if k.startswith(prefix))}
+    for key in keys:
+        await db.db_delete_progress_metric(guild_id, user_id, key)
+
+
+async def evaluate_condition_tree(cond: dict, guild_id: int, user_id: int, context: dict = None, _path: str = "") -> bool:
     if context is None:
         context = {}
 
@@ -109,7 +193,7 @@ async def evaluate_condition_tree(cond: dict, guild_id: int, user_id: int, conte
     if t == "gate":
         gate = cond.get("gate", "AND").upper()
         children = cond.get("conditions", [])
-        results = [await evaluate_condition_tree(c, guild_id, user_id, context) for c in children]
+        results = [await evaluate_condition_tree(c, guild_id, user_id, context, _child_path(_path, i)) for i, c in enumerate(children)]
         if not results:
             return False
 
@@ -125,6 +209,16 @@ async def evaluate_condition_tree(cond: dict, guild_id: int, user_id: int, conte
             return not results[0]
 
         return False
+
+    if t in _RUNTIME_TYPES:
+        hits = context.get("runtime_hits")
+        if hits is None:
+            return False
+        required = cond.get("count")
+        if _path == "" and required is None:
+            return bool(hits.get(_path))
+        counter = await db.db_get_progress(guild_id, user_id, _runtime_counter_key(context.get("achievement_id", ""), _path))
+        return counter >= (required or 1)
 
     prog = await db.db_get_all_progress(guild_id, user_id)
     if t == "messages":
@@ -185,6 +279,14 @@ def validate_condition_tree(cond: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> tu
     if t == "achievement" and "achievement_id" not in cond:
         return False, i18n.tr(lang, "achievements.validate.needs_field", type="achievement", field="achievement_id")
 
+    if t in _RUNTIME_TYPES:
+        if _as_int(cond.get("user_id")) is None:
+            return False, i18n.tr(lang, "achievements.validate.needs_field", type=t, field="user_id")
+        if t == "command" and cond.get("command") is None and cond.get("content_match") is None:
+            return False, i18n.tr(lang, "achievements.validate.needs_field", type=t, field="command")
+        if t == "message" and cond.get("content_match") is None:
+            return False, i18n.tr(lang, "achievements.validate.needs_field", type=t, field="content_match")
+
     return True, ""
 
 
@@ -230,8 +332,10 @@ def get_condition_description(trigger: dict, lang: str = i18n.DEFAULT_LANGUAGE) 
         return i18n.tr(lang, "achievements.cond.custom", count=trigger.get("count", 0), metric=_display_metric_name(trigger.get("metric", "?")))
     if t == "message":
         key = "achievements.cond.message_count" if trigger.get("count") else "achievements.cond.message"
-        return i18n.tr(lang, key, user=trigger.get("user_id", 0), content=trigger.get("content_match", ""),
-                       match=trigger.get("match_type", "contains"), count=trigger.get("count"))
+        return i18n.tr(
+            lang, key, user=trigger.get("user_id", 0), content=trigger.get("content_match", ""),
+            match=trigger.get("match_type", "contains"), count=trigger.get("count")
+        )
     if t == "command":
         has_count, has_match = bool(trigger.get("count")), bool(trigger.get("content_match"))
         key = {
@@ -240,15 +344,17 @@ def get_condition_description(trigger: dict, lang: str = i18n.DEFAULT_LANGUAGE) 
             (False, True): "achievements.cond.command_match",
             (True, True): "achievements.cond.command_count_match"
         }[has_count, has_match]
-        return i18n.tr(lang, key, user=trigger.get("user_id", 0), command=trigger.get("command", "UNKNOWN"),
-                       count=trigger.get("count"), match=_match_desc(lang, trigger.get("match_type", "contains")),
-                       content=trigger.get("content_match"))
+        return i18n.tr(
+            lang, key, user=trigger.get("user_id", 0), command=trigger.get("command", "UNKNOWN"),
+            count=trigger.get("count"), match=_match_desc(lang, trigger.get("match_type", "contains")),
+            content=trigger.get("content_match")
+        )
     if t == "achievement":
         return i18n.tr(lang, "achievements.cond.achievement", id=trigger.get("achievement_id", "?"))
     return i18n.tr(lang, "achievements.cond.unknown")
 
 
-def _leaf_progress(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict) -> tuple[float, float] | None:
+def _leaf_progress(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict, path: str = "") -> tuple[float, float] | None:
     t = cond.get("type")
     if t == "messages":
         return progress.get("messages_sent", 0), cond.get("count", 0)
@@ -265,20 +371,20 @@ def _leaf_progress(cond: dict, achievement_id: str, progress: dict, level_data: 
     if t == "role":
         has_role = any(r.id == cond.get("role_id") for r in roles)
         return (1, 1) if has_role else (0, 1)
-    if t in ("message", "command") and cond.get("count") is not None:
-        return progress.get("a_" + achievement_id, 0), cond["count"]
+    if t in _RUNTIME_TYPES and (cond.get("count") is not None or path):
+        return progress.get(_runtime_counter_key(achievement_id, path), 0), cond.get("count") or 1
     if t == "achievement":
         has = cond.get("achievement_id") in (user_achievements or {})
         return (1, 1) if has else (0, 1)
     return None
 
 
-def _condition_progress_percent(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict) -> float | None:
+def _condition_progress_percent(cond: dict, achievement_id: str, progress: dict, level_data: dict, roles: list, user_achievements: dict, path: str = "") -> float | None:
     if cond.get("type") == "gate":
         gate = cond.get("gate", "AND").upper()
         percents = [
-            _condition_progress_percent(c, achievement_id, progress, level_data, roles, user_achievements)
-            for c in cond.get("conditions", [])
+            _condition_progress_percent(c, achievement_id, progress, level_data, roles, user_achievements, _child_path(path, i))
+            for i, c in enumerate(cond.get("conditions", []))
         ]
         percents = [p for p in percents if p is not None]
         if not percents:
@@ -289,7 +395,7 @@ def _condition_progress_percent(cond: dict, achievement_id: str, progress: dict,
             return max(percents)
         return None
 
-    leaf = _leaf_progress(cond, achievement_id, progress, level_data, roles, user_achievements)
+    leaf = _leaf_progress(cond, achievement_id, progress, level_data, roles, user_achievements, path)
     if leaf is None:
         return None
     current, required = leaf
@@ -474,58 +580,55 @@ async def get_default_channel(bot: commands.Bot, guild_id: int):
     return guild.get_channel_or_thread(cid) if guild else None
 
 
+async def _check_runtime_achievement(bot: commands.Bot, message: Message, ach_def: dict):
+    guild_id = message.guild.id
+    trigger = ach_def["trigger"]
+    ach_id = ach_def["achievement_id"]
+    leaves = list(_iter_runtime_leaves(trigger))
+
+    hits_by_user: dict[int, dict[str, bool]] = {}
+    for path, leaf in leaves:
+        if not _runtime_leaf_matches(leaf, message, bot.user.id if bot.user else None):
+            continue
+        for uid in _runtime_leaf_targets(leaf, message):
+            hits_by_user.setdefault(uid, {})[path] = True
+    if not hits_by_user:
+        return
+
+    default_channel = await get_default_channel(bot, guild_id)
+    for uid, hits in hits_by_user.items():
+        if await db.db_has_achievement(guild_id, uid, ach_id):
+            continue
+
+        for path, leaf in leaves:
+            if path in hits and (path or leaf.get("count") is not None):
+                await db.db_update_progress(guild_id, uid, _runtime_counter_key(ach_id, path), 1)
+
+        member = message.guild.get_member(uid)
+        context = {
+            "roles": member.roles if member else [],
+            "channel": message.channel,
+            "achievement_id": ach_id,
+            "runtime_hits": hits
+        }
+        if await evaluate_condition_tree(trigger, guild_id, uid, context):
+            await grant_achievement(bot, guild_id, uid, ach_def, message.channel, default_channel)
+
+
 async def check_message_achievements(bot: commands.Bot, message: Message):
     if not message.guild:
         return
 
-    guild_id = message.guild.id
-    ach_defs = await db.db_get_achievement_defs(guild_id)
-    if not ach_defs:
-        return
-
-    for ach_def in ach_defs:
-        if not ach_def.get("trigger"):
+    ach_defs = await db.db_get_achievement_defs(message.guild.id)
+    for ach_def in ach_defs or []:
+        trigger = ach_def.get("trigger")
+        if not trigger or not _has_runtime_trigger(trigger):
             continue
-
-        trigger = ach_def.get("trigger", {})
-        if trigger.get("type") not in ("message", "command") or trigger.get("type") != "command" and message.author.id == bot.user.id:
-            continue
-        if trigger.get("type") == "command" and (message._interaction is None or (trigger.get("command") is not None and message._interaction.name != trigger["command"])):
-            continue
-        if message.author.id != trigger.get("user_id"):
-            continue
-
-        content_match = trigger.get("content_match")
-        match_type = trigger.get("match_type", "contains")
-        mc_lower = message.content.lower()
-        cm_lower = content_match.lower()
-        matches = content_match is None or (cm_lower in mc_lower if match_type == "contains" else
-                   mc_lower.strip() == cm_lower.strip() if match_type == "exact" else
-                   mc_lower.startswith(cm_lower) if match_type == "starts_with" else
-                   mc_lower.endswith(cm_lower) if match_type == "ends_with" else
-                   bool(re.search(content_match, message.content)) if match_type == "regex" else False)
-        if not matches:
-            continue
-
-        default_channel = await get_default_channel(bot, guild_id)
-        ach_id = ach_def["achievement_id"]
-
-        if trigger.get("type") == "message":
-            for mentioned_user in message.mentions:
-                if trigger.get("count") is not None:
-                    await db.db_update_progress(guild_id, mentioned_user.id, "a_" + ach_id, 1)
-                    if await db.db_get_progress(guild_id, mentioned_user.id, "a_" + ach_id) < trigger["count"]:
-                        continue
-                if not await db.db_has_achievement(guild_id, mentioned_user.id, ach_id):
-                    await grant_achievement(bot, guild_id, mentioned_user.id, ach_def, message.channel, default_channel)
-        else:
-            user = message.interaction_metadata.user.id
-            if trigger.get("count") is not None:
-                await db.db_update_progress(guild_id, user, "a_" + ach_id, 1)
-                if await db.db_get_progress(guild_id, user, "a_" + ach_id) < trigger["count"]:
-                    continue
-            if not await db.db_has_achievement(guild_id, user, ach_id):
-                await grant_achievement(bot, guild_id, user, ach_def, message.channel, default_channel)
+        try:
+            await _check_runtime_achievement(bot, message, ach_def)
+        except Exception:
+            print(f"[achievements] runtime check failed for {ach_def.get('achievement_id')!r}:", file=sys.stderr)
+            traceback.print_exc()
 
 
 async def calculate_total_points(guild_id: int, user_id: int) -> int:
@@ -764,11 +867,10 @@ class AchievementsCog(commands.Cog):
                 await ctx.response.send_message(i18n.tr(lang, "achievements.auto.need_command_or_content"), ephemeral=True)
                 return
 
-            command_name = command_name.lower().strip()
+            command_name = (command_name or "").lower().strip()
             if command_name.startswith("/"):
                 command_name = command_name[1:]
-            match = VALID_SLASH_COMMAND_NAME.match(command_name)
-            if match is None:
+            if command_name and VALID_SLASH_COMMAND_NAME.match(command_name) is None:
                 await ctx.response.send_message(i18n.tr(lang, "achievements.auto.invalid_command"))
                 return
 
@@ -1148,7 +1250,7 @@ class AchievementsCog(commands.Cog):
                     if "xp_reward" in ach_def and ach_def["xp_reward"] and (await db.db_get_levelling_config(ctx.guild_id))["enabled"]:
                         await award_xp(ctx.guild_id, user_id, -ach_def["xp_reward"], ctx.channel, ctx.guild.get_member(user_id), "revoked_achievement")
                     revoked_count += 1
-                await db.db_delete_progress_metric(ctx.guild_id, user_id, "a_" + achievement_id)
+                await _clear_runtime_progress(ctx.guild_id, user_id, achievement_id)
 
         msg = i18n.tr(lang, "achievements.delete.done", name=ach_def["name"])
         if not keep_progress:
@@ -1308,6 +1410,8 @@ class AchievementsCog(commands.Cog):
         if metric.startswith("a_"):
             linked_id = metric[2:]
             if not await db.db_get_achievement_def(ctx.guild_id, linked_id):
+                linked_id = linked_id.split("#", 1)[0]
+            if not await db.db_get_achievement_def(ctx.guild_id, linked_id):
                 await ctx.response.send_message(i18n.tr(lang, "achievements.setmetric.no_such_achievement", id=linked_id), ephemeral=True)
                 return
 
@@ -1357,7 +1461,7 @@ class AchievementsCog(commands.Cog):
         if revoke_xp and ach_def and "xp_reward" in ach_def and ach_def["xp_reward"]:
             await award_xp(ctx.guild_id, user.id, -ach_def["xp_reward"], ctx.channel, ctx.guild.get_member(user.id), "revoked_achievement")
         if ach_def:
-            await db.db_delete_progress_metric(ctx.guild_id, user.id, "a_" + ach_def["achievement_id"])
+            await _clear_runtime_progress(ctx.guild_id, user.id, ach_def["achievement_id"])
         name = ach_def["name"] if ach_def else achievement_id
 
         await ctx.response.send_message(i18n.tr(lang, "achievements.revoke.done", name=name, user=user.mention))
