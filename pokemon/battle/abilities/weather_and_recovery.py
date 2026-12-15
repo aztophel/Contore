@@ -9,6 +9,7 @@ from ..fixed import chain_mod, modify, modify_raw
 from ..registry import register_ability
 from .field_effects import get_raw_weather, get_weather
 from ..text import bt, status_name
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -165,14 +166,11 @@ class SpeedBoost(Ability):
 
 @register_ability("moody")
 class Moody(Ability):
-    _STATS = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
-    _NEW_STATS = ("atk", "def", "spa", "spd", "spe")
-
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted:
             return
-        up = choice(self._STATS if ctx.ruleset.number <= 6 else self._NEW_STATS)
-        down = choice([s for s in self._STATS if s != up])
+        up = choice(STAGE_KEYS if ctx.ruleset.number <= 6 else CORE_STAGE_KEYS)
+        down = choice([s for s in STAGE_KEYS if s != up])
         up_msg = await owner.clamp_stage(ctx, up, 2)
         down_msg = await owner.clamp_stage(ctx, down, -1)
         if up_msg:

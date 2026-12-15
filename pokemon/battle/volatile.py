@@ -12,6 +12,7 @@ from .stats import apply_stat_change
 from .status import inflict_status
 from .volatile_base import DynamaxState, UproarActive, Volatile
 from .text import bt
+from ..dex.stat_keys import CORE_STAGE_KEYS
 
 
 @dataclass
@@ -556,9 +557,11 @@ async def transform_into(ctx: Context, user: Battler, target: Battler) -> bool:
     if target.fainted or user.fainted or target.transformed_into is not None or target.get(Substitute) is not None:
         return False
     user._pre_transform_slots = user.moves.slots
-    user.moves.slots = [MoveSlot(move_slug=s.move_slug, pp=1 if s.max_pp == 1 else 5, max_pp=1 if s.max_pp == 1 else 5)
-                        for s in target.moves.slots]
-    user.stat_override = {k: int(target._raw_stat(k)) for k in ("atk", "def", "spa", "spd", "spe")}
+    user.moves.slots = [
+        MoveSlot(move_slug=s.move_slug, pp=1 if s.max_pp == 1 else 5, max_pp=1 if s.max_pp == 1 else 5)
+        for s in target.moves.slots
+    ]
+    user.stat_override = { k: int(target._raw_stat(k)) for k in CORE_STAGE_KEYS }
     user.type_override = list(target.effective_types())
     for k, v in target.stages.items():
         user.stages[k] = v

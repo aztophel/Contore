@@ -11,12 +11,11 @@ from ..fixed import chain_mod, modify, modify_raw
 from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..volatile import Confusion
+from pokemon.dex.abilities_repo import PINCH_ABILITY_TYPE
 
 if TYPE_CHECKING:
     from ..battler import Battler
     from ..context import Context, MoveContext
-
-PINCH_ABILITY_TYPE = { "blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug" }
 
 
 @register_ability("adaptability")

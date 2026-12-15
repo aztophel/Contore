@@ -8,7 +8,7 @@ from collections import OrderedDict
 from dataclasses import replace
 from datetime import datetime, timezone
 from io import BytesIO
-from typing import Any, Literal
+from typing import Any
 
 import discord
 from discord import ButtonStyle, Color, File, Interaction, Message, SelectOption, StickerFormatType, app_commands
@@ -17,11 +17,16 @@ from discord.ext import commands
 from discord.ui import Button, Select, View
 
 import core.db as db
+from core.choices import ChoiceSet
 from core import i18n
 from core.attachments import persist_attachment
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.imaging import fetch_image_bytes
 from core.quotes import ALIGNS, FONTS, FONT_LABELS, LIMITS, PALETTES, SIZES, QuoteData, QuoteStyle, ensure_fonts, font_available, icon, render_quote
+
+VIEW_SORT = ChoiceSet(("Date Added", "Display Name (Alphabetical)", "Username (Alphabetical)", "Account ID"))
+VIEW_ORDER = ChoiceSet(("Descending", "Ascending"))
+VIEW_FILTER = ChoiceSet(("Before Date", "After Date", "From User", "From Server"))
 
 MAX_CHARS = 1200
 LINK_RE = re.compile(r"discord(?:app)?\.com/channels/(@me|\d+)/(\d+)/(\d+)")
@@ -544,17 +549,19 @@ class QuotesCog(commands.Cog):
         index="The index of the quote to start on"
     )
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @app_commands.choices(sort=VIEW_SORT.choices, order=VIEW_ORDER.choices, filter_type=VIEW_FILTER.choices)
     async def quotes_view(
         self, ctx: Interaction,
-        sort: Literal[
-            "Date Added", "Display Name (Alphabetical)", "Username (Alphabetical)", "Account ID"
-        ] = "Date Added",
-        order: Literal["Descending", "Ascending"] = "Ascending",
+        sort: str = "Date Added",
+        order: str = "Ascending",
         public: bool = False,
-        filter_type: Literal["Before Date", "After Date", "From User", "From Server"] = None,
+        filter_type: str | None = None,
         filter: str = None,
         index: int = 1
     ):
+        sort = VIEW_SORT.resolve(sort)
+        order = VIEW_ORDER.resolve(order)
+        filter_type = VIEW_FILTER.resolve(filter_type)
         quotes = await db.db_get_quotes(ctx.user.id)
         if not quotes:
             await ctx.response.send_message("you don't have any quotes!", ephemeral=True)

@@ -4,7 +4,6 @@ import os
 from collections.abc import AsyncIterable
 from html import escape
 from io import BytesIO
-from typing import Literal
 
 from discord import AllowedMentions, Embed, File, Interaction, User, app_commands
 from discord.app_commands import Group, allowed_contexts, default_permissions, guilds
@@ -14,10 +13,13 @@ from requests import get
 
 import core.db as db
 from config import HOME_GUILD_ID, OWNER_ID, PERMS
+from core.choices import ChoiceSet
 from core import i18n
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.permissions import is_owner
 from core.views import Yes
+
+RESTRICTION_MODE = ChoiceSet(("Blacklist", "Whitelist"))
 
 _MIU_ID = 1094378607046041803
 _MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID)
@@ -369,7 +371,9 @@ class FamilyCog(commands.Cog):
 
     @restriction_group.command(name="mode", description="Set default restriction mode")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def restriction_mode(self, ctx: Interaction, mode: Literal["Blacklist", "Whitelist"]):
+    @app_commands.choices(mode=RESTRICTION_MODE.choices)
+    async def restriction_mode(self, ctx: Interaction, mode: str):
+        mode = RESTRICTION_MODE.resolve(mode)
         restrictions = await db.db_get_family_restrictions(ctx.user.id)
         restrictions["mode"] = mode.lower()
         await db.db_set_family_restrictions(ctx.user.id, restrictions)
@@ -378,7 +382,9 @@ class FamilyCog(commands.Cog):
 
     @restriction_group.command(name="set", description="Add/remove someone from a child's restriction list")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def restriction_set(self, ctx: Interaction, child: User, target: User, mode: Literal["Blacklist", "Whitelist"] = None):
+    @app_commands.choices(mode=RESTRICTION_MODE.choices)
+    async def restriction_set(self, ctx: Interaction, child: User, target: User, mode: str | None = None):
+        mode = RESTRICTION_MODE.resolve(mode)
         lang = await i18n.get_user_language(ctx.user.id)
         fam = await db.db_get_family(ctx.user.id)
         if not await _is_ancestor(child.id, ctx.user.id):

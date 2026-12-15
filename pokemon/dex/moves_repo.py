@@ -46,3 +46,6 @@ class MoveText:
 def get_move_text(slug: str) -> MoveText:
     text = move_text(slug)
     return MoveText(slug=slug, flavor_text=text.get("flavor"), short_description=text.get("short"), targets=text.get("targets"), notes=tuple(text.get("notes", ())))
+
+
+FORCE_SWITCH_MOVES = frozenset({ "roar", "whirlwind", "dragon-tail", "circle-throw" })

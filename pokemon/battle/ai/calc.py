@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from pokemon.dex.abilities_repo import NORMAL_CONVERT_ABILITY, PINCH_ABILITY_TYPE
+from pokemon.dex.items_repo import PLATE_TYPES, TYPE_BOOST_ITEMS
+
 from ..types import type_effectiveness
 from .model import PHYS, SPEC, STAT, Mon, MoveInfo, State
 
@@ -8,21 +11,11 @@ STAGE_MULT = {-6: 2 / 8, -5: 2 / 7, -4: 2 / 6, -3: 2 / 5, -2: 2 / 4, -1: 2 / 3, 
 ACC_MULT = {-6: 3 / 9, -5: 3 / 8, -4: 3 / 7, -3: 3 / 6, -2: 3 / 5, -1: 3 / 4, 0: 1.0, 1: 4 / 3, 2: 5 / 3, 3: 2.0,
             4: 7 / 3, 5: 8 / 3, 6: 3.0}
 
-TYPE_ITEMS = {
-    "Charcoal": "Fire", "Mystic Water": "Water", "Magnet": "Electric", "Miracle Seed": "Grass",
-    "Never-Melt Ice": "Ice", "Black Belt": "Fighting", "Poison Barb": "Poison", "Soft Sand": "Ground",
-    "Sharp Beak": "Flying", "Twisted Spoon": "Psychic", "Silver Powder": "Bug", "Hard Stone": "Rock",
-    "Spell Tag": "Ghost", "Dragon Fang": "Dragon", "Black Glasses": "Dark", "Metal Coat": "Steel",
-    "Silk Scarf": "Normal", "Draco Plate": "Dragon", "Dread Plate": "Dark", "Earth Plate": "Ground",
-    "Fist Plate": "Fighting", "Flame Plate": "Fire", "Icicle Plate": "Ice", "Insect Plate": "Bug",
-    "Iron Plate": "Steel", "Meadow Plate": "Grass", "Mind Plate": "Psychic", "Pixie Plate": "Fairy",
-    "Sky Plate": "Flying", "Splash Plate": "Water", "Spooky Plate": "Ghost", "Stone Plate": "Rock",
-    "Toxic Plate": "Poison", "Zap Plate": "Electric", "Fairy Feather": "Fairy"
+TYPE_ITEMS = TYPE_BOOST_ITEMS | PLATE_TYPES
+ABSORB_ABILITY = {
+    "Water": ("water-absorb", "storm-drain", "dry-skin"), "Electric": ("volt-absorb", "lightning-rod", "motor-drive"),
+    "Fire": ("flash-fire",), "Grass": ("sap-sipper",), "Ground": ("levitate",)
 }
-ABSORB_ABILITY = { "Water": ("water-absorb", "storm-drain", "dry-skin"), "Electric": ("volt-absorb", "lightning-rod", "motor-drive"),
-                  "Fire": ("flash-fire",), "Grass": ("sap-sipper",), "Ground": ("levitate",) }
-NORMALIZERS = { "pixilate": "Fairy", "aerilate": "Flying", "refrigerate": "Ice" }
-BOOST_ABILITY_TYPE = { "blaze": "Fire", "torrent": "Water", "overgrow": "Grass", "swarm": "Bug" }
 WEATHER_IGNORED_BY = ("cloud-nine", "air-lock")
 _EFF_CACHE: dict[tuple, float] = {}
 
@@ -87,9 +80,9 @@ def move_priority(m: Mon, mv: MoveInfo, hp_full: bool) -> int:
 
 def immune_to(state: State, att: Mon, dfn: Mon, mv: MoveInfo) -> bool:
     mtype = mv.type
-    if att.ability in NORMALIZERS or att.ability == "normalize":
+    if att.ability in NORMAL_CONVERT_ABILITY or att.ability == "normalize":
         if mtype == "Normal" or att.ability == "normalize":
-            mtype = NORMALIZERS.get(att.ability, "Normal")
+            mtype = NORMAL_CONVERT_ABILITY.get(att.ability, "Normal")
     breaker = att.ability in ("mold-breaker", "teravolt", "turboblaze")
     ab = dfn.ability
     if not breaker:
@@ -227,8 +220,8 @@ def _move_type(state: State, att: Mon, mv: MoveInfo) -> str:
         t = att.types[0]
     if att.ability == "normalize":
         t = "Normal"
-    elif att.ability in NORMALIZERS and t == "Normal":
-        t = NORMALIZERS[att.ability]
+    elif att.ability in NORMAL_CONVERT_ABILITY and t == "Normal":
+        t = NORMAL_CONVERT_ABILITY[att.ability]
     return t
 
 
@@ -338,11 +331,11 @@ def calc_damage(state: State, asi: int, att: Mon, dfn: Mon, mv: MoveInfo) -> tup
         p *= 1.2
     if ab == "sheer-force" and ((mv.ail_chance and mv.cat != STAT) or mv.flinch or (mv.boosts and 0 < mv.boost_chance < 1.0)):
         p *= 1.3
-    if ab in NORMALIZERS and mv.type == "Normal" and mtype != "Normal":
+    if ab in NORMAL_CONVERT_ABILITY and mv.type == "Normal" and mtype != "Normal":
         p *= 1.3 if state.gen < 7 else 1.2
     elif ab == "normalize":
         p *= 1.3 if state.gen < 7 else 1.2
-    bt = BOOST_ABILITY_TYPE.get(ab)
+    bt = PINCH_ABILITY_TYPE.get(ab)
     if bt == mtype and att.hp * 3 <= att.maxhp:
         p *= 1.5
     if ab == "flare-boost" and att.status == "burn" and not physical:

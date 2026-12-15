@@ -10,7 +10,7 @@ from datetime import datetime
 from fractions import Fraction
 from io import BytesIO
 from math import ceil, floor, inf, log, log2, log10, pi, sqrt
-from typing import Any, Literal, Union
+from typing import Any, Union
 
 import numpy as np
 from aiohttp import ClientSession, ClientTimeout
@@ -22,11 +22,16 @@ from PIL import Image, ImageDraw
 
 import core.db as db
 from config import ARCANE_MIGRATION_TOKEN
+from core.choices import ChoiceSet
 from core.db import _LVL_XP_CFG_DEFAULT
 from core.discord_utils import ALL, ALL_INSTALLS, GUILD, GUILD_INSTALL
 from core import i18n
-from core.imaging import draw_text, fetch_image_bytes, get_font, get_font_for, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
+from core.imaging import MEDAL_COLORS, draw_text, fetch_image_bytes, get_font, get_font_for, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
 from core.scheduling import spawn_task
+
+ADD_REMOVE = ChoiceSet(("add", "remove"))
+XP_LIST = ChoiceSet(("blacklisted_channels", "whitelisted_channels", "blacklisted_roles"))
+MULTIPLIER_TYPE = ChoiceSet(("global", "channel", "role", "time"))
 
 _msg_cd: dict = {}
 _react_cd: dict = {}
@@ -99,10 +104,9 @@ def _render_rank_card_sync(
         name_str += "..."
     draw_text(img, (tx, 50), name_str, f_lg, (255, 255, 255), draw)
 
-    medal_colors = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
     col = lerp_color_wrap(accent_colors, 0.5)
     stats = [
-        (tx, T.get("RANK", "RANK"), f"#{rank:,}" if rank is not None else T.get("N/A", "N/A"), medal_colors.get(rank, (255, 255, 255))),
+        (tx, T.get("RANK", "RANK"), f"#{rank:,}" if rank is not None else T.get("N/A", "N/A"), MEDAL_COLORS.get(rank, (255, 255, 255))),
         (tx + 140, T.get("LEVEL", "LEVEL"), f"{level:,}", (*col, 255)),
         (tx + 290, T.get("TOTAL XP", "TOTAL XP"), f"{int(total_xp):,}", (230, 233, 239))
     ]
@@ -272,7 +276,6 @@ def _render_leaderboard_card_sync(
     draw.text((37, 69), sub, fill=(148, 155, 164), font=get_font_for("reg", 20, sub))
     draw.line([(35, 95), (W - 35, 95)], fill=(43, 45, 49, 255), width=2)
 
-    medal_colors = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
 
     for idx, ((uid, udata), name, av_bytes) in enumerate(zip(ranked_entries, names, avatar_bytes_list)):
         rank = idx + 1
@@ -280,7 +283,7 @@ def _render_leaderboard_card_sync(
         row_fill = (35, 36, 39, 255) if rank % 2 == 0 else (43, 45, 49, 120)
         draw.rounded_rectangle([25, y, W - 25, y + row_h - 8], radius=8, fill=row_fill)
 
-        pc = medal_colors.get(rank, (148, 155, 164))
+        pc = MEDAL_COLORS.get(rank, (148, 155, 164))
         rs = f"#{rank}"
         rw = draw.textlength(rs, font=f_row)
         draw.text((62 - rw // 2, y + 18), rs, fill=pc, font=f_row)
@@ -1749,9 +1752,12 @@ class XpConfigCog(commands.Cog):
     @xp_config_group.command(name="blacklist", description="Manage channel/role XP blacklists and whitelists")
     @default_permissions(manage_guild=True)
     @describe(action="Add or remove an entry", list_type="Which list to modify", channel="Channel target", role="Role target")
-    async def xp_config_blacklist(self, ctx: Interaction, action: Literal["add", "remove"],
-                                   list_type: Literal["blacklisted_channels", "whitelisted_channels", "blacklisted_roles"],
+    @app_commands.choices(action=ADD_REMOVE.choices, list_type=XP_LIST.choices)
+    async def xp_config_blacklist(self, ctx: Interaction, action: str,
+                                   list_type: str,
                                    channel: Union[GuildChannel, Thread] = None, role: Role = None):
+        action = ADD_REMOVE.resolve(action)
+        list_type = XP_LIST.resolve(list_type)
         if not ctx.permissions.manage_guild:
             return
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1778,7 +1784,9 @@ class XpConfigCog(commands.Cog):
     @xp_config_group.command(name="noprefix", description="Messages starting with this prefix won't earn XP")
     @default_permissions(manage_guild=True)
     @describe(action="Add or remove", prefix="The prefix string")
-    async def xp_config_noprefix(self, ctx: Interaction, action: Literal["add", "remove"], prefix: str):
+    @app_commands.choices(action=ADD_REMOVE.choices)
+    async def xp_config_noprefix(self, ctx: Interaction, action: str, prefix: str):
+        action = ADD_REMOVE.resolve(action)
         if not ctx.permissions.manage_guild:
             return
         cfg = await db.db_get_levelling_config(ctx.guild_id)
@@ -1800,7 +1808,9 @@ class XpConfigCog(commands.Cog):
     @xp_config_group.command(name="voiceblacklist", description="Blacklist a voice channel from granting XP")
     @default_permissions(manage_guild=True)
     @describe(action="Add or remove", channel="The voice channel")
-    async def xp_config_voiceblacklist(self, ctx: Interaction, action: Literal["add", "remove"], channel: GuildChannel):
+    @app_commands.choices(action=ADD_REMOVE.choices)
+    async def xp_config_voiceblacklist(self, ctx: Interaction, action: str, channel: GuildChannel):
+        action = ADD_REMOVE.resolve(action)
         if not ctx.permissions.manage_guild:
             return
         cfg = await db.db_get_levelling_config(ctx.guild_id)
@@ -1875,8 +1885,10 @@ class XpConfigCog(commands.Cog):
     @describe(type="Type of multiplier", multiplier="Multiplier value (e.g. 2.0 = double XP)",
               channel="Channel (required for type = channel)", role="Role (required for type = role)",
               time_start="HH:MM start (required for type = time)", time_end="HH:MM end (required for type = time)")
-    async def xp_mult_add(self, ctx: Interaction, type: Literal["global", "channel", "role", "time"], multiplier: float,
+    @app_commands.choices(type=MULTIPLIER_TYPE.choices)
+    async def xp_mult_add(self, ctx: Interaction, type: str, multiplier: float,
                            channel: Union[GuildChannel, Thread] = None, role: Role = None, time_start: str = None, time_end: str = None):
+        type = MULTIPLIER_TYPE.resolve(type)
         if not ctx.permissions.manage_guild:
             return
         lang = await i18n.get_user_language(ctx.user.id)

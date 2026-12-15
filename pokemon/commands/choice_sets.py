@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from core.choices import ChoiceSet
 from pokemon.battle.gimmick_data import TERA_TYPES
-from pokemon.commands.spawning import NATURES
+from pokemon.dex.natures import NATURES
 
 GENDER = ChoiceSet(("Male", "Female", "Genderless"))
 NATURE = ChoiceSet(NATURES)

@@ -21,10 +21,10 @@ TYPE_CHART: dict[str, dict[str, float]] = {
     "Poison":   { "Grass": 2.0, "Fairy": 2.0, "Poison": 0.5, "Ground": 0.5, "Rock": 0.5, "Ghost": 0.5, "Steel": 0.0 }
 }
 
-TYPE_ORDER: list[str] = [
+TYPE_ORDER: tuple[str, ...] = (
     "Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground",
     "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
-]
+)
 
 TYPE_COLOR: dict[str, tuple[int, int, int]] = {
     "Normal": (170, 170, 153), "Fire": (255, 68, 34), "Water": (51, 153, 255),

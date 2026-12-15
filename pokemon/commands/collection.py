@@ -25,15 +25,12 @@ from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.choice_sets import GENDER, NATURE
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
+from pokemon.dex.type_chart import TYPE_ORDER
 from pokemon.dex.species import EGG_GROUP_NAMES, Species, egg_group_names, get_default_repository as get_species_repo
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 COLLECTION_COLOR = 0xF52754
 
-POKEMON_TYPES = (
-    "Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying",
-    "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
-)
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical")
 
 _EGG_GROUP_ALIASES = { "field": "ground", "grass": "plant", "humanlike": "humanshape", "amorphous": "indeterminate", "undiscovered": "no-eggs", "noeggs": "no-eggs" }
@@ -71,7 +68,7 @@ def apply_filters(
     wanted_types: list[str] = []
     if types:
         for part in _split(types):
-            match = next((t for t in POKEMON_TYPES if t.lower() == part.lower()), None)
+            match = next((t for t in TYPE_ORDER if t.lower() == part.lower()), None)
             if match is None:
                 return [], i18n.tr(lang, "pokemon.collection.not_a_type", part=part)
             wanted_types.append(match)
@@ -129,7 +126,7 @@ def _csv_autocomplete(options: list[str]):
     return autocomplete
 
 
-type_autocomplete = _csv_autocomplete(list(POKEMON_TYPES))
+type_autocomplete = _csv_autocomplete(list(TYPE_ORDER))
 
 
 async def _server_generation(ctx: Interaction) -> int:

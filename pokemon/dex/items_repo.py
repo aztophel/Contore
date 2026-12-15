@@ -177,8 +177,16 @@ TYPE_BOOST_ITEMS: dict[str, str] = {
 }
 CHOICE_ITEM_STAT = { "Choice Band": "atk", "Choice Specs": "spa", "Choice Scarf": "spe" }
 POWER_ITEM_IV_STAT: dict[str, str] = {
-    "Power Weight": "hp", "Power Bracer": "atk", "Power Belt": "def",
-    "Power Lens": "spa", "Power Band": "spd", "Power Anklet": "spe"
+    "Power Weight": "hp", "Power Bracer": "attack", "Power Belt": "defense",
+    "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed"
+}
+PLATE_TYPES: dict[str, str] = {
+    "Flame Plate": "Fire", "Splash Plate": "Water", "Zap Plate": "Electric",
+    "Meadow Plate": "Grass", "Icicle Plate": "Ice", "Fist Plate": "Fighting",
+    "Toxic Plate": "Poison", "Earth Plate": "Ground", "Sky Plate": "Flying",
+    "Mind Plate": "Psychic", "Insect Plate": "Bug", "Stone Plate": "Rock",
+    "Spooky Plate": "Ghost", "Draco Plate": "Dragon", "Dread Plate": "Dark",
+    "Iron Plate": "Steel", "Pixie Plate": "Fairy"
 }
 
 EVOLUTION_ITEMS: ItemTable = {

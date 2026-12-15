@@ -7,7 +7,7 @@ from .model import (
     KIND_HAZARD, KIND_HAZE, KIND_HEAL, KIND_PAINSPLIT, KIND_PHAZE, KIND_PROTECT, KIND_REST,
     KIND_ROOST, KIND_SCREEN, KIND_SEED, KIND_SELFKO, KIND_SETUP, KIND_SUB, KIND_TAILWIND,
     KIND_TAUNT, KIND_TRICK, KIND_TRICKROOM, KIND_WEATHER, KIND_WISH, HAZARD_MOVES, SCREEN_MOVES,
-    WEATHER_MOVES, PHAZE_MOVES, STAT, ZERO_BOOSTS, Mon, State
+    WEATHER_MOVES, FORCE_SWITCH_MOVES, STAT, ZERO_BOOSTS, Mon, State
 )
 
 MAX_BRANCHES = 24
@@ -713,7 +713,7 @@ def _finish_attack(t: State, si: int, mv) -> None:
         nxt = best_entrant(t, si)
         if nxt >= 0 and not (foe.hp <= 0 and False):
             do_switch(t, si, nxt)
-    elif mv.slug in PHAZE_MOVES and foe.hp > 0 and a.hp > 0:
+    elif mv.slug in FORCE_SWITCH_MOVES and foe.hp > 0 and a.hp > 0:
         _phaze(t, fsi)
 
 

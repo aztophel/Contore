@@ -23,3 +23,7 @@ _default_repository = AbilityFlavorTextRepository()
 
 def get_default_repository() -> AbilityFlavorTextRepository:
     return _default_repository
+
+
+PINCH_ABILITY_TYPE = { "blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug" }
+NORMAL_CONVERT_ABILITY = { "aerilate": "Flying", "pixilate": "Fairy", "refrigerate": "Ice" }

@@ -19,6 +19,7 @@ from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import MoveSlot, move_pp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.items_repo import ALL_CATALOG_TABLES
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
 
@@ -356,7 +357,7 @@ def snapshot_custom_pokemon(spec: dict) -> dict:
     ability = spec.get("ability")
     return {
         "species_id": species.id, "nickname": spec.get("nickname"), "level": level,
-        "gender": spawning.roll_gender(species), "nature": spec.get("nature") or random.choice(spawning.NATURES),
+        "gender": spawning.roll_gender(species), "nature": spec.get("nature") or random.choice(NATURES),
         "ability": (str(ability).strip().lower().replace(" ", "-") if ability else spawning.pick_ability(species)),
         "held_item": resolve_item_name(spec["held_item"]) if spec.get("held_item") else None,
         "moves": ([{"name": s, "pp": move_pp(s), "max_pp": move_pp(s)} for s in slugs] if slugs else None),

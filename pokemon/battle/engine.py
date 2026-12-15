@@ -8,6 +8,7 @@ from core.i18n import DEFAULT_LANGUAGE
 from random import choice, randint, random
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
+from ..dex.moves_repo import FORCE_SWITCH_MOVES
 from ..dex.species import get_default_repository
 from ..ecs.events import EventBus
 from ..generations.base_stats import apply_to_battler
@@ -46,7 +47,6 @@ class FaintRecord:
     exp_share_holders: list[Battler]
 
 
-FORCE_SWITCH_MOVES = frozenset({ "roar", "whirlwind", "dragon-tail", "circle-throw" })
 SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass" })
 
 

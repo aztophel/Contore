@@ -22,12 +22,12 @@ from pokemon.battle.move_spec import MoveSpec
 from pokemon.dex import pokedex_builder as pb
 from pokemon.dex.gamedata import read_data_json, write_data_json
 from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
+from pokemon.dex.stat_keys import STAT_KEYS
 
 DEFAULT_BASE_URL = "https://pokeapi.co/api/v2"
 DEFAULT_MAX_ID = 1025
 USER_AGENT = "contore-pokedex-expander/1.0"
 
-STATS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
 GENERATIONS = pb._GENERATION_NAME_TO_NUM
 
 VERSION_GROUP_PRIORITY = (
@@ -123,7 +123,7 @@ def _types(pokemon: dict) -> list[str]:
 
 def _stats(pokemon: dict) -> dict[str, int]:
     by_name = {s["stat"]["name"]: s["base_stat"] for s in pokemon["stats"]}
-    return {k: by_name.get(k, 0) for k in STATS}
+    return { k: by_name.get(k, 0) for k in STAT_KEYS }
 
 
 def _abilities(pokemon: dict) -> list[dict]:

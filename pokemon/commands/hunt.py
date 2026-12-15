@@ -12,8 +12,9 @@ from core.text import cmd_mention
 from pokemon.commands import repository
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.reminders import schedule_hunt_notification
-from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY_RARITY, NATURES, WildEncounter, roll_form, roll_gender, roll_ivs, roll_wild_held_item, roll_wild_species
+from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY_RARITY, WildEncounter, roll_form, roll_gender, roll_ivs, roll_wild_held_item, roll_wild_species
 from pokemon.commands.team import get_battle_team
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
 from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
 from pokemon.ui.battle_registry import ACTIVE_BATTLES

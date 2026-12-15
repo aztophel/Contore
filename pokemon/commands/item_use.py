@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from json import loads
-from typing import Literal
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
 from discord.app_commands import Choice
@@ -9,6 +8,7 @@ from discord.ui import Button, Modal, Select, TextInput, View, button
 from discord.utils import MISSING
 
 from core import i18n
+from core.choices import ChoiceSet
 from core.text import cmd_mention
 from core.scheduling import spawn_task
 
@@ -18,20 +18,18 @@ from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, 
 from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond, strip_item_label
-from pokemon.commands.stats import STAT_LABEL, iv_avg_percent, pokemon_max_hp
+from pokemon.commands.stats import iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
-from pokemon.commands.spawning import NATURES
-from pokemon.dex.natures import NATURE_MODS
+from pokemon.dex.natures import NATURES, NATURE_MODS
 from pokemon.battle.gimmick_data import DYNAMAX_MAX_LEVEL, MAX_CANDY, MAX_SOUP, TERA_SHARD, TERA_SHARDS_PER_CHANGE, TERA_TYPES, gmax_move_for
 from pokemon.dex.tera import fixed_tera_type
 from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
-from pokemon.dex.stat_keys import STAT_KEYS
+from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 
 ROTOM_ID = 479
-_NATURE_STAT = { "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 
 def _move_pp_ups_cap(ups: int) -> int:
@@ -84,7 +82,7 @@ class DNASplicersChoiceView(View):
 
 def _nature_blurb(nature: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     mods = NATURE_MODS.get(nature)
-    return i18n.tr(lang, "pokemon.item_use.neutral") if not mods else f"+{_NATURE_STAT[mods[0]]}, −{_NATURE_STAT[mods[1]]}"
+    return i18n.tr(lang, "pokemon.item_use.neutral") if not mods else f"+{STAT_SHORT[mods[0]]}, −{STAT_SHORT[mods[1]]}"
 
 
 class NatureCapsuleView(View):
@@ -940,10 +938,10 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
 
     await respond(ctx, i18n.tr(lang, "pokemon.item_use.cant_use", item=item_display(item_clean)), ephemeral=True)
 
-HealItem = Literal[
+HEAL_ITEM = ChoiceSet((
     "Potion", "Super Potion", "Hyper Potion", "Max Potion", "Full Restore", "Revive", "Max Revive", "Antidote",
     "Burn Heal", "Ice Heal", "Awakening", "Paralyze Heal", "Full Heal", "Ether", "Max Ether", "Elixir", "Max Elixir"
-]
+))
 
 
 def plan_auto_heal(qties: dict[str, int], cur: int, mx: int, status: str | None) -> tuple[list[tuple[str, int]], int, str | None]:
@@ -971,7 +969,9 @@ def plan_auto_heal(qties: dict[str, int], cur: int, mx: int, status: str | None)
     pokemon="The Pokémon to heal (ID, nickname, or species name)",
     item="Specific item to use (leave blank to auto-select from your bag)"
 )
-async def pokemon_heal(ctx: Interaction, pokemon: str, item: HealItem | None = None):
+@app_commands.choices(item=HEAL_ITEM.choices)
+async def pokemon_heal(ctx: Interaction, pokemon: str, item: str | None = None):
+    item = HEAL_ITEM.resolve(item)
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.in_battle"), ephemeral=True)

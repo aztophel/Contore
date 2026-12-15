@@ -8,6 +8,8 @@ from typing import Any, Callable, Iterator, TypeVar
 
 from core import i18n
 
+from pokemon.dex.stat_keys import STAGE_KEYS
+
 PREFIX = "pokemon.battle."
 
 _language: ContextVar[str] = ContextVar("battle_language", default=i18n.DEFAULT_LANGUAGE)
@@ -51,12 +53,11 @@ def in_battle_language(fn: F) -> F:
     return wrapper
 
 
-STAT_KEYS = frozenset({ "atk", "def", "spa", "spd", "spe", "acc", "eva" })
 STATUS_KEYS = frozenset({ "burn", "freeze", "paralysis", "poison", "bad_poison", "sleep" })
 
 
 def stat_name(key: str) -> str:
-    return bt(f"stats.name.{key}") if key in STAT_KEYS else key.upper()
+    return bt(f"stats.name.{key}") if key in STAGE_KEYS else key.upper()
 
 
 def status_name(status: str) -> str:

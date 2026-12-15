@@ -8,7 +8,7 @@ from pokemon.commands.display import species_emoji
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.natures import NATURE_MODS
-from ..dex.stat_keys import SHORT_TO_LONG
+from ..dex.stat_keys import CORE_STAGE_KEYS, SHORT_TO_LONG, STAGE_KEYS
 from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
 from .context import MoveContext
@@ -21,8 +21,6 @@ if TYPE_CHECKING:
     from .context import Context
     from .field import Field, Side
     from .move_spec import MoveCategory
-
-STAGE_KEYS: tuple[str, ...] = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 
 STAGE_MULT: dict[int, float] = {
     -6: 2/8, -5: 2/7, -4: 2/6, -3: 2/5, -2: 2/4, -1: 2/3,
@@ -415,7 +413,7 @@ class Battler(Entity):
                 and ctx.engine.ruleset.number >= 9 and ctx.field.get_weather() == "snow"):
             raw = float(int(raw * 1.5))
 
-        if key in ("atk", "def", "spa", "spd", "spe"):
+        if key in CORE_STAGE_KEYS:
             raw = float(await self.consult_reduce("on_modify_" + key, ctx, int(raw)))
 
         gen1 = ctx.engine.ruleset.number == 1

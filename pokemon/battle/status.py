@@ -9,7 +9,7 @@ from .side_conditions import Safeguard
 from .volatile_base import UproarActive
 from .text import STATUS_KEYS, bt
 
-_SYNCHRONIZE_STATUSES = frozenset({ "poison", "bad_poison", "burn", "paralysis" })
+SYNCHRONIZE_STATUSES = frozenset({ "poison", "bad_poison", "burn", "paralysis" })
 
 
 _TYPE_STATUS_IMMUNITY: dict[str, frozenset[str]] = {

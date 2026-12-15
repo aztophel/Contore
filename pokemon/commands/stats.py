@@ -7,11 +7,6 @@ from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.species import Species
 from pokemon.dex.stat_keys import STAT_KEYS
 
-STAT_LABEL: dict[str, str] = {
-    "hp": "HP", "attack": "Attack", "defense": "Defense",
-    "special-attack": "Sp. Atk", "special-defense": "Sp. Def", "speed": "Speed"
-}
-
 
 def calc_max_hp(base_hp: int, level: int, iv: int, ev: int = 0) -> int:
     return int((2 * base_hp + iv + ev // 4) * level / 100) + level + 10

@@ -5,7 +5,7 @@ import json
 import re
 from datetime import datetime
 from io import BytesIO
-from typing import Callable, Literal, Union
+from typing import Callable, Union
 
 from discord import AllowedMentions, Attachment, Embed, File, Guild, Interaction, Member, Message, Role, User, app_commands
 from discord.abc import GuildChannel, Messageable
@@ -17,6 +17,7 @@ import core.db as db
 from cogs.levelling import award_xp
 from config import OWNER_ID, PERMS
 from core import i18n
+from core.choices import ChoiceSet
 from core.discord_utils import GUILD, GUILD_INSTALL, VALID_SLASH_COMMAND_NAME, get_highest_role
 from core.emoji import custom_hash
 from core.imaging import generate_generic_leaderboard_card
@@ -25,6 +26,15 @@ from core.permissions import is_owner
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
 from core.scheduling import spawn_task
+
+RARITY = ChoiceSet(("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"))
+RARITY_FILTER = ChoiceSet(("All", *RARITY.keys))
+AUTOMATION_TRIGGER = ChoiceSet(("messages", "reactions", "voice_minutes", "role", "message", "command", "level", "xp"))
+CONDITION_TRIGGER = ChoiceSet(("messages", "reactions", "voice_minutes", "role", "level", "xp", "custom"))
+MATCH_TYPE = ChoiceSet(("contains", "exact", "starts_with", "ends_with", "regex"))
+GATE = ChoiceSet(("AND", "OR", "XOR", "XAND"))
+ROLE_ACTION = ChoiceSet(("Add", "Remove"))
+PRESET = ChoiceSet(("Engagement Pack", "Levelling Pack", "Role-Based Pack", "Voice Activity Pack", "Pokémon Pack"))
 
 _VALID_GATES = { "AND", "OR", "XOR", "XAND", "NOT" }
 _RUNTIME_TYPES = { "message", "command" }
@@ -600,12 +610,14 @@ class AchievementsCog(commands.Cog):
         icon="Emoji icon for the achievement", points="Points awarded for this achievement",
         rarity="Rarity level of the achievement", secret="Hide this achievement until earned"
     )
+    @app_commands.choices(rarity=RARITY.choices)
     async def achievement_create(
         self, ctx: Interaction, achievement_id: str, name: str, description: str = None,
         icon: str = "🏆", points: int = None,
-        rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = "COMMON",
+        rarity: str = "COMMON",
         secret: bool = False
     ):
+        rarity = RARITY.resolve(rarity)
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(i18n.tr(lang, "achievements.need_manage.create"), ephemeral=True)
@@ -673,13 +685,16 @@ class AchievementsCog(commands.Cog):
         content_match="Text content to match in user message", match_type="How to match the content (defaults to contains)",
         command_name="The name of the command that a user has to use"
     )
+    @app_commands.choices(trigger_type=AUTOMATION_TRIGGER.choices, match_type=MATCH_TYPE.choices)
     async def achievement_setautomation(
         self, ctx: Interaction, achievement_id: str,
-        trigger_type: Literal["messages", "reactions", "voice_minutes", "role", "message", "command", "level", "xp"],
+        trigger_type: str,
         count: int = None, minutes: int = None, role: Role = None, user: User = None,
-        content_match: str = None, match_type: Literal["contains", "exact", "starts_with", "ends_with", "regex"] = "contains",
+        content_match: str = None, match_type: str = "contains",
         command_name: str = None
     ):
+        trigger_type = AUTOMATION_TRIGGER.resolve(trigger_type)
+        match_type = MATCH_TYPE.resolve(match_type)
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(i18n.tr(lang, "achievements.need_manage.generic"), ephemeral=True)
@@ -883,11 +898,14 @@ class AchievementsCog(commands.Cog):
         level="Level threshold (for level condition)", xp="XP threshold (for xp condition)",
         custom_metric="Custom metric name (for custom condition)"
     )
+    @app_commands.choices(gate=GATE.choices, trigger_type=CONDITION_TRIGGER.choices)
     async def achievement_addcondition(
-        self, ctx: Interaction, achievement_id: str, gate: Literal["AND", "OR", "XOR", "XAND"],
-        trigger_type: Literal["messages", "reactions", "voice_minutes", "role", "level", "xp", "custom"],
+        self, ctx: Interaction, achievement_id: str, gate: str,
+        trigger_type: str,
         count: int = None, minutes: int = None, role: Role = None, level: int = None, xp: int = None, custom_metric: str = None
     ):
+        gate = GATE.resolve(gate)
+        trigger_type = CONDITION_TRIGGER.resolve(trigger_type)
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(i18n.tr(lang, "achievements.need_manage.generic"))
@@ -1052,7 +1070,9 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(achievement_id="The achievement ID", role="The role to add or remove", action="Add or remove this role from the reward list")
-    async def achievement_rolereward(self, ctx: Interaction, achievement_id: str, role: Role, action: Literal["Add", "Remove"] = "Add"):
+    @app_commands.choices(action=ROLE_ACTION.choices)
+    async def achievement_rolereward(self, ctx: Interaction, achievement_id: str, role: Role, action: str = "Add"):
+        action = ROLE_ACTION.resolve(action)
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(i18n.tr(lang, "achievements.need_manage.modify"))
@@ -1142,11 +1162,13 @@ class AchievementsCog(commands.Cog):
         icon="New icon (leave blank to keep current)", points="New point value (leave blank to keep current)",
         rarity="New rarity (leave blank to keep current)", secret="Change secret status (leave blank to keep current)"
     )
+    @app_commands.choices(rarity=RARITY.choices)
     async def achievement_edit(
         self, ctx: Interaction, achievement_id: str, name: str = None, description: str = None,
         icon: str = None, points: int = None,
-        rarity: Literal["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = None, secret: bool = None
+        rarity: str | None = None, secret: bool = None
     ):
+        rarity = RARITY.resolve(rarity)
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(i18n.tr(lang, "achievements.need_manage.edit"))
@@ -1195,7 +1217,9 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(preset="Choose a preset achievement pack")
-    async def achievement_bulkimport(self, ctx: Interaction, preset: Literal["Engagement Pack", "Levelling Pack", "Role-Based Pack", "Voice Activity Pack", "Pokémon Pack"]):
+    @app_commands.choices(preset=PRESET.choices)
+    async def achievement_bulkimport(self, ctx: Interaction, preset: str):
+        preset = PRESET.resolve(preset)
         if not ctx.permissions.manage_guild:
             return
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1442,9 +1466,11 @@ class AchievementsCog(commands.Cog):
     @achievement_group.command(name="list", description="List all achievements in this server")
     @describe(show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity",
               ephemeral="Required to view the descriptions of any secret achievements you have")
+    @app_commands.choices(filter_rarity=RARITY_FILTER.choices)
     async def achievement_list(self, ctx: Interaction, show_secret: bool = False,
-                                filter_rarity: Literal["All", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] = "All",
+                                filter_rarity: str = "All",
                                 ephemeral: bool = False):
+        filter_rarity = RARITY_FILTER.resolve(filter_rarity)
         lang = await i18n.get_user_language(ctx.user.id)
         user_achievements = await db.db_get_user_achievements(ctx.guild_id, ctx.user.id)
         achievements_all = await db.db_get_achievement_defs(ctx.guild_id)

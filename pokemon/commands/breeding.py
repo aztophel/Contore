@@ -19,9 +19,10 @@ from pokemon.commands.groups import pokemon_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import MoveSlot, move_pp
 from pokemon.commands.resolve import PokemonPickView, find_pokemon_by_query, resolve_owned_pokemon, respond
-from pokemon.commands.spawning import NATURES, pick_ability, roll_gender, roll_ivs
-from pokemon.dex.items_repo import find_item
+from pokemon.commands.spawning import pick_ability, roll_gender, roll_ivs
+from pokemon.dex.items_repo import POWER_ITEM_IV_STAT, find_item
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
@@ -32,21 +33,16 @@ BREED_COST_BY_RARITY: dict[str, int] = {
     "common": 500, "uncommon": 1000, "rare": 3000, "epic": 5000, "legendary": 10000, "mythical": 10000
 }
 DIFFERENT_OT_DISCOUNT = 0.25
-_UNINHERITABLE_BALLS: frozenset[str] = frozenset({"Master Ball", "Cherish Ball"})
-
-POWER_ITEM_IV_STAT: dict[str, str] = {
-    "Power Weight": "hp", "Power Bracer": "attack", "Power Belt": "defense",
-    "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed"
-}
+_UNINHERITABLE_BALLS: frozenset[str] = frozenset({ "Master Ball", "Cherish Ball" })
 
 _INHERITABLE_FORM_LINES: dict[int, set[int]] = {
-    201: {201},
-    422: {422, 423}, 423: {422, 423},
-    412: {412, 413}, 413: {412, 413},
-    550: {550},
-    669: {669, 670, 671}, 670: {669, 670, 671}, 671: {669, 670, 671},
-    710: {710, 711}, 711: {710, 711},
-    585: {585, 586}, 586: {585, 586}
+    201: { 201},
+    422: { 422, 423 }, 423: { 422, 423 },
+    412: { 412, 413 }, 413: { 412, 413 },
+    550: { 550 },
+    669: { 669, 670, 671 }, 670: { 669, 670, 671 }, 671: { 669, 670, 671 },
+    710: { 710, 711 }, 711: { 710, 711 },
+    585: { 585, 586 }, 586: { 585, 586 }
 }
 _GENDER_COUNTERPART_PAIRS: dict[int, tuple[int, int]] = {
     29: (29, 32), 30: (29, 32), 31: (29, 32),

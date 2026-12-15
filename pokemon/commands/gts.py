@@ -18,11 +18,11 @@ from pokemon.commands.groups import gts_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
-from pokemon.commands.spawning import NATURES
-from pokemon.commands.stats import STAT_LABEL, iv_avg_percent
+from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import get_default_repository as get_species_repo
-from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
+from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS, STAT_LABEL
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 

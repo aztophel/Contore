@@ -25,23 +25,20 @@ from pokemon.commands.groups import pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.moveset import move_display_name, move_summary
 from pokemon.commands.resolve import resolve_owned_pokemon
-from pokemon.commands.stats import STAT_LABEL, calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
+from pokemon.commands.stats import calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
-from pokemon.dex.evolution import EvolutionCondition
-from pokemon.dex.evolution import get_default_repository as get_evolution_repo
+from pokemon.dex.evolution import EvolutionCondition, get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURE_MODS
-from pokemon.dex.species import Species, egg_group_name
-from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.species import RARITY_TIERS, Species, egg_group_name, get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
-from pokemon.dex.stat_keys import STAT_KEYS
+from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
 from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER, type_effectiveness
 from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION
 from pokemon.ui.assets import MEGA_BADGE
 
 _GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X" }
-_STAT_SHORT = { "hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe" }
 
 
 def _species_mega_stones() -> dict[int, list[str]]:
@@ -138,18 +135,17 @@ def apply_ability(ability: str | None, attacking_type: str, base_multiplier: flo
 
 
 def visual_rarity(species: Species) -> str:
-    order = ["common", "uncommon", "rare", "epic", "legendary", "mythical"]
     bst_floor = { "common": 0, "uncommon": 400, "rare": 500, "epic": 575 }
-    max_nudge_idx = order.index("epic")
+    max_nudge_idx = RARITY_TIERS.index("epic")
 
     base = species.rarity
-    idx = order.index(base) if base in order else 0
+    idx = RARITY_TIERS.index(base) if base in RARITY_TIERS else 0
     if idx >= max_nudge_idx:
         return base
 
     catch_rate, bst = species.catch_rate, species.bst
     floor = bst_floor.get(base, 0)
-    next_floor = bst_floor.get(order[idx + 1], floor + 175) if idx + 1 < len(order) else floor + 175
+    next_floor = bst_floor.get(RARITY_TIERS[idx + 1], floor + 175) if idx + 1 < len(RARITY_TIERS) else floor + 175
     gap = max(1, next_floor - floor)
     bst_progress = max(0.0, min(1.5, (bst - floor) / gap))
 
@@ -160,7 +156,7 @@ def visual_rarity(species: Species) -> str:
     nudge_threshold = 0.5 if idx < max_nudge_idx - 2 else 0.7 if idx < max_nudge_idx - 1 else 0.9
     if catch_factor >= min_catch_factor and combined >= nudge_threshold:
         idx += 1
-    return order[idx]
+    return RARITY_TIERS[idx]
 
 
 def catch_prob_pokeball_fullhp(catch_rate: int) -> float:
@@ -251,7 +247,7 @@ def _stat_col(v: int, max_val: int) -> int:
 
 
 def _stat_dis(stat: str, nature: str) -> str:
-    dis = _STAT_SHORT[stat]
+    dis = STAT_SHORT[stat]
     if nature == "Perfect":
         return f"\u001b[32m{dis:<3}\u001b[0m"
     if nature == "Wretch":
@@ -270,7 +266,7 @@ def _stat_bar_lines(base_stats: dict, bst: int) -> str:
         filled = max(0, v * 16 // max_val)
         color = _stat_col(v, max_val)
         bar = f"\u001b[{color}m" + "█" * filled + "░" * (16 - filled) + "\u001b[0m"
-        lines.append(f"{_STAT_SHORT[key]:>3} {v:>3}  {bar}")
+        lines.append(f"{STAT_SHORT[key]:>3} {v:>3}  {bar}")
     return "```ansi\n" + "\n".join(lines) + "\n```"
 
 
@@ -385,7 +381,7 @@ def render_base_stats(base_stats: dict, nature: str | None = None, width: int = 
         y1 = y0 + row_h - gap
         _draw_bar(draw, bar_x0, y0, bar_x1, y1, v / 255, stat_value_rgb(v))
         mid = (y0 + y1) / 2
-        _draw_semibold(draw, (pad_x, mid), _STAT_SHORT[key], font, _stat_label_rgb(key, nature), "lm")
+        _draw_semibold(draw, (pad_x, mid), STAT_SHORT[key], font, _stat_label_rgb(key, nature), "lm")
         _draw_semibold(draw, (dot_x, mid), "·", font, _SB_DIM, "lm")
         _draw_semibold(draw, (num_right, mid), str(v), font, _SB_TEXT, "rm")
 
@@ -486,7 +482,7 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
         x, y = _hex_point(cx, cy, max_r, i, sides)
         draw.line([(cx, cy), (x, y)], fill=(120, 120, 130, 140), width=1)
         lx, ly = _hex_point(cx, cy, max_r + 24, i, sides)
-        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else _STAT_SHORT[key]
+        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else STAT_SHORT[key]
         if key == "hp":
             stat_val = int((2 * base_stats.get(key, 1) + ivs.get(key, 0) + evs.get(key, 0) // 4) * level / 100) + level + 10
         else:

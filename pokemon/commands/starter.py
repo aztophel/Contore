@@ -13,24 +13,29 @@ from pokemon.commands.display import POTION_EMOJI, REVIVE_EMOJI, SHINY, gender_s
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name, roll_initial_moveset
-from pokemon.commands.spawning import NATURES, roll_gender, roll_ivs
+from pokemon.commands.spawning import roll_gender, roll_ivs
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import POKEBALL_EMOJI
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
 
 STARTER_SHINY_CHANCE = 4096
 
 STARTER_INFO: dict[int, dict] = {
-    1: { "ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"), "gen_name": "Kanto" },
+    1: { "ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"),      "gen_name": "Kanto" },
     2: { "ids": (152, 155, 158), "names": ("Chikorita", "Cyndaquil", "Totodile"), "gen_name": "Johto" },
-    3: { "ids": (252, 255, 258), "names": ("Treecko", "Torchic", "Mudkip"), "gen_name": "Hoenn" },
-    4: { "ids": (387, 390, 393), "names": ("Turtwig", "Chimchar", "Piplup"), "gen_name": "Sinnoh" },
-    5: { "ids": (495, 498, 501), "names": ("Snivy", "Tepig", "Oshawott"), "gen_name": "Unova" },
-    6: { "ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"), "gen_name": "Kalos" }
+    3: { "ids": (252, 255, 258), "names": ("Treecko", "Torchic", "Mudkip"),       "gen_name": "Hoenn" },
+    4: { "ids": (387, 390, 393), "names": ("Turtwig", "Chimchar", "Piplup"),      "gen_name": "Sinnoh" },
+    5: { "ids": (495, 498, 501), "names": ("Snivy", "Tepig", "Oshawott"),         "gen_name": "Unova" },
+    6: { "ids": (650, 653, 656), "names": ("Chespin", "Fennekin", "Froakie"),     "gen_name": "Kalos" },
+    7: { "ids": (722, 725, 728), "names": ("Rowlet", "Litten", "Popplio"),        "gen_name": "Alola" },
+    8: { "ids": (810, 813, 816), "names": ("Grookey", "Scorbunny", "Sobble"),     "gen_name": "Galar" },
+    9: { "ids": (906, 909, 912), "names": ("Sprigatito", "Fuecoco", "Quaxly"),    "gen_name": "Paldea" }
+  #10: { "ids": (1026, 1029, 1032), "names": ("Browt", "Pombon", "Gecqua"),       "gen_name": "Windobreezia" }
 }
 
-_ROMAN = ["O", "I", "II", "III", "IV", "V", "VI"]
+_ROMAN = ["O", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 
 def build_region_embed(lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:

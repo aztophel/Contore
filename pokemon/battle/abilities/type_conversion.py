@@ -7,13 +7,12 @@ from ..fixed import modify_raw
 from ..move_spec import MoveCategory
 from ..registry import register_ability
 from ..text import bt
+from pokemon.dex.abilities_repo import NORMAL_CONVERT_ABILITY
 
 if TYPE_CHECKING:
     from ..battler import Battler
     from ..context import Context, MoveContext
 
-
-NORMAL_CONVERT_ABILITY = { "aerilate": "Flying", "pixilate": "Fairy", "refrigerate": "Ice" }
 
 _ATE_SKIPS = frozenset({ "judgment", "multi-attack", "natural-gift", "revelation-dance", "techno-blast", "terrain-pulse", "weather-ball" })
 _NORMALIZE_SKIPS = _ATE_SKIPS | { "hidden-power", "struggle" }

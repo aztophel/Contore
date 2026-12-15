@@ -6,19 +6,20 @@ from datetime import datetime
 
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import EVOLUTION_ITEMS
+from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species, SpeciesForm
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.generations.ruleset import GenerationRuleset
 
 RARITY_WEIGHTS: dict[str, float] = {
-    "common": 1000, "uncommon": 450, "rare": 120, "epic": 69, "legendary": 20, "mythical": 5,
+    "common": 1000, "uncommon": 450, "rare": 120, "epic": 69, "legendary": 20, "mythical": 5
 }
 _COMMON_UPGRADE_CHANCE = 0.004
 
 LEVEL_RANGES_BY_RARITY: dict[str, tuple[int, int]] = {
     "common": (2, 15), "uncommon": (8, 25), "rare": (15, 35),
-    "epic": (35, 55), "legendary": (50, 50), "mythical": (50, 50),
+    "epic": (35, 55), "legendary": (50, 50), "mythical": (50, 50)
 }
 LEGENDARY_MYTHICAL_LEVELS: dict[int, int] = {
     144: 50, 145: 50, 146: 50,
@@ -35,20 +36,14 @@ LEGENDARY_MYTHICAL_LEVELS: dict[int, int] = {
     638: 42, 639: 42, 640: 42,
     641: 40, 642: 40, 643: 50, 644: 50, 645: 40, 646: 75,
     647: 35, 648: 35, 649: 35,
-    716: 50, 717: 50, 718: 70, 719: 50, 720: 50, 721: 70,
+    716: 50, 717: 50, 718: 70, 719: 50, 720: 50, 721: 70
 }
-
-NATURES: tuple[str, ...] = (
-    "Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed",
-    "Impish", "Lax", "Timid", "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild",
-    "Quiet", "Bashful", "Rash", "Calm", "Gentle", "Sassy", "Careful", "Quirky",
-)
 
 SHINY_ODDS = 4096
 
 _STARTER_BASE_IDS: frozenset[int] = frozenset({
     1, 4, 7, 152, 155, 158, 252, 255, 258,
-    387, 390, 393, 495, 498, 501, 650, 653, 656,
+    387, 390, 393, 495, 498, 501, 650, 653, 656
 })
 _ALL_STARTER_IDS: frozenset[int] = frozenset({
     1, 2, 3, 4, 5, 6, 7, 8, 9,
@@ -56,7 +51,7 @@ _ALL_STARTER_IDS: frozenset[int] = frozenset({
     252, 253, 254, 255, 256, 257, 258, 259, 260,
     387, 388, 389, 390, 391, 392, 393, 394, 395,
     495, 496, 497, 498, 499, 500, 501, 502, 503,
-    650, 651, 652, 653, 654, 655, 656, 657, 658,
+    650, 651, 652, 653, 654, 655, 656, 657, 658
 })
 
 _WILD_HELD_ITEM_BY_TYPE: dict[str, list[str]] = {
@@ -77,27 +72,27 @@ _WILD_HELD_ITEM_BY_TYPE: dict[str, list[str]] = {
     "Dragon": ["Sitrus Berry", "Life Orb"],
     "Dark": ["Sitrus Berry"],
     "Steel": ["Sitrus Berry", "Eviolite"],
-    "Fairy": ["Sitrus Berry"],
+    "Fairy": ["Sitrus Berry"]
 }
 _RARITY_ITEM_CHANCE: dict[str, float] = {
-    "common": 0.05, "uncommon": 0.07, "rare": 0.10, "epic": 0.14, "legendary": 0.20, "mythical": 0.25,
+    "common": 0.05, "uncommon": 0.07, "rare": 0.10, "epic": 0.14, "legendary": 0.20, "mythical": 0.25
 }
 _RARITY_PREMIUM_CHANCE: dict[str, float] = {
-    "common": 0.0, "uncommon": 0.05, "rare": 0.12, "epic": 0.22, "legendary": 0.35, "mythical": 0.45,
+    "common": 0.0, "uncommon": 0.05, "rare": 0.12, "epic": 0.22, "legendary": 0.35, "mythical": 0.45
 }
 _PREMIUM_HELD_ITEMS: tuple[str, ...] = (
     "Life Orb", "Choice Band", "Choice Specs", "Choice Scarf",
     "Expert Belt", "Weakness Policy", "Rocky Helmet", "Assault Vest",
-    "Leftovers", "Focus Sash",
+    "Leftovers", "Focus Sash"
 )
-_GLASS_CANNON_ITEMS: frozenset[str] = frozenset({"Life Orb", "Choice Band", "Choice Specs"})
+_GLASS_CANNON_ITEMS: frozenset[str] = frozenset({ "Life Orb", "Choice Band", "Choice Specs" })
 
-SEASONAL_FORM_SPECIES: dict[int, str] = {585: "deerling", 586: "sawsbuck"}
+SEASONAL_FORM_SPECIES: dict[int, str] = { 585: "deerling", 586: "sawsbuck" }
 SEASON_SUFFIX_BY_MONTH: dict[int, str] = {
     12: "winter", 1: "winter", 2: "winter",
     3: "spring", 4: "spring", 5: "spring",
     6: "summer", 7: "summer", 8: "summer",
-    9: "autumn", 10: "autumn", 11: "autumn",
+    9: "autumn", 10: "autumn", 11: "autumn"
 }
 RANDOM_FORM_WEIGHTS: dict[int, list[tuple[str | None, float]]] = {
     201: [(None, 1.0)]
@@ -112,10 +107,10 @@ RANDOM_FORM_WEIGHTS: dict[int, list[tuple[str | None, float]]] = {
     670: [("red", .2), ("yellow", .2), ("orange", .2), ("blue", .2), ("white", .2), ("eternal", 0.001)],
     671: [("red", .2), ("yellow", .2), ("orange", .2), ("blue", .2), ("white", .2)],
     710: [("average", .55), ("small", .2), ("large", .2), ("super", .05)],
-    711: [("average", .55), ("small", .2), ("large", .2), ("super", .05)],
+    711: [("average", .55), ("small", .2), ("large", .2), ("super", .05)]
 }
 GENDER_FORM_SPECIES: dict[int, dict[str, str | None]] = {
-    678: {"male": None, "female": "meowstic-female"},
+    678: {"male": None, "female": "meowstic-female"}
 }
 
 
@@ -170,7 +165,7 @@ def roll_wild_species(
     ruleset: GenerationRuleset,
     type_hints: list[str] | None = None,
     rarity_bias: dict[str, float] | None = None,
-    cr_neutral_legendary: bool = False,
+    cr_neutral_legendary: bool = False
 ) -> tuple[Species, str]:
     non_wild_evolved = _non_wild_evolved_ids()
     pool = get_species_repo().for_ruleset(ruleset)
@@ -304,10 +299,9 @@ def roll_wild_encounter(
     *,
     type_hints: list[str] | None = None,
     rarity_bias: dict[str, float] | None = None,
-    cr_neutral_legendary: bool = False,
+    cr_neutral_legendary: bool = False
 ) -> WildEncounter:
-    species, leveled_as = roll_wild_species(
-        ruleset, type_hints=type_hints, rarity_bias=rarity_bias, cr_neutral_legendary=cr_neutral_legendary)
+    species, leveled_as = roll_wild_species(ruleset, type_hints=type_hints, rarity_bias=rarity_bias, cr_neutral_legendary=cr_neutral_legendary)
     shiny = random.randint(1, SHINY_ODDS) == 1
     level, fixed = roll_wild_level(species, leveled_as)
     ivs = roll_ivs(rarity=species.rarity)
@@ -317,5 +311,5 @@ def roll_wild_encounter(
     held_item = roll_wild_held_item(species)
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
-        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as,
+        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as
     )

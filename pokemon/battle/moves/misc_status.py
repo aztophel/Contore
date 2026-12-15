@@ -15,12 +15,13 @@ from ..registry import register_move
 from ..side_conditions import AuroraVeil, LightScreen, Mist, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, ToxicSpikes
 from ..stats import apply_stat_change
 from ..status import inflict_status
+from ..text import bt
 from ..types import type_effectiveness
 from ..volatile import FocusEnergy, Substitute, Torment
 from ..volatile_base import SmackedDown, Volatile
 from .call_moves import _data
 from .field_effects import _FieldMove
-from ..text import bt
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
 
 if TYPE_CHECKING:
     from ..context import BattleContext
@@ -372,15 +373,11 @@ class AcupressureMove(Move):
         return [ctx.user]
 
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
-        options = [k for k in ("atk", "def", "spa", "spd", "spe") if target.stages.get(k, 0) < 6]
+        options = [k for k in CORE_STAGE_KEYS if target.stages.get(k, 0) < 6]
         if not options:
             _failed(ctx)
             return
         await apply_stat_change(ctx, target, random.choice(options), 2)
-
-
-# TODO: centralize this somewhere since it's referenced a lot
-_ALL_STAGES = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 
 
 def _swap_move(slug: str, keys: tuple[str, ...], message: str) -> type[Move]:
@@ -397,14 +394,14 @@ def _swap_move(slug: str, keys: tuple[str, ...], message: str) -> type[Move]:
 
 GuardSwapMove = _swap_move("guard-swap", ("def", "spd"), "moves.misc_status.guard_swap")
 PowerSwapMove = _swap_move("power-swap", ("atk", "spa"), "moves.misc_status.power_swap")
-HeartSwapMove = _swap_move("heart-swap", _ALL_STAGES, "moves.misc_status.heart_swap")
+HeartSwapMove = _swap_move("heart-swap", STAGE_KEYS, "moves.misc_status.heart_swap")
 
 
 @register_move("psych-up")
 class PsychUpMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
-        for k in _ALL_STAGES:
+        for k in STAGE_KEYS:
             user.stages[k] = target.stages.get(k, 0)
         if ctx.ruleset.number >= 6:
             user.remove(FocusEnergy, ctx.engine.events)
@@ -417,7 +414,7 @@ class PsychUpMove(Move):
 class TopsyTurvyMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         changed = False
-        for k in _ALL_STAGES:
+        for k in STAGE_KEYS:
             v = target.stages.get(k, 0)
             if v:
                 target.stages[k] = -v

@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import datetime
-from typing import Literal
 
 from discord import AllowedMentions, Embed, Interaction, Member, Message, Role, app_commands
 from discord.abc import Snowflake
@@ -13,11 +12,15 @@ from discord.utils import MISSING
 
 import core.db as db
 from config import OWNER_ID
+from core.choices import ChoiceSet
 from core import i18n
 from core.discord_utils import GUILD, GUILD_INSTALL, get_highest_role
 from core.permissions import is_admin
 from core.scheduling import sleep_until_next_hour
 from core.views import SimplePageView
+
+MESSAGE_TARGET = ChoiceSet(("Self", "Specific User", "Mentions"))
+AUTHORIZATION_LEVEL = ChoiceSet(("Everyone", "Specific User", "Specific Role", "Administrators"))
 
 
 def _format_text(content: str) -> str:
@@ -97,14 +100,17 @@ class RolesCog(commands.Cog):
         authorized_role="Required if authorization level is \"Specific Role\"",
     )
     @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @app_commands.choices(type=MESSAGE_TARGET.choices, authorization_level=AUTHORIZATION_LEVEL.choices)
     async def role_on_message(
         self, ctx: Interaction, role: Role, content: str,
-        type: Literal["Self", "Specific User", "Mentions"] = "Mentions",
+        type: str = "Mentions",
         specified_user: Member = None, time_limit: float = -1.0,
         take_role: bool = False, sub_match: bool = False,
-        authorization_level: Literal["Everyone", "Specific User", "Specific Role", "Administrators"] = "Administrators",
+        authorization_level: str = "Administrators",
         authorized_user: Member = None, authorized_role: Role = None,
     ):
+        type = MESSAGE_TARGET.resolve(type)
+        authorization_level = AUTHORIZATION_LEVEL.resolve(authorization_level)
         lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
             await ctx.response.send_message(i18n.tr(lang, "roles.denied"))

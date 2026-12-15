@@ -11,6 +11,8 @@ from discord import File, Guild
 from PIL import Image, ImageDraw, ImageFont
 from pilmoji import Pilmoji
 
+MEDAL_COLORS = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
+
 _PIX_FONT_CACHE: dict[tuple[str, int], ImageFont.ImageFont] = {}
 _sprite_http_session: ClientSession | None = None
 
@@ -339,15 +341,13 @@ def render_generic_leaderboard_card_sync(
     draw.text((37, 69), subtitle, fill=(148, 155, 164), font=f_sub)
     draw.line([(35, 95), (w - 35, 95)], fill=(43, 45, 49, 255), width=2)
 
-    medal_colors = {1: (255, 215, 0), 2: (192, 192, 192), 3: (205, 127, 50)}
-
     for idx, ((uid, primary, secondary), name, av_bytes) in enumerate(zip(entries, names, avatar_bytes_list)):
         rank = idx + 1
         y = header_h + idx * row_h
         row_fill = (35, 36, 39, 255) if rank % 2 == 0 else (43, 45, 49, 120)
         draw.rounded_rectangle([25, y, w - 25, y + row_h - 8], radius=8, fill=row_fill)
 
-        pc = medal_colors.get(rank, (148, 155, 164))
+        pc = MEDAL_COLORS.get(rank, (148, 155, 164))
         rs = f"#{rank}"
         rw = draw.textlength(rs, font=f_row)
         draw.text((62 - rw // 2, y + 18), rs, fill=pc, font=f_row)

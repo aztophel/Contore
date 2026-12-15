@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from ..ability import Ability
 from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold
 from ..registry import register_ability
-from ..status import inflict_status
+from ..status import SYNCHRONIZE_STATUSES, inflict_status
 from .field_effects import get_weather
 from ..text import bt
 
@@ -70,10 +70,8 @@ class LeafGuard(Ability):
 
 @register_ability("synchronize")
 class Synchronize(Ability):
-    _MIRRORED = frozenset({"poison", "bad_poison", "burn", "paralysis"})
-
     async def on_afflicted_with_status(self, ctx: Context, owner: Battler, status: str) -> None:
-        if status not in self._MIRRORED:
+        if status not in SYNCHRONIZE_STATUSES:
             return
         source = getattr(ctx, "user", None)
         if source is None or source is owner or source.fainted:

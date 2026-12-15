@@ -37,14 +37,10 @@ from pokemon.dex.items_repo import (
     TRADE_EVOLUTION_ITEMS
 )
 from pokemon.dex.tm_shop import compute_tm_shop_moves, tm_price
+from pokemon.dex.type_chart import TYPE_ORDER
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 BAG_CATEGORIES: list[str] = [c for c, *_ in SHOP_CATEGORIES if c != "TMs"]
-TYPE_ORDER = [
-    "Normal", "Fire", "Water", "Electric", "Grass", "Ice",
-    "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug",
-    "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"
-]
 TYPE_RANK = { t: i for i, t in enumerate(TYPE_ORDER) }
 
 _tm_pool: list[str] | None = None

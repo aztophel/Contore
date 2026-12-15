@@ -7,20 +7,16 @@ from ..moves.misc_status import Imprison
 from ..side_conditions import AuroraVeil, LightScreen, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, Tailwind, ToxicSpikes
 from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
 from ..abilities.field_effects import Weather, Terrain
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_ALIASES, STAGE_KEYS
+from pokemon.dex.moves_repo import FORCE_SWITCH_MOVES
 
 PHYS, SPEC, STAT = 0, 1, 2
-STAGE_KEYS = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
-SI = {k: i for i, k in enumerate(STAGE_KEYS)}
-_STAT_ALIAS = {
-    "attack": "atk", "defense": "def", "special-attack": "spa", "special-defense": "spd", "speed": "spe",
-    "accuracy": "acc", "evasion": "eva", "evasiveness": "eva", "hp": "hp"
-}
+SI = { k: i for i, k in enumerate(STAGE_KEYS) }
 
 
 HEAL_HALF = frozenset({ "recover", "roost", "soft-boiled", "milk-drink", "slack-off", "heal-order" })
 HEAL_WEATHER = frozenset({ "moonlight", "synthesis", "morning-sun" })
 PIVOT_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot" })
-PHAZE_MOVES = frozenset({ "roar", "whirlwind", "dragon-tail", "circle-throw" })
 PROTECT_MOVES = frozenset({ "protect", "detect", "endure", "spiky-shield", "kings-shield", "baneful-bunker" })
 SELFKO_MOVES = frozenset({ "explosion", "self-destruct" })
 LEVEL_DAMAGE = frozenset({ "seismic-toss", "night-shade" })
@@ -99,8 +95,11 @@ def _build_move_info(engine, slug: str) -> MoveInfo:
     spec = engine.moves.spec(slug)
     cat = {MoveCategory.PHYSICAL: PHYS, MoveCategory.SPECIAL: SPEC, MoveCategory.STATUS: STAT}[spec.category]
     never = spec.always_hits or spec.accuracy is None
-    boosts = tuple((SI[_STAT_ALIAS.get(sc.stat, sc.stat)], sc.change) for sc in spec.stat_changes
-                   if _STAT_ALIAS.get(sc.stat, sc.stat) in SI)
+    boosts = tuple(
+        (SI[STAGE_ALIASES.get(sc.stat, sc.stat)], sc.change)
+        for sc in spec.stat_changes
+        if STAGE_ALIASES.get(sc.stat, sc.stat) in SI
+    )
     self_target = spec.target in (MoveTarget.USER, MoveTarget.USERS_FIELD)
     drain = spec.drain / 100 if spec.drain > 0 else 0.0
     recoil = -spec.drain / 100 if spec.drain < 0 else 0.0
@@ -150,7 +149,7 @@ def _build_move_info(engine, slug: str) -> MoveInfo:
         kind = KIND_SEED
     elif slug == "taunt":
         kind = KIND_TAUNT
-    elif slug in PHAZE_MOVES:
+    elif slug in FORCE_SWITCH_MOVES:
         kind = KIND_PHAZE
     elif slug == "haze":
         kind = KIND_HAZE
@@ -395,7 +394,7 @@ def _mon_from_battler(engine, b, idx: int, *, is_active: bool, memory, info: str
     m.level = ident.level
     m.hp = max(0, b.vitals.hp)
     m.maxhp = b.vitals.max_hp
-    m.stats = tuple(int(b._raw_stat(k)) for k in ("atk", "def", "spa", "spd", "spe"))
+    m.stats = tuple(int(b._raw_stat(k)) for k in CORE_STAGE_KEYS)
     m.ability = b.effective_ability()
     m.item = b.effective_item()
     m.item_orig = m.item

@@ -8,10 +8,11 @@ from ..context import MoveContext
 from ..move import Move
 from ..move_spec import MoveCategory
 from ..registry import register_move
+from ..text import bt
 from ..types import single_type_effectiveness
 from ..volatile import FuryCutter
 from .fixed_damage import _check_type_immunity, apply_fixed_damage
-from ..text import bt
+from pokemon.dex.items_repo import PLATE_TYPES
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -146,13 +147,6 @@ class HiddenPowerMove(BasicMove):
         return hidden_power_bp(ctx.user.identity.ivs) if ctx.ruleset.number <= 5 else None
 
 
-_PLATES = {
-    "Draco Plate": "Dragon", "Dread Plate": "Dark", "Earth Plate": "Ground", "Fist Plate": "Fighting",
-    "Flame Plate": "Fire", "Icicle Plate": "Ice", "Insect Plate": "Bug", "Iron Plate": "Steel",
-    "Meadow Plate": "Grass", "Mind Plate": "Psychic", "Pixie Plate": "Fairy", "Sky Plate": "Flying",
-    "Splash Plate": "Water", "Spooky Plate": "Ghost", "Stone Plate": "Rock", "Toxic Plate": "Poison",
-    "Zap Plate": "Electric"
-}
 _DRIVES = { "Burn Drive": "Fire", "Chill Drive": "Ice", "Douse Drive": "Water", "Shock Drive": "Electric" }
 
 
@@ -165,7 +159,7 @@ def _item_typed_move(slug: str, table: dict[str, str]) -> type[Move]:
     return _ItemTyped
 
 
-JudgmentMove = _item_typed_move("judgment", _PLATES)
+JudgmentMove = _item_typed_move("judgment", PLATE_TYPES)
 TechnoBlastMove = _item_typed_move("techno-blast", _DRIVES)
 
 

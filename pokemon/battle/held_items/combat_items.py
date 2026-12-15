@@ -8,8 +8,9 @@ from ..fixed import chain_mod, modify_raw
 from ..items import DRIVE_NAMES, PLATE_NAMES, HeldItem, register_item
 from ..move_spec import MoveCategory, MoveFlag
 from ..volatile import Attract
-from .end_of_turn import _consume
 from ..text import bt
+from .end_of_turn import _consume
+from pokemon.dex.items_repo import PLATE_TYPES, TYPE_BOOST_ITEMS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -203,14 +204,6 @@ WideLens = _accuracy_item("Wide Lens", holder_is_target=False, chain=4505, legac
 ZoomLens = _accuracy_item("Zoom Lens", holder_is_target=False, chain=4915, legacy=1.2, needs_target_moved=True)
 
 
-TYPE_BOOST_ITEMS = {
-    "Charcoal": "Fire", "Mystic Water": "Water", "Miracle Seed": "Grass",
-    "Magnet": "Electric", "Never-Melt Ice": "Ice", "Black Belt": "Fighting",
-    "Poison Barb": "Poison", "Soft Sand": "Ground", "Sharp Beak": "Flying",
-    "Twisted Spoon": "Psychic", "Silver Powder": "Bug", "Hard Stone": "Rock",
-    "Spell Tag": "Ghost", "Dragon Fang": "Dragon", "Black Glasses": "Dark",
-    "Metal Coat": "Steel", "Silk Scarf": "Normal", "Fairy Feather": "Fairy"
-}
 
 
 _GEN3_PHYSICAL_TYPES = frozenset({ "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel" })
@@ -249,16 +242,8 @@ def _arceus_plate(item_name: str, move_type: str) -> type[HeldItem]:
     return _type_boost_item(item_name, move_type, gen3_stat=False)
 
 
-_PLATE_TYPES = {
-    "Flame Plate": "Fire", "Splash Plate": "Water", "Zap Plate": "Electric",
-    "Meadow Plate": "Grass", "Icicle Plate": "Ice", "Fist Plate": "Fighting",
-    "Toxic Plate": "Poison", "Earth Plate": "Ground", "Sky Plate": "Flying",
-    "Mind Plate": "Psychic", "Insect Plate": "Bug", "Stone Plate": "Rock",
-    "Spooky Plate": "Ghost", "Draco Plate": "Dragon", "Dread Plate": "Dark",
-    "Iron Plate": "Steel", "Pixie Plate": "Fairy"
-}
 for _item_name in PLATE_NAMES:
-    _arceus_plate(_item_name, _PLATE_TYPES[_item_name])
+    _arceus_plate(_item_name, PLATE_TYPES[_item_name])
 
 
 def _genesect_drive(item_name: str) -> type[HeldItem]:
