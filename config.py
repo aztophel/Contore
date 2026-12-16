@@ -37,6 +37,7 @@ EXTENSIONS: list[str] = [
     "cogs.roles",
     "cogs.birthdays",
     "cogs.family",
+    "cogs.ship",
     "cogs.leave_messages",
     "cogs.achievements",
     "cogs.proxies",
