@@ -1537,8 +1537,83 @@ achievements: {
     }
 }
 
--- >>> pokemon (Half A: battle engine, battle UI, duel/boss/cr commands, items & forms) >>>
+ship: {
+    -- {heart} changes with the score. {name} is the ship name and {percent} the compatibility, 0 to 100
+    name_line: {heart} | The name of the ship is **{name}**
+    percent_line: {heart} | The compatibility is **{percent}%**
+    failed: Failed to draw ship card. Guess fate just hates you two.
 
+    -- The tiers are @ 0, 15, 35, 55, 75, 90 and 100 percent
+    verdicts: {
+        -- 0%
+        disaster: [
+            This is a disaster waiting to happen.,
+            Absolutely not.,
+            This will never work.,
+            These two would be better off romancing brooms than each other.,
+            Doomed yaoi.,
+            Don't even try.,
+            I will bite you if you try to make this work.,
+            These two would tear the other's throat out.
+        ]
+        -- 1 .. 15%
+        unlikely: [
+            This is unlikely to work.,
+            It'd take a miracle for this to end up well.,
+            It's probably for the best that these two stay far away from one another.,
+            Never know for sure until you try!,
+            Oof.
+        ]
+        -- 16 .. 35%
+        maybe: [
+            With a bit... a lot of effort\, it could work!,
+            It's... better than it could be?,
+            Fret not; not all is lost! Yet!,
+            I could see it working.,
+            Oof.
+        ]
+        -- 36 .. 55%
+        promising: [
+            There's definitely potential\, but it'll take some doing to get going.,
+            Things are looking pretty swell!,
+            Pose for the camera!,
+            Say cheese!,
+            Things look promising.
+        ],
+        -- 56 .. 75%
+        great: [
+            A superb pairing.,
+            So adorable!,
+            Amazing!,
+            These two would go great together!,
+            So... Who's gonna be the sub?
+        ],
+        -- 76 .. 90%
+        destined: [
+            These two are so cute together!,
+            Can I get a wedding invite?,
+            Start dating immediately.,
+            Ah.... Young love...,
+            They're destined for each other!
+        ],
+        -- 91 .. 100%
+        perfect: [
+            These two are soulmates.,
+            69/42.,
+            These two break the laws of thermodynamics with how there's absolutely zero friction between them.,
+            MARRY EACH OTHER NOW!!!,
+            They're so cute together!,
+            You may now kiss.,
+            They're basically one person!
+        ]
+        -- self
+        self: [
+            Self-love? Just... don't make it weird, okay?
+        ]
+    }
+}
+
+-- >>> pokemon
 pokemon: {
     battle: {
         common: {
@@ -1951,6 +2026,34 @@ pokemon: {
                 guard_swap: **{user}** switched all changes to its defensive stats with its target!
                 power_swap: **{user}** switched all changes to its offensive stats with its target!
                 heart_swap: **{user}** switched stat changes with its target!
+            }
+            gap_fill: {
+                magic_coat_shrouded: **{user}** shrouded itself with Magic Coat!
+                snatch_waiting: **{user}** waits for a target to make a move!
+                snatched: **{snatcher}** snatched **{user}**'s move!
+                spite_reduced: It cut **{target}**'s PP for **{move}** by {amount}!
+                mimic_learned: **{user}** learned **{move}**!
+                sketched: **{user}** sketched **{move}**!
+                took_aim: **{user}** took aim at **{target}**!
+                powder_exploded: **{user}**'s move was blown up by the powder!
+                covered_in_powder: **{target}** is covered in powder!
+                electrified: **{target}**'s moves have been electrified!
+                heal_blocked: **{target}** was prevented from healing!
+                heal_block_ended: **{target}**'s Heal Block wore off!
+                status_shifted: **{user}** passed its status condition on!
+                status_cured: **{target}** was cured of its status condition!
+                user_healed: **{user}** restored {hp} HP!
+                speeds_swapped: **{user}** switched speeds with **{target}**!
+                instructed: **{user}** instructed **{target}** to move again!
+                revived: **{target}** was revived and is ready to fight again!
+                shed_tail: **{user}** shed its tail to create a decoy!
+                chilly_reception: **{user}** is about to tell a chilly joke!
+                fairy_lock: No one will be able to run away during the next turn!
+                grudge_set: **{user}** wants its target to bear a grudge!
+                grudge: **{killer}**'s **{move}** lost all its PP due to the grudge!
+                dragon_cheer: **{target}** is getting pumped!
+                spotlight: **{target}** became the center of attention!
+                shell_trap_not_set: **{user}**'s shell trap didn't work!
             }
             move_restriction: {
                 target_fell_taunt: **{target}** fell for the taunt!

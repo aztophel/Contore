@@ -122,9 +122,20 @@ async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_li
         >'''
         g.node(str(pid), label=label, shape="none", style="filled", fillcolor="transparent")
 
-    async def is_grandchild_of(pid, check_id, depth=0):
+    async def is_grandchild_of(pid, check_id, depth=0, seen=None):
+        seen = set() if seen is None else seen
+        if pid in seen:
+            return False
+        seen.add(pid)
         p = await db.db_get_family(pid)
-        return p and (depth > 0 and check_id in p["children"] or await _async_any(is_grandchild_of(c, check_id, depth + 1) for c in p["children"]))
+        if not p:
+            return False
+        if depth > 0 and check_id in p["children"]:
+            return True
+        for c in p["children"]:
+            if await is_grandchild_of(c, check_id, depth + 1, seen):
+                return True
+        return False
 
     async def get_partner_cluster(pid, rid):
         hidden = (await db.db_get_family(rid))["hidden"]

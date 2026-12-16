@@ -27,6 +27,7 @@ from .field import GRAVITY_BANNED_MOVES, Field, Side
 from .items import HeldItem, ItemRegistry
 from .mega import mega_status, perform_mega_evolution
 from .move_spec import MoveCategory, MoveFlag, MoveTarget, is_reflectable
+from .moves.gap_fill_status import SnatchActive, heal_blocked_move, is_snatchable
 from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Imprison, IngrainTick, MagnetRiseTick
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
@@ -47,7 +48,7 @@ class FaintRecord:
     exp_share_holders: list[Battler]
 
 
-SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass" })
+SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass", "chilly-reception", "shed-tail" })
 
 
 class BattleEngine:
@@ -83,6 +84,7 @@ class BattleEngine:
         self._qmeta: dict[int, dict] = {}
         self._queue: list | None = None
         self._pursuit_target: Battler | None = None
+        self._shed_tail_hp: int = 0
         self._battle_started = False
         self.escape_attempts = 0
         self.idle_deadline: float = 0.0
@@ -208,6 +210,12 @@ class BattleEngine:
                 disabled, reason = True, "Gravity"
             elif taunt is not None and spec.category is MoveCategory.STATUS:
                 disabled, reason = True, "Taunted"
+            elif slot.move_slug == "belch" and not battler.ate_berry:
+                disabled, reason = True, "No berry eaten"
+            elif slot.move_slug == "stuff-cheeks" and not (battler.identity.held_item or "").endswith("Berry"):
+                disabled, reason = True, "No berry"
+            elif heal_blocked_move(battler, slot.move_slug, self.ruleset.number, spec):
+                disabled, reason = True, "Heal Blocked"
             elif torment and slot.move_slug != "struggle" and battler.last_move_slug == slot.move_slug:
                 disabled, reason = True, "Tormented"
             elif imprisoned and slot.move_slug in imprisoned:
@@ -445,7 +453,10 @@ class BattleEngine:
                     slots.remove(slot)
                     if (id(side), slot) in self._pivot_slots:
                         kind = self._pivot_slots.pop((id(side), slot))
-                        await self._do_switch(battle_ctx, side, slot, action.replacement, baton=(kind == "baton-pass"))
+                        substitute_hp = self._shed_tail_hp if kind == "shed-tail" else None
+                        if kind == "shed-tail":
+                            self._shed_tail_hp = 0
+                        await self._do_switch(battle_ctx, side, slot, action.replacement, baton=(kind == "baton-pass"), substitute_hp=substitute_hp)
                     else:
                         await self._do_switch_in(battle_ctx, side, slot, action.replacement)
                 if not slots:
@@ -761,6 +772,10 @@ class BattleEngine:
             self.log.append(bt("engine.user_cant_use_move_2", user=user.name, move=ctx.move.spec.display_name))
             return False
 
+        if heal_blocked_move(user, ctx.move.slug, self.ruleset.number, ctx.move.spec):
+            self.log.append(bt("engine.user_cant_use_move_3", user=user.name, move=ctx.move.spec.display_name))
+            return False
+
         if user.has(Torment) and ctx.move.slug != "struggle" and user.last_move_slug == ctx.move.slug:
             self.log.append(bt("engine.user_cant_use_move_3", user=user.name, move=ctx.move.spec.display_name))
             return False
@@ -915,10 +930,11 @@ class BattleEngine:
                     return b
         return target
 
-    async def _use_called_move(self, caller_ctx: MoveContext, user: Battler, slug: str, targets=()) -> None:
+    async def _use_called_move(self, caller_ctx: MoveContext, user: Battler, slug: str, targets=(), *, me_first: bool = False) -> None:
         move = self.moves.get(slug)
         ctx = MoveContext(battle=caller_ctx.battle, move=move, user=user)
         ctx.called_by = caller_ctx.move.slug
+        ctx.me_first_boost = me_first
         await self._resolve_move(ctx, move, user, slug, list(targets))
 
     async def _resolve_move(self, ctx: MoveContext, move, user: Battler, move_slug: str, preset_targets: list) -> None:
@@ -930,6 +946,17 @@ class BattleEngine:
             ctx.log(fail_msg)
             self.log.extend(ctx.result.messages)
             return
+
+        if not ctx.is_snatched and is_snatchable(move_slug):
+            snatcher = next((b for b in self.field.all_battlers() if b is not user and not b.fainted and b.has(SnatchActive)), None)
+            if snatcher is not None:
+                snatcher.remove(SnatchActive, self.events)
+                self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
+                self.log.append(bt("moves.gap_fill.snatched", snatcher=snatcher.name, user=user.name))
+                stolen = MoveContext(battle=ctx.battle, move=move, user=snatcher)
+                stolen.is_snatched = True
+                await self._resolve_move(stolen, move, snatcher, move_slug, [])
+                return
 
         if preset_targets:
             preset_targets = [self._slot_occupant(t) for t in preset_targets]
@@ -1055,9 +1082,8 @@ class BattleEngine:
             await move.on_secondary_effect(ctx, target)
             if move.slug in FORCE_SWITCH_MOVES:
                 await self._force_switch(ctx, move, user, target)
-            if move.slug in SELF_SWITCH_MOVES and (stages_before is None or dict(target.stages) != stages_before
-                                                   or target.effective_ability() == "mirror-armor"):
-                self._pending_pivot = {"user": user, "kind": "baton-pass" if move.slug == "baton-pass" else "switch"}
+            if move.slug in SELF_SWITCH_MOVES and (stages_before is None or dict(target.stages) != stages_before or target.effective_ability() == "mirror-armor"):
+                self._pending_pivot = { "user": user, "kind": move.slug if move.slug in ("baton-pass", "shed-tail") else "switch" }
         if target.fainted and target not in ctx.result.fainted:
             ctx.result.fainted.append(target)
             await move.on_target_faint(ctx, target)
@@ -1094,7 +1120,7 @@ class BattleEngine:
         ctx.log(bt("engine.target_dragged_out", target=target.name))
         await self._do_switch(ctx.battle, side, slot, replacement)
 
-    async def _do_switch(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler, *, baton: bool = False) -> None:
+    async def _do_switch(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler, *, baton: bool = False, substitute_hp: int | None = None) -> None:
         departing = side.active[slot]
         if departing is not None and not departing.fainted:
             await departing.consult("on_switch_out", battle_ctx)
@@ -1117,6 +1143,8 @@ class BattleEngine:
             if leaving in side.bench:
                 side.bench.remove(leaving)
             side.bench.append(leaving)
+        if substitute_hp:
+            replacement.add(Substitute(hp=substitute_hp), self.events)
         if passed_stages is not None:
             replacement.stages.update(passed_stages)
             for v in passed_effects:

@@ -286,7 +286,7 @@ def _setup_help_docs():
     },
     "social": {
         "title": "Birthdays, Quotes, and Games",
-        "summary": "Birthday tracking, saved quotes, Truth or Dare, Would You Rather, and community submissions.",
+        "summary": "Birthday tracking, saved quotes, shipping, Truth or Dare, Would You Rather, and community submissions.",
         "sections": [
             ("Birthdays", (
                 f"{cmd_mention('birthday set')} accepts either a full date or just month/day if you'd rather "
@@ -304,6 +304,11 @@ def _setup_help_docs():
                 "contrast, saturation, blur, text size, portrait placement, size) that only you can use; "
                 "`Set as default` remembers your style, and `Save to quotebook` files the original message in "
                 f"{cmd_mention('quotes view')}.")),
+            ("Shipping", (
+                f"{cmd_mention('ship')} shows how well two people go together, as a percentage and a ship name made "
+                "from both of their names. Pick one person to ship them with yourself (weirdo), or name a second "
+                "person to ship two others. Two people who are very compatible with one another will get fancier "
+                "and fancier cards.")),
             ("Truth or Dare and Would You Rather", (
                 "The `Truth`, `Dare`, and `🎲` buttons pull from a shared question pool that avoids repeats within "
                 "a channel until it's exhausted. Would You Rather renders as a live poll with vote bars that "

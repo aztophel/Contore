@@ -117,6 +117,8 @@ def lose_held_item(owner: Battler, ctx: Context | None = None, taken: bool = Fal
     if ctx is not None:
         ctx.engine.sync_ability_and_item(owner)
     if item and not taken:
+        if item.endswith("Berry"):
+            owner.ate_berry = True
         owner.last_item = item
         owner.used_item_this_turn = True
         if ctx is not None:

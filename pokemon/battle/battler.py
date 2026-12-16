@@ -171,6 +171,9 @@ class Battler(Entity):
         self.last_damage_turn: int | None = None
         self.last_move_failed: bool = False
         self.stat_lowered_turn: int | None = None
+        self.stat_raised_turn: int | None = None
+        self.mimic_backup: tuple[int, object] | None = None
+        self.ate_berry: bool = False
         self.times_hit: int = 0
         self.last_damage_taken: int = 0
         self.last_damage_category: MoveCategory | None = None
@@ -238,7 +241,7 @@ class Battler(Entity):
         return self.vitals.hp <= 0
 
     def heal(self, amount: int) -> int:
-        if self.fainted:
+        if self.fainted or any(getattr(e, "blocks_healing", False) for e in self.effects()):
             return 0
         healed = max(0, min(amount, self.vitals.max_hp - self.vitals.hp))
         self.vitals.hp += healed
@@ -483,6 +486,8 @@ class Battler(Entity):
 
         if diff < 0:
             self.stat_lowered_turn = ctx.engine.turn_number
+        elif diff > 0:
+            self.stat_raised_turn = ctx.engine.turn_number
 
         if diff and ctx.ruleset.number == 1:
             self._gen1_recalculate(ctx, key)
@@ -541,6 +546,11 @@ class Battler(Entity):
         self.current_species = None
         self.transformed_into = None
         self.stat_override = None
+        if self.mimic_backup is not None:
+            index, original = self.mimic_backup
+            if index < len(self.moves.slots):
+                self.moves.slots[index] = original
+            self.mimic_backup = None
         if self._pre_transform_slots is not None:
             self.moves.slots = self._pre_transform_slots
             self._pre_transform_slots = None
