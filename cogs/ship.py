@@ -825,7 +825,7 @@ def render_scene(width: int, height: int, tier: int, seed: int) -> Image.Image:
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB")
 
 
-async def _avatar(user: User) -> bytes | None:
+async def _fetch_avatar(user: User) -> bytes | None:
     return await fetch_image_bytes(str(user.display_avatar.with_size(256).url), timeout=6)
 
 
@@ -863,7 +863,7 @@ class ShipCog(commands.Cog):
 
         file = None
         try:
-            avatars = await asyncio.gather(_avatar(first), _avatar(second))
+            avatars = await asyncio.gather(_fetch_avatar(first), _fetch_avatar(second))
             image = await asyncio.to_thread(
                 render_card, percent, scene_seed(first.id, second.id), avatars[0], avatars[1],
                 (first.display_name, second.display_name)
