@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 from .spec import EmojiSpec, Missing, Source
 
@@ -34,11 +36,23 @@ class Target:
 
 
 class Allocator:
-    def __init__(self, targets: list[Target]):
+    def __init__(self, targets: list[Target], clock: Callable[[], float] = time.monotonic):
         self.targets = targets
+        self._clock = clock
+        self._blocked_until: dict[str | int, float] = {}
+
+    def block(self, target: Target, seconds: float) -> None:
+        self._blocked_until[target.key] = self._clock() + seconds
+
+    def _cooling(self, target: Target) -> bool:
+        return self._blocked_until.get(target.key, 0.0) > self._clock()
 
     def next_target(self, animated: bool) -> Target | None:
-        return next((t for t in self.targets if t.can_take(animated)), None)
+        return next((t for t in self.targets if t.can_take(animated) and not self._cooling(t)), None)
+
+    def retry_in(self, animated: bool) -> float | None:
+        waits = [self._blocked_until[t.key] - self._clock() for t in self.targets if t.can_take(animated) and self._cooling(t)]
+        return min(waits) if waits else None
 
 
 @dataclass

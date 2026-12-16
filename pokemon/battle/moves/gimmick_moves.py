@@ -216,7 +216,7 @@ async def apply_gmax_effect(ctx: MoveContext, kind: str, args: tuple) -> None:
                     ctx.log(bt("moves.gimmick_moves.steelsurge_scattered"))
             elif not side.has(StealthRock):
                 side.add(StealthRock(), events)
-                ctx.log(bt("moves.examples.pointed_stones_float_air"))
+                ctx.log(bt("moves.hazards.pointed_stones_float_air"))
     elif kind == "allies_crit":
         for ally in _allies_and_self(ctx):
             layer = ally.get(GMaxChiStrike)
@@ -305,6 +305,7 @@ class MaxDamageMove(BasicMove):
                 ctx.log(bt(f"terrain.start.{args[0]}"))
 
 
+@register_move("max-guard")
 class MaxGuardMove(Move):
     powered = "max"
     stalls = True
@@ -326,7 +327,7 @@ def make_max_move(engine: BattleEngine, user: Battler, base_move: Move) -> Move:
     base = base_move.spec
     if effect == ("guard",):
         spec = powered_spec(base, slug=slug, name=name, type_name=type_name, category=category, power=None, target=MoveTarget.USER)
-        return MaxGuardMove(spec)
+        return MaxGuardMove(dataclasses.replace(spec, priority=4))
 
     spec = powered_spec(base, slug=slug, name=name, type_name=type_name, category=category, power=power, target=MoveTarget.SELECTED_POKEMON)
     attrs = {
@@ -365,3 +366,31 @@ class TeraBlastMove(BasicMove):
         if user.terastallized and user.tera_type == "Stellar" and hit_index == 0:
             for sc in self.spec.stat_changes:
                 await apply_stat_change(ctx, user, sc.stat, sc.change)
+
+
+@register_move("tera-starstorm")
+class TeraStarstormMove(TeraBlastMove):
+    @staticmethod
+    def _stellar_terapagos(user) -> bool:
+        return user.identity.species_id == 1024 and user.terastallized and user.tera_type == "Stellar"
+
+    async def on_modify_type(self, ctx, target, type_name):
+        return "Stellar" if self._stellar_terapagos(ctx.user) else None
+
+    async def on_modify_category(self, ctx, target, category):
+        user = ctx.user
+        if not self._stellar_terapagos(user):
+            return None
+        atk, spa = await user.stat_async("atk", ctx), await user.stat_async("spa", ctx)
+        return MoveCategory.PHYSICAL if atk > spa else MoveCategory.SPECIAL
+
+    async def on_base_power(self, ctx, target):
+        return None
+
+    async def on_modify_type_effectiveness(self, ctx, target, effectiveness):
+        if self._stellar_terapagos(ctx.user) and target.terastallized:
+            return effectiveness * 2.0
+        return None
+
+    async def _apply_stat_changes(self, ctx, target, on_body=True, hit_index=0):
+        return None

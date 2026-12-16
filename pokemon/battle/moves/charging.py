@@ -53,3 +53,6 @@ SkullBashMove = _charge_move("skull-bash", "moves.charging.skull_bash", charge_b
 FreezeShockMove = _charge_move("freeze-shock", "moves.charging.freeze_shock")
 IceBurnMove = _charge_move("ice-burn", "moves.charging.ice_burn")
 GeomancyMove = _charge_move("geomancy", "moves.charging.geomancy")
+SolarBladeMove = _charge_move("solar-blade", "moves.charging.solar_beam", weather_skip="sun")
+MeteorBeamMove = _charge_move("meteor-beam", "moves.charging.meteor_beam", charge_boost=("spa", 1))
+ElectroShotMove = _charge_move("electro-shot", "moves.charging.electro_shot", weather_skip="rain", charge_boost=("spa", 1))

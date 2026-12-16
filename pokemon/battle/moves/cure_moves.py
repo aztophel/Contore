@@ -7,6 +7,7 @@ from ..move import Move
 from ..registry import register_move
 from ..volatile import Substitute
 from ..text import bt
+from .recovery import heal_fraction
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -70,3 +71,28 @@ class RefreshMove(Move):
             ctx.log(bt("common.but_failed"))
             return
         ctx.log(bt("moves.cure_moves.user_became_healthy", user=user.name))
+
+
+class _PartyCure(Move):
+    async def get_targets(self, ctx: MoveContext) -> list:
+        return ctx.user_and_allies()
+
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        cured = target.vitals.status is not None
+        if cured:
+            target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+        healed = heal_fraction(ctx, target, 1, 4)
+        if not healed and not cured:
+            ctx.log(bt("common.but_failed"))
+            return
+        ctx.log(bt("moves.cure_moves.target_regained_health_cured" if cured else "moves.cure_moves.target_regained_health", target=target.name))
+
+
+@register_move("jungle-healing")
+class JungleHealingMove(_PartyCure):
+    pass
+
+
+@register_move("lunar-blessing")
+class LunarBlessingMove(_PartyCure):
+    pass

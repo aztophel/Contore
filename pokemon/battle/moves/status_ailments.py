@@ -8,6 +8,7 @@ from ..registry import register_move
 from ..stats import apply_stat_change
 from ..status import inflict_status
 from ..text import bt
+from ..types import type_effectiveness
 
 
 def _status_ailment_move(slug: str, status: str) -> type[Move]:
@@ -80,3 +81,20 @@ SweetKissMove = _confusion_move("sweet-kiss")
 SwaggerMove = _confusion_move("swagger", target_boost=("attack", 2))
 FlatterMove = _confusion_move("flatter", target_boost=("special-attack", 1))
 TeeterDanceMove = _confusion_move("teeter-dance")
+
+
+@register_move("thunder-wave")
+class ThunderWaveMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if type_effectiveness(self.spec.type_name, target.effective_types(), ruleset=ctx.ruleset) == 0.0:
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            ctx.result.failed = True
+            return
+        immune = await target.consult_first("on_type_immunity", ctx, self.spec.type_name)
+        if immune:
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            ctx.result.failed = True
+            return
+        landed = await inflict_status(ctx, target, "paralysis")
+        if not landed and not ctx.result.messages:
+            ctx.log(bt("common.but_failed"))

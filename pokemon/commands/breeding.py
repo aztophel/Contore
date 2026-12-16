@@ -414,9 +414,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             return None
         child = determine_egg_species(mine2, partner2)
         cost = breed_cost_for_species(child, different_ot=different_original_trainers(mine2, partner2))
-        if await repository.get_pokedollars(ctx.user.id) < cost:
+        if not await repository.spend_pokedollars(ctx.user.id, cost):
             return None
-        await repository.add_pokedollars(ctx.user.id, -cost)
 
         breed_ready_at1 = time.time() + (BREED_COOLDOWN_SECONDS * 0.75 if mine2.get("nature") == "Naughty" else 1.0)
         breed_ready_at2 = time.time() + (BREED_COOLDOWN_SECONDS * 0.75 if partner2.get("nature") == "Naughty" else 1.0)

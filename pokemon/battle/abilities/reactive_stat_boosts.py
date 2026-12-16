@@ -27,10 +27,10 @@ Competitive = _reactive_boost("competitive", "spa", "Competitive")
 @register_ability("liquid-ooze")
 class LiquidOoze(Ability):
     async def on_modify_drain(self, ctx: MoveContext, owner: Battler, amount: int) -> int | None:
-        targets = ctx.targets
-        if owner not in targets:
+        targets = getattr(ctx, "targets", None)  # end-of-turn drains (Leech Seed) have no move context
+        if targets is not None and owner not in targets:
             return None
-        move = ctx.move
+        move = getattr(ctx, "move", None)
         if ctx.ruleset.number <= 4 and move is not None and move.spec.slug == "dream-eater":
             return None
         return -amount

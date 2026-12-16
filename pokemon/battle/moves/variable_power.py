@@ -113,3 +113,13 @@ def _weight_ratio_move(slug: str) -> type[Move]:
 
 HeavySlamMove = _weight_ratio_move("heavy-slam")
 HeatCrashMove = _weight_ratio_move("heat-crash")
+
+
+@register_move("gyro-ball")
+class GyroBallMove(BasicMove):
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        user_speed = await ctx.user.stat_async("spe", ctx)
+        target_speed = await target.stat_async("spe", ctx)
+        if user_speed <= 0:
+            return 1
+        return min(150, 25 * target_speed // user_speed + 1)

@@ -142,16 +142,19 @@ def set_screen(side: Side, screen_name: str, turns: int | None = None, bus=None)
     return bt(f"screen.set.{screen_name}") if screen_name in _SCREEN_KINDS else bt("screen.set.other", name=screen_name.replace('_', ' ').title())
 
 
-def screen_mult(side: Side, category: str, *, is_crit: bool = False, bypasses_screens: bool = False) -> float:
+def screen_mult(side: Side, category: str, *, is_crit: bool = False, bypasses_screens: bool = False, gen: int = 9) -> float:
     if is_crit or bypasses_screens:
         return 1.0
-    if side.get(AuroraVeil) is not None:
-        return 0.5
-    if category == "physical" and side.get(Reflect) is not None:
-        return 0.5
-    if category == "special" and side.get(LightScreen) is not None:
-        return 0.5
-    return 1.0
+    protected = (
+        side.get(AuroraVeil) is not None
+        or (category == "physical" and side.get(Reflect) is not None)
+        or (category == "special" and side.get(LightScreen) is not None)
+    )
+    if not protected:
+        return 1.0
+    if len(side.active) > 1:
+        return 2 / 3 if gen <= 4 else 2732 / 4096
+    return 0.5
 
 
 async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) -> list[str]:
@@ -209,3 +212,6 @@ async def apply_entry_hazards(ctx: BattleContext, battler: Battler, side: Side) 
         msgs.append(bt("side_conditions.sticky_web_slowed_name", name=name))
 
     return [m for m in msgs if m]
+
+
+HAZARDS = (StealthRock, Spikes, ToxicSpikes, StickyWeb, SteelSurge)

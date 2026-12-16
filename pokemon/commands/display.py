@@ -41,7 +41,7 @@ async def load_pokemon_emojis(bot) -> None:
     by_name = { e.name: e for e in await fetch_emoji_server_emojis(bot) }
     by_name.update({ e.name: e for e in await bot.fetch_application_emojis() })
     for sp in get_species_repo().all():
-        for slug in (None, *(f.slug for f in sp.forms)):
+        for slug in (None, *(f.slug for f in sp.forms), *(f.slug for f in sp.mega_forms)):
             base = slug or sp.name
             emoji = by_name.get(_emoji_name(base))
             shiny_emoji = by_name.get(_emoji_name("s_" + base))

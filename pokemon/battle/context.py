@@ -106,6 +106,13 @@ class MoveContext:
     def user_side(self) -> Side:
         return self.battle.field.side_of(self.user)
 
+    @property
+    def hit_landed(self) -> bool:
+        return not self.hit_blocked and self.hits_on_target > 0
+
+    def user_and_allies(self) -> list[Battler]:
+        return [self.user, *self.field.allies_of(self.user)]
+
     def target_side(self, battler: Battler) -> Side:
         return self.battle.field.side_of(battler)
 

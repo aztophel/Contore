@@ -620,7 +620,7 @@ class BattleView(View):
         if active is None or await self._refuse_if_recharging(interaction, active):
             return
         taken = self.engine.chosen_replacements(self.my_side)
-        options = [b for b in self.engine.legal_switches(self.my_side) if b not in taken and self._owns(b, uid)]
+        options = [b for b in self.engine.legal_switches(self.my_side, active) if b not in taken and self._owns(b, uid)]
         self.child_lang = lang = await self._panel_lang(interaction)
         view = SwitchSelectView(self, active, options)
         await self._open_child(interaction, view, ut(lang, "battle_view.prompt.switch", name=active.name))

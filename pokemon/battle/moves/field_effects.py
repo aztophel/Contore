@@ -1,14 +1,15 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from ..abilities.field_effects import set_terrain, set_weather, terrain_duration, weather_duration
+from ..abilities.field_effects import set_terrain, set_weather, terrain_duration, weather_duration, Terrain
 from ..battler import Battler, _MagnetRise, _Telekinesis
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
-from ..side_conditions import set_screen
+from ..side_conditions import set_screen, AuroraVeil, HAZARDS, LightScreen, Mist, Reflect, Safeguard, Tailwind
 from ..volatile import Charging
 from ..text import bt
+from ..basic_move import BasicMove
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -183,3 +184,34 @@ class HazeMove(_FieldMove):
                 if b.vitals.status == "bad_poison":
                     b.vitals.status = "poison"
         ctx.log(bt("moves.field_effects.all_stat_changes_were"))
+
+
+@register_move("ice-spinner")
+class IceSpinnerMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        await super().on_hit(ctx, target)
+        if ctx.hit_landed and ctx.field.remove(Terrain, ctx.engine.events) is not None:
+            ctx.log(bt("moves.misc_status.terrain_disappeared"))
+
+
+_SWAPPABLE = (Reflect, LightScreen, AuroraVeil, Safeguard, Mist, Tailwind, *HAZARDS)
+
+
+@register_move("court-change")
+class CourtChangeMove(_FieldMove):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        events = ctx.engine.events
+        mine, theirs = ctx.user_side, ctx.field.other_side(ctx.user_side)
+        swapped = False
+        for cond in _SWAPPABLE:
+            a, b = mine.remove(cond, events), theirs.remove(cond, events)
+            if a is not None:
+                theirs.add(a, events)
+            if b is not None:
+                mine.add(b, events)
+            swapped |= a is not None or b is not None
+        ctx.log(bt("moves.field_effects.court_change_swapped", user=ctx.user.name)
+                if swapped else bt("common.but_failed"))
+
+
+SnowscapeMove = _weather_move("snowscape", "snow")

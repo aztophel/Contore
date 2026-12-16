@@ -34,13 +34,25 @@ def calc_stat_with_nature(base: int, level: int, iv: int, ev: int, stat: str, na
     return value
 
 
+def form_base_stats(p: dict, species: Species) -> dict[str, int]:
+    slug = p.get("form")
+    form = species.form(slug) if slug else None
+    return form.base_stats if form is not None and form.base_stats else species.base_stats
+
+
+def form_types(p: dict, species: Species) -> list[str]:
+    slug = p.get("form")
+    form = species.form(slug) if slug else None
+    return list(form.types) if form is not None and form.types else list(species.types)
+
+
 def pokemon_max_hp(p: dict, species: Species) -> int:
     if p["species_id"] == 292: # Shedinja
         return 1
     evs = p.get("evs")
     evs = json.loads(evs) if isinstance(evs, str) else (evs or {})
     ivs = parse_ivs(p.get("ivs"))
-    return calc_max_hp(species.base_stats.get("hp", 1), p["level"], ivs["hp"], evs.get("hp", 0))
+    return calc_max_hp(form_base_stats(p, species).get("hp", 1), p["level"], ivs["hp"], evs.get("hp", 0))
 
 
 def pokemon_stats(p: dict, species: Species) -> dict[str, int]:
@@ -50,9 +62,9 @@ def pokemon_stats(p: dict, species: Species) -> dict[str, int]:
     nature = p.get("nature", "Hardy")
     level = p["level"]
     out = {"hp": pokemon_max_hp(p, species)}
+    base = form_base_stats(p, species)
     for stat in STAT_KEYS:
         if stat == "hp":
             continue
-        out[stat] = calc_stat_with_nature(
-            species.base_stats.get(stat, 1), level, ivs[stat], evs.get(stat, 0), stat, nature)
+        out[stat] = calc_stat_with_nature(base.get(stat, 1), level, ivs[stat], evs.get(stat, 0), stat, nature)
     return out

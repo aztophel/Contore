@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from pokemon.commands.display import species_emoji
 
-from ..dex.items_repo import MEGA_STONES
+from ..dex.items_repo import MEGA_STONES, mega_stone_matches_form
 from ..dex.species import SpeciesForm
 from ..dex.species import get_default_repository as _species_repo
 from .ability_util import set_ability
@@ -28,10 +28,9 @@ def mega_form_for(battler: Battler) -> SpeciesForm | None:
     if stone is not None:
         if stone["species_id"] != species.id:
             return None
-        suffix = stone.get("form_suffix")
-        if suffix is None:
-            return species.mega_forms[0]
-        return next((f for f in species.mega_forms if f.slug.endswith(f"-{suffix}")), None)
+        candidates = [f for f in species.mega_forms if mega_stone_matches_form(stone, f.slug)]
+        current = ident.form_slug
+        return next((f for f in candidates if current and f.slug == f"{current}-mega"), candidates[0] if candidates else None)
     if species.id == RAYQUAZA_ID and any(s.move_slug == "dragon-ascent" for s in battler.moves.slots):
         return species.mega_forms[0]
     return None

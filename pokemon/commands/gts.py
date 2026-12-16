@@ -685,13 +685,21 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
         await repository.close_gts_listing(listing_id, "invalid")
         return i18n.tr(lang, "pokemon.gts.unavailable")
 
+    outcome, _ = await repository.settle_gts(listing_id, user.id, offered["id"] if offered else None, want_money)
+    if outcome == "unavailable":
+        await repository.close_gts_listing(listing_id, "invalid")
+    if outcome != "ok":
+        if outcome == "closed":
+            return i18n.tr(lang, "pokemon.gts.already_closed")
+        if outcome == "no_money":
+            return i18n.tr(lang, "pokemon.gts.need_money", money=want_money)
+        return i18n.tr(lang, "pokemon.gts.unavailable")
+
     lister_lang = await i18n.get_user_language(listing["lister_id"])
     public = await i18n.get_public_language(channel.guild.id if channel is not None and getattr(channel, "guild", None) else None, user.id)
     species_repo = get_species_repo()
     target_sp = species_repo.get(target_p["species_id"])
-    await transfer.apply_transfer_friendship(
-        target_sp.base_friendship if target_sp else 70, target_p["id"], listing["lister_id"], user.id)
-    await repository.transfer_pokemon(target_p["id"], listing["lister_id"], user.id)
+    await transfer.apply_transfer_friendship(target_sp.base_friendship if target_sp else 70, target_p["id"], listing["lister_id"], user.id)
     dex = await repository.get_pokedex_seen(user.id)
     dex.add(target_p["species_id"])
     await repository.set_pokedex_seen(user.id, dex)
@@ -710,7 +718,6 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
         offered_sp = species_repo.get(offered["species_id"])
         await transfer.apply_transfer_friendship(
             offered_sp.base_friendship if offered_sp else 70, offered["id"], user.id, listing["lister_id"])
-        await repository.transfer_pokemon(offered["id"], user.id, listing["lister_id"])
         dex2 = await repository.get_pokedex_seen(listing["lister_id"])
         dex2.add(offered["species_id"])
         await repository.set_pokedex_seen(listing["lister_id"], dex2)
@@ -734,11 +741,6 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
         await _dm_lister(i18n.tr(lister_lang, "pokemon.gts.sold", pokemon=pokedisplay(target_p), pokemon_id=listing['pokemon_id']))
         await maybe_trigger_trade_evolution(client, target_p["id"])
 
-    if want_money is not None:
-        await repository.add_pokedollars(user.id, -want_money)
-        await repository.add_pokedollars(listing["lister_id"], want_money)
-
-    await repository.close_gts_listing(listing_id, "fulfilled", user.id)
     if channel is not None:
         await channel.send(
             i18n.tr(

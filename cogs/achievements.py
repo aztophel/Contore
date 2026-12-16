@@ -9,10 +9,11 @@ from datetime import datetime
 from io import BytesIO
 from typing import Callable, Union
 
-from discord import AllowedMentions, Attachment, Embed, File, Guild, Interaction, Member, Message, Role, User, app_commands
+from discord import AllowedMentions, Attachment, ButtonStyle, Embed, File, Guild, Interaction, Member, Message, Role, User, app_commands
 from discord.abc import GuildChannel, Messageable
 from discord.app_commands import Group, allowed_contexts, default_permissions, describe, guild_only
 from discord.ext import commands
+from discord.ui import Button, View, button
 from discord.utils import MISSING
 
 import core.db as db
@@ -650,28 +651,28 @@ async def calculate_total_points_from_achievements(achievements: list[str], guil
     return total
 
 
-async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=True, dry_run=False, on_progress=None, concurrency=25):
+async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=True, auto_apply=False, on_progress=None, concurrency=25):
     guild = bot.get_guild(guild_id)
     if not guild:
-        return { "error": "guild_not_found", "checked": 0, "granted": 0, "grants": {}, "dry_run": dry_run }
+        return { "error": "guild_not_found", "checked": 0, "granted": 0, "grants": {}, "applied": auto_apply }
     if not guild.chunked:
         await guild.chunk(cache=True)
 
     ach_defs = await db.db_get_achievement_defs(guild_id)
     checkable = [d for d in ach_defs if d.get("trigger") and not _has_runtime_trigger(d["trigger"])]
     if not checkable:
-        return { "checked": 0, "granted": 0, "grants": {}, "dry_run": dry_run }
+        return { "checked": 0, "granted": 0, "grants": {}, "applied": auto_apply }
 
     default_channel = await get_default_channel(bot, guild_id)
     members = [m for m in guild.members if not m.bot]
     checked = granted = 0
-    grants: dict[int, list[str]] = {}
+    grants: dict[int, list[dict]] = {}
     lock, sem = asyncio.Lock(), asyncio.Semaphore(concurrency)
 
     async def _check_member(member: Member):
         nonlocal checked, granted
         context = { "roles": member.roles }
-        local: list[str] = []
+        local: list[dict] = []
         async with sem:
             for ach_def in checkable:
                 try:
@@ -679,10 +680,8 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
                         continue
                     if not await evaluate_condition_tree(ach_def["trigger"], guild_id, member.id, context):
                         continue
-                    if dry_run:
-                        local.append(ach_def["name"])
-                    elif await grant_achievement(bot, guild_id, member.id, ach_def, default_channel if announce else None, default_channel):
-                        local.append(ach_def["name"])
+                    if not auto_apply or await grant_achievement(bot, guild_id, member.id, ach_def, default_channel if announce else None, default_channel):
+                        local.append(ach_def)
                 except Exception:
                     pass
         async with lock:
@@ -694,7 +693,78 @@ async def scan_guild_achievements(bot: commands.Bot, guild_id: int, *, announce=
                 await on_progress(checked, len(members))
 
     await asyncio.gather(*(_check_member(m) for m in members))
-    return { "checked": checked, "granted": granted, "grants": grants, "dry_run": dry_run }
+    return { "checked": checked, "granted": granted, "grants": grants, "applied": auto_apply }
+
+
+async def apply_scanned_grants(bot: commands.Bot, guild_id: int, grants: dict[int, list[dict]], *, announce=True, concurrency=25) -> dict[int, list[dict]]:
+    default_channel = await get_default_channel(bot, guild_id)
+    done: dict[int, list[dict]] = {}
+    sem = asyncio.Semaphore(concurrency)
+
+    async def _grant(user_id: int, ach_def: dict):
+        async with sem:
+            try:
+                if await grant_achievement(bot, guild_id, user_id, ach_def, default_channel if announce else None, default_channel):
+                    done.setdefault(user_id, []).append(ach_def)
+            except Exception:
+                pass
+
+    await asyncio.gather(*(_grant(user_id, d) for user_id, defs in grants.items() for d in defs))
+    return done
+
+
+def scan_result_embed(lang: str, guild: Guild, result: dict) -> Embed:
+    applied = result["applied"]
+    embed = Embed(title=i18n.tr(lang, "achievements.scan.title" if applied else "achievements.scan.title_preview"), color=0x2ECC71 if applied else 0xF1C40F)
+    embed.add_field(name=i18n.tr(lang, "achievements.scan.scanned"), value=f"{result['checked']:,}", inline=True)
+    embed.add_field(name=i18n.tr(lang, "achievements.scan.granted" if applied else "achievements.scan.would_grant"), value=f"{result['granted']:,}", inline=True)
+
+    grants = result["grants"]
+    if not grants:
+        embed.add_field(name=i18n.tr(lang, "achievements.scan.recipients_none"), value=i18n.tr(lang, "achievements.scan.up_to_date"), inline=False)
+        return embed
+    lines: list[str] = []
+    for i, (user_id, defs) in enumerate(grants.items()):
+        if i >= 15:
+            lines.append(i18n.tr(lang, "achievements.scan.more_users.one" if len(grants) - 15 == 1 else "achievements.scan.more_users.other", count=len(grants) - 15))
+            break
+        member = guild.get_member(user_id)
+        display = member.mention if member else f"<@{user_id}>"
+        lines.append(f"{display}: " + ", ".join(f"**{d['name']}**" for d in defs))
+    embed.add_field(name=i18n.tr(lang, "achievements.scan.recipients" if applied else "achievements.scan.recipients_preview", count=len(grants)), value="\n".join(lines)[:1024], inline=False)
+    if not applied:
+        embed.set_footer(text=i18n.tr(lang, "achievements.scan.preview_footer"))
+    return embed
+
+
+class ScanApplyView(View):
+    def __init__(self, bot: commands.Bot, guild: Guild, invoker_id: int, lang: str, result: dict, announce: bool):
+        super().__init__(timeout=900)
+        self.bot, self.guild, self.invoker_id, self.lang, self.result, self.announce = bot, guild, invoker_id, lang, result, announce
+        self.message = None
+        self.apply_button.label = i18n.tr(lang, "achievements.scan.apply_button", count=result["granted"])
+
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        if interaction.user.id == self.invoker_id:
+            return True
+        await interaction.response.send_message(i18n.tr(self.lang, "achievements.scan.not_yours"), ephemeral=True)
+        return False
+
+    @button(style=ButtonStyle.green, emoji="✅")
+    async def apply_button(self, interaction: Interaction, _: Button):
+        self.apply_button.disabled = True
+        await interaction.response.edit_message(content=i18n.tr(self.lang, "achievements.scan.applying", count=self.result["granted"]), view=self)
+        self.stop()
+        done = await apply_scanned_grants(self.bot, self.guild.id, self.result["grants"], announce=self.announce)
+        applied = { **self.result, "grants": done, "granted": sum(len(defs) for defs in done.values()), "applied": True }
+        await interaction.edit_original_response(content="", embed=scan_result_embed(self.lang, self.guild, applied), view=None)
+
+    async def on_timeout(self) -> None:
+        if self.message is not None:
+            try:
+                await self.message.edit(view=None)
+            except Exception:
+                pass
 
 
 class AchievementsCog(commands.Cog):
@@ -1896,12 +1966,14 @@ class AchievementsCog(commands.Cog):
             print(f"[Achievements] leaderboard card error: {e}")
             await ctx.followup.send(i18n.tr(lang, "achievements.leaderboard.failed"))
 
-    # TODO: remove the `dry_run` option; make it behave like that by default, and then add a manually pressed button to the message that allows applying all of the achievements it scanned
     @achievement_group.command(name="scan", description="Scan all server members and award any achievements they've silently qualified for")
     @default_permissions(manage_guild=True)
     @guild_only()
-    @describe(announce="Post grant announcements as achievements are awarded (default: True)", dry_run="Preview what would be granted without actually granting anything")
-    async def achievement_scan(self, ctx: Interaction, announce: bool = True, dry_run: bool = False):
+    @describe(
+        announce="Post grant announcements as achievements are awarded (default true)",
+        auto_apply="Grant every missing achievement as it's found, without waiting for you to confirm (default false)"
+    )
+    async def achievement_scan(self, ctx: Interaction, announce: bool = True, auto_apply: bool = False):
         if not ctx.permissions.manage_guild:
             return
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1916,10 +1988,7 @@ class AchievementsCog(commands.Cog):
 
         total_members = sum(1 for m in ctx.guild.members if not m.bot)
 
-        progress_msg = await ctx.followup.send(
-            i18n.tr(lang, "achievements.scan.start_dry" if dry_run else "achievements.scan.start", count=total_members),
-            ephemeral=True, wait=True
-        )
+        progress_msg = await ctx.followup.send(i18n.tr(lang, "achievements.scan.start", count=total_members), ephemeral=True, wait=True)
 
         edit_every = max(1, total_members // 20)
         last_edit_at = 0
@@ -1933,41 +2002,18 @@ class AchievementsCog(commands.Cog):
             pct = (checked / total * 100) if total else 100
             filled = int(10 * pct / 100)
             bar = "█" * filled + "░" * (10 - filled)
-            await progress_msg.edit(content=i18n.tr(lang, "achievements.scan.progress_dry" if dry_run else "achievements.scan.progress",
-                                                    bar=bar, checked=checked, total=total, percent=f"{pct:.0f}"))
+            await progress_msg.edit(content=i18n.tr(lang, "achievements.scan.progress", bar=bar, checked=checked, total=total, percent=f"{pct:.0f}"))
 
-        result = await scan_guild_achievements(self.bot, ctx.guild_id, announce=announce and not dry_run, dry_run=dry_run, on_progress=on_progress)
+        result = await scan_guild_achievements(self.bot, ctx.guild_id, announce=announce, auto_apply=auto_apply, on_progress=on_progress)
 
         if "error" in result:
             await progress_msg.edit(content=i18n.tr(lang, "achievements.scan.failed", error=i18n.tr(lang, f"achievements.scan.errors.{result['error']}")), embed=None)
             return
 
-        color = 0xF1C40F if dry_run else 0x2ECC71
-
-        embed = Embed(title=i18n.tr(lang, "achievements.scan.title_dry" if dry_run else "achievements.scan.title"), color=color)
-        embed.add_field(name=i18n.tr(lang, "achievements.scan.scanned"), value=f"{result['checked']:,}", inline=True)
-        embed.add_field(name=i18n.tr(lang, "achievements.scan.would_grant" if dry_run else "achievements.scan.granted"), value=f"{result['granted']:,}", inline=True)
-
-        grants = result["grants"]
-        if grants:
-            lines: list[str] = []
-            for i, (user_id, names) in enumerate(grants.items()):
-                if i >= 15:
-                    lines.append(i18n.tr(lang, "achievements.scan.more_users.one" if len(grants) - 15 == 1 else "achievements.scan.more_users.other", count=len(grants) - 15))
-                    break
-                member = ctx.guild.get_member(user_id)
-                display = member.mention if member else f"<@{user_id}>"
-                joined = ", ".join(f"**{n}**" for n in names)
-                lines.append(f"{display}: {joined}")
-
-            embed.add_field(name=i18n.tr(lang, "achievements.scan.recipients_dry" if dry_run else "achievements.scan.recipients", count=len(grants)), value="\n".join(lines)[:1024], inline=False)
-        else:
-            embed.add_field(name=i18n.tr(lang, "achievements.scan.recipients_none"), value=i18n.tr(lang, "achievements.scan.up_to_date"), inline=False)
-
-        if dry_run:
-            embed.set_footer(text=i18n.tr(lang, "achievements.scan.dry_footer"))
-
-        await progress_msg.edit(content="", embed=embed)
+        view = None if auto_apply or not result["grants"] else ScanApplyView(self.bot, ctx.guild, ctx.user.id, lang, result, announce)
+        message = await progress_msg.edit(content="", embed=scan_result_embed(lang, ctx.guild, result), view=view)
+        if view is not None:
+            view.message = message
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):

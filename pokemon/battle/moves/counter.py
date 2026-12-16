@@ -62,3 +62,8 @@ class MetalBurstMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         amount = max(1, int(ctx.user.last_damage_taken * 1.5))
         await apply_fixed_damage(ctx, target, amount)
+
+
+@register_move("comeuppance")
+class ComeuppanceMove(MetalBurstMove):
+    pass

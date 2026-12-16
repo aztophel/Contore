@@ -28,15 +28,14 @@ from pokemon.commands.resolve import resolve_owned_pokemon
 from pokemon.commands.stats import calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
 from pokemon.dex.evolution import EvolutionCondition, get_default_repository as get_evolution_repo
-from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
+from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI, mega_stone_for_form
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURE_MODS
-from pokemon.dex.species import RARITY_TIERS, Species, egg_group_name, get_default_repository as get_species_repo
+from pokemon.dex.species import RARITY_TIERS, Species, SpeciesForm, carry_form_slug, egg_group_name, get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
 from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER, type_effectiveness
 from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION
-from pokemon.ui.assets import MEGA_BADGE
 
 _GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X" }
 
@@ -209,8 +208,9 @@ def evo_condition_desc(e: EvolutionCondition, lang: str = i18n.DEFAULT_LANGUAGE)
     return ", ".join(parts) or (e.trigger or "").replace("-", " ").title()
 
 
-def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
+def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAULT_LANGUAGE, form_slug: str | None = None) -> str:
     species_repo = get_species_repo()
+    origin = species_repo.get(species_id)
     evo_repo = get_evolution_repo()
 
     base = species_id
@@ -229,7 +229,7 @@ def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAUL
             return
         sp2 = species_repo.get(sid)
         name = sp2.name if sp2 else f"#{sid}"
-        em = species_emoji(sid, shiny)
+        em = species_emoji(sid, shiny, carry_form_slug(origin, form_slug, sp2))
         pad = " \u200b \u200b " * depth
         hi = "**" if sid == species_id else ""
         suffix = f" \u200b *({cond})*" if cond else ""
@@ -239,11 +239,6 @@ def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAUL
 
     _walk(base, 0)
     return "\n".join(lines) if len(lines) > 1 else i18n.tr(lang, "pokemon.species_info.no_evolution")
-
-
-def _stat_col(v: int, max_val: int) -> int:
-    return (35 if v >= max_val else 34 if v >= 150 else 36 if v >= 120 else
-            32 if v >= 90 else 33 if v >= 60 else 31)
 
 
 def _stat_dis(stat: str, nature: str) -> str:
@@ -256,18 +251,6 @@ def _stat_dis(stat: str, nature: str) -> str:
     if mods and stat in mods:
         return f"\u001b[{32 if mods[0] == stat else 31}m{dis:<3}\u001b[0m"
     return f"{dis:<3}"
-
-
-def _stat_bar_lines(base_stats: dict, bst: int) -> str:
-    max_val = 255
-    lines = []
-    for key in STAT_KEYS:
-        v = base_stats.get(key, 0)
-        filled = max(0, v * 16 // max_val)
-        color = _stat_col(v, max_val)
-        bar = f"\u001b[{color}m" + "█" * filled + "░" * (16 - filled) + "\u001b[0m"
-        lines.append(f"{STAT_SHORT[key]:>3} {v:>3}  {bar}")
-    return "```ansi\n" + "\n".join(lines) + "\n```"
 
 
 def _get_font(style: str, size: int):
@@ -529,8 +512,8 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
     return File(buf, filename="stats_hex.png")
 
 
-def sorted_abilities(species: Species) -> list:
-    return sorted(species.abilities, key=lambda a: a.is_hidden)
+def sorted_abilities(species: Species | SpeciesForm, fallback: Species | None = None) -> list:
+    return sorted(species.abilities or (fallback.abilities if fallback else ()), key=lambda a: a.is_hidden)
 
 
 def _ability_effect_summary(name: str, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
@@ -550,15 +533,9 @@ class SpeciesButtons(ui.ActionRow):
         self.lang = lang
         self.btn_moves.label = i18n.tr(lang, "pokemon.species_info.move_list")
         self.btn_abilities.label = i18n.tr(lang, "pokemon.species_info.ability_info")
-        self.btn_forms.label = i18n.tr(lang, "pokemon.species_info.alt_forms")
-        self.btn_megas.label = i18n.tr(lang, "pokemon.species_info.mega_evolutions")
         self.user_id = user_id
         self.species = species
         self.shiny = shiny
-        if not species.forms:
-            self.remove_item(self.btn_forms)
-        if not species.mega_forms:
-            self.remove_item(self.btn_megas)
 
     @ui.button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
     async def btn_moves(self, ctx: Interaction, _: Button):
@@ -637,41 +614,6 @@ class SpeciesButtons(ui.ActionRow):
             embed.add_field(name=label, value=flavor_repo.get(ab.name) or "—", inline=False)
         await ctx.edit_original_response(embed=embed)
 
-    @ui.button(label="Alternate Forms", emoji="🔀", style=ButtonStyle.blurple, custom_id="sv:forms")
-    async def btn_forms(self, ctx: Interaction, _: Button):
-        embeds = []
-        for f in self.species.forms:
-            e = Embed(title=f"{species_emoji(self.species.id, self.shiny, f.slug)} {self.species.name} - {f.name}", color=0x5865F2)
-            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.type"), value=poketypes(f.types), inline=True)
-            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.base_stats", bst=f.bst), value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
-            abilities = ", ".join(move_display_name(a.name) + (" (H)" if a.is_hidden else "") for a in f.abilities)
-            if abilities:
-                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.abilities"), value=abilities, inline=False)
-            embeds.append(e)
-        await ctx.response.send_message(
-            embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
-            ephemeral=True
-        )
-
-    @ui.button(label="Mega Evolutions", emoji=MEGA_BADGE, style=ButtonStyle.blurple, custom_id="sv:megas")
-    async def btn_megas(self, ctx: Interaction, _: Button):
-        stones = _SPECIES_MEGA_STONES.get(self.species.id, [])
-        embeds = []
-        for f in self.species.mega_forms:
-            e = Embed(title=f"{species_emoji(self.species.id, self.shiny)} {f.name}", color=0x9B59B6)
-            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.type"), value=poketypes(f.types), inline=True)
-            e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.base_stats", bst=f.bst), value=_stat_bar_lines(f.base_stats, f.bst), inline=False)
-            if f.abilities:
-                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.ability"), value=move_display_name(f.abilities[0].name), inline=True)
-            stone = next((s for s in stones if MEGA_STONES[s].get("form_suffix", "") in f.slug or len(stones) == 1), None)
-            if stone:
-                e.add_field(name=i18n.tr(self.lang, "pokemon.species_info.required_stone"), value=f"{MEGA_STONES[stone]['emoji']} {stone}", inline=False)
-            embeds.append(e)
-        await ctx.response.send_message(
-            embed=embeds[0], view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
-            ephemeral=True
-        )
-
 
 async def _server_generation(ctx: Interaction) -> int | None:
     if not ctx.guild_id:
@@ -679,28 +621,73 @@ async def _server_generation(ctx: Interaction) -> int | None:
     return (await repository.get_pokemon_config(ctx.guild_id)).get("generation")
 
 
+_BASE_FORM = "-"
+_SELECT_MAX_OPTIONS = 25
+
+
 class SpeciesLayout(ui.LayoutView):
-    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE, form_slug: str | None = None):
         super().__init__(timeout=None)
         self.lang = lang
         self.user_id, self.species, self.shiny = user_id, species, shiny
         self.generation = generation
         self.ability: str | None = ability
-        self._bst_file: File | None = None
+        # The form (alternate or mega) being shown; None is the species itself.
+        self.form_slug: str | None = form_slug if species.form(form_slug) else None
+        self._bst_images: dict[str | None, bytes] = {}
+
+    def _form_selects(self) -> list[ui.ActionRow]:
+        species, shiny = self.species, self.shiny
+        if not species.forms and not species.mega_forms:
+            return []
+        options = [SelectOption(
+            label=species.name[:100], value=_BASE_FORM, emoji=species_emoji(species.id, shiny),
+            description=f"{' / '.join(species.types)} · BST {species.bst}", default=self.form_slug is None
+        )]
+
+        for form in (*species.forms, *species.mega_forms):
+            key = "pokemon.species_info.mega_option_desc" if form.is_mega else "pokemon.species_info.form_option_desc"
+            options.append(SelectOption(
+                label=form.name[:100], value=form.slug, emoji=species_emoji(species.id, shiny, form.slug),
+                description=i18n.tr(self.lang, key, types=" / ".join(form.types), bst=form.bst)[:100],
+                default=form.slug == self.form_slug
+            ))
+
+        chunks = [options[i:i + _SELECT_MAX_OPTIONS] for i in range(0, len(options), _SELECT_MAX_OPTIONS)]
+        rows = []
+        for n, chunk in enumerate(chunks, 1):
+            placeholder = i18n.tr(self.lang, "pokemon.species_info.form_select")
+            if len(chunks) > 1:
+                placeholder += f" ({n}/{len(chunks)})"
+            select = ui.Select(placeholder=placeholder, options=chunk)
+            select.callback = self._on_pick_form
+            rows.append(ui.ActionRow(select))
+
+        return rows
+
+    async def _on_pick_form(self, ctx: Interaction) -> None:
+        value = ctx.data["values"][0]
+        self.form_slug = None if value == _BASE_FORM else value
+        if self.ability not in {a.name for a in sorted_abilities(self.species.form(self.form_slug) or self.species, self.species)}:
+            self.ability = None
+        files = await self.build()
+        await ctx.response.edit_message(view=self, attachments=files)
 
     async def build(self) -> list[File]:
         species, shiny = self.species, self.shiny
+        form = species.form(self.form_slug)
+        shown = form or species
         self.clear_items()
         rarity = visual_rarity(species).upper()
         chart_ability = None if not affects_type_chart(self.ability) else self.ability
-        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(species.types), chart_ability)
-        if self._bst_file is None:
-            self._bst_file = await asyncio.to_thread(render_base_stats, species.base_stats)
-        bst_file = File(BytesIO(self._bst_file.fp.getvalue()), filename=self._bst_file.filename)
+        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(shown.types), chart_ability)
+        if self.form_slug not in self._bst_images:
+            self._bst_images[self.form_slug] = (await asyncio.to_thread(render_base_stats, shown.base_stats)).fp.getvalue()
+        bst_file = File(BytesIO(self._bst_images[self.form_slug]), filename="base_stats.png")
 
         flavor = (species.flavor_text or "").strip()
         header = [
-            f"## #{species.id:03d}  {species_emoji(species.id, shiny)} {species.name}",
+            f"## #{species.id:03d}  {species_emoji(species.id, shiny, self.form_slug)} {form.name if form else species.name}",
             i18n.tr(
                 self.lang, "pokemon.species_info.rarity_line",
                 genus=species.genus,
@@ -708,7 +695,7 @@ class SpeciesLayout(ui.LayoutView):
                 rarity=rarity,
                 generation=_GEN_ROMAN.get(species.generation_introduced, '?')
             ),
-            poketypes(species.types)
+            poketypes(shown.types)
         ]
         if flavor:
             header.append(f"*{flavor}*")
@@ -735,19 +722,21 @@ class SpeciesLayout(ui.LayoutView):
                 base_experience=species.base_experience
             )
         ]
-        abilities = sorted_abilities(species)
+        abilities = sorted_abilities(shown, species)
         ab_lines = [f"**{move_display_name(a.name)}**{'  ' + i18n.tr(self.lang, 'pokemon.species_info.hidden_tag') if a.is_hidden else ''}" for a in abilities]
 
         container = ui.Container(accent_colour=RARITY_COLORS.get(rarity, 0x5865F2))
-        container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(official_artwork_url(species.id, shiny))))
+        container.add_item(ui.Section("\n".join(header), accessory=ui.Thumbnail(official_artwork_url(species.id, shiny, self.form_slug))))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay("\n".join(facts)))
         container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.abilities_bold") + "\n" + ("\n".join(ab_lines) or "—")))
-        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.base_stats_bold", bst=species.bst)))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.base_stats_bold", bst=shown.bst)))
         container.add_item(_gallery(bst_file))
-        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.evolution_chain") + "\n" + evo_chain_text(species.id, shiny, self.lang)))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.evolution_chain") + "\n" + evo_chain_text(species.id, shiny, self.lang, self.form_slug)))
         if species.mega_forms:
             stones = _SPECIES_MEGA_STONES.get(species.id, [])
+            if form is not None and form.is_mega:
+                stones = [st for st in [mega_stone_for_form(species.id, form.slug)] if st]
             stone_str = "  ".join(f"{MEGA_STONES[st]['emoji']} **{st}**" for st in stones)
             names = "  /  ".join(f.name for f in species.mega_forms)
             container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.mega_title.other" if len(species.mega_forms) > 1 else "pokemon.species_info.mega_title.one")
@@ -773,6 +762,8 @@ class SpeciesLayout(ui.LayoutView):
             select = ui.Select(placeholder=i18n.tr(self.lang, "pokemon.species_info.chart_select"), options=options)
             select.callback = self._on_pick_ability
             container.add_item(ui.ActionRow(select))
+        for row in self._form_selects():
+            container.add_item(row)
         container.add_item(SpeciesButtons(self.user_id, species, shiny, self.lang))
         self.add_item(container)
         return [chart_file, bst_file]
@@ -784,16 +775,16 @@ class SpeciesLayout(ui.LayoutView):
 
 
 class SpeciesLinkButtons(ui.ActionRow):
-    def __init__(self, species: Species, shiny: bool = False, ability: str | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, species: Species, shiny: bool = False, ability: str | None = None, lang: str = i18n.DEFAULT_LANGUAGE, form_slug: str | None = None):
         super().__init__()
         self._view_species.label = i18n.tr(lang, "pokemon.species_info.species_button")
-        self.species, self.shiny, self.ability = species, shiny, ability
+        self.species, self.shiny, self.ability, self.form_slug = species, shiny, ability, form_slug
 
     @ui.button(label="Species Info", emoji="📖", style=ButtonStyle.blurple)
     async def _view_species(self, ctx: Interaction, _: Button):
         layout = SpeciesLayout(
             ctx.user.id, self.species, self.shiny, ability=self.ability, generation=await _server_generation(ctx),
-            lang=await i18n.get_user_language(ctx.user.id)
+            lang=await i18n.get_user_language(ctx.user.id), form_slug=self.form_slug
         )
         files = await layout.build()
         await ctx.response.send_message(view=layout, files=files, ephemeral=True)
@@ -924,7 +915,9 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
     evos = get_evolution_repo().evolutions_from(p["species_id"])
     if evos:
         container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.evolutions_bold") + "\n" + "\n".join(
-            f" \u200b \u200b └ {species_emoji(e.to_id, shiny)} **{e.to_name}** ({evo_condition_desc(e, lang)})" for e in evos)))
+            f" \u200b \u200b └ {species_emoji(e.to_id, shiny, carry_form_slug(species, p.get('form'), get_species_repo().get(e.to_id)))}"
+            f" **{e.to_name}** ({evo_condition_desc(e, lang)})" for e in evos
+        )))
     stones = _SPECIES_MEGA_STONES.get(p["species_id"], [])
     if stones:
         form_str = "  /  ".join(f.name for f in species.mega_forms) if species.mega_forms else i18n.tr(lang, "pokemon.species_info.mega_name", species=species.name)
@@ -942,7 +935,7 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
     caught_dt = datetime.fromisoformat(p["caught_at"]) if p.get("caught_at") else None
     caught_str = caught_dt.strftime("%d/%m/%Y %H:%M:%S") if caught_dt else i18n.tr(lang, "pokemon.species_info.unknown")
     container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.caught_line", caught_str=caught_str, id=p['id'])))
-    container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability"), lang=lang))
+    container.add_item(SpeciesLinkButtons(species, shiny, ability=p.get("ability"), lang=lang, form_slug=p.get("form")))
 
     layout = ui.LayoutView(timeout=300)
     layout.add_item(container)

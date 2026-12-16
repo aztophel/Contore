@@ -87,7 +87,7 @@ def _choose_move_action(engine: BattleEngine, active: Battler, foes: list[Battle
             candidates.append((move_score(engine, active, foe, m.slug), (m, foe)))
     best_score = max(score for score, _ in candidates)
     if best_score < SWITCH_THRESHOLD:
-        bench = engine.legal_switches(active.side)
+        bench = engine.legal_switches(active.side, active)
         foe = foes[0] if foes else None
         if bench:
             replacement = max(bench, key=lambda c: replacement_score(engine, c, foe))

@@ -111,7 +111,9 @@ class NatureCapsuleView(View):
         if await repository.get_item_qty(self.user_id, "Nature Capsule") <= 0:
             await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.item_use.no_capsules"), view=None)
             return
-        await repository.add_item(self.user_id, "Nature Capsule", -1)
+        if not await repository.consume_item(self.user_id, "Nature Capsule", 1):
+            await ctx.response.edit_message(content=await i18n.t(self.user_id, "pokemon.item_use.dont_have", item=item_display("Nature Capsule")), embed=None, view=None)
+            return
         await repository.set_pokemon_nature(self.pokemon_id, nature)
         await ctx.response.edit_message(
             content=i18n.tr(
@@ -155,7 +157,9 @@ class TeraShardView(View):
                 view=None
             )
             return
-        await repository.add_item(self.user_id, TERA_SHARD, -TERA_SHARDS_PER_CHANGE)
+        if not await repository.consume_item(self.user_id, TERA_SHARD, TERA_SHARDS_PER_CHANGE):
+            await ctx.response.edit_message(content=await i18n.t(self.user_id, "pokemon.item_use.dont_have", item=item_display(TERA_SHARD)), embed=None, view=None)
+            return
         await repository.set_pokemon_tera_type(self.pokemon_id, tera)
         await ctx.response.edit_message(
             content=i18n.tr(
@@ -296,7 +300,9 @@ class PPUpMoveSelectView(View):
         new_max = _boosted_max_pp(base_pp, new_ups)
         gained = new_max - old_max
         mv["max_pp"], mv["pp"], mv["pp_ups"] = new_max, min(new_max, mv["pp"] + gained), new_ups
-        await repository.add_item(self.user_id, self.item, -1)
+        if not await repository.consume_item(self.user_id, self.item, 1):
+            await ctx.response.edit_message(content=await i18n.t(self.user_id, "pokemon.item_use.dont_have", item=item_display(self.item)), embed=None, view=None)
+            return
         await repository.set_pokemon_moves(self.pokemon_id, moves)
         await ctx.response.edit_message(
             content=i18n.tr(
@@ -378,7 +384,9 @@ class IVBoosterView(View):
         if not p or p["owner_id"] != self.user_id:
             await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.item_use.pokemon_gone"), embed=None, view=None)
             return
-        await repository.add_item(self.user_id, "IV Booster", -1)
+        if not await repository.consume_item(self.user_id, "IV Booster", 1):
+            await ctx.response.edit_message(content=await i18n.t(self.user_id, "pokemon.item_use.dont_have", item=item_display("IV Booster")), embed=None, view=None)
+            return
         await repository.set_pokemon_ivs(self.pokemon_id, self.ivs)
         await ctx.response.edit_message(
             content=i18n.tr(lang, "pokemon.item_use.ivs_updated", pname=self.pname, iv=iv_avg_percent(self.ivs)),
@@ -503,7 +511,9 @@ class EVReorganizeView(View):
         if self.total_used > 510:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.ev_exceed"), ephemeral=True)
             return
-        await repository.add_item(self.user_id, "EV Reorganizer", -1)
+        if not await repository.consume_item(self.user_id, "EV Reorganizer", 1):
+            await ctx.response.send_message(await i18n.t(self.user_id, "pokemon.item_use.dont_have", item=item_display("EV Reorganizer")), ephemeral=True)
+            return
         await repository.set_pokemon_evs(self.pokemon_id, self.evs)
         breakdown = " / ".join(f"{STAT_LABEL[k]} {v}" for k, v in self.evs.items() if v) or i18n.tr(lang, "pokemon.item_use.all_zero")
         await ctx.response.edit_message(
@@ -650,7 +660,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             if await repository.get_item_qty(ctx.user.id, item_clean) <= 0:
                 await respond(ctx, i18n.tr(lang, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
                 return
-            await repository.add_item(ctx.user.id, item_clean, -1)
+            if not await repository.consume_item(ctx.user.id, item_clean, 1):
+                await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+                return
         await repository.set_pokemon_form(pokemon_id, new_form)
         new_form_obj = species.form(new_form) if new_form else None
         form_name = new_form_obj.name if new_form_obj else species.name
@@ -667,7 +679,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
                 ephemeral=True
             )
             return
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         old_emoji, old_name = pokemoji(p), pokemon_display_name(p)
         await evolve_pokemon(ctx.client, pokemon_id, evo.to_id)
         new_sp = get_species_repo().get(evo.to_id)
@@ -694,7 +708,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.ev_capped"), ephemeral=True)
             return
         gain = min(10, 100 - evs.get(stat, 0), 510 - total)
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         evs[stat] = evs.get(stat, 0) + gain
         await repository.set_pokemon_evs(pokemon_id, evs)
         await respond(
@@ -715,7 +731,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         if evs.get(stat, 0) <= 0:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_evs_remove"), ephemeral=True)
             return
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         evs[stat] = max(0, evs.get(stat, 0) - 10)
         await repository.set_pokemon_evs(pokemon_id, evs)
         await respond(
@@ -759,7 +777,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         if level >= DYNAMAX_MAX_LEVEL:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.max_candy_maxed", pokemon=pokedisplay(p)), ephemeral=True)
             return
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         await repository.set_pokemon_dynamax_level(pokemon_id, level + 1)
         await respond(
             ctx, i18n.tr(
@@ -775,7 +795,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_gmax_form", pokemon=pokedisplay(p)), ephemeral=True)
             return
         has = bool(p.get("gigantamax"))
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         await repository.set_pokemon_gigantamax(pokemon_id, not has)
         await respond(
             ctx, i18n.tr(
@@ -825,7 +847,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             )
             return
         new_ability = next(a for a in non_hidden if a != current_ability)
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         await repository.set_pokemon_ability(pokemon_id, new_ability)
         await respond(
             ctx, i18n.tr(
@@ -853,7 +877,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.not_fainted"), ephemeral=True)
             return
         new_hp = None if item_clean == "Max Revive" else mx // 2
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         if new_hp is None or new_hp >= mx:
             await repository.set_hurt_at(pokemon_id, None)
         await repository.revive_pokemon(pokemon_id, new_hp)
@@ -886,7 +912,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_cure", item=item_display(item_clean), status=status.title()), ephemeral=True)
             return
 
-        await repository.add_item(ctx.user.id, item_clean, -1)
+        if not await repository.consume_item(ctx.user.id, item_clean, 1):
+            await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
+            return
         parts = []
         moves = loads(p.get("moves") or "[]")
         if d["type"] in ("heal", "full"):
@@ -1012,8 +1040,9 @@ async def pokemon_heal(ctx: Interaction, pokemon: str, item: str | None = None):
         )
         return
 
-    for name, count in uses:
-        await repository.add_item(ctx.user.id, name, -count)
+    if not await repository.consume_items(ctx.user.id, dict(uses)):
+        await _respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(uses[0][0])), ephemeral=True)
+        return
     if new_hp >= mx:
         await repository.set_hurt_at(p["id"], None)
     await repository.set_pokemon_hp_status(p["id"], new_hp, new_status)

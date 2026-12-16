@@ -78,3 +78,38 @@ class FocusPunchMove(BasicMove):
             ctx.log(bt("moves.conditional_fail.user_lost_focus_couldnt", user=ctx.user.name))
             return True
         return False
+
+
+@register_move("first-impression")
+class FirstImpressionMove(FakeOutMove):
+    pass
+
+
+@register_move("thunderclap")
+class ThunderclapMove(SuckerPunchMove):
+    pass
+
+
+@register_move("upper-hand")
+class UpperHandMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        targets = await self.get_targets(ctx)
+        if not targets:
+            return None
+        engine = ctx.engine
+        queued = engine.will_move(targets[0])
+        if queued is None:
+            return bt("common.but_failed")
+        spec = engine.moves.spec(queued.move_slug)
+        if spec.category is MoveCategory.STATUS or spec.priority <= 0:
+            return bt("common.but_failed")
+        return None
+
+
+@register_move("poltergeist")
+class PoltergeistMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        targets = await self.get_targets(ctx)
+        if targets and not targets[0].identity.held_item:
+            return bt("common.but_failed")
+        return None

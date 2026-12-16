@@ -40,6 +40,16 @@ class EvolutionCondition:
     needs_multiplayer: bool = False
     turn_upside_down: bool = False
     region: str | None = None
+    form: str | None = None
+    not_form: str | None = None
+
+    def allows_form(self, form_slug: str | None) -> bool:
+        tokens = set((form_slug or "").split("-"))
+        if self.form and self.form not in tokens:
+            return False
+        if self.not_form and tokens & set(self.not_form.split(",")):
+            return False
+        return True
 
     @property
     def is_fulfillable(self) -> bool:

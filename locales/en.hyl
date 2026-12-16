@@ -1512,20 +1512,21 @@ achievements: {
 
     scan: {
         start: ⏳ Scanning **{count:,}** member(s)...
-        start_dry: 🔍 Simulating **{count:,}** member(s)...
         progress: ⏳ Scanning... {bar} **{checked:,} / {total:,}** ({percent}%)
-        progress_dry: 🔍 Simulating... {bar} **{checked:,} / {total:,}** ({percent}%)
         failed: ❌ Scan failed: {error}
         title: Scan Complete
-        title_dry: Dry Run - Scan Complete
+        title_preview: Scan Preview
         scanned: Members Scanned
         granted: Achievements Granted
         would_grant: Achievements Would Grant
         recipients: Recipients ({count:,} user(s))
-        recipients_dry: Would-Be Recipients ({count:,} user(s))
+        recipients_preview: Would-Be Recipients ({count:,} user(s))
         recipients_none: Recipients
         up_to_date: *Everyone is already up to date - no new achievements to grant.*
-        dry_footer: Dry run - nothing was granted. Re-run without `dry_run` to commit.
+        preview_footer: Nothing has been granted yet. Press Apply to grant these, or run the scan with `auto_apply` to grant achievements as members are scanned.
+        apply_button: Apply ({count:,})
+        applying: ⏳ Granting **{count:,}** achievement(s)...
+        not_yours: Only the person who ran the scan can apply it.
         more_users: {
             one: *...and {count} more user*
             other: *...and {count} more users*
@@ -1857,6 +1858,8 @@ pokemon: {
                 user_became_healthy: **{user}** became healthy!
                 bell_chimed: A bell chimed!
                 soothing_aroma_wafted_through: A soothing aroma wafted through the area!
+                target_regained_health_cured: **{target}** regained health! Its status was cured!
+                target_regained_health: **{target}** regained health!
             }
             curse: {
                 user_cut_own_hp: **{user}** cut its own HP to curse **{target}**!
@@ -1869,11 +1872,9 @@ pokemon: {
                 magnitude_level: Magnitude **{level}**!
                 user_shattered_name_barrier: **{user}** shattered the {name} barrier!
                 target_took_future_attack: **{target}** took the {attack} attack!
-            }
-            examples: {
-                target_put_substitute: **{target}** put in a substitute!
-                target_seeded: **{target}** was seeded!
-                pointed_stones_float_air: Pointed stones float in the air around the opposing team!
+                target_burn_healed: **{target}**'s burn was healed!
+                hurt_by_recoil: **{user}** was hurt by the recoil!
+                user_burned_out: **{user}** burned itself out and is no longer {type}-type!
             }
             field_effects: {
                 all_stat_changes_were: All stat changes were eliminated!
@@ -1887,6 +1888,7 @@ pokemon: {
                 mud_sport_start: Electricity's power was weakened!
                 water_sport_start: Fire's power was weakened!
                 gravity_start: Gravity intensified!
+                court_change_swapped: **{user}** swapped the battle effects affecting each side of the field!
             }
             fixed_damage: {
                 target_took_amount_damage: **{target}** took **{amount:,}** damage!
@@ -1911,11 +1913,14 @@ pokemon: {
                 spikes_were_scattered_ground: Spikes were scattered on the ground around the opposing team!
                 poison_spikes_were_scattered: Poison spikes were scattered on the ground around the opposing team!
                 sticky_web_has_been: A sticky web has been laid out beneath the opposing team's feet!
+                pointed_stones_float_air: Pointed stones float in the air around the opposing team!
+                tidying_up_complete: Tidying up complete!
             }
             item_moves: {
                 user_switched_items_target: **{user}** switched items with its target!
                 target_received_item_from: **{target}** received {item} from **{user}**!
                 user_stole_target_item: **{user}** stole **{target}**'s {item}!
+                user_corroded_item: **{user}** corroded **{target}**'s {item}!
             }
             misc_status: {
                 user_made_wish: **{user}** made a wish!
@@ -1957,10 +1962,16 @@ pokemon: {
             }
             power_callbacks: {
                 user_kept_going_crashed: **{user}** kept going and crashed!
+                user_shattered_barrier: **{user}** shattered the {name} barrier!
             }
             recovery: {
                 user_went_sleep_became: **{user}** went to sleep and became healthy!
                 user_restored_healed_hp: **{user}** restored **{healed:,}** HP!
+            }
+            self_boost: {
+                cut_own_hp: **{user}** cut its own HP!
+                cut_own_hp_power_up: **{user}** cut its own HP to power up!
+                user_cured_status: **{user}** was cured of its status!
             }
             self_faint: {
                 holder_damp_prevents_user: **{holder}**'s Damp prevents **{user}** from using **{name}**!
@@ -1984,11 +1995,20 @@ pokemon: {
                 user_found_one_item: **{user}** found one {item}!
                 user_caused_uproar: **{user}** caused an uproar!
                 mon_woke_up_uproar: **{mon}** woke up in the uproar!
+                owner_hurt_salt_cure: **{owner}** is hurt by Salt Cure! (−**{amount:,}** HP)
+                user_concentrated: **{user}** concentrated intensely!
+                neither_can_switch: Neither **{user}** nor **{target}** can switch out!
+                target_weaker_to_fire: **{target}** became weaker to fire!
+                target_type_changed_psychic: **{target}**'s type changed to Psychic!
+                target_salt_cured: **{target}** is being salt cured!
+                target_sticky_syrup: **{target}** was covered in sticky syrup!
             }
             volatile_status: {
                 target_fell_love: **{target}** fell in love!
                 target_began_having_nightmare: **{target}** began having a nightmare!
                 target_perish_count_at: **{target}**'s perish count is at 3!
+                target_put_substitute: **{target}** put in a substitute!
+                target_seeded: **{target}** was seeded!
             }
             charging: {
                 fly: **{name}** flew up high!
@@ -2012,27 +2032,6 @@ pokemon: {
                 quick_guard: Quick Guard protected the team!
                 crafty_shield: Crafty Shield protected the team!
                 mat_block: **{name}** intends to flip up a mat and block incoming attacks!
-            }
-            later_gen: {
-                court_change_swapped: **{user}** swapped the battle effects affecting each side of the field!
-                cut_own_hp: **{user}** cut its own HP!
-                cut_own_hp_power_up: **{user}** cut its own HP to power up!
-                hurt_by_recoil: **{user}** was hurt by the recoil!
-                neither_can_switch: Neither **{user}** nor **{target}** can switch out!
-                owner_hurt_salt_cure: **{owner}** is hurt by Salt Cure! (−**{amount:,}** HP)
-                target_burn_healed: **{target}**'s burn was healed!
-                target_regained_health: **{target}** regained health!
-                target_regained_health_cured: **{target}** regained health! Its status was cured!
-                target_salt_cured: **{target}** is being salt cured!
-                target_sticky_syrup: **{target}** was covered in sticky syrup!
-                target_type_changed_psychic: **{target}**'s type changed to Psychic!
-                target_weaker_to_fire: **{target}** became weaker to fire!
-                tidying_up_complete: Tidying up complete!
-                user_burned_out: **{user}** burned itself out and is no longer {type}-type!
-                user_concentrated: **{user}** concentrated intensely!
-                user_corroded_item: **{user}** corroded **{target}**'s {item}!
-                user_cured_status: **{user}** was cured of its status!
-                user_shattered_barrier: **{user}** shattered the {name} barrier!
             }
         }
         side_conditions: {
@@ -3399,8 +3398,9 @@ Tera type\: {tera}
         evolutions_bold: **Evolutions**
         move_list: Move List
         ability_info: Ability Info
-        alt_forms: Alternate Forms
-        mega_evolutions: Mega Evolutions
+        form_select: Alternate forms & Mega Evolutions
+        form_option_desc: {types} · BST {bst}
+        mega_option_desc: Mega Evolution · {types} · BST {bst}
         species_button: Species Info
     }
 
@@ -3571,7 +3571,7 @@ help: {
 
         secrets_rewards_and_upkeep: {
             heading: Secrets, rewards, and upkeep
-            body: Marking an achievement secret hides its name and description until earned (or from anyone but an admin, otherwise). {cmd_achievement_xpreward} ties an XP payout to earning it, retroactively adjusting anyone who already has it if you change the value later. {cmd_achievement_scan} sweeps the whole server and grants anything members have silently already qualified for. Useful after adding a new achievement retroactively, or with dry_run to preview first.
+            body: Marking an achievement secret hides its name and description until earned (or from anyone but an admin, otherwise). {cmd_achievement_xpreward} ties an XP payout to earning it, retroactively adjusting anyone who already has it if you change the value later. {cmd_achievement_scan} sweeps the whole server and grants anything members have silently already qualified for. Useful after adding a new achievement retroactively, The scan shows a preview first, with a button to apply it, or grants automatically with auto_apply.
         }
     }
 

@@ -13,7 +13,7 @@ from PIL import Image
 from core.emoji import emoji_server_guild_ids
 from tools.emoji_sync import discord_ops, images, rewrite
 from tools.emoji_sync.bamq import BamqSprites
-from tools.emoji_sync.detect import find_literals
+from tools.emoji_sync.detect import detect, find_literals
 from tools.emoji_sync.plan import APP, Target, make_plan
 from tools.emoji_sync.pokesprite import Pokesprite
 from tools.emoji_sync.spec import EmojiSpec, Missing, Source
@@ -53,6 +53,22 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(Image.open(BytesIO(data)).size, (128, 64))
         with self.assertRaises(images.ImageError):
             images.disk_to_emoji(b"not an image")
+
+
+class MegaDetectionTests(unittest.TestCase):
+    def test_megas_and_named_stones_are_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "pokedex.json").write_text(
+                '[{"id": 3, "name": "Venusaur", "forms": [], "mega_forms": [{"slug": "venusaur-mega"}]}]', encoding="utf-8")
+            (root / "items.py").write_text(
+                'STONES = {"Delphoxite": {"emoji": "x", "emoji_name": "delphoxite", "price": 1}}\n', encoding="utf-8")
+            det = detect(root)
+        self.assertEqual(det.specs["venusaur_mega"].group, "mega")
+        self.assertEqual(det.specs["s_venusaur_mega"].group, "shiny_mega")
+        self.assertEqual(det.specs["venusaur_mega"].pokemon.form_slug, "venusaur-mega")
+        self.assertEqual(det.specs["delphoxite"].group, "literal")
 
 
 class Gen9Tests(unittest.TestCase):
@@ -123,10 +139,12 @@ class FakeEmoji:
 class FakeGuild:
     emoji_limit = 50
 
-    def __init__(self, id_, full_at=None):
-        self.id, self.name, self.emojis, self.full_at = id_, f"g{id_}", [], full_at
+    def __init__(self, id_, full_at=None, limited=None):
+        self.id, self.name, self.emojis, self.full_at, self.limited = id_, f"g{id_}", [], full_at, limited
 
     async def create_custom_emoji(self, *, name, image, reason=None):
+        if self.limited is not None:
+            raise discord.RateLimited(self.limited)
         if self.full_at is not None and len(self.emojis) >= self.full_at:
             raise discord.HTTPException(SimpleNamespace(status=400, reason="x"), { "code": 30008, "message": "max" })
         e = FakeEmoji(name, 1000 + len(self.emojis))
@@ -160,6 +178,32 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(len(res.uploaded), 3)
         self.assertEqual(res.stranded, ["m3", "m4"])
 
+    def test_rate_limited_server_is_skipped_for_another(self):
+        client, slow, fast = FakeClient(app_cap=0), FakeGuild(7, limited=1800.0), FakeGuild(8)
+        inv = discord_ops.Inventory([], [discord_ops.ServerInfo(slow, 0, 0), discord_ops.ServerInfo(fast, 0, 0)], [])
+        specs = [EmojiSpec(f"m{i}", "species") for i in range(3)]
+
+        plan = make_plan(specs, lambda s: Source("d", "x"), set(), inv.targets())
+        res = asyncio.run(discord_ops.upload(client, inv, plan, lambda s: (b"x", False), log=lambda m: None))
+
+        self.assertEqual([n for n, *_ in res.uploaded], ["m0", "m1", "m2"])
+        self.assertEqual((len(slow.emojis), len(fast.emojis)), (0, 3))
+        self.assertEqual((res.stranded, res.retry_in), ([], None))
+
+    def test_stops_and_reports_the_wait_when_every_server_is_rate_limited(self):
+        client = FakeClient(app_cap=0)
+        guilds = [FakeGuild(7, limited=1800.0), FakeGuild(8, limited=600.0)]
+        inv = discord_ops.Inventory([], [discord_ops.ServerInfo(g, 0, 0) for g in guilds], [])
+        specs = [EmojiSpec(f"m{i}", "species") for i in range(3)]
+
+        plan = make_plan(specs, lambda s: Source("d", "x"), set(), inv.targets())
+        res = asyncio.run(discord_ops.upload(client, inv, plan, lambda s: (b"x", False), log=lambda m: None))
+
+        self.assertEqual(res.uploaded, [])
+        self.assertEqual(res.stranded, ["m0", "m1", "m2"])
+        self.assertAlmostEqual(res.retry_in, 600.0, delta=5)
+        self.assertEqual([discord_ops.fmt_wait(s) for s in (45, 600, 3 * 3600 + 20 * 60)], ["45s", "10 min", "3h 20m"])
+
     def test_bad_image_is_skipped_not_fatal(self):
         client = FakeClient(app_cap=10)
         inv = discord_ops.Inventory([], [], [])
@@ -173,6 +217,28 @@ class UploadTests(unittest.TestCase):
         res = asyncio.run(discord_ops.upload(client, inv, plan, load, log=lambda m: None))
         self.assertEqual([n for n, *_ in res.uploaded], ["good"])
         self.assertEqual(res.failed[0][0], "bad")
+
+
+class InventoryTests(unittest.TestCase):
+    def test_client_sees_emojis_of_fetched_guilds(self):
+        client = discord_ops.make_client()
+        guild = discord.Guild(state=client._connection, data={
+            "id": "123456789012345678", "name": "Contore Emojis 1", "premium_tier": 0,
+            "roles": [], "channels": [], "members": [],
+            "emojis": [{
+                "id": "111111111111111111",
+                "name": "pikachu", "animated": False,
+                "roles": [], "require_colons": True,
+                "managed": False, "available": True
+            }]
+        })
+        self.assertEqual([e.name for e in guild.emojis], ["pikachu"])
+
+        inv = discord_ops.Inventory([], [discord_ops.ServerInfo(guild, 1, 0)], [])
+        self.assertEqual(set(inv.by_name()), { "pikachu" })
+        plan = make_plan([EmojiSpec("pikachu", "species")], lambda s: Source("d", "x"), set(inv.by_name()), inv.targets())
+        self.assertEqual([s.name for s in plan.present], ["pikachu"])
+        self.assertEqual(plan.uploads, [])
 
 
 class RewriteTests(unittest.TestCase):

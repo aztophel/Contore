@@ -240,7 +240,8 @@ async def pokemon_release(ctx: Interaction, pokemon: str):
     if not yes.value:
         return
 
-    await repository.delete_pokemon(pokemon_id, ctx.user.id)
+    if not await repository.delete_pokemon(pokemon_id, ctx.user.id):
+        return  # it was already traded away or released while the confirmation was open
 
     slots = await repository.get_team_slots(ctx.user.id)
     if pokemon_id in slots:
@@ -521,9 +522,11 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
     if not yes.value:
         return
 
+    if await repository.pokemon_is_gts_listed(pokemon_id) or not await repository.transfer_pokemon(pokemon_id, ctx.user.id, user.id):
+        await ctx.followup.send(i18n.tr(public, "pokemon.trading.invalid"))
+        return
     base_friendship = species.base_friendship if species else 70
     await transfer.apply_transfer_friendship(base_friendship, pokemon_id, ctx.user.id, user.id)
-    await repository.transfer_pokemon(pokemon_id, ctx.user.id, user.id)
     dex_seen = await repository.get_pokedex_seen(user.id)
     dex_seen.add(p["species_id"])
     await repository.set_pokedex_seen(user.id, dex_seen)

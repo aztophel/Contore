@@ -388,16 +388,23 @@ class MentalHerb(HeldItem):
 
 @register_item("White Herb")
 class WhiteHerb(HeldItem):
-    STATS = ("atk", "defense", "spa", "spd", "spe", "accuracy", "evasion")
+    STATS = ("atk", "def", "spa", "spd", "spe", "acc", "eva")
 
-    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+    def _restore(self, ctx: BattleContext, owner: Battler) -> None:
         lowered = [s for s in self.STATS if owner.stages.get(s, 0) < 0]
-        if not lowered:
+        if not lowered or owner.fainted:
             return
         for s in lowered:
-            setattr(owner.stages, s, 0)
+            owner.stages[s] = 0
         lose_held_item(owner, ctx)
         ctx.log(bt("held_items.combat_items.owner_white_herb_restored", owner=owner.name))
+
+    async def on_eject_pack_check(self, ctx: BattleContext, owner: Battler) -> None:
+        # Runs after every action, so the herb fires right after the move that lowered a stat (like Showdown's onUpdate)
+        self._restore(ctx, owner)
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        self._restore(ctx, owner)
 
 
 @register_item("Ring Target")
@@ -435,7 +442,8 @@ class EjectPack(HeldItem):
     consumable = True
 
     async def on_stat_drop_landed(self, ctx: MoveContext, owner: Battler, stat: str, diff: int) -> None:
-        if ctx.move.spec.slug == "parting-shot":
+        move = getattr(ctx, "move", None)
+        if move is not None and move.spec.slug == "parting-shot":
             return
         owner.eject_pack_pending = True
 

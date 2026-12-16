@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from re import sub
 from dataclasses import dataclass, field
 from json import load
 from pathlib import Path
@@ -312,3 +313,23 @@ def egg_group_name(key: str, generation: int | None = None) -> str:
 
 def egg_group_names(generation: int | None = None) -> list[str]:
     return [egg_group_name(k, generation) for k in EGG_GROUP_NAMES]
+
+def species_slug(species: Species) -> str:
+    return sub(r"[^a-z0-9]+", "-", species.name.lower()).strip("-")
+
+
+def form_suffix(species: Species, form_slug: str | None) -> str | None:
+    prefix = species_slug(species) + "-"
+    if form_slug and form_slug.startswith(prefix):
+        return form_slug[len(prefix):]
+    return None
+
+
+def carry_form_slug(from_species: Species | None, form_slug: str | None, to_species: Species | None) -> str | None:
+    if not form_slug or from_species is None or to_species is None:
+        return None
+    suffix = form_suffix(from_species, form_slug)
+    if suffix is None:
+        return None
+    candidate = f"{species_slug(to_species)}-{suffix}"
+    return candidate if to_species.form(candidate) else None

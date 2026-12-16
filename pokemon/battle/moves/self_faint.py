@@ -97,3 +97,11 @@ class HealingWishMove(_WishMove):
 @register_move("lunar-dance")
 class LunarDanceMove(_WishMove):
     condition = "lunar-dance"
+
+
+@register_move("misty-explosion")
+class MistyExplosionMove(AlwaysSelfDestructMove):
+    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+        if ctx.field.get_terrain() == "misty" and ctx.user.is_grounded(field=ctx.field):
+            return (self.spec.base_power or 100) * 3 // 2
+        return None

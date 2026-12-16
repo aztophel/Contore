@@ -12,6 +12,7 @@ from .spec import EmojiSpec, PokemonKey
 
 LITERAL_RE = re.compile(r"<(a?):([A-Za-z0-9_]{2,32}):(\d{15,22})>")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{2,32}$")
+NAMED_RE = re.compile(r"""["']emoji_name["']\s*:\s*["']([A-Za-z0-9_]{2,32})["']""")
 
 SKIP_DIRS = { "__pycache__", ".git", ".venv", "venv", "env", "node_modules", "docs", "logs", "tests", ".emoji_cache", ".pokeapi_cache", "emoji_sync" }
 TEXT_SUFFIXES = { ".py", ".hyl" }
@@ -117,6 +118,10 @@ def detect(root: Path, *, include_species: bool = True) -> Detection:
 
     for name, ref in RUNTIME_NAMED.items():
         det.add(EmojiSpec(name, "literal", refs={ref}))
+    for path in iter_source_files(root):
+        if path.suffix == ".py":
+            for name in NAMED_RE.findall(path.read_text(encoding="utf-8")):
+                det.add(EmojiSpec(name, "literal", refs={str(path.relative_to(root))}))
 
     if include_species:
         _add_species(det, root / "data" / "pokedex.json")
@@ -127,7 +132,8 @@ def _add_species(det: Detection, pokedex_path: Path) -> None:
     owners: dict[str, str] = {}
     for sp in json.loads(pokedex_path.read_text(encoding="utf-8")):
         sid, sname = sp["id"], sp["name"]
-        for slug in (None, *(f["slug"] for f in sp.get("forms", ()))):
+        mega_slugs = {f["slug"] for f in sp.get("mega_forms", ())}
+        for slug in (None, *(f["slug"] for f in sp.get("forms", ())), *sorted(mega_slugs)):
             base = slug or sname
             for shiny in (False, True):
                 name = emoji_name(("s_" if shiny else "") + base)
@@ -139,5 +145,6 @@ def _add_species(det: Detection, pokedex_path: Path) -> None:
                     det.collisions.append(f"{name!r}: hardcoded emoji vs {label}")
                     continue
                 owners[name] = label
-                group = ("shiny_form" if shiny else "form") if slug else ("shiny" if shiny else "species")
+                kind = "mega" if slug in mega_slugs else "form"
+                group = (f"shiny_{kind}" if shiny else kind) if slug else ("shiny" if shiny else "species")
                 det.add(EmojiSpec(name, group, order=sid, refs={"data/pokedex.json"}, pokemon=PokemonKey(sid, sname, slug, shiny)))

@@ -203,7 +203,13 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
         return
 
     current = p.get("held_item")
-    await repository.add_item(ctx.user.id, matched, -1)
+    if not await repository.consume_item(ctx.user.id, matched, 1):
+        await respond(ctx, i18n.tr(
+            lang, "pokemon.item.not_in_bag",
+            article='n' if matched[0].lower() in 'aeiou' else '',
+            item=item_display(matched)
+        ), ephemeral=True)
+        return
     if current:
         await repository.add_item(ctx.user.id, current, 1)
     await repository.set_held_item(pokemon_id, matched)
@@ -510,7 +516,9 @@ class ShopView(View):
         if balance < price:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=balance), ephemeral=True)
             return
-        await repository.add_pokedollars(self.user_id, -price)
+        if not await repository.spend_pokedollars(self.user_id, price):
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=await repository.get_pokedollars(self.user_id)), ephemeral=True)
+            return
         await repository.add_item(self.user_id, item_name, 1)
         emoji = d.get("emoji", "❔")
         self._log_purchase(f"{emoji} {item_name}", price)
@@ -528,7 +536,9 @@ class ShopView(View):
         if balance < price:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=balance), ephemeral=True)
             return
-        await repository.add_pokedollars(self.user_id, -price)
+        if not await repository.spend_pokedollars(self.user_id, price):
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item.need_money", price=price, balance=await repository.get_pokedollars(self.user_id)), ephemeral=True)
+            return
         await repository.add_item(self.user_id, f"TM: {move_name}", 1)
         self._log_purchase(f"{_tm_emoji(spec)} {spec.display_name} (TM)", price)
         await ctx.response.edit_message(

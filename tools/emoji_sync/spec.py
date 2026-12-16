@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GROUP_ORDER = { "literal": 0, "species": 1, "shiny": 2, "form": 3, "shiny_form": 4 }
+GROUP_ORDER = { "literal": 0, "species": 1, "shiny": 2, "mega": 3, "shiny_mega": 4, "form": 5, "shiny_form": 6 }
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from ..move import Move
 from ..registry import register_move
 from ..status import inflict_status
 from ..text import bt
+from ..basic_move import BasicMove
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -101,3 +102,55 @@ class RestMove(Move):
         user.vitals.status_turns = user.vitals.status_turns_start = 2 if ctx.ruleset.mechanics.wake_turn_lost else 3
         user.heal(user.vitals.max_hp)
         ctx.log(bt("moves.recovery.user_went_sleep_became", user=user.name))
+
+
+def heal_fraction(ctx: MoveContext, battler, num: int, den: int) -> int:
+    return battler.heal(max(1, battler.vitals.max_hp * num // den))
+
+
+@register_move("shore-up")
+class ShoreUpMove(Move):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        return bt("common.but_failed") if ctx.user.fainted or ctx.user.vitals.hp == ctx.user.vitals.max_hp else None
+
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        sand = ctx.field.weather == "sand"
+        healed = heal_fraction(ctx, ctx.user, 2 if sand else 1, 3 if sand else 2)
+        ctx.log(bt("moves.recovery.user_restored_healed_hp", user=ctx.user.name, healed=healed) if healed else bt("common.but_failed"))
+
+
+@register_move("floral-healing")
+class FloralHealingMove(Move):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        if target.vitals.hp >= target.vitals.max_hp:
+            ctx.log(bt("common.but_failed"))
+            return
+        grassy = ctx.field.get_terrain() == "grassy"
+        healed = heal_fraction(ctx, target, 2 if grassy else 1, 3 if grassy else 2)
+        ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed))
+
+
+@register_move("strength-sap")
+class StrengthSapMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        if target.stages.get("atk", 0) <= -6:
+            ctx.log(bt("common.but_failed"))
+            return
+        amount = await target.stat_async("atk", ctx)
+        healed = ctx.user.heal(max(1, amount))
+        if healed:
+            ctx.log(bt("moves.recovery.user_restored_healed_hp", user=ctx.user.name, healed=healed))
+        await super().on_hit(ctx, target)
+
+
+@register_move("pollen-puff")
+class PollenPuffMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        if target is not ctx.user and target in ctx.field.allies_of(ctx.user):
+            if target.vitals.hp >= target.vitals.max_hp:
+                ctx.log(bt("common.but_failed"))
+                return
+            healed = heal_fraction(ctx, target, 1, 2)
+            ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed))
+            return
+        await super().on_hit(ctx, target)

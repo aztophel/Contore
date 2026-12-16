@@ -95,3 +95,7 @@ class EndureMove(Move):
         user = ctx.user
         user.protect_consecutive_uses += 1
         user.add(EndureActive(), ctx.events)
+
+
+SilkTrapMove = _protect_move("silk-trap", "silk_trap")
+BurningBulwarkMove = _protect_move("burning-bulwark", "burning_bulwark")

@@ -468,7 +468,7 @@ async def _resolve_one_hit(
             else:
                 ctx.gen1_first_hit = (is_crit, damage)
     elif gen <= 4:
-        scr = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens)
+        scr = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens, gen=gen)
         damage = await _legacy_damage(
             ctx, spec, user, target, base=d - 2, power_mult=power_mult, is_crit=is_crit, stab=stab,
             eff=eff, weather_mult=weather_mult, scr_mult=scr, gen=gen
@@ -497,8 +497,7 @@ async def _resolve_one_hit(
             d = _modify(d, 0.5)
         if gen == 5 and d == 0:
             d = 1
-        scr_mult = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit,
-                                bypasses_screens=bypasses_screens)
+        scr_mult = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens, gen=gen)
         if scr_mult != 1.0:
             d = _modify(d, scr_mult)
 
@@ -517,8 +516,6 @@ async def _resolve_one_hit(
         ctx.sub_absorbed = ctx.sub_absorbed + 1
         if broke:
             target.remove(Substitute, ctx.events)
-        # TODO: unhardcode this space somehow (some languages do not use spaces)
-        #       also unhardcode everywhere else that manually prepends spaces
         ctx.log(bt_join(bt("common.substitute_took_damage_target", target=target.name), bt("common.broke") if broke else ""))
         return
 

@@ -82,6 +82,7 @@ class BattleEngine:
         self._left_slot: dict[int, tuple] = {}
         self._qmeta: dict[int, dict] = {}
         self._queue: list | None = None
+        self._pursuit_target: Battler | None = None
         self._battle_started = False
         self.escape_attempts = 0
         self.idle_deadline: float = 0.0
@@ -90,7 +91,6 @@ class BattleEngine:
         self.busy_messages = 0
         self.last_busy_message_id: int | None = None
         self.faint_records: list[FaintRecord] = []
-        # menus on several messages can submit at once: one resolves at a time, and picks from an older epoch are dropped
         self.ui_lock = asyncio.Lock()
         self.ui_epoch = 0
         self.forfeited_by = None
@@ -185,6 +185,11 @@ class BattleEngine:
         disable = battler.get(Disable)
         encore = battler.get(Encore)
         must_recharge = battler.has(MustRecharge)
+        torment = battler.has(Torment)
+        imprisoned = {
+            sl.move_slug for foe in (self.field.other_side(side).active if side is not None else ())
+            if foe is not None and not foe.fainted and foe.has(Imprison) for sl in foe.moves.slots
+        }
         out: list[LegalMove] = []
         for slot in battler.moves.slots:
             spec = self.moves.spec(slot.move_slug)
@@ -203,6 +208,10 @@ class BattleEngine:
                 disabled, reason = True, "Gravity"
             elif taunt is not None and spec.category is MoveCategory.STATUS:
                 disabled, reason = True, "Taunted"
+            elif torment and slot.move_slug != "struggle" and battler.last_move_slug == slot.move_slug:
+                disabled, reason = True, "Tormented"
+            elif imprisoned and slot.move_slug in imprisoned:
+                disabled, reason = True, "Imprisoned"
             out.append(LegalMove(
                 slug=slot.move_slug, display_name=spec.display_name, type_name=spec.type_name,
                 category=spec.category, pp_current=slot.pp, pp_max=slot.max_pp,
@@ -218,10 +227,13 @@ class BattleEngine:
         move_type = await move.on_modify_type(ctx, None, move.spec.type_name) or move.spec.type_name
         return await self.events.reduce("on_modify_move_type", ctx, move_type)
 
-    def legal_switches(self, side: Side) -> list[Battler]:
-        if any(key[0] == id(side) for key in self._pivot_slots):
+    def legal_switches(self, side: Side, battler: Battler | None = None) -> list[Battler]:
+        if any(key[0] == id(side) for key in self._pivot_slots) or self.is_awaiting_replacement(side):
             return side.alive_bench()
-        if any(self.is_trapped(b) for b in side.active):
+        if battler is not None:
+            return [] if self.is_trapped(battler) else side.alive_bench()
+        living = [b for b in side.active if b is not None and not b.fainted]
+        if living and all(self.is_trapped(b) for b in living):
             return []
         return side.alive_bench()
 
@@ -239,9 +251,11 @@ class BattleEngine:
 
     def _escape_guaranteed(self, battler: Battler) -> bool:
         gen = self.ruleset.number
-        return ((gen >= 3 and battler.effective_ability() == "run-away")
-                or (gen >= 2 and battler.effective_item() == "Smoke Ball")
-                or (gen >= 6 and "Ghost" in battler.effective_types()))
+        return (
+            gen >= 3 and battler.effective_ability() == "run-away"
+         or gen >= 2 and battler.effective_item() == "Smoke Ball"
+         or gen >= 6 and "Ghost" in battler.effective_types()
+        )
 
     def can_escape(self, battler: Battler | None) -> bool:
         if battler is None or self._escape_guaranteed(battler):
@@ -481,10 +495,13 @@ class BattleEngine:
                     return
                 self.log.append(bt("engine.you_couldnt_escape"))
 
-        for a in actions.values():
+        for a in list(actions.values()):
             if isinstance(a, SwitchAction):
                 side = self.field.side_of(a.user)
                 slot = side.active.index(a.user) if a.user in side.active else 0
+                await self._pursuit_intercept(battle_ctx, actions, a.user)
+                if a.user.fainted or self.is_over:
+                    continue
                 await self._do_switch(battle_ctx, side, slot, a.replacement)
 
         for a in actions.values():
@@ -493,7 +510,7 @@ class BattleEngine:
 
         if self.ruleset.number == 2:
             for a in actions.values():
-                if isinstance(a, (ItemAction, RunAction, PassAction)):  # turns that never reach the move queue
+                if isinstance(a, (ItemAction, RunAction, PassAction)):
                     await self._gen2_curse(battle_ctx, a.user, self.field.opponents_of(a.user))
 
         move_actions = [a for a in actions.values() if isinstance(a, MoveAction)]
@@ -681,6 +698,8 @@ class BattleEngine:
         move = self.moves.get(a.move_slug)
         ctx = MoveContext(battle=battle_ctx, move=move, user=a.user)
         priority = move.spec.priority
+        if a.move_slug != "struggle" and (a.user.dynamax_turns or getattr(a, "gimmick", None) == "dynamax"):
+            priority = 4 if move.spec.category is MoveCategory.STATUS else 0
         priority = await move.on_modify_priority(ctx, priority) or priority
         priority = int(await self.events.reduce("on_modify_priority", ctx, priority))
         m = self._meta(a)
@@ -784,6 +803,25 @@ class BattleEngine:
                 user.remove(DestinyBond, self.events)
         return True
 
+    async def _pursuit_intercept(self, battle_ctx: BattleContext, actions: dict, switcher: Battler) -> None:
+        if switcher.fainted or switcher.side is None:
+            return
+        side = self.field.side_of(switcher)
+        for key, pa in list(actions.items()):
+            if not isinstance(pa, MoveAction) or pa.move_slug != "pursuit":
+                continue
+            hunter = pa.user
+            if hunter.fainted or hunter.side is None or self.field.side_of(hunter) is side or hunter.has(Charging):
+                continue
+            del actions[key]
+            self._pursuit_target = switcher
+            try:
+                await self._execute_move(battle_ctx, hunter, MoveAction(user=hunter, move_slug="pursuit", targets=(switcher,)))
+            finally:
+                self._pursuit_target = None
+            if switcher.fainted:
+                return
+
     async def _execute_move(self, battle_ctx: BattleContext, user: Battler, action) -> None:
         charging = user.get(Charging)
         if charging is not None:
@@ -803,6 +841,7 @@ class BattleEngine:
             move, powered = powered_move(self, user, move, getattr(action, "gimmick", None))
         ctx = MoveContext(battle=battle_ctx, move=move, user=user)
         ctx.source_effect = self._qmeta.get(id(action), {}).get("source")
+        ctx.pursuit_doubled = self._pursuit_target is not None and action.move_slug == "pursuit"
         user.acted_this_turn = True
         user.move_actions += 1
         if user.side is not None:
@@ -941,7 +980,7 @@ class BattleEngine:
             self.last_successful_move_this_turn = move.slug
             if not ctx.called_move_used or ctx.ruleset.number <= 4:
                 self.last_move_global = move.slug
-        user.last_move_failed = not (connected and not ctx.result.failed)
+        user.last_move_failed = not (connected and not ctx.result.failed) and not getattr(ctx, "protect_blocked", False)
         await move.on_after_move(ctx, connected)
         self.log.extend(ctx.result.messages)
         await forms.after_move(self, user, move)
@@ -967,6 +1006,8 @@ class BattleEngine:
             if side_guard is not None:
                 blocked = await side_guard.on_try_hit(ctx, ctx.target_side(target))
         if blocked:
+            if target.has(ProtectionActive) or ctx.target_side(target).get(ProtectionActive) is not None:
+                ctx.protect_blocked = True
             ctx.log(bt("engine.but_failed_against_target", target=target.name))
             return False
         if (not ctx.is_bounced and target is not user and is_reflectable(move.slug) and not target.is_semi_invulnerable()

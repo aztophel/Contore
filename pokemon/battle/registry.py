@@ -103,6 +103,12 @@ class MoveRegistry:
             self._instances[slug] = cls(spec)
             for gen, ov in entry.get("gens", {}).items():
                 self._gen_overrides.setdefault(int(gen), {})[slug] = ov
+        if "max-guard" not in self._instances and "protect" in raw:
+            entry = {k: v for k, v in raw["protect"].items() if k not in ("gens", "gimmick")}
+            entry.update(slug="max-guard", display_name="Max Guard", priority=4)
+            spec = MoveSpec.from_dict(entry)
+            self._specs["max-guard"] = spec
+            self._instances["max-guard"] = _move_classes.get("max-guard", BasicMove)(spec)
 
     def for_generation(self, generation: int) -> MoveRegistry | _GenerationMoves:
         view = self._gen_views.get(generation)

@@ -163,7 +163,9 @@ class MoveRelearnView(View):
             return
 
         summary = move_summary(move_name)
-        await repository.add_pokedollars(self.user_id, -RELEARN_COST)
+        if not await repository.spend_pokedollars(self.user_id, RELEARN_COST):
+            await ctx.response.edit_message(content=i18n.tr(lang, "pokemon.relearn.cant_afford", relearn_cost=RELEARN_COST), view=None)
+            return
         name = pokedisplay(p)
 
         if len(moves) < 4:

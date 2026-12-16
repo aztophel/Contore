@@ -201,6 +201,73 @@ async def transfer_pokemon(pokemon_id: int, from_id: int, to_id: int) -> bool:
     return ok
 
 
+class _Rollback(Exception):
+    def __init__(self, reason: str):
+        self.reason = reason
+
+
+async def _give_pokemon(conn, pokemon_id: int, from_id: int, to_id: int) -> None:
+    status = await conn.execute(
+        "UPDATE pokemon_owned SET owner_id=$1, favorite=0 WHERE id=$2 AND owner_id=$3", to_id, pokemon_id, from_id
+    )
+    if affected(status) == 0:
+        raise _Rollback("unavailable")
+    await conn.execute(
+        "INSERT INTO pokemon_trainer(user_id, has_traded_away) VALUES($1,1) "
+        "ON CONFLICT (user_id) DO UPDATE SET has_traded_away=1", from_id
+    )
+    left = await conn.execute("DELETE FROM pokemon_team_members WHERE user_id=$1 AND pokemon_id=$2", from_id, pokemon_id)
+    if affected(left) > 0:
+        await conn.execute(
+            "UPDATE pokemon_owned SET team_left_at=$1 WHERE id=$2 AND team_left_at IS NULL",
+            datetime.now().isoformat(), pokemon_id
+        )
+
+
+async def swap_pokemon(first_id: int, first_owner: int, second_id: int, second_owner: int) -> bool:
+    p = await pool()
+    try:
+        async with p.acquire() as conn, conn.transaction():
+            await _give_pokemon(conn, first_id, first_owner, second_owner)
+            await _give_pokemon(conn, second_id, second_owner, first_owner)
+    except _Rollback:
+        return False
+    return True
+
+
+async def settle_gts(listing_id: int, buyer_id: int, offered_id: int | None, money: int | None) -> tuple[str, int | None]:
+    p = await pool()
+    try:
+        async with p.acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(
+                "UPDATE pokemon_gts_listings SET status='fulfilled', fulfilled_by=$2, fulfilled_at=$3 "
+                "WHERE id=$1 AND status='active' RETURNING lister_id, pokemon_id",
+                listing_id, buyer_id, datetime.now().isoformat()
+            )
+            if row is None:
+                raise _Rollback("closed")
+            lister_id = row["lister_id"]
+            await _give_pokemon(conn, row["pokemon_id"], lister_id, buyer_id)
+            if offered_id is not None:
+                try:
+                    await _give_pokemon(conn, offered_id, buyer_id, lister_id)
+                except _Rollback:
+                    raise _Rollback("offer_unavailable")
+            if money:
+                paid = await conn.execute(
+                    "UPDATE pokedollars SET amount = amount - $2 WHERE user_id=$1 AND amount >= $2", buyer_id, money
+                )
+                if affected(paid) == 0:
+                    raise _Rollback("no_money")
+                await conn.execute(
+                    "INSERT INTO pokedollars(user_id, amount) VALUES($1,$2) "
+                    "ON CONFLICT (user_id) DO UPDATE SET amount = pokedollars.amount + $2", lister_id, money
+                )
+    except _Rollback as r:
+        return r.reason, None
+    return "ok", lister_id
+
+
 async def get_pokedex_seen(user_id: int) -> set[int]:
     p = await pool()
     row = await p.fetchrow("SELECT dex_seen FROM pokemon_trainer WHERE user_id=$1", user_id)
@@ -332,12 +399,12 @@ async def set_pokemon_xp_level(pokemon_id: int, xp: float, level: int) -> None:
 
 
 async def evolve_pokemon_row(
-    pokemon_id: int, to_species_id: int, moves: list[dict], current_hp: int | None, ability: str
+    pokemon_id: int, to_species_id: int, moves: list[dict], current_hp: int | None, ability: str, *, form: str | None = None
 ) -> None:
     p = await pool()
     await p.execute(
-        "UPDATE pokemon_owned SET species_id=$1, moves=$2, current_hp=$3, ability=$4 WHERE id=$5",
-        to_species_id, dumps(moves), current_hp, ability, pokemon_id
+        "UPDATE pokemon_owned SET species_id=$1, moves=$2, current_hp=$3, ability=$4, form=$5 WHERE id=$6",
+        to_species_id, dumps(moves), current_hp, ability, form, pokemon_id
     )
 
 
@@ -447,13 +514,42 @@ async def get_item_qty(user_id: int, item: str) -> int:
     return row["qty"] if row else 0
 
 
+class _InsufficientItems(Exception):
+    pass
+
+
 async def add_item(user_id: int, item: str, delta: int) -> None:
-    qty = await get_item_qty(user_id, item) + delta
+    """Change an item count atomically (concurrent calls no longer overwrite each other); never goes below zero."""
     p = await pool()
     await p.execute(
-        "INSERT INTO pokemon_items(user_id, item, qty) VALUES($1,$2,$3) "
-        "ON CONFLICT (user_id, item) DO UPDATE SET qty=excluded.qty", user_id, item, qty
+        "INSERT INTO pokemon_items(user_id, item, qty) VALUES($1,$2,GREATEST(0,$3)) "
+        "ON CONFLICT (user_id, item) DO UPDATE SET qty = GREATEST(0, pokemon_items.qty + $3)", user_id, item, delta
     )
+
+
+async def consume_item(user_id: int, item: str, qty: int = 1) -> bool:
+    """Take `qty` of an item only if the user has that many; the check and the decrement are a single statement."""
+    p = await pool()
+    status = await p.execute(
+        "UPDATE pokemon_items SET qty = qty - $3 WHERE user_id=$1 AND item=$2 AND qty >= $3", user_id, item, qty
+    )
+    return affected(status) > 0
+
+
+async def consume_items(user_id: int, items: dict[str, int]) -> bool:
+    """All-or-nothing version of consume_item for several items at once."""
+    p = await pool()
+    try:
+        async with p.acquire() as conn, conn.transaction():
+            for item, qty in items.items():
+                status = await conn.execute(
+                    "UPDATE pokemon_items SET qty = qty - $3 WHERE user_id=$1 AND item=$2 AND qty >= $3", user_id, item, qty
+                )
+                if affected(status) == 0:
+                    raise _InsufficientItems
+    except _InsufficientItems:
+        return False
+    return True
 
 
 async def set_held_item(pokemon_id: int, item: str | None) -> None:
@@ -501,6 +597,15 @@ async def get_pokedollars(user_id: int) -> int:
     p = await pool()
     row = await p.fetchrow("SELECT amount FROM pokedollars WHERE user_id=$1", user_id)
     return row["amount"] if row else 0
+
+
+async def spend_pokedollars(user_id: int, amount: int) -> bool:
+    """Deduct money only if the balance covers it; the check and the deduction are a single statement."""
+    if amount <= 0:
+        return True
+    p = await pool()
+    status = await p.execute("UPDATE pokedollars SET amount = amount - $2 WHERE user_id=$1 AND amount >= $2", user_id, amount)
+    return affected(status) > 0
 
 
 async def add_pokedollars(user_id: int, amount: int) -> int:

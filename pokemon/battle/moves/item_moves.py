@@ -152,3 +152,14 @@ class NaturalGiftMove(BasicMove):
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return ctx.natural_gift["bp"]
+
+
+@register_move("corrosive-gas")
+class CorrosiveGasMove(Move):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        item = target.identity.held_item
+        if not can_take_item(ctx, target, ctx.user):
+            ctx.log(bt("common.but_failed"))
+            return
+        lose_held_item(target, ctx, taken=True)
+        ctx.log(bt("moves.item_moves.user_corroded_item", user=ctx.user.name, target=target.name, item=item))

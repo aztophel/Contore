@@ -25,7 +25,15 @@ def _data(gen: int) -> dict:
     if _DATA is None:
         raw = loads((DATA_DIR / "call_move_data.json").read_text(encoding="utf-8"))
         _DATA = { int(g): { k: (v if k in ("metronome_pool", "type_order") else frozenset(v)) for k, v in d.items() } for g, d in raw.items() }
-    return _DATA[max(3, min(9, gen))]
+    return _DATA[max(1, min(9, gen))]
+
+
+def _is_real_move(ctx: Context, slug: str) -> bool:
+    try:
+        ctx.engine.moves.spec(slug)
+    except KeyError:
+        return False
+    return True
 
 
 def _failed(ctx: Context) -> None:
@@ -65,7 +73,7 @@ class NaturePowerMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         gen = ctx.ruleset.number
         if gen <= 5:
-            slug = {3: "swift", 4: "tri-attack", 5: "earthquake"}[gen]
+            slug = {3: "swift", 4: "tri-attack", 5: "earthquake"}.get(gen, "swift")
             await _call(ctx, slug)
             return
         slug = { "electric": "thunderbolt", "grassy": "energy-ball", "misty": "moonblast", "psychic": "psychic" }.get(ctx.field.terrain or "", "tri-attack")
@@ -112,7 +120,8 @@ class CopycatMove(Move):
         if last is None:
             return
         d = _data(ctx.ruleset.number)
-        if last in d["failcopycat"] or (ctx.ruleset.number == 4 and ctx.field.gravity and last in d["gravity"]):
+        generated = last.startswith(("max-", "g-max-")) or not _is_real_move(ctx, last)  # Z-/Max Moves can't be copied
+        if generated or last in d["failcopycat"] or (ctx.ruleset.number == 4 and ctx.field.gravity and last in d["gravity"]):
             _failed(ctx)
             return
         await _call(ctx, last)

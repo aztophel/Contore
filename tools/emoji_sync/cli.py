@@ -27,7 +27,7 @@ def add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--cache-dir", type=Path, help="download cache (default: .emoji_cache)")
     p.add_argument("--pokesprite-dir", type=Path, help="use this pokesprite checkout instead of cloning one")
     p.add_argument("--refresh-pokesprite", action="store_true", help="git pull the cached sprite repo clones")
-    p.add_argument("--skip-groups", nargs="*", default=[], choices=["form", "shiny_form", "shiny", "species", "literal"], help="don't sync these groups")
+    p.add_argument("--skip-groups", nargs="*", default=[], choices=["form", "shiny_form", "mega", "shiny_mega", "shiny", "species", "literal"], help="don't sync these groups")
     p.add_argument("--server-prefix", default=EMOJI_SERVER_PREFIX, help="name prefix that marks an emoji server")
     p.add_argument("--gen9-dir", type=Path, help="use this bamq/pokemon-sprites checkout instead of cloning one")
 
@@ -77,7 +77,7 @@ def print_plan(plan: Plan, inv: discord_ops.Inventory, prefix: str) -> None:
         need = plan.servers_needed(SLOTS_PER_SERVER)
         print(f"\nNot enough room for {len(plan.overflow)} emojis -> create {need} more server(s) by hand, named "
               f"'{prefix} <number>' (50 emoji slots each), then add Contore to each.")
-        print("  Alternatively, rerun with --skip-groups form shiny_form (those fall back to the base emoji).")
+        print("  Alternatively, rerun with --skip-groups form shiny_form mega shiny_mega (those fall back to the base emoji).")
 
 
 def contore_token() -> str:
@@ -128,6 +128,8 @@ async def run_sync(args, *, dry_run: bool) -> int:
               f"left without a slot {len(result.stranded)}")
         for name, why in result.failed:
             print(f"  failed {name}: {why}")
+        if result.retry_in is not None:
+            print(f"Discord is rate limiting emoji uploads; run sync again in about {discord_ops.fmt_wait(result.retry_in)}.")
 
         known = inv.by_name()
         known.update({name: (where, emoji) for name, emoji, where in result.uploaded})

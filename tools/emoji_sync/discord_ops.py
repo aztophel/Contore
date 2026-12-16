@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -11,6 +12,7 @@ from .plan import APP, APP_EMOJI_LIMIT, Allocator, Plan, Target
 from .spec import Source
 
 MAX_EMOJIS_ERROR_CODES = { 30008, 30018 }
+MAX_RATELIMIT_WAIT = 60.0
 
 
 @dataclass
@@ -49,8 +51,21 @@ class Inventory:
         return out
 
 
+def make_client() -> discord.Client:
+    return discord.Client(intents=discord.Intents(emojis_and_stickers=True), max_ratelimit_timeout=MAX_RATELIMIT_WAIT)
+
+
+def fmt_wait(seconds: float) -> str:
+    seconds = max(0, round(seconds))
+    if seconds < 90:
+        return f"{seconds}s"
+    minutes = -(-seconds // 60)
+    return f"{minutes} min" if minutes < 90 else f"{minutes // 60}h {minutes % 60:02d}m"
+
+
 async def connect(token: str) -> discord.Client:
-    client = discord.Client(intents=discord.Intents.none())
+    discord.utils.setup_logging(level=logging.WARNING)
+    client = make_client()
     await client.login(token)
     return client
 
@@ -74,6 +89,7 @@ class UploadResult:
     uploaded: list[tuple[str, discord.Emoji, str | int]] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     stranded: list[str] = field(default_factory=list)
+    retry_in: float | None = None
 
 
 async def upload(
@@ -96,6 +112,13 @@ async def upload(
         while True:
             target = alloc.next_target(animated)
             if target is None:
+                wait = alloc.retry_in(animated)
+                if wait is not None:
+                    result.retry_in = wait
+                    result.stranded.extend(s.name for s, _, _ in plan.uploads[n - 1:])
+                    log(f"Discord is rate limiting every server that has room; stopping. Try again in about {fmt_wait(wait)} "
+                        f"(re-running resumes where it left off)")
+                    return result
                 result.stranded.append(spec.name)
                 break
             try:
@@ -103,6 +126,10 @@ async def upload(
                     emoji = await client.create_application_emoji(name=spec.name, image=data)
                 else:
                     emoji = await guilds[target.key].create_custom_emoji(name=spec.name, image=data, reason="contore emoji sync")
+            except discord.RateLimited as exc:
+                alloc.block(target, exc.retry_after)
+                log(f"[{n}/{total}] RATE LIMITED on {target.label or target.key}: Discord says wait {fmt_wait(exc.retry_after)}")
+                continue
             except discord.HTTPException as exc:
                 if exc.code in MAX_EMOJIS_ERROR_CODES or (target.key == APP and "maximum" in str(exc).lower()):
                     target.exhaust(animated)

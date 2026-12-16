@@ -92,12 +92,17 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
         await respond(ctx, i18n.tr(public, "pokemon.trading.invalid"))
         return
 
+    if await repository.pokemon_is_gts_listed(your_pokemon_id) or await repository.pokemon_is_gts_listed(their_pokemon_id):
+        await respond(ctx, i18n.tr(public, "pokemon.trading.invalid"))
+        return
+    if not await repository.swap_pokemon(your_pokemon_id, ctx.user.id, their_pokemon_id, user.id):
+        await respond(ctx, i18n.tr(public, "pokemon.trading.invalid"))
+        return
+
     base_friendship_mine = mine_sp.base_friendship if mine_sp else 70
     base_friendship_theirs = theirs_sp.base_friendship if theirs_sp else 70
     await transfer.apply_transfer_friendship(base_friendship_mine, your_pokemon_id, ctx.user.id, user.id)
     await transfer.apply_transfer_friendship(base_friendship_theirs, their_pokemon_id, user.id, ctx.user.id)
-    await repository.transfer_pokemon(your_pokemon_id, ctx.user.id, user.id)
-    await repository.transfer_pokemon(their_pokemon_id, user.id, ctx.user.id)
 
     dex1 = await repository.get_pokedex_seen(ctx.user.id)
     dex1.add(theirs["species_id"])

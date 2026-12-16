@@ -21,8 +21,7 @@ from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
-from pokemon.dex.species import Species
-from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.species import Species, carry_form_slug, get_default_repository as get_species_repo
 from pokemon.dex.sprites import sprite_url
 from pokemon.dex.time_slot import time_slot
 
@@ -37,7 +36,7 @@ _UNSUPPORTED_LEVEL_CONDITIONS = (
 async def check_item_evolution(pokemon: dict, item_name: str):
     item_slug = item_name.lower().replace(" ", "-")
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
-        if cond.trigger == "use-item" and cond.item == item_slug:
+        if cond.trigger == "use-item" and cond.item == item_slug and cond.allows_form(pokemon.get("form")):
             return cond
     return None
 
@@ -48,7 +47,7 @@ async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = 
         return None
     held_slug = TRADE_EVOLUTION_ITEMS.get(held_name, {}).get("slug") if held_name else None
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
-        if cond.trigger != "trade":
+        if cond.trigger != "trade" or not cond.allows_form(pokemon.get("form")):
             continue
         if cond.held_item and cond.held_item != held_slug:
             continue
@@ -67,6 +66,8 @@ async def check_level_evolutions(pokemon: dict) -> list:
     held_slug = (pokemon.get("held_item") or "").lower().replace(" ", "-")
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
         if cond.trigger != "level-up" or any(getattr(cond, f) for f in _UNSUPPORTED_LEVEL_CONDITIONS):
+            continue
+        if not cond.allows_form(pokemon.get("form")):
             continue
         if cond.min_level and pokemon["level"] < cond.min_level:
             continue
@@ -245,10 +246,11 @@ async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | N
                 description=i18n.tr(lang, "pokemon.evolution.wants_to", name=name, to_sp=to_sp.name if to_sp else conds[0].to_name),
                 color=0xF7B71E
             )
-            embed.set_thumbnail(url=sprite_url(conds[0].to_id, bool(pokemon["shiny"])))
+            embed.set_thumbnail(url=sprite_url(
+                conds[0].to_id, bool(pokemon["shiny"]), form_slug=carry_form_slug(repo.get(pokemon["species_id"]), pokemon.get("form"), to_sp)))
         else:
             options_desc = "\n".join(
-                f"• **{species_emoji(c.to_id, pokemon['shiny'], None)} {repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name}**"
+                f"• **{species_emoji(c.to_id, pokemon['shiny'], carry_form_slug(repo.get(pokemon['species_id']), pokemon.get('form'), repo.get(c.to_id)))} {repo.get(c.to_id).name if repo.get(c.to_id) else c.to_name}**"
                 for c in conds)
             embed = Embed(
                 title=i18n.tr(lang, "pokemon.evolution.trying", name=name),
@@ -350,7 +352,8 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
     if len(await repository.get_team_slots(owner_id)) >= 6:
         return
 
-    await repository.add_item(owner_id, "Poké Ball", -1)
+    if not await repository.consume_item(owner_id, "Poké Ball", 1):
+        return
 
     ivs = repository.parse_ivs(nincada_before.get("ivs"))
     moves = loads(nincada_before.get("moves") or "[]")
@@ -381,6 +384,27 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
         )
     except Exception:
         pass
+
+
+_REGION_TOKENS = ("alola", "galar", "hisui", "paldea")
+
+
+def evolved_form(old_form: str | None, new_species: Species, old_species: Species | None = None) -> str | None:
+    """The form a Pokémon has after evolving: its regional form carries over (Alolan Sandshrew -> Alolan Sandslash),
+    and so do cosmetic ones shared by both stages (Deerling Summer -> Sawsbuck Summer)."""
+    if not old_form:
+        return None
+    if new_species.form(old_form) is not None:
+        return old_form
+    if (carried := carry_form_slug(old_species, old_form, new_species)) is not None:
+        return carried
+    tokens = set(old_form.split("-"))
+    for region in _REGION_TOKENS:
+        if region in tokens:
+            match = next((f.slug for f in getattr(new_species, "forms", ()) if region in f.slug.split("-") and not f.is_mega), None)
+            if match:
+                return match
+    return None
 
 
 async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
@@ -421,7 +445,9 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
             {"name": m.name, "pp": m.pp, "max_pp": m.max_pp}
             for m in roll_initial_moveset(to_species_id, p["level"])
         ]
-    await repository.evolve_pokemon_row(pokemon_id, to_species_id, new_moves, new_hp, new_ability)
+    await repository.evolve_pokemon_row(
+        pokemon_id, to_species_id, new_moves, new_hp, new_ability, form=evolved_form(p.get("form"), new_sp, old_sp)
+    )
 
     known = {m["name"] for m in new_moves}
     learnset = get_learnsets().get(to_species_id)

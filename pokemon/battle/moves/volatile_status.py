@@ -5,7 +5,7 @@ from ..ability_util import ally_blocks
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
-from ..volatile import Attract, Nightmare, PerishSong
+from ..volatile import Attract, Nightmare, PerishSong, LeechSeed, Substitute
 from ..text import bt
 
 if TYPE_CHECKING:
@@ -45,3 +45,38 @@ class PerishSongMove(Move):
             return
         target.add(PerishSong(), ctx.events)
         ctx.log(bt("moves.volatile_status.target_perish_count_at", target=target.name))
+
+
+@register_move("substitute")
+class SubstituteMove(Move):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        user = ctx.user
+        if user.has(Substitute):
+            return bt("common.but_failed")
+        cost = user.vitals.max_hp // 4
+        if user.vitals.hp <= cost:
+            return bt("common.but_failed")
+        return None
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        cost = target.vitals.max_hp // 4
+        target.vitals.hp -= cost
+        target.add(Substitute(hp=cost), ctx.battle.engine.events)
+        ctx.log(bt("moves.volatile_status.target_put_substitute", target=target.name))
+
+
+@register_move("leech-seed")
+class LeechSeedMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if target.has(LeechSeed):
+            ctx.log(bt("common.but_failed"))
+            return
+        if "Grass" in target.effective_types():
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            return
+        immune = await target.consult_first("on_type_immunity", ctx, self.spec.type_name)
+        if immune:
+            ctx.log(bt("common.doesnt_affect_target", target=target.name))
+            return
+        target.add(LeechSeed(source_id=ctx.user.id), ctx.battle.engine.events)
+        ctx.log(bt("moves.volatile_status.target_seeded", target=target.name))

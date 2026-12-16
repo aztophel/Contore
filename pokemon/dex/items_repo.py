@@ -330,12 +330,70 @@ MEGA_STONES: ItemTable = {
     "Abomasite":      { "emoji": PartialEmoji(name="abomasite",      id=1519188237136953487), "price": 15000, "gen": 6, "species_id": 460 },
     "Galladite":      { "emoji": PartialEmoji(name="galladite",      id=1519188248964894730), "price": 5000,  "gen": 6, "species_id": 475 },
     "Audinite":       { "emoji": PartialEmoji(name="audinite",       id=1519188259417096222), "price": 5000,  "gen": 6, "species_id": 531 },
-    "Diancite":       { "emoji": PartialEmoji(name="diancite",       id=1519188271379517511), "price": 25000, "gen": 6, "species_id": 719 }
+    "Diancite":       { "emoji": PartialEmoji(name="diancite",       id=1519188271379517511), "price": 25000, "gen": 6, "species_id": 719 },
+    # Legends: Z-A
+    "Raichunite X":   { "emoji": PartialEmoji(name="raichunite_x",   id=1582587847636951240), "price": 5000,  "gen": 9, "species_id": 26,  "form_suffix": "mega-x" },
+    "Raichunite Y":   { "emoji": PartialEmoji(name="raichunite_y",   id=1582587849415463042), "price": 5000,  "gen": 9, "species_id": 26,  "form_suffix": "mega-y" },
+    "Clefablite":     { "emoji": PartialEmoji(name="clefablite",     id=1582585712404996216), "price": 5000,  "gen": 9, "species_id": 36 },
+    "Victreebelite":  { "emoji": PartialEmoji(name="victreebelite",  id=1582587875135066162), "price": 5000,  "gen": 9, "species_id": 71 },
+    "Starminite":     { "emoji": PartialEmoji(name="starminite",     id=1582587869648650311), "price": 15000, "gen": 9, "species_id": 121 },
+    "Dragoninite":    { "emoji": PartialEmoji(name="dragoninite",    id=1582585724858011750), "price": 15000, "gen": 9, "species_id": 149 },
+    "Meganiumite":    { "emoji": PartialEmoji(name="meganiumite",    id=1582587841571987577), "price": 15000, "gen": 9, "species_id": 154 },
+    "Feraligite":     { "emoji": PartialEmoji(name="feraligite",     id=1582585739814633744), "price": 15000, "gen": 9, "species_id": 160 },
+    "Skarmorite":     { "emoji": PartialEmoji(name="skarmorite",     id=1582587860869971998), "price": 5000,  "gen": 9, "species_id": 227 },
+    "Chimechite":     { "emoji": PartialEmoji(name="chimechite",     id=1582585709829816420), "price": 5000,  "gen": 9, "species_id": 358 },
+    "Absolite Z":     { "emoji": PartialEmoji(name="absolite_z",     id=1582583699642515516), "price": 5000,  "gen": 9, "species_id": 359, "form_suffix": "mega-z" },
+    "Staraptite":     { "emoji": PartialEmoji(name="staraptite",     id=1582587863063592970), "price": 5000,  "gen": 9, "species_id": 398 },
+    "Garchompite Z":  { "emoji": PartialEmoji(name="garchompite_z",  id=1582585745758093463), "price": 15000, "gen": 9, "species_id": 445, "form_suffix": "mega-z" },
+    "Lucarionite Z":  { "emoji": PartialEmoji(name="lucarionite_z",  id=1582587833921831043), "price": 15000, "gen": 9, "species_id": 448, "form_suffix": "mega-z" },
+    "Froslassite":    { "emoji": PartialEmoji(name="froslassite",    id=1582585744000688178), "price": 5000,  "gen": 9, "species_id": 478 },
+    "Heatranite":     { "emoji": PartialEmoji(name="heatranite",     id=1582587831564501074), "price": 25000, "gen": 9, "species_id": 485 },
+    "Darkranite":     { "emoji": PartialEmoji(name="darkranite",     id=1582585718818209859), "price": 25000, "gen": 9, "species_id": 491 },
+    "Emboarite":      { "emoji": PartialEmoji(name="emboarite",      id=1582585730289631274), "price": 15000, "gen": 9, "species_id": 500 },
+    "Excadrite":      { "emoji": PartialEmoji(name="excadrite",      id=1582585733162737674), "price": 5000,  "gen": 9, "species_id": 530 },
+    "Scolipite":      { "emoji": PartialEmoji(name="scolipite",      id=1582587851114160272), "price": 5000,  "gen": 9, "species_id": 545 },
+    "Scraftinite":    { "emoji": PartialEmoji(name="scraftinite",    id=1582587858676359179), "price": 5000,  "gen": 9, "species_id": 560 },
+    "Eelektrossite":  { "emoji": PartialEmoji(name="eelektrossite",  id=1582585728569704660), "price": 5000,  "gen": 9, "species_id": 604 },
+    "Chandelurite":   { "emoji": PartialEmoji(name="chandelurite",   id=1582585699234881576), "price": 15000, "gen": 9, "species_id": 609 },
+    "Golurkite":      { "emoji": PartialEmoji(name="golurkite",      id=1582585753362370643), "price": 5000,  "gen": 9, "species_id": 623 },
+    "Chesnaughtite":  { "emoji": PartialEmoji(name="chesnaughtite",  id=1582585701239750676), "price": 15000, "gen": 9, "species_id": 652 },
+    "Delphoxite":     { "emoji": PartialEmoji(name="delphoxite",     id=1582585720944467978), "price": 15000, "gen": 9, "species_id": 655 },
+    "Greninjite":     { "emoji": PartialEmoji(name="greninjite",     id=1582585755727831040), "price": 15000, "gen": 9, "species_id": 658 },
+    "Pyroarite":      { "emoji": PartialEmoji(name="pyroarite",      id=1582587845737058416), "price": 5000,  "gen": 9, "species_id": 668 },
+    "Floettite":      { "emoji": PartialEmoji(name="floettite",      id=1582585742205390880), "price": 15000, "gen": 9, "species_id": 670 },
+    "Meowsticite":    { "emoji": PartialEmoji(name="meowsticite",    id=1582587843308691479), "price": 5000,  "gen": 9, "species_id": 678 },
+    "Malamarite":     { "emoji": PartialEmoji(name="malamarite",     id=1582587839877746843), "price": 5000,  "gen": 9, "species_id": 687 },
+    "Barbaracite":    { "emoji": PartialEmoji(name="barbaracite",    id=1582583701391282197), "price": 5000,  "gen": 9, "species_id": 689 },
+    "Dragalgite":     { "emoji": PartialEmoji(name="dragalgite",     id=1582585722609598615), "price": 5000,  "gen": 9, "species_id": 691 },
+    "Hawluchanite":   { "emoji": PartialEmoji(name="hawluchanite",   id=1582585757678174228), "price": 5000,  "gen": 9, "species_id": 701 },
+    "Zygardite":      { "emoji": PartialEmoji(name="zygardite",      id=1582587880197455902), "price": 25000, "gen": 9, "species_id": 718 },
+    "Crabominite":    { "emoji": PartialEmoji(name="crabominite",    id=1582585714829426740), "price": 5000,  "gen": 9, "species_id": 740 },
+    "Golisopite":     { "emoji": PartialEmoji(name="golisopite",     id=1582585750619295764), "price": 15000, "gen": 9, "species_id": 768 },
+    "Drampanite":     { "emoji": PartialEmoji(name="drampanite",     id=1582585726720024798), "price": 5000,  "gen": 9, "species_id": 780 },
+    "Magearnite":     { "emoji": PartialEmoji(name="magearnite",     id=1582587837512024144), "price": 25000, "gen": 9, "species_id": 801 },
+    "Zeraorite":      { "emoji": PartialEmoji(name="zeraorite",      id=1582587877013987399), "price": 25000, "gen": 9, "species_id": 807 },
+    "Falinksite":     { "emoji": PartialEmoji(name="falinksite",     id=1582585735314284649), "price": 5000,  "gen": 9, "species_id": 870 },
+    "Scovillainite":  { "emoji": PartialEmoji(name="scovillainite",  id=1582587854796881930), "price": 5000,  "gen": 9, "species_id": 952 },
+    "Glimmoranite":   { "emoji": PartialEmoji(name="glimmoranite",   id=1582585747490345100), "price": 15000, "gen": 9, "species_id": 970 },
+    "Tatsugirinite":  { "emoji": PartialEmoji(name="tatsugirinite",  id=1582587873016676362), "price": 5000,  "gen": 9, "species_id": 978 },
+    "Baxcalibrite":   { "emoji": PartialEmoji(name="baxcalibrite",   id=1582583703266132059), "price": 15000, "gen": 9, "species_id": 998 }
 }
 _species_mega_stones: dict[int, list[str]] = {}
 for _name, _d in MEGA_STONES.items():
     _species_mega_stones.setdefault(_d["species_id"], []).append(_name)
 SPECIES_MEGA_STONES: dict[int, list[str]] = _species_mega_stones
+
+_X_Y_Z_MEGA = re.compile(r"-mega-[xyz]$")
+
+
+def mega_stone_matches_form(stone: dict[str, Any], form_slug: str) -> bool:
+    suffix = stone.get("form_suffix")
+    return form_slug.endswith(f"-{suffix}") if suffix else not _X_Y_Z_MEGA.search(form_slug)
+
+
+def mega_stone_for_form(species_id: int, form_slug: str) -> str | None:
+    return next((n for n in SPECIES_MEGA_STONES.get(species_id, ()) if mega_stone_matches_form(MEGA_STONES[n], form_slug)), None)
+
 
 EV_VITAMINS: ItemTable = {
     "HP Up":   { "emoji": PartialEmoji(name="hp_up",   id=1519188275439337562), "stat": "hp",  "price": 2000, "gen": 1, "desc": _TR },

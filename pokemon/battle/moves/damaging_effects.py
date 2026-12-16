@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from random import randint
 from dataclasses import dataclass, field
+from random import random
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
@@ -12,6 +13,8 @@ from ..side_conditions import AuroraVeil, LightScreen, Reflect, Spikes, StealthR
 from ..volatile import Binding, LeechSeed, ProtectionActive
 from ..volatile_base import Volatile
 from ..text import bt
+from ..move_spec import MoveCategory
+from .self_boost import lose_hp
 
 if TYPE_CHECKING:
     from typing import Any
@@ -96,6 +99,15 @@ class SynchronoiseMove(BasicMove):
 
 
 
+def _departed_source(ctx: BattleContext, entry: dict[str, Any], source: Battler) -> Battler:
+    """The Pokémon that used Future Sight/Doom Desire may have switched out (it then has no side). Showdown still
+    resolves the hit using the user's recorded stats, so give it back its side for the duration of the calculation."""
+    side = entry.get("source_side")
+    if side is not None and source.side is None:
+        source.side = side
+    return source
+
+
 @dataclass
 class FutureMoveTracker(Volatile):
     slug: str = "futuremove"
@@ -118,6 +130,8 @@ class FutureMoveTracker(Volatile):
             source = entry["source"]
             if target is None or target.fainted or target is source:
                 continue
+            if source.side is None:  # the user has left the field; the hit still lands, credited to its old slot
+                source = _departed_source(ctx, entry, source)
             ctx.log(bt("moves.damaging_effects.target_took_future_attack", target=target.name, attack=entry['display']))
             move = ctx.engine.moves.get(entry["slug"])
             mctx = _MC(battle=ctx, move=move, user=source)
@@ -150,7 +164,7 @@ def _delayed_move(slug: str) -> type[Move]:
                 side.add(tracker, ctx.engine.events)
             if slot in tracker.pending:
                 return bt("common.but_failed")
-            tracker.pending[slot] = {"slug": slug, "source": ctx.user, "turns": 3, "display": self.spec.display_name}
+            tracker.pending[slot] = {"slug": slug, "source": ctx.user, "source_side": ctx.user.side, "turns": 3, "display": self.spec.display_name}
             ctx.user.last_move_slug = slug
             return bt("moves.damaging_effects.user_foresaw_attack", user=ctx.user.name)
     _Delayed.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
@@ -232,3 +246,90 @@ class FeintMove(BasicMove):
             if not any(t.has(ProtectionActive) for t in targets):
                 return bt("common.but_failed")
         return None
+
+
+async def _consecutive_hits(ctx: MoveContext, spec, limit: int) -> int:
+    if ctx.user.effective_ability() == "skill-link" or spec.always_hits or not spec.accuracy:
+        return limit
+    hits = 1
+    while hits < limit and random.randint(1, 100) <= spec.accuracy:
+        hits += 1
+    return hits
+
+
+@register_move("triple-axel")
+class TripleAxelMove(BasicMove):
+    async def on_hit_count(self, ctx: MoveContext) -> int | None:
+        return await _consecutive_hits(ctx, self.spec, 3)
+
+
+@register_move("population-bomb")
+class PopulationBombMove(BasicMove):
+    async def on_hit_count(self, ctx: MoveContext) -> int | None:
+        return await _consecutive_hits(ctx, self.spec, 10)
+
+
+@register_move("photon-geyser")
+class PhotonGeyserMove(BasicMove):
+    ignores_ability = True
+
+    async def on_modify_category(self, ctx: MoveContext, target, category: MoveCategory) -> MoveCategory | None:
+        user = ctx.user
+        atk, spa = await user.stat_async("atk", ctx), await user.stat_async("spa", ctx)
+        return MoveCategory.PHYSICAL if atk > spa else MoveCategory.SPECIAL
+
+
+@register_move("shell-side-arm")
+class ShellSideArmMove(BasicMove):
+    async def on_modify_category(self, ctx: MoveContext, target, category: MoveCategory) -> MoveCategory | None:
+        user = ctx.user
+        atk, spa = await user.stat_async("atk", ctx), await user.stat_async("spa", ctx)
+        dfe, spd = await target.stat_async("def", ctx), await target.stat_async("spd", ctx)
+        return MoveCategory.PHYSICAL if atk * max(1, spd) > spa * max(1, dfe) else MoveCategory.SPECIAL
+
+
+@register_move("sparkling-aria")
+class SparklingAriaMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        await super().on_hit(ctx, target)
+        if ctx.hit_landed and not target.fainted and target.vitals.status == "burn":
+            target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+            ctx.log(bt("moves.damaging_effects.target_burn_healed", target=target.name))
+
+
+@register_move("steel-beam")
+class SteelBeamMove(BasicMove):
+    async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
+        await super().on_after_move(ctx, connected)
+        user = ctx.user
+        if user.fainted or user.effective_ability() == "magic-guard":
+            return
+        lose_hp(ctx, user, (user.vitals.max_hp + 1) // 2, "moves.damaging_effects.hurt_by_recoil")
+        if user.fainted:
+            ctx.log(bt("common.target_fainted", target=user.name))
+
+
+@register_move("mortal-spin")
+class MortalSpinMove(RapidSpinMove):
+    pass
+
+
+def _type_burner(slug: str, burned_type: str):
+    @register_move(slug)
+    class _TypeBurner(BasicMove):
+        async def on_try_use(self, ctx: MoveContext) -> str | None:
+            return None if burned_type in ctx.user.effective_types() else bt("common.but_failed")
+
+        async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
+            await super().on_after_move(ctx, connected)
+            user = ctx.user
+            if not connected or user.fainted or user.terastallized or burned_type not in user.effective_types():
+                return
+            user.type_override = ["???" if t == burned_type else t for t in user.effective_types()]
+            ctx.log(bt("moves.damaging_effects.user_burned_out", user=user.name, type=burned_type))
+    _TypeBurner.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
+    return _TypeBurner
+
+
+BurnUpMove = _type_burner("burn-up", "Fire")
+DoubleShockMove = _type_burner("double-shock", "Electric")

@@ -48,7 +48,7 @@ from pokemon.commands.repository import (
 )
 from pokemon.commands.spawn_state import update_wild_spawn_embed
 from pokemon.commands.spawning import WildEncounter
-from pokemon.commands.stats import pokemon_max_hp
+from pokemon.commands.stats import form_base_stats, form_types, pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.species import Species
 from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
@@ -82,13 +82,13 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     evs = evs = parse_evs(p.get("evs")) if isinstance(evs, str) else (evs or {})
     nature = p.get("nature", "Hardy")
     level = p["level"]
-    base_stats = (species.form(p.get("form")).base_stats if p.get("form") and species.form(p.get("form")) else species.base_stats)
+    base_stats = form_base_stats(p, species)
     max_hp = pokemon_max_hp(p, species)
     current_hp = p.get("current_hp")
     current_hp = max_hp if current_hp is None else current_hp
 
     identity = Identity(
-        species_id=species.id, species_name=species.name, types=list(species.types),
+        species_id=species.id, species_name=species.name, types=form_types(p, species),
         base_stats=dict(base_stats), ability_slug=p.get("ability") or "", held_item=p.get("held_item") or "",
         gender=p.get("gender") or "genderless", nickname=p.get("nickname"), level=level, nature=nature,
         ivs=ivs, evs=evs, weight_kg=species.weight_kg, friendship=p.get("friendship", 70),

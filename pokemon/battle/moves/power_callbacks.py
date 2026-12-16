@@ -8,6 +8,7 @@ from ..context import MoveContext
 from ..move import Move
 from ..move_spec import MoveCategory
 from ..registry import register_move
+from ..side_conditions import AuroraVeil, LightScreen, Reflect
 from ..text import bt
 from ..types import single_type_effectiveness
 from ..volatile import FuryCutter
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from ..battler import Battler
 
 
-def _positive_boosts(battler: Battler) -> int:
+def positive_boosts(battler: Battler) -> int:
     return sum(v for v in battler.stages.values() if v > 0)
 
 
@@ -57,13 +58,13 @@ FusionFlareMove = _double_when("fusion-flare", lambda ctx, t: ctx.engine.last_su
 @register_move("punishment")
 class PunishmentMove(BasicMove):
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
-        return min(200, 60 + 20 * _positive_boosts(target))
+        return min(200, 60 + 20 * positive_boosts(target))
 
 
 @register_move("stored-power")
 class StoredPowerMove(BasicMove):
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
-        return (self.spec.base_power or 0) + 20 * _positive_boosts(ctx.user)
+        return (self.spec.base_power or 0) + 20 * positive_boosts(ctx.user)
 
 
 @register_move("trump-card")
@@ -234,3 +235,74 @@ class FlyingPressMove(BasicMove):
             out *= (single_type_effectiveness("Fighting", t, ruleset=ctx.ruleset)
                     * single_type_effectiveness("Flying", t, ruleset=ctx.ruleset))
         return out
+
+
+@register_move("revelation-dance")
+class RevelationDanceMove(BasicMove):
+    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+        types = [t for t in ctx.user.effective_types() if t != "???"]
+        return types[0] if types else None
+
+
+@register_move("terrain-pulse")
+class TerrainPulseMove(BasicMove):
+    _TYPES = { "electric": "Electric", "grassy": "Grass", "misty": "Fairy", "psychic": "Psychic" }
+
+    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+        t = ctx.field.get_terrain()
+        return self._TYPES.get(t) if t and ctx.user.is_grounded(field=ctx.field) else None
+
+    async def on_base_power(self, ctx: MoveContext, target) -> int | None:
+        t = ctx.field.get_terrain()
+        return (self.spec.base_power or 50) * 2 if t and ctx.user.is_grounded(field=ctx.field) else None
+
+
+def _form(user) -> str:
+    return (user.identity.form_slug or "").lower()
+
+
+@register_move("aura-wheel")
+class AuraWheelMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        return None if ctx.user.identity.species_id == 877 else bt("common.but_failed")
+
+    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+        return "Dark" if "hangry" in _form(ctx.user) else None
+
+
+@register_move("raging-bull")
+class RagingBullMove(BasicMove):
+    _TYPES = (("combat", "Fighting"), ("blaze", "Fire"), ("aqua", "Water"))
+
+    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+        form = _form(ctx.user)
+        return next((t for key, t in self._TYPES if key in form), None)
+
+    async def on_hit(self, ctx: MoveContext, target) -> None:
+        side = ctx.field.side_of(target)
+        for cond in (Reflect, LightScreen, AuroraVeil):
+            if side.remove(cond, ctx.engine.events) is not None:
+                ctx.log(bt("moves.power_callbacks.user_shattered_barrier", user=ctx.user.name, name=cond.__name__))
+        await super().on_hit(ctx, target)
+
+
+@register_move("ivy-cudgel")
+class IvyCudgelMove(BasicMove):
+    _TYPES = (("wellspring", "Water"), ("hearthflame", "Fire"), ("cornerstone", "Rock"))
+
+    async def on_modify_type(self, ctx: MoveContext, target, type_name: str) -> str | None:
+        user = ctx.user
+        if user.terastallized and user.tera_type and user.tera_type != "Stellar":
+            return user.tera_type
+        form = _form(user)
+        return next((t for key, t in self._TYPES if key in form), None)
+
+
+@register_move("axe-kick")
+class AxeKickMove(_CrashDamageMove):
+    pass
+
+
+@register_move("supercell-slam")
+class SupercellSlamMove(_CrashDamageMove):
+    pass
