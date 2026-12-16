@@ -16,7 +16,7 @@ from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY
 from pokemon.commands.team import get_battle_team
 from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
-from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
+from pokemon.generations.ruleset import dex_ruleset_for
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 from pokemon.ui.battle_view import start_wild_encounter
 
@@ -35,9 +35,6 @@ HUNT_AREAS: dict[str, tuple[str, ...]] = {
     "sky": ("Flying", "Dragon", "Psychic"),
     "ruins": ("Psychic", "Ghost", "Rock", "Steel", "Fairy")
 }
-
-def _server_ruleset(cfg: dict):
-    return ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
 
 
 def _team_reference_level(team: list[dict]) -> int:
@@ -130,7 +127,7 @@ async def pokemon_hunt(ctx: Interaction, area: str | None = None):
 
     type_hints = HUNT_AREAS.get(area or "", [])
     cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
-    ruleset = _server_ruleset(cfg)
+    ruleset = dex_ruleset_for(cfg)
     encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area)
 
     embed, file, view = await start_wild_encounter(

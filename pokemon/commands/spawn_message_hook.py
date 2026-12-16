@@ -20,7 +20,7 @@ from pokemon.commands.spawn_state import active_spawns
 from pokemon.commands.spawning import WildEncounter, roll_wild_encounter
 from pokemon.commands.team import get_battle_team
 from pokemon.dex.sprites import sprite_url
-from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6
+from pokemon.generations.ruleset import dex_ruleset_for
 from pokemon.ui.battle_registry import ACTIVE_BATTLES, CHANNEL_BATTLES
 from pokemon.ui.battle_view import start_wild_encounter
 
@@ -150,10 +150,6 @@ async def spawn_pokemon(channel, ruleset) -> None:
     spawn_task(_expire_spawn(channel.id, msg.id, spawn_state))
 
 
-def _server_ruleset(cfg: dict):
-    return ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
-
-
 async def handle_pokemon_spawn(message: Message) -> None:
     if not message.guild or message.author.bot:
         return
@@ -177,7 +173,7 @@ async def handle_pokemon_spawn(message: Message) -> None:
         return
 
     channel = message.guild.get_channel_or_thread(spawn_channel_id) or message.channel
-    await spawn_pokemon(channel, _server_ruleset(cfg))
+    await spawn_pokemon(channel, dex_ruleset_for(cfg))
 
 
 def reset_guild_message_count(guild_id: int) -> None:

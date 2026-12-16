@@ -114,6 +114,12 @@ ALL_GENERATIONS: dict[int, GenerationRuleset] = {
 DEFAULT_GENERATION = GEN_6
 
 
+def dex_ruleset_for(cfg: dict | None) -> GenerationRuleset:
+    cfg = cfg or {}
+    gen = cfg.get("dex_cap_generation") or cfg.get("generation") or DEFAULT_GENERATION.number
+    return ALL_GENERATIONS.get(gen, DEFAULT_GENERATION)
+
+
 @dataclass
 class ServerPokemonRules:
     guild_id: int
