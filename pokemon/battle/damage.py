@@ -73,6 +73,8 @@ async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
 
     if target.get(_Telekinesis) is not None:
         return True
+    if spec.slug == "toxic" and ctx.ruleset.number >= 6 and "Poison" in ctx.user.effective_types():
+        return True
     accuracy = await compute_accuracy(ctx, move, target)
     if accuracy is None:
         return True
@@ -406,6 +408,8 @@ async def _resolve_one_hit(
     atk_hook = "on_source_modify_atk" if (spec.slug == "foul-play" or (
         spec.slug not in _PSYSHOCK_FAMILY and spec.category is MoveCategory.PHYSICAL)) else "on_source_modify_spa"
     atk = int(await target.consult_reduce(atk_hook, ctx, int(atk)))
+    atk = int(await ctx.events.reduce("on_modify_atk_any" if atk_hook == "on_source_modify_atk" else "on_modify_spa_any", ctx, int(atk)))
+    dfe = int(await ctx.events.reduce("on_modify_def_any" if (spec.category is MoveCategory.PHYSICAL or spec.slug in _PSYSHOCK_FAMILY) else "on_modify_spd_any", ctx, int(dfe)))
 
     if (ctx.ruleset.number <= 4 and spec.slug in ("explosion", "self-destruct")
             and spec.category is MoveCategory.PHYSICAL and not ctx.field.wonder_room):

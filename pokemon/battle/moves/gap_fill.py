@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from ..abilities.field_effects import Terrain
 from ..basic_move import BasicMove
 from ..context import MoveContext
+from ..held_items.gap_fill import eat_stolen_berry
 from ..move import Move
 from ..move_spec import MoveCategory
 from ..registry import register_move
@@ -188,3 +189,17 @@ class SteelRollerMove(BasicMove):
         await super().on_hit(ctx, target)
         if ctx.hit_landed and ctx.field.remove(Terrain, ctx.engine.events) is not None:
             ctx.log(bt("moves.misc_status.terrain_disappeared"))
+
+
+@register_move("bug-bite")
+@register_move("pluck")
+class BugBiteMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        berry = target.identity.held_item or ""
+        await super().on_hit(ctx, target)
+        if (not ctx.hit_landed or ctx.hit_substitute or target.fainted or ctx.user.fainted or not berry.endswith("Berry")
+                or target.identity.held_item != berry or target.effective_ability() == "sticky-hold"):
+            return
+        target.identity.held_item = None
+        ctx.engine.sync_ability_and_item(target)
+        await eat_stolen_berry(ctx, ctx.user, berry)

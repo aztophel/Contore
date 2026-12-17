@@ -113,6 +113,8 @@ class ProtectionActive(Volatile):
         move = ctx.move
         if ctx.ruleset.number < _BREAKS_PROTECT.get(move.slug, 99) and move.has_flag(MoveFlag.PROTECT_BYPASS):
             return None
+        if ctx.user.effective_ability() == "unseen-fist" and move.has_flag(MoveFlag.CONTACT):
+            return None
 
         if ctx.ruleset.number >= _BREAKS_PROTECT.get(move.slug, 99):
             owner.remove(ProtectionActive, ctx.engine.events)

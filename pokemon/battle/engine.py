@@ -179,7 +179,7 @@ class BattleEngine:
     def legal_moves(self, battler: Battler) -> list[LegalMove]:
         side = self.field.side_of(battler)
         choice_lock = battler.choice_locked_move
-        if choice_lock and (battler.identity.held_item not in CHOICE_ITEM_STAT
+        if choice_lock and (battler.identity.held_item not in CHOICE_ITEM_STAT and battler.effective_ability() != "gorilla-tactics"
                             or not any(s.move_slug == choice_lock for s in battler.moves.slots)):
             battler.choice_locked_move = choice_lock = None
 
@@ -210,6 +210,8 @@ class BattleEngine:
                 disabled, reason = True, "Gravity"
             elif taunt is not None and spec.category is MoveCategory.STATUS:
                 disabled, reason = True, "Taunted"
+            elif spec.category is MoveCategory.STATUS and battler.effective_item() == "Assault Vest" and self.ruleset.number >= 6:
+                disabled, reason = True, "Assault Vest"
             elif slot.move_slug == "belch" and not battler.ate_berry:
                 disabled, reason = True, "No berry eaten"
             elif slot.move_slug == "stuff-cheeks" and not (battler.identity.held_item or "").endswith("Berry"):
@@ -432,6 +434,9 @@ class BattleEngine:
 
         if not self._battle_started:
             await self._start()
+        if not self._awaiting_replacement:
+            for battler in self.field.all_battlers():
+                battler.turns_active += 1
 
         actions = dict(self._pending)
         self._pending.clear()
@@ -875,7 +880,8 @@ class BattleEngine:
             self.log.extend(ctx.result.messages)
             return
 
-        if (user.choice_locked_move is None and user.identity.held_item in CHOICE_ITEM_STAT
+        if (user.choice_locked_move is None
+                and (user.identity.held_item in CHOICE_ITEM_STAT or user.effective_ability() == "gorilla-tactics")
                 and action.move_slug != "struggle" and ctx.source_effect is None and not powered):
             user.choice_locked_move = action.move_slug
 
@@ -1185,6 +1191,7 @@ class BattleEngine:
         if battle_ctx.ruleset.mechanics.sleep_counter_resets_on_switch and replacement.vitals.status == "sleep":
             replacement.vitals.status_turns = replacement.vitals.status_turns_start
         replacement.protean_used = False
+        replacement.turns_active = 0
         replacement.reset_status_penalties()
         replacement.move_actions = 0
         for s in replacement.moves.slots:

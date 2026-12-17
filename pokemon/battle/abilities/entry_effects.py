@@ -33,6 +33,11 @@ class Intimidate(Ability):
         ctx.log(bt("abilities.entry_effects.owner_intimidate_lowered_opposing", owner=owner.name))
         for foe in foes:
             foe_ab = foe.identity.ability_slug
+            if foe_ab == "guard-dog":
+                msg = await foe.clamp_stage(ctx, "atk", 1)
+                if msg:
+                    ctx.log(msg)
+                continue
             if foe_ab in _ANTI_INTIMIDATE or (ctx.ruleset.number >= 8 and foe_ab in _ANTI_INTIMIDATE_GEN8):
                 continue
             if foe_ab == "flower-veil" and "Grass" in foe.identity.types:

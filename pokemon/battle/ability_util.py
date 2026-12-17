@@ -156,6 +156,6 @@ async def ally_blocks(ctx: Context, target: Battler, kind: str) -> bool:
 
 
 def makes_contact(ctx: MoveContext) -> bool:
-    if not ctx.move.has_flag(MoveFlag.CONTACT):
+    if not ctx.move.has_flag(MoveFlag.CONTACT) or ctx.user.effective_ability() == "long-reach":
         return False
     return not (ctx.move.has_flag(MoveFlag.PUNCH) and ctx.user.effective_item() == "Punching Glove")

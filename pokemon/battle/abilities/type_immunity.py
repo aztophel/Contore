@@ -32,7 +32,15 @@ def _simple_immunity(slug: str, block_type: str, display: str) -> type[Ability]:
 class Levitate(Ability):
     pass
 
-WellBakedBody = _simple_immunity("well-baked-body", "Fire", "Well-Baked Body")
+@register_ability("well-baked-body")
+class WellBakedBody(Ability):
+    async def on_type_immunity(self, ctx: MoveContext, owner: Battler, type_name: str) -> bool | None:
+        if type_name != "Fire" or _blocked_by_mold_breaker(ctx, owner):
+            return None
+        msg = await owner.clamp_stage(ctx, "def", 2)
+        if msg:
+            ctx.log(msg)
+        return True
 
 
 def _heal_on_hit(slug: str, block_type: str, display: str) -> type[Ability]:

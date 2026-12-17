@@ -173,6 +173,12 @@ class Battler(Entity):
         self.stat_lowered_turn: int | None = None
         self.stat_raised_turn: int | None = None
         self.mimic_backup: tuple[int, object] | None = None
+        self.turns_active: int = 0
+        self.micle_ready: bool = False
+        self.incoming_drop: int = 0
+        self.paradox_stat: str | None = None
+        self.paradox_booster: bool = False
+        self.used_once_abilities: set[str] = set()
         self.ate_berry: bool = False
         self.times_hit: int = 0
         self.last_damage_taken: int = 0
@@ -473,6 +479,7 @@ class Battler(Entity):
                     delta = result
 
         if delta < 0 and from_foe:
+            self.incoming_drop = delta
             blocked = await self.consult_first("on_stat_drop_immunity", ctx, key)
             if blocked:
                 return ""

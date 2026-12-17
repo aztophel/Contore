@@ -1608,7 +1608,7 @@ ship: {
         ]
         -- self
         self: [
-            Self-love? Just... don't make it weird, okay?
+            Self-love? Just... don't make it weird\, okay?
         ]
     }
 }
@@ -1723,6 +1723,23 @@ pokemon: {
                 owner_dry_skin_restored: **{owner}**'s Dry Skin restored **{heal:,}** HP in the rain!
                 foe_hurt_bad_dreams: **{foe}** was hurt by Bad Dreams! (−**{dmg:,}** HP)
                 owner_harvest_restored_item: **{owner}**'s Harvest restored the {item}!
+            }
+            gap_fill: {
+                good_as_gold: **{owner}**'s Good as Gold made the status move fail!
+                mirror_armor: **{owner}**'s Mirror Armor reflected the stat drop!
+                paradox_active: **{owner}**'s highest stat was boosted!
+                booster_energy: **{owner}** used its Booster Energy to boost its highest stat!
+                paradox_ended: **{owner}**'s boost faded!
+                quick_draw: **{owner}** made use of its Quick Draw!
+                priority_blocked: **{owner}**'s **{ability}** made the move fail!
+                charged: **{owner}** became charged with power!
+                toxic_debris: Poison spikes were scattered on the ground around the attacker's team!
+                perish_body: Both Pokémon will faint in three turns!
+                wandering_spirit: **{owner}** swapped abilities with **{user}**!
+                emergency_exit: **{owner}** is leaving the battle!
+                screen_cleaner: **{owner}** cleared away all the screens!
+                curious_medicine: **{owner}** reset **{ally}**'s stat changes!
+                hospitality: **{owner}** restored **{ally}**'s HP!
             }
         }
         bag: {
@@ -1892,6 +1909,17 @@ pokemon: {
             priority: {
                 owner_used_custap_berry: **{owner}** used its Custap Berry to move first!
                 owner_quick_claw_activated: **{owner}**'s Quick Claw activated, letting it move first!
+            }
+            gap_fill: {
+                ate_stolen_berry: **{owner}** devoured the **{berry}**!
+                gem_strengthened: The **{gem}** strengthened **{owner}**'s **{move}**!
+                sticky_barb_hurt: **{owner}** was hurt by its Sticky Barb! ({dmg} HP)
+                sticky_barb_moved: **{owner}**'s Sticky Barb attached itself to **{attacker}**!
+                berry_hurt_attacker: **{attacker}** was hurt by **{owner}**'s **{berry}**! ({dmg} HP)
+                berry_restored: **{owner}** ate its **{berry}** and restored {heal} HP!
+                berry_cured: **{owner}** ate its **{berry}** and recovered!
+                leppa: **{owner}** ate its berry and restored PP to **{move}**!
+                micle: **{owner}** ate its Micle Berry, which will sharpen its next move!
             }
         }
         mega: {

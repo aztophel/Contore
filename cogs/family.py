@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterable
 from html import escape
 from io import BytesIO
@@ -9,12 +8,12 @@ from discord import AllowedMentions, Embed, File, Interaction, User, app_command
 from discord.app_commands import Group, allowed_contexts, default_permissions, guilds
 from discord.ext import commands
 from graphviz import Digraph
-from requests import get
 
 import core.db as db
 from config import HOME_GUILD_ID, OWNER_ID, PERMS
 from core.choices import ChoiceSet
 from core import i18n
+from core.avatars import avatar_file
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.permissions import is_owner
 from core.views import Yes
@@ -23,18 +22,6 @@ RESTRICTION_MODE = ChoiceSet(("Blacklist", "Whitelist"))
 
 _MIU_ID = 1094378607046041803
 _MIU_ALLOWED_SUITORS = (1038466644353232967, OWNER_ID)
-
-
-def _download_image_from_url(url: str) -> str:
-    folder = "data/avis/"
-    os.makedirs(folder, exist_ok=True)
-    filename = os.path.join(folder, f"{url.split('/')[-2]}-{url.split('/')[-1].split('?')[0]}.png")
-    if not os.path.exists(filename):
-        r = get(url)
-        if r.status_code == 200:
-            with open(filename, "wb") as f:
-                f.write(r.content)
-    return filename
 
 
 async def _async_any(async_iterable: AsyncIterable[object]) -> bool:
@@ -105,11 +92,11 @@ async def _build_family_graph(bot: commands.Bot, guild_id, root_id, unstylize_li
             discrim = user.discriminator if user.bot else None
             username = user.name
             title = (await db.db_get_family(pid))["title"]
-            image_path = _download_image_from_url(user.display_avatar.with_size(64).url) if user.display_avatar else None
+            image_path = await avatar_file(user.display_avatar, 64)
         label = f'''<
             <TABLE BORDER="2" CELLBORDER="0" CELLSPACING="0" BGCOLOR="{"blue" if pid == root_id else "black"}" COLOR="#3a3a3a">
                 <TR>
-                    {f'<TD FIXEDSIZE="TRUE" WIDTH="40" HEIGHT="40"><IMG SRC="{image_path}" SCALE="TRUE"/></TD>' if image_path else ""}
+                    {f'<TD FIXEDSIZE="TRUE" WIDTH="40" HEIGHT="40"><IMG SRC="{escape(str(image_path))}" SCALE="TRUE"/></TD>' if image_path else ""}
                     <TD ALIGN="LEFT" WIDTH="80">
                         <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0">
                             <TR><TD><FONT POINT-SIZE="14" COLOR="white"><B>{escape(name)}</B></FONT></TD></TR>

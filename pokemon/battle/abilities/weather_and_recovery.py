@@ -169,10 +169,13 @@ class Moody(Ability):
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted:
             return
-        up = choice(STAGE_KEYS if ctx.ruleset.number <= 6 else CORE_STAGE_KEYS)
-        down = choice([s for s in STAGE_KEYS if s != up])
-        up_msg = await owner.clamp_stage(ctx, up, 2)
-        down_msg = await owner.clamp_stage(ctx, down, -1)
+        pool = STAGE_KEYS if ctx.ruleset.number <= 7 else CORE_STAGE_KEYS
+        raisable = [s for s in pool if owner.stages.get(s, 0) < 6]
+        up = choice(raisable) if raisable else None
+        lowerable = [s for s in pool if s != up and owner.stages.get(s, 0) > -6]
+        down = choice(lowerable) if lowerable else None
+        up_msg = await owner.clamp_stage(ctx, up, 2) if up else ""
+        down_msg = await owner.clamp_stage(ctx, down, -1) if down else ""
         if up_msg:
             ctx.log(up_msg)
         if down_msg:
