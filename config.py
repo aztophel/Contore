@@ -19,7 +19,7 @@ ARCANE_MIGRATION_TOKEN = os.environ.get("ARCANE_MIGRATION_TOKEN", "")
 OWNER_ID = int(os.environ.get("OWNER_ID", 657079914079715329))
 HOME_GUILD_ID = int(os.environ.get("HOME_GUILD_ID", 1498064994208710847))
 STORAGE_CHANNEL_ID = int(os.environ.get("STORAGE_CHANNEL_ID", 1498957290202464348))
-SUBMISSION_REVIEW_CHANNEL_ID = int(os.environ.get("SUBMISSION_REVIEW_CHANNEL_ID", 1578867136955293776))
+CONTORE_HQ = int(os.environ.get("CONTORE_HQ", 1578867136955293776))
 
 PERMS = Permissions(
     manage_messages=True, manage_threads=True, manage_expressions=True,

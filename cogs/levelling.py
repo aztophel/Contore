@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import asyncio
 import random
 import re
@@ -8,7 +9,6 @@ from datetime import datetime
 from fractions import Fraction
 from functools import partial
 from io import BytesIO
-from traceback import print_exc
 from typing import Union
 from weakref import WeakValueDictionary
 
@@ -33,6 +33,8 @@ from core.levelling_math import (
     parse_formula, parse_whole_number, quantize_xp, resolve_formula, validate_formula
 )
 from core.scheduling import spawn_task
+
+log = logging.getLogger(__name__)
 
 ADD_REMOVE = ChoiceSet(("add", "remove"))
 XP_LIST = ChoiceSet(("blacklisted_channels", "whitelisted_channels", "blacklisted_roles"))
@@ -754,7 +756,7 @@ class _ArcaneTokenModal(ui.Modal):
         await self._callback(interaction, (self.token.value or "").strip())
 
     async def on_error(self, interaction: Interaction, error: Exception):
-        print(f"[Levelling] Arcane token modal error: {type(error).__name__}")
+        log.error("Arcane token modal error", exc_info=error)
         try:
             if interaction.response.is_done():
                 await interaction.followup.send(i18n.tr(i18n.DEFAULT_LANGUAGE, "errors.generic"), ephemeral=True)
@@ -797,7 +799,7 @@ async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = 
         f = await _generate_rank_card(target, ud["level"], rank, ud["xp"], ud["need"] or 0, ud["total_xp"], lang)
         await ctx.followup.send(file=f)
     except Exception:
-        print_exc()
+        log.exception("Rank card failed to generate")
         await ctx.followup.send(i18n.tr(lang, "levelling.rank_failed"))
 
 

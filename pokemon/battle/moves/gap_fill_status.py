@@ -20,8 +20,8 @@ from ..volatile_base import Volatile
 from .call_moves import _data
 from .ability_moves import _give_ability
 from .misc_status import _failed
-from ..abilities.field_effects import set_weather
-from .field_effects import _FieldMove, weather_duration
+from ..abilities.field_effects import set_weather, weather_duration
+from .field_effects import _FieldMove
 from .protect import _protect_move
 
 if TYPE_CHECKING:

@@ -4,7 +4,7 @@ import random
 from functools import lru_cache
 
 from .sets import validate_sets
-from .world import species_repo
+from pokemon.dex.species import get_default_repository as species_repo
 
 LEVEL = 100
 
@@ -43,9 +43,9 @@ def to_spec(entry: tuple) -> dict:
 
 
 def _evs_for(nature: str, moves: list[str]) -> dict:
-    return {"hp": 4, "attack": 252, "speed": 252} if nature in ("Jolly", "Adamant", "Naive") else \
-        {"hp": 252, "defense": 128, "special-defense": 128} if nature in ("Bold", "Impish", "Calm", "Careful", "Relaxed", "Sassy") \
-        else {"hp": 4, "special-attack": 252, "speed": 252}
+    return { "hp": 4, "attack": 252, "speed": 252 } if nature in ("Jolly", "Adamant", "Naive") else \
+        { "hp": 252, "defense": 128, "special-defense": 128 } if nature in ("Bold", "Impish", "Calm", "Careful", "Relaxed", "Sassy") \
+        else { "hp": 4, "special-attack": 252, "speed": 252 }
 
 
 def build_team(rng: random.Random, archetype: str, banned: set[str]) -> list[tuple]:
@@ -93,7 +93,7 @@ def make_pair(seed: int | str, *, avoid_mirror_stall: bool = True) -> dict:
                 "ai_archetype": a_arch, "player_archetype": p_arch,
                 "ai_team": [to_spec(e) for e in ai_team],
                 "player_team": [to_spec(e) for e in pl_team],
-                "ai_bst": a, "player_bst": b,
+                "ai_bst": a, "player_bst": b
             }
     raise RuntimeError("couldn't build a balanced pair")
 

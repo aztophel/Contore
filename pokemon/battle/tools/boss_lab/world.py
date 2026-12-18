@@ -76,7 +76,3 @@ def build_engine(team_a: list[dict], team_b: list[dict], *, name_a: str = "Playe
     reg = registries()
     engine = BattleEngine(field, abilities=reg.abilities, moves=reg.moves, items=reg.items, ruleset=ruleset(gen))
     return engine, field.side_a, field.side_b
-
-
-def species_repo_():
-    return species_repo()

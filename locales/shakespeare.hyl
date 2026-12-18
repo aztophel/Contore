@@ -21,7 +21,6 @@ language: {
     set: {flag} Thy tongue is now {name}
     note: -# All that Contore speaketh unto thee now appeareth in this tongue, e'en images such as rank cards. Words not yet rendered shall appear in English.
     note_default: -# Contore shall speak the English tongue unto thee.
-    unknown: Alas, I know not that tongue. Begin typing and choose one from the list, or run the command without options.
 }
 
 fake_nitro: {

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import sys
-import traceback
+import logging
 from datetime import datetime, timedelta
 from typing import Coroutine
+
+log = logging.getLogger(__name__)
 
 _background_tasks: set[asyncio.Task] = set()
 
@@ -15,8 +16,7 @@ def _report_task_result(task: asyncio.Task) -> None:
         return
     exc = task.exception()
     if exc is not None:
-        print(f"[task] {task.get_name()} failed:", file=sys.stderr)
-        traceback.print_exception(type(exc), exc, exc.__traceback__)
+        log.error("Background task %s failed", task.get_name(), exc_info=exc)
 
 
 def spawn_task(coro: Coroutine, *, name: str | None = None) -> asyncio.Task:

@@ -20,7 +20,7 @@ from pokemon.dex.items_repo import BATTLE_ITEMS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 from pokemon.ui.battle_view import start_pvp_encounter
-from pokemon.ui.dm_panel import open_dm_panels
+from pokemon.ui.dm_panel import start_private_encounter
 
 
 def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_condition: bool) -> dict:
@@ -254,7 +254,7 @@ FORMAT = ChoiceSet(("Singles", "Doubles", "Doubles 2v2"))
     your_partner="Your tag partner (required for Doubles 2v2)",
     opponent_partner="Your opponent's tag partner (required for Doubles 2v2)",
     practice="Disables HP and PP loss during the duel",
-    private="Pick moves, items and switches in panels only you can see, so your opponent can't read them",
+    private="Battle decisions are made in DMs so as to not grant an unfair advantage to whoever moves second",
     allow_items="Allow using Bag items during the duel",
     normalize_levels="Practice only: sets every Pokémon's level to 50",
     normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon"
@@ -361,20 +361,26 @@ async def pokemon_duel(
             return
         rosters[u.id] = full_team
 
+    side_a_ids, side_b_ids = [u.id for u in side_a_trainers], [u.id for u in side_b_trainers]
+    if private:
+        embed, file, observer, failed = await start_private_encounter(
+            ctx.client, rosters, side_a_ids, side_b_ids, format=format, practice=practice, allow_items=allow_items,
+            channel_id=ctx.channel_id, guild_id=ctx.guild_id)
+        if observer is None:
+            users = ", ".join(f"<@{uid}>" for uid in failed)
+            await ctx.followup.send(_t(lang, "dm_failed", users=users), allowed_mentions=AllowedMentions.none())
+            return
+        observer.message = await ctx.followup.send(embed=embed, file=file, wait=True)
+        await ctx.followup.send(_t(lang, "dm_sent"))
+        return
+
     embed, file, view = await start_pvp_encounter(
-        ctx.client, rosters, [u.id for u in side_a_trainers], [u.id for u in side_b_trainers],
-        format=format, practice=practice, allow_items=allow_items, private=private,
+        ctx.client, rosters, side_a_ids, side_b_ids, format=format, practice=practice, allow_items=allow_items,
         channel_id=ctx.channel_id, guild_id=ctx.guild_id)
     if view is None:
         await ctx.followup.send(embed=embed)
     else:
-        message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
-        view.message = message
-        if private and format == "Doubles 2v2":
-            failed = await open_dm_panels((view, view.sibling))
-            users = ", ".join(f"<@{uid}>" for uid in failed)
-            await ctx.followup.send(
-                _t(lang, "dm_failed", users=users) if failed else _t(lang, "dm_sent"), allowed_mentions=AllowedMentions.none())
+        view.message = await ctx.followup.send(embed=embed, file=file, view=view, wait=True)
 
 
 async def setup(bot) -> None:

@@ -12,8 +12,9 @@ from discord.app_commands import Group, describe
 from discord.ext import commands
 from discord.ui import Button, Modal, TextInput, View, button
 
+from config import OWNER_ID, CONTORE_HQ
+
 import core.db as db
-from config import OWNER_ID, SUBMISSION_REVIEW_CHANNEL_ID
 from core import i18n
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.emoji import custom_hash, descape
@@ -687,8 +688,6 @@ class SubmissionReviseModal(Modal, title="Revise Submission"):
 
 
 class SubmissionReviewView(View):
-    # The instance registered when the bot starts only has to answer to the custom ids, so its labels stay in English.
-    # The views that go out with a review message are built with the owner's language.
     def __init__(self, sub_id: str, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         approve_btn = Button(
@@ -773,7 +772,6 @@ class SubmissionReviewView(View):
         new_scope = None if sub.get("guild_id") else origin
         await db.db_update_submission(sub_id, guild_id=new_scope)
         sub["guild_id"] = new_scope
-        # a fresh view rather than `self`: `self` may be the instance registered at startup, with English labels
         await ctx.response.edit_message(embed=build_submission_embed(sub, lang=lang), view=SubmissionReviewView(sub_id, lang))
 
     async def _review(self, ctx: Interaction, *, approved: bool):
@@ -846,8 +844,8 @@ async def _handle_submission(ctx: Interaction, kind: str, question: str, server_
         "origin_guild_id": ctx.guild_id
     }
     review_channel = (
-        ctx.client.get_channel(SUBMISSION_REVIEW_CHANNEL_ID)
-        or await ctx.client.fetch_channel(SUBMISSION_REVIEW_CHANNEL_ID)
+        ctx.client.get_channel(CONTORE_HQ)
+        or await ctx.client.fetch_channel(CONTORE_HQ)
     )
     owner_lang = await i18n.get_owner_language()
     view = SubmissionReviewView(sub_id, owner_lang)
@@ -976,8 +974,8 @@ class WyrPreviewView(View):
         }
 
         review_channel = (
-            ctx.client.get_channel(SUBMISSION_REVIEW_CHANNEL_ID)
-            or await ctx.client.fetch_channel(SUBMISSION_REVIEW_CHANNEL_ID)
+            ctx.client.get_channel(CONTORE_HQ)
+            or await ctx.client.fetch_channel(CONTORE_HQ)
         )
         owner_lang = await i18n.get_owner_language()
         review_view = SubmissionReviewView(sub_id, owner_lang)
@@ -1444,20 +1442,26 @@ class TruthOrDareCog(commands.Cog):
         _wyr_options[msg.id] = (option_a, option_b, preamble, submitted_by, submitted_pfp)
 
     @submit_group.command(name="truth", description="Submit a Truth question for review")
-    @describe(question="The truth question you'd like to suggest",
-              server_specific="Restrict this to your current server (e.g. inside jokes)")
+    @describe(
+        question="The truth question you'd like to suggest",
+        server_specific="Restrict this to your current server (e.g. inside jokes)"
+    )
     async def submit_truth(self, ctx: Interaction, question: str, server_specific: bool = False):
         await _handle_submission(ctx, "Truth", question, server_specific)
 
     @submit_group.command(name="dare", description="Submit a Dare for review")
-    @describe(question="The dare you'd like to suggest",
-              server_specific="Restrict this to your current server (e.g. inside jokes)")
+    @describe(
+        question="The dare you'd like to suggest",
+        server_specific="Restrict this to your current server (e.g. inside jokes)"
+    )
     async def submit_dare(self, ctx: Interaction, question: str, server_specific: bool = False):
         await _handle_submission(ctx, "Dare", question, server_specific)
 
     @submit_group.command(name="wyr", description="Submit a Would You Rather question for review")
-    @describe(question="The Would You Rather question you'd like to suggest",
-              server_specific="Restrict this to your current server (e.g. inside jokes)")
+    @describe(
+        question="The Would You Rather question you'd like to suggest",
+        server_specific="Restrict this to your current server (e.g. inside jokes)"
+    )
     async def submit_wyr(self, ctx: Interaction, question: str, server_specific: bool = False):
         if not await _validate_wyr(question, ctx):
             return

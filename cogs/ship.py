@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import logging
 import asyncio
 import colorsys
 import hashlib
 import random
 from io import BytesIO
-from traceback import print_exc
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -18,7 +18,10 @@ from core import i18n
 from core.avatars import avatar_bytes
 from core.imaging import get_font
 from core.ship_names import ship_name
-from tools.ship_card import GOLD, HEIGHT, WIDTH, load_card, rainbow, tier_of
+from tools.ship_card.card import HEIGHT, WIDTH, load_card, rainbow, tier_of
+from tools.ship_card.heart import GOLD
+
+log = logging.getLogger(__name__)
 
 
 _MAGIC = 549114
@@ -152,7 +155,7 @@ class ShipCog(commands.Cog):
             file = File(BytesIO(image), filename="ship.png")
             embed.set_image(url="attachment://ship.png")
         except Exception:
-            print_exc()
+            log.exception("Ship card failed to render")
             embed.set_footer(text=i18n.tr(lang, "ship.failed"))
 
         kwargs = { "file": file } if file else {}

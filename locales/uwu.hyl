@@ -21,7 +21,6 @@ language: {
     set: {flag} Wanguage set to {name}
     note: -# Evewything Contowe says to you nyow appeaws in dis wanguage, incwuding images such as wank cawds. Text dat hasn't been twanswated yet appeaws in Engwish. ^w^
     note_default: -# Contowe wiww speak Engwish to you. ^w^
-    unknown: I don't knyow dat wanguage. Stawt typing and pick onye fwom de wist, ow wun de command without options. uwu
 }
 
 levelling: {

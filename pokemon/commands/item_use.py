@@ -573,7 +573,7 @@ async def item_use(ctx: Interaction, pokemon: str, item: str, item2: str | None 
 
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.no_match", pokemon=pokemon), ephemeral=True)
+        await _respond(ctx, i18n.tr(lang, "pokemon.item_use.no_match", pokemon=pokemon), ephemeral=True)
         return
 
     names = [n for n in (item, item2, item3) if n]
@@ -1007,12 +1007,12 @@ async def pokemon_heal(ctx: Interaction, pokemon: str, item: str | None = None):
     item = HEAL_ITEM.resolve(item)
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.in_battle"), ephemeral=True)
+        await _respond(ctx, i18n.tr(lang, "pokemon.item_use.in_battle"), ephemeral=True)
         return
 
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.no_match", pokemon=pokemon), ephemeral=True)
+        await _respond(ctx, i18n.tr(lang, "pokemon.item_use.no_match", pokemon=pokemon), ephemeral=True)
         return
 
     if item is not None:

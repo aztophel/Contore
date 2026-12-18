@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from difflib import get_close_matches
 
@@ -13,6 +14,8 @@ from pokemon.commands import repository
 from pokemon.commands.display import pokemoji, pokemon_display_name
 from pokemon.dex.species import get_default_repository as get_species_repo
 
+
+log = logging.getLogger(__name__)
 
 _QTY_SUFFIX = re.compile(r"\s*\(\s*[×xX]?\s*\d+\s*\)\s*$")
 
@@ -126,9 +129,10 @@ async def respond(ctx: Interaction, content: str | None = None, **kwargs):
                 attachments.append(kwargs.pop("file"))
             if kwargs.get("files") is not None:
                 attachments.extend(kwargs.pop("files"))
-            await ctx.edit_original_response(content=content, attachments=attachments, view=None, **kwargs)
-        except Exception as exc:
-            print(exc)
+            kwargs.setdefault("view", None)
+            await ctx.edit_original_response(content=content, attachments=attachments, **kwargs)
+        except Exception:
+            log.exception("Editing the original response failed; sending a follow-up instead")
             await ctx.followup.send(content or MISSING, ephemeral=ephemeral, files=attachments, **kwargs)
     else:
         await ctx.response.send_message(content, **kwargs)

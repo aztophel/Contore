@@ -179,11 +179,11 @@ async def notify_breed_ready(bot, user_id: int, pokemon_id: int, delay: float) -
 async def pokemon_nickname(ctx: Interaction, pokemon: str, nickname: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
     old_name = pokedisplay(p)
@@ -204,12 +204,12 @@ async def pokemon_favorite(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
         return
     if not await repository.set_pokemon_favorite(ctx.user.id, p["id"]):
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.not_yours"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.not_yours"), ephemeral=True)
         return
-    await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.favorite_updated"), ephemeral=True)
+    await respond(ctx, i18n.tr(lang, "pokemon.collection.favorite_updated"), ephemeral=True)
 
 
 @pokemon_group.command(name="release", description="Release one of your Pokémon back into the wild")
@@ -217,12 +217,12 @@ async def pokemon_favorite(ctx: Interaction, pokemon: str):
 async def pokemon_release(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
         return
 
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 
@@ -241,7 +241,7 @@ async def pokemon_release(ctx: Interaction, pokemon: str):
         return
 
     if not await repository.delete_pokemon(pokemon_id, ctx.user.id):
-        return  # it was already traded away or released while the confirmation was open
+        return
 
     slots = await repository.get_team_slots(ctx.user.id)
     if pokemon_id in slots:
@@ -272,7 +272,9 @@ async def pokemon_wallet(ctx: Interaction, user: User | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     await ctx.response.send_message(
         i18n.tr(lang, "pokemon.collection.balance_own", balance=balance)
-        if target.id == ctx.user.id else i18n.tr(lang, "pokemon.collection.balance_other", user=target.mention, balance=balance), ephemeral=(user is None), allowed_mentions=AllowedMentions.none())
+        if target.id == ctx.user.id else \
+        i18n.tr(lang, "pokemon.collection.balance_other", user=target.mention, balance=balance
+    ), ephemeral=(user is None), allowed_mentions=AllowedMentions.none())
 
 
 @profile_group.command(name="notifications", description="Toggle DMs for when your hunt/breed cooldowns finish")
@@ -464,18 +466,19 @@ async def pokemon_eggs(ctx: Interaction):
 async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.in_battle"), ephemeral=True)
         return
     if user.id == ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.give_self"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.give_self"), ephemeral=True)
         return
     if not await repository.has_starter(ctx.user.id):
-        await ctx.response.send_message(
+        await respond(ctx,
             i18n.tr(lang, "pokemon.collection.not_started", command=cmd_mention('pokemon starter')),
-            ephemeral=True)
+            ephemeral=True
+        )
         return
     if not await repository.has_starter(user.id):
-        await ctx.response.send_message(
+        await respond(ctx,
             i18n.tr(
             lang, "pokemon.collection.partner_not_started",
             user_mention=user.mention,
@@ -486,7 +489,7 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
 
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.collection.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 

@@ -180,11 +180,11 @@ async def _apply_held_item_form(pokemon_id: int, held_item: str | None) -> None:
 async def item_give(ctx: Interaction, pokemon: str, item: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.give_in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.give_in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 
@@ -229,11 +229,11 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
 async def item_take(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.take_in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.take_in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.item.no_match", pokemon=pokemon), ephemeral=True)
         return
     pokemon_id = p["id"]
 

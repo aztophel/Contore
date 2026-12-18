@@ -29,32 +29,34 @@ async def _has_levelling_enabled(guild_id: int) -> bool:
 @config_group.command(name="enable", description="Enable or disable Pokémon spawning in this server")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 async def config_enable(ctx: Interaction, enabled: bool):
     lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["enabled"] = enabled
     await repository.save_pokemon_config(ctx.guild_id, cfg)
-    await ctx.response.send_message(
-        i18n.tr(lang, "pokemon.config.spawning_on" if enabled else "pokemon.config.spawning_off"), ephemeral=True)
+    await ctx.response.send_message(i18n.tr(lang, "pokemon.config.spawning_on" if enabled else "pokemon.config.spawning_off"), ephemeral=True)
 
 
 @config_group.command(name="channel", description="Restrict spawns to a single channel (leave blank for any)")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 async def config_channel(ctx: Interaction, channel: discord.TextChannel | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     cfg = await repository.get_pokemon_config(ctx.guild_id)
     cfg["spawn_channel"] = channel.id if channel else None
     await repository.save_pokemon_config(ctx.guild_id, cfg)
     await ctx.response.send_message(
-        i18n.tr(lang, "pokemon.config.channel_set", channel_mention=channel.mention) if channel
-        else i18n.tr(lang, "pokemon.config.channel_any"),
-        ephemeral=True)
+        i18n.tr(lang, "pokemon.config.channel_set", channel_mention=channel.mention) if channel else i18n.tr(lang, "pokemon.config.channel_any"),
+        ephemeral=True
+    )
 
 
 @config_group.command(name="rate", description="Set the message-count range between spawns")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.describe(
     min_messages="Lowest number of messages between spawns",
     spawn_chance="Chance for a Pokémon to spawn on any given message (0-1%)"
@@ -81,6 +83,7 @@ async def config_rate(ctx: Interaction, min_messages: int, spawn_chance: float):
 @config_group.command(name="catchxp", description="Set how much levelling XP a catch grants (0 to disable)")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 async def config_catchxp(ctx: Interaction, xp: int):
     lang = await i18n.get_user_language(ctx.user.id)
     if not await _has_levelling_enabled(ctx.guild_id):
@@ -96,6 +99,7 @@ async def config_catchxp(ctx: Interaction, xp: int):
 @config_group.command(name="generation", description="Set which generation's rules govern battles here")
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.choices(generation=_GENERATION_CHOICES)
 async def config_generation(ctx: Interaction, generation: app_commands.Choice[int]):
     lang = await i18n.get_user_language(ctx.user.id)
@@ -111,6 +115,7 @@ async def config_generation(ctx: Interaction, generation: app_commands.Choice[in
 )
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.choices(generation=_GENERATION_CHOICES)
 async def config_dexcap(ctx: Interaction, generation: app_commands.Choice[int] | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
@@ -131,6 +136,7 @@ async def config_dexcap(ctx: Interaction, generation: app_commands.Choice[int] |
 )
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.choices(mode=RESTRICT_MODE.choices)
 async def config_restrictmode(ctx: Interaction, mode: str):
     mode = RESTRICT_MODE.resolve(mode)

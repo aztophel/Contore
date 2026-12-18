@@ -1,7 +1,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from ..ability_util import ability_flag, set_ability
+from ...dex.gamedata import ability_flag
+from ..ability_util import set_ability
 from ..move import Move
 from ..registry import register_move
 from ..volatile import DestinyBond, FocusEnergy

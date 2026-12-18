@@ -3,7 +3,8 @@ from __future__ import annotations
 from pokemon.dex.learnsets_repo import get_default_repository as learnsets
 from pokemon.battle.items import registered_item_slugs
 
-from .world import registries, species_repo
+from pokemon.dex.species import get_default_repository as species_repo
+from .world import registries
 
 # roles: lead, hazard, remove, pivot, wall, pwall, swall, cleric, setup, sweeper, breaker, revenge, weather, stall, utility
 SETS: list[tuple] = [

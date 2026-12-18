@@ -25,7 +25,6 @@ language: {
     set: {flag} Language set to {name}
     note: -# Everything Contore says to you now appears in this language, including images such as rank cards. Text that hasn't been translated yet appears in English.
     note_default: -# Contore will speak English to you.
-    unknown: I don't know that language. Start typing and pick one from the list, or run the command without options.
 
     -- the server-wide language: what Contore uses for messages everybody in a server reads (polls, haikus, announcements)
     server: {
@@ -2439,7 +2438,6 @@ pokemon: {
                 cant_escape: **{name}** can't escape!
                 must_recharge: **{name}** must recharge, so it can't do anything else this turn!
                 not_recharging: **{name}** doesn't need to recharge.
-                choice_locked: ✅ Choice locked in.
                 cancelled: Cancelled.
                 menu_expired: That menu is out of date. Please use the latest one.
             }
@@ -2458,8 +2456,8 @@ pokemon: {
                 action_failed: ⚠️ Something went wrong with that action. Your battle is fine, so please try again.
             }
             notes: {
-                duel_message_deleted: -# The duel message was deleted, so this duel continues in private mode: Fight, Bag and Switch open in panels only you can see.
-                battle_message_deleted: -# The battle message was deleted, so the battle continues here.
+                duel_message_deleted: -# The duel message was deleted, so this fight shall continue in private.
+                battle_message_deleted: -# The battle message was deleted, so this fight shall continue in private.
                 only_starter_in_dms: -# Only the trainer who started it can fight from DMs.
             }
             end: {
@@ -2680,8 +2678,8 @@ Tera type\: {tera}
                 declined: Offer declined.
                 cancelled: Offer cancelled.
             }
-            dm_sent: -# Your battle menus are in your DMs, and everyone chooses at the same time. The buttons above also work.
-            dm_failed: -# I couldn't DM {users}. Use the buttons above instead: the menus they open are only visible to you.
+            dm_sent: -# Your battle menus are in your DMs, and everyone chooses at the same time. This message shows the battle as a spectator would see it.
+            dm_failed: ⚠️ Private duels are fought in DMs, and I couldn't DM {users}. They need to allow direct messages from this server's members (or from Contore), then you can start the duel again.
             boss_defy: DEFY
             boss_back_down: BACK DOWN
             boss_challenge_line: You will fail.

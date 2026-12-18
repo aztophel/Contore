@@ -331,7 +331,7 @@ def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_t
 async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.breeding.in_battle"), ephemeral=True)
         return
 
     partner_pokemon = partner_pokemon.strip()
@@ -339,15 +339,15 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     if partner_pokemon.isdigit():
         partner = await repository.get_pokemon(int(partner_pokemon))
         if not partner:
-            await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.partner_missing"), ephemeral=True)
+            await respond(ctx, i18n.tr(lang, "pokemon.breeding.partner_missing"), ephemeral=True)
             return
         if await repository.pokemon_is_gts_listed(partner["id"]):
-            await ctx.response.send_message(i18n.tr(lang, "pokemon.breeding.on_gts"), ephemeral=True)
+            await respond(ctx, i18n.tr(lang, "pokemon.breeding.on_gts"), ephemeral=True)
             return
     else:
         matches = await find_pokemon_by_query(ctx.user.id, partner_pokemon)
         if not matches:
-            await ctx.response.send_message(
+            await respond(ctx,
                 i18n.tr(lang, "pokemon.breeding.no_partner_match", partner_pokemon=partner_pokemon), ephemeral=True
             )
             return

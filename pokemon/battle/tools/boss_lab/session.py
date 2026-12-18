@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pokemon.battle import ai as boss_ai
+from pokemon.battle.ai.profile import AIProfile
 from pokemon.battle.ai.policy import decide, decide_replacement
 from pokemon.ui.actions import MoveAction, SwitchAction
 
@@ -43,18 +43,21 @@ class Battle:
         self.path.write_text(json.dumps({
             "round": self.round_no, "number": self.number, "pair": self.pair, "profile": self.profile_cfg,
             "seed": self.seed, "log": self.log, "ai_notes": self.ai_notes, "finished": self.finished,
-            "winner": self.winner}, indent=1))
+            "winner": self.winner
+        }, indent=1))
 
     @classmethod
     def load(cls, round_no: int, number: int) -> Battle:
         p = LAB_DIR / "rounds" / f"round_{round_no:03d}_battle_{number}.json"
         d = json.loads(p.read_text())
-        return cls(d["round"], d["number"], d["pair"], d["profile"], d["seed"], d["log"], d["ai_notes"],
-                   d["finished"], d["winner"])
+        return cls(
+            d["round"], d["number"], d["pair"], d["profile"], d["seed"],
+            d["log"], d["ai_notes"], d["finished"], d["winner"]
+        )
 
     def profile(self):
         c = self.profile_cfg
-        return boss_ai.AIProfile.build(c["goodness"], c["personality"], seed=c["seed"])
+        return AIProfile.build(c["goodness"], c["personality"], seed=c["seed"])
 
 
 class Live:

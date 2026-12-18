@@ -13,13 +13,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import random
 import re
 import sys
-import time
 
-from pokemon.battle import ai as boss_ai
+from pokemon.battle.ai import profile as ai_profile
 from pokemon.battle.ai.model import snapshot
 
 from . import teamgen
@@ -47,7 +45,7 @@ def new_round(goodness: float, personality: str, seed: int | None, verify: bool 
         pairs = teamgen.make_round(f"{n}-{base_seed}")
     for i, pair in enumerate(pairs, 1):
         cfg = {"goodness": goodness, "personality": personality, "seed": base_seed * 10 + i}
-        pers = boss_ai.parse_personality(personality, random.Random(cfg["seed"]))
+        pers = ai_profile.parse_personality(personality, random.Random(cfg["seed"]))
         cfg["personality"] = pers.to_text()
         Battle(n, i, pair, cfg, seed=base_seed * 100 + i).save()
     return n

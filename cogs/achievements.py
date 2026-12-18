@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+import logging
 import asyncio
 import json
 import re
-import sys
-import traceback
 from datetime import datetime
 from io import BytesIO
 from typing import Callable, Union
@@ -29,6 +28,8 @@ from core.permissions import is_owner
 from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
 from core.scheduling import spawn_task
+
+log = logging.getLogger(__name__)
 
 RARITY = ChoiceSet(("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"))
 RARITY_FILTER = ChoiceSet(("All", *RARITY.keys))
@@ -628,8 +629,7 @@ async def check_message_achievements(bot: commands.Bot, message: Message):
         try:
             await _check_runtime_achievement(bot, message, ach_def)
         except Exception:
-            print(f"[achievements] runtime check failed for {ach_def.get('achievement_id')!r}:", file=sys.stderr)
-            traceback.print_exc()
+            log.exception("Runtime achievement check failed for %r", ach_def.get("achievement_id"))
 
 
 async def calculate_total_points(guild_id: int, user_id: int) -> int:

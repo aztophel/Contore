@@ -4,7 +4,7 @@ from discord import Interaction, Member, app_commands
 
 from config import OWNER_ID
 
-__all__ = ["OWNER_ID", "is_owner", "is_admin"]
+__all__ = ["is_owner", "is_admin"]
 
 
 def is_owner():

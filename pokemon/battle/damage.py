@@ -10,8 +10,8 @@ from .context import MoveContext
 from .fixed import chain_mod, modify_raw
 from .gimmicks import stab_multiplier, tera_power_floor
 from .fixed import modify as _modify
-from .move import Move, MoveFlag, MoveSpec
-from .move_spec import MoveCategory, MoveTarget, bypasses_substitute_move
+from .move import Move
+from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget, bypasses_substitute_move
 from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from tools.ship_card import (
+from tools.ship_card.card import (
     HEIGHT, TIER_STARTS, WIDTH, card_path, card_seed, ensure_card, load_card, render_base_card, tier_of, write_card
 )
 from tools.ship_card.cli import main as cli_main

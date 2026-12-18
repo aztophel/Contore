@@ -7,11 +7,12 @@ from discord import Embed, Interaction, Message, User
 from discord.app_commands import ContextMenu
 from discord.ext import commands
 
+from config import OWNER_ID
+
 from core import i18n
 from core.discord_utils import ALL
 from core.emoji import custom_hash
 from core.nlp import classify, exp_falloff_choice
-from core.permissions import OWNER_ID
 from core.text import _TAG_STRIP_RE
 from core.translate import language_name, translate_to_english
 

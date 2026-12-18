@@ -461,7 +461,7 @@ async def gts_list(
 ):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.gts.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.gts.in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
@@ -757,14 +757,14 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
 async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.gts.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.gts.in_battle"), ephemeral=True)
         return
     listing = await repository.get_gts_listing(listing_id)
     if not listing or listing["status"] != "active":
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.gts.no_longer_active"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.gts.no_longer_active"), ephemeral=True)
         return
     if listing["lister_id"] == ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.gts.own_listing"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.gts.own_listing"), ephemeral=True)
         return
 
     offered = None

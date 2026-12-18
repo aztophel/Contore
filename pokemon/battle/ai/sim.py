@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from .calc import calc_damage, eff_speed, grounded, hit_chance, immune_to, ko_probability, move_priority, type_eff, weather_on
 from .evaluate import matchup
+from pokemon.dex.moves_repo import FORCE_SWITCH_MOVES
 from .model import (
     KIND_AILMENT, KIND_ATTACK, KIND_BELLY, KIND_CURSE, KIND_DEBUFF, KIND_DEFOG, KIND_ENCORE,
     KIND_HAZARD, KIND_HAZE, KIND_HEAL, KIND_PAINSPLIT, KIND_PHAZE, KIND_PROTECT, KIND_REST,
     KIND_ROOST, KIND_SCREEN, KIND_SEED, KIND_SELFKO, KIND_SETUP, KIND_SUB, KIND_TAILWIND,
     KIND_TAUNT, KIND_TRICK, KIND_TRICKROOM, KIND_WEATHER, KIND_WISH, HAZARD_MOVES, SCREEN_MOVES,
-    WEATHER_MOVES, FORCE_SWITCH_MOVES, STAT, ZERO_BOOSTS, Mon, State
+    WEATHER_MOVES, STAT, ZERO_BOOSTS, Mon, State
 )
 
 MAX_BRANCHES = 24

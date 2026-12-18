@@ -24,7 +24,7 @@ from pokemon.commands.display import FAINTED, FEMALE, MALE, SHINY, STATUS_EMOJI,
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.moveset import move_display_name, move_summary
-from pokemon.commands.resolve import resolve_owned_pokemon
+from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.stats import calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
 from pokemon.dex.evolution import EvolutionCondition, get_default_repository as get_evolution_repo
@@ -943,18 +943,24 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
 
 
 @pokemon_group.command(name="info", description="View detailed info about one of your Pokémon")
-@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
-async def pokemon_info(ctx: Interaction, pokemon: str):
+@app_commands.describe(
+    pokemon="Pokémon ID, nickname, or species name",
+    ephemeral="Whether to make this visible only to you or not"
+)
+async def pokemon_info(ctx: Interaction, pokemon: str, ephemeral: bool = True):
     lang = await i18n.get_user_language(ctx.user.id)
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.species_info.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.species_info.no_match", pokemon=pokemon), ephemeral=True)
         return
     layout, files = await build_pokemon_info_layout(p, lang, await _server_generation(ctx))
-    if ctx.response.is_done():
+    if not ctx.response.is_done():
+        await ctx.response.send_message(view=layout, files=files, ephemeral=ephemeral)
+    elif ephemeral:
         await ctx.edit_original_response(content=None, embeds=[], view=layout, attachments=files)
     else:
-        await ctx.response.send_message(view=layout, files=files, ephemeral=True)
+        await ctx.delete_original_response()
+        await ctx.followup.send(view=layout, files=files)
 
 
 async def setup(bot) -> None:

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import logging
 import re
 import sys
-import traceback
 
 from discord import Embed, Forbidden, Guild, HTTPException, Interaction, NotFound, app_commands
 from discord.app_commands import Choice, allowed_contexts, autocomplete, default_permissions, describe
@@ -13,6 +13,8 @@ from config import OWNER_ID
 from core import i18n
 from core.migration import MigrationPlan, apply_plan, build_plan
 from core.views import Yes
+
+log = logging.getLogger(__name__)
 
 _GREEN, _ORANGE, _RED = 0x24AB38, 0xFFA500, 0xFF0000
 
@@ -111,7 +113,7 @@ class MigrateCog(commands.Cog):
         try:
             await self._run(ctx, src, dest, lang)
         except Exception as e:
-            traceback.print_exception(type(e), e, e.__traceback__)
+            log.error("Migration failed", exc_info=e)
             await ctx.edit_original_response(
                 content=None, view=None, embed=Embed(
                     colour=_RED, title=i18n.tr(lang, "migrate.failed.title"),

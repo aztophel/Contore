@@ -3,7 +3,7 @@ from __future__ import annotations
 import zlib
 from dataclasses import replace
 
-from pokemon.battle.ai import AIProfile
+from pokemon.battle.ai.profile import AIProfile
 
 from . import arena, teamgen
 

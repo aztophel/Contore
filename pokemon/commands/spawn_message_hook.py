@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import logging
 import asyncio
 from collections import defaultdict
 from random import random
-from traceback import print_exc
 
 from discord import ButtonStyle, Embed, Interaction, Message
 from discord.ext import commands
@@ -23,6 +23,8 @@ from pokemon.dex.sprites import sprite_url
 from pokemon.generations.ruleset import dex_ruleset_for
 from pokemon.ui.battle_registry import ACTIVE_BATTLES, CHANNEL_BATTLES
 from pokemon.ui.battle_view import start_wild_encounter
+
+log = logging.getLogger(__name__)
 
 _message_count_by_guild: dict[int, int] = defaultdict(int)
 
@@ -84,7 +86,7 @@ class WildSpawnView(View):
             view.message = await ctx.followup.send(**kwargs)
         except Exception:
             spawn["in_battle"] = False
-            print_exc()
+            log.exception("Starting a wild battle from a spawn failed")
             msg = i18n.tr(lang, "pokemon.spawn_message_hook.start_failed")
             if ctx.response.is_done():
                 await ctx.followup.send(msg, ephemeral=True)

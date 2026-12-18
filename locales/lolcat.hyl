@@ -22,7 +22,6 @@ language: {
     set: {flag} Langwidge iz nao {name}
     note: -# Evrythin Contore sez 2 u nao appearz in dis langwidge, even pikchurz lik rank cardz. Stuffs not translatd yet stayz in English kthxbai.
     note_default: -# Contore wil speek English 2 u.
-    unknown: I dont no dat langwidge. Pls strt typin nd pik wun fuom teh list, or yooz teh cmd wifout opshuns.
 }
 
 fake_nitro: {

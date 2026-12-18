@@ -12,8 +12,8 @@ from pokemon.battle.bag import usable_bag_names
 from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot, Vitals
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
-from pokemon.battle.gimmicks import GEAR, end_dynamax
-from pokemon.battle.gimmick_data import default_tera_type, roll_tera_type
+from pokemon.battle.gimmicks import end_dynamax
+from pokemon.battle.gimmick_data import GEAR, default_tera_type, roll_tera_type
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
 from pokemon.commands.display import pokedisplay, species_emoji
@@ -500,7 +500,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
             await award_xp(guild_id, uid, float(scaled), None, member, "pokemon_catch")
 
     if spawn is not None:
-        await update_wild_spawn_embed(channel_id, spawn.get("message_id"), spawn, _t(engine.lang, "caught"))
+        await update_wild_spawn_embed(channel_id, spawn.get("message_id"), spawn, "pokemon.commands.battle_bridge.caught")
     return log
 
 

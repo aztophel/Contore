@@ -11,8 +11,8 @@ from discord.ui import Button, Select, View
 
 from core import i18n
 
-from pokemon.battle import ai as battle_ai
-from pokemon.battle.ai import legacy as legacy_ai
+from pokemon.battle.ai import policy
+from pokemon.battle.ai import legacy
 from pokemon.battle.ai.profile import AIProfile
 from pokemon.commands import repository
 from pokemon.commands.battle_bridge import (
@@ -188,7 +188,7 @@ async def start_wild_encounter(
     cfg = await repository.get_pokemon_config(guild_id) if guild_id else {}
     ruleset = ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
 
-    lang = await i18n.get_public_language(guild_id, user.id)
+    lang = await i18n.get_user_language(user.id)
     engine, my_side, opp_side = build_wild_battle_engine(bot, user, team, encounter, ruleset, lang=lang)
     engine.trainer_names[user.id] = user.display_name
     await populate_bags(my_side)
@@ -199,10 +199,10 @@ async def start_wild_encounter(
     return embed, file, view
 
 
-async def start_pvp_encounter(
+async def build_pvp_hubs(
     bot, rosters: dict[int, list[dict]], side_a_ids: list[int], side_b_ids: list[int], *,
-    format: str, practice: bool, allow_items: bool, private: bool, channel_id: int, guild_id: int | None
-):
+    format: str, practice: bool, allow_items: bool, channel_id: int, guild_id: int | None
+) -> tuple[BattleView, BattleView]:
     cfg = await repository.get_pokemon_config(guild_id) if guild_id else {}
     ruleset = ALL_GENERATIONS.get(cfg.get("generation", 6), GEN_6)
 
@@ -214,9 +214,19 @@ async def start_pvp_encounter(
         await populate_bags(side_a, side_b)
     await populate_battle_gear(side_a, side_b)
     await engine.start()
-    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, private=private, channel_id=channel_id)
-    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, private=private, channel_id=channel_id)
+    view_a = BattleView(engine, side_a, side_b, is_wild=False, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, channel_id=channel_id)
+    view_b = BattleView(engine, side_b, side_a, is_wild=False, sibling=view_a, practice=practice, bot=bot, guild_id=guild_id, allow_items=allow_items, channel_id=channel_id)
     view_a.sibling = view_b
+    return view_a, view_b
+
+
+async def start_pvp_encounter(
+    bot, rosters: dict[int, list[dict]], side_a_ids: list[int], side_b_ids: list[int], *,
+    format: str, practice: bool, allow_items: bool, channel_id: int, guild_id: int | None
+):
+    view_a, view_b = await build_pvp_hubs(
+        bot, rosters, side_a_ids, side_b_ids, format=format, practice=practice, allow_items=allow_items,
+        channel_id=channel_id, guild_id=guild_id)
 
     channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
     embed_b, file_b = await view_b.render()
@@ -264,20 +274,72 @@ async def start_boss_encounter(
     return embed, file, view
 
 
+class DuelObserver:
+    """The one channel message of a private duel: the battle as a spectator sees it, with no menus.
+
+    Both trainers pick their actions in DM panels; this message just follows the battle along.
+    """
+
+    def __init__(self, hub: BattleView):
+        self.hub = hub
+        self.message = None
+        self.finished = False
+
+    async def render(self, *, rebuild_image: bool = True):
+        return await self.hub.render(rebuild_image=rebuild_image)
+
+    async def refresh(self) -> None:
+        if self.message is None or self.finished:
+            return
+        embed, file = await self.render()
+        await self._edit(embed=embed, attachments=[file])
+
+    async def finish(self, final: Embed) -> None:
+        if self.finished:
+            return
+        self.finished = True
+        if self.message is None:
+            return
+        try:
+            _, file = await self.render()
+            await self._edit(embed=final.copy(), attachments=[file])
+        except Exception:
+            log.exception("could not show the end of the duel in the channel")
+
+    async def _edit(self, **kwargs) -> None:
+        message = self.message
+        try:
+            await message.edit(**kwargs, view=None)
+        except (NotFound, Forbidden):
+            await self._repost(**kwargs)
+        except HTTPException as e:
+            if e.status != 401 and e.code != 50027:
+                raise
+            # The command's webhook token expired; the bot can still edit its own message directly.
+            await self.hub.bot.get_partial_messageable(message.channel.id).get_partial_message(message.id).edit(**kwargs, view=None)
+
+    async def _repost(self, *, embed: Embed, attachments) -> None:
+        """The channel message was deleted: post a fresh one so spectators can still follow along."""
+        hub = self.hub
+        channel = hub.bot.get_channel(hub.channel_id) or await hub.bot.fetch_channel(hub.channel_id)
+        for file in attachments:
+            file.reset()
+        self.message = await channel.send(embed=embed, files=attachments)
+
+
 class BattleView(View):
     def __init__(
         self, engine, my_side: Side, opp_side: Side, *, is_wild: bool,
         ai_side: Side | None = None, sibling: BattleView | None = None,
         practice: bool = False, bot=None, guild_id: int | None = None,
         allow_items: bool = True, spawn: dict | None = None, channel_id: int | None = None,
-        boss_name: str | None = None, private: bool = False, boss_user_id: int | None = None,
+        boss_name: str | None = None, boss_user_id: int | None = None,
         boss_team: list[dict] | None = None, boss_format: str = "Singles", hunt_trainer_id: int | None = None
     ):
         super().__init__(timeout=None)
         self.engine = engine
         self.lang = engine.lang
         self.child_lang = engine.lang
-        self.private = private
         self.allow_items = allow_items
         self.spawn = spawn
         self.channel_id = channel_id
@@ -301,6 +363,7 @@ class BattleView(View):
         self._turn_failures = 0
         self._moving_to_dms = False
         self.panels: dict = {}
+        self.observer: DuelObserver | None = None
         self._build_menu()
 
     @property
@@ -429,7 +492,7 @@ class BattleView(View):
         winner = next(s for s in eng.sides if s is not owing[0]) if len(owing) == 1 else None
         eng.conclude(winner, "timeout")
         await self._show_battle_end(None)
-        if self.sibling is not None and self.sibling.message is not None:
+        if self.sibling is not None:
             await self.sibling._show_battle_end(None)
 
     async def _idle_wild(self) -> None:
@@ -463,9 +526,6 @@ class BattleView(View):
 
     async def _say(self, interaction: Interaction, key: str, **fmt) -> None:
         await interaction.response.send_message(await ut_user(interaction.user.id, "battle_view." + key, **fmt), ephemeral=True)
-
-    async def _panel_lang(self, interaction: Interaction) -> str:
-        return await i18n.get_user_language(interaction.user.id) if self.private else self.lang
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         allowed = {self.my_side.trainer_id, *(b.owner_id for b in self.my_side.roster)}
@@ -579,22 +639,16 @@ class BattleView(View):
         await self.submit_and_advance(interaction, SwitchAction(user=self._vacated_battler(uid), replacement=replacement))
 
     async def render_and_show(self, interaction: Interaction | None, *, rebuild_image: bool = True) -> None:
+        if interaction is None and self.message is None:
+            return
         kwargs = await self.render_kwargs(rebuild_image=rebuild_image)
         if interaction is None:
             await self.edit_own_message(**kwargs, view=self)
         else:
             await edit_message(interaction, **kwargs, view=self)
 
-    def _is_private_panel(self, interaction: Interaction | None) -> bool:
-        message = getattr(interaction, "message", None)
-        return self.private and message is not None and self.message is not None and message.id != self.message.id
-
     async def _open_child(self, interaction: Interaction, view: _ChildBattleView, prompt: str) -> None:
-        if self.private:
-            view.ephemeral = True
-            await interaction.response.send_message(prompt, view=view, ephemeral=True)
-        else:
-            await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
+        await interaction.response.edit_message(**await self.render_kwargs(rebuild_image=False), view=view)
 
     async def _on_fight(self, interaction: Interaction) -> None:
         active = await self._actor_for(interaction)
@@ -602,7 +656,7 @@ class BattleView(View):
             return
         moves = [replace(m, type_name=await self.engine.effective_move_type(active, m.slug))
                  for m in self.engine.legal_moves(active)]
-        self.child_lang = lang = await self._panel_lang(interaction)
+        self.child_lang = lang = self.lang
         view = MoveSelectView(self, active, moves)
         await self._open_child(interaction, view, ut(lang, "battle_view.prompt.fight", name=active.name))
 
@@ -610,7 +664,7 @@ class BattleView(View):
         active = await self._actor_for(interaction)
         if active is None or await self._refuse_if_recharging(interaction, active):
             return
-        self.child_lang = lang = await self._panel_lang(interaction)
+        self.child_lang = lang = self.lang
         view = BagSelectView(self, active, interaction.user.id)
         await self._open_child(interaction, view, ut(lang, "battle_view.prompt.bag"))
 
@@ -621,7 +675,7 @@ class BattleView(View):
             return
         taken = self.engine.chosen_replacements(self.my_side)
         options = [b for b in self.engine.legal_switches(self.my_side, active) if b not in taken and self._owns(b, uid)]
-        self.child_lang = lang = await self._panel_lang(interaction)
+        self.child_lang = lang = self.lang
         view = SwitchSelectView(self, active, options)
         await self._open_child(interaction, view, ut(lang, "battle_view.prompt.switch", name=active.name))
 
@@ -735,9 +789,9 @@ class BattleView(View):
         if eng._awaiting_replacement and not eng.is_awaiting_replacement(self.ai_side):
             return
         if self.is_wild:
-            actions = legacy_ai.choose_next_actions(eng, self.ai_side, self.my_side)
+            actions = legacy.choose_next_actions(eng, self.ai_side, self.my_side)
         else:
-            actions = await asyncio.to_thread(battle_ai.choose_next_actions, eng, self.ai_side, self.my_side)
+            actions = await asyncio.to_thread(policy.choose_next_actions, eng, self.ai_side, self.my_side)
         for action in actions:
             await eng.submit_action(self.ai_side, action)
 
@@ -776,15 +830,10 @@ class BattleView(View):
         actor_id = interaction.user.id
         if isinstance(action, ForfeitAction):
             self.engine.forfeited_by = interaction.user
-        origin = interaction
-        if self._is_private_panel(interaction):
-            if not interaction.response.is_done():
-                await interaction.response.edit_message(content=await ut_user(interaction.user.id, "battle_view.reply.choice_locked"), embed=None, view=None)
-            interaction = None
-        elif not interaction.response.is_done():
+        if not interaction.response.is_done():
             await interaction.response.defer()
         if not await self._advance(interaction, action, actor_id, epoch) and not self.engine.is_over:
-            await origin.followup.send(await ut_user(actor_id, "battle_view.reply.menu_expired"), ephemeral=True)
+            await interaction.followup.send(await ut_user(actor_id, "battle_view.reply.menu_expired"), ephemeral=True)
 
     async def _advance(self, interaction: Interaction | None, action, actor_id: int, epoch: int) -> bool:
         """Queue an action and resolve the turn if it was the last one. False if the turn moved on first."""
@@ -822,17 +871,19 @@ class BattleView(View):
                     await self.sibling._redraw()
                 except Exception:
                     log.exception("could not refresh the sibling battle message")
+            await self._refresh_observer()
             await self._refresh_all_panels()
         elif self.sibling is not None and self._choices_done():
             self.clear_items()
-            kwargs = await self.render_kwargs(rebuild_image=False)
-            embed = kwargs["embed"]
-            waiting = self._waiting_line()
-            embed.description = f"{waiting}\n\n{embed.description}" if embed.description else waiting
-            if interaction is None:
-                await self.edit_own_message(**kwargs, view=self)
-            else:
-                await edit_message(interaction, **kwargs, view=self)
+            if interaction is not None or self.message is not None:
+                kwargs = await self.render_kwargs(rebuild_image=False)
+                embed = kwargs["embed"]
+                waiting = self._waiting_line()
+                embed.description = f"{waiting}\n\n{embed.description}" if embed.description else waiting
+                if interaction is None:
+                    await self.edit_own_message(**kwargs, view=self)
+                else:
+                    await edit_message(interaction, **kwargs, view=self)
             await self._refresh_panels({actor_id})
         else:
             self._build_menu()
@@ -882,6 +933,14 @@ class BattleView(View):
             await self.sibling.recover(None)
         await self._refresh_all_panels()
 
+    async def _refresh_observer(self) -> None:
+        if self.observer is None:
+            return
+        try:
+            await self.observer.refresh()
+        except Exception:
+            log.exception("could not refresh the duel's channel message")
+
     async def _redraw(self) -> None:
         if self.message is None:
             return
@@ -921,34 +980,14 @@ class BattleView(View):
             return None
         return self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
 
-    async def _continue_in_channel_as_private(self) -> bool:
-        old = self.message
-        if self.sibling is None or not self.guild_id or old is None or self.bot is None:
-            return False
-        was_private = self.private
-        try:
-            channel = self.bot.get_channel(old.channel.id) or await self.bot.fetch_channel(old.channel.id)
-            for view in (self, self.sibling):
-                view.private = True
-            self._build_menu()
-            embed, file = await self.render()
-            note = ut(self.lang, "battle_view.notes.duel_message_deleted")
-            embed.description = "\n".join([note, *([embed.description] if embed.description else [])])
-            self.message = await channel.send(embed=embed, file=file, view=self)
-            return True
-        except Exception:
-            for view in (self, self.sibling):
-                view.private = was_private
-            self.message = old
-            log.exception("could not repost the duel message; falling back to DMs")
-            return False
-
     async def move_to_dms(self) -> bool:
         if self.engine.is_over or self._moving_to_dms:
             return False
         self._moving_to_dms = True
         try:
-            if await self._continue_in_channel_as_private():
+            if self.sibling is not None and self.guild_id and self.bot is not None:
+                from .dm_panel import convert_to_private
+                await convert_to_private(self)
                 return True
             user = await self._dm_target()
             self._build_menu()
@@ -995,7 +1034,7 @@ class BattleView(View):
                             hunt_trainer_id=self.hunt_trainer_id
                         )
                     if self.spawn is not None:
-                        await update_wild_spawn_embed(self.channel_id, self.spawn.get("message_id"), self.spawn, ut(self.lang, "battle_view.end.slain"))
+                        await update_wild_spawn_embed(self.channel_id, self.spawn.get("message_id"), self.spawn, "pokemon.ui.battle_view.end.slain")
                 elif self.boss_user_id is not None and winner is not None and not getattr(eng, "_boss_rewards_done", False):
                     eng._boss_rewards_done = True
                     eng.end_reward_lines = await self._boss_rewards(bot, won=winner is self.my_side)
@@ -1081,6 +1120,8 @@ class BattleView(View):
         except Exception:
             log.exception("could not show the end of the battle")
         finally:
+            if self.observer is not None:
+                await self.observer.finish(embed)
             for panel in list(self.panels.values()):
                 await panel.finish(embed)
             self.stop()
@@ -1119,10 +1160,9 @@ class _ChildBattleView(View):
         super().__init__(timeout=timeout)
         self.parent = parent
         self.lang = parent.child_lang
-        self.ephemeral = False
         self.epoch = parent.engine.ui_epoch
         previous = parent.current_child
-        if previous is not None and previous is not self and not parent.private:
+        if previous is not None and previous is not self:
             previous.stop()
         parent.current_child = self
 
@@ -1144,15 +1184,10 @@ class _ChildBattleView(View):
         self.add_item(back)
 
     async def _on_back(self, interaction: Interaction) -> None:
-        if self.ephemeral or self.parent._is_private_panel(interaction):
-            await interaction.response.edit_message(content=ut(self.lang, "battle_view.reply.cancelled"), embed=None, view=None)
-            return
         self.parent._build_menu()
         await self.parent.render_and_show(interaction, rebuild_image=False)
 
     async def on_timeout(self) -> None:
-        if self.ephemeral:
-            return
         await self.parent.restore_after_child_timeout(self)
 
 
@@ -1265,7 +1300,7 @@ class MoveSelectView(_ChildBattleView):
             m = usable[0]
             item = self.user.identity.held_item or ut(self.lang, "battle_view.move.its_item")
             options = [self._option(
-                m, prefix="🔒 ", emoji="🔒",
+                m, prefix="🔒 ",
                 description=ut(self.lang, "battle_view.move.locked_by", item=item) + _SEP + ut(self.lang, "battle_view.move.pp", current=m.pp_current, max=m.pp_max)
             )]
             placeholder = ut(self.lang, "battle_view.move.locked", move=m.display_name)

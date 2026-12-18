@@ -251,7 +251,7 @@ class MoveReorderView(View):
 async def pokemon_reorder(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.relearn.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.relearn.in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
@@ -270,11 +270,11 @@ async def pokemon_reorder(ctx: Interaction, pokemon: str):
 async def pokemon_relearn(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.relearn.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.relearn.in_battle"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon)
     if not p or p["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.relearn.no_match", pokemon=pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.relearn.no_match", pokemon=pokemon), ephemeral=True)
         return
 
     species = get_species_repo().get(p["species_id"])

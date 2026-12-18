@@ -5,10 +5,9 @@ import re
 import sys
 from dataclasses import replace
 
-from pokemon.battle.ai import PRESETS, AIProfile
-from pokemon.battle.ai.model import KIND_ATTACK, KIND_HAZARD, KIND_SETUP, KIND_AILMENT, move_info
+from pokemon.battle.ai.profile import PRESETS, AIProfile
 
-from .world import build_engine, registries
+from .world import registries
 
 from . import arena, teamgen
 

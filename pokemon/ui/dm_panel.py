@@ -9,7 +9,7 @@ from discord.ui import Button, Select, View
 from core import i18n
 
 from .actions import ForfeitAction, SwitchAction
-from .battle_view import BattleView, _bench_option, battle_title, edit_message
+from .battle_view import BattleView, DuelObserver, _bench_option, battle_title, build_pvp_hubs, edit_message
 from .text import ut, ut_user
 
 log = logging.getLogger(__name__)
@@ -45,9 +45,6 @@ class DmPanelView(BattleView):
 
     def _bump_idle(self) -> None:
         self.hub._bump_idle()
-
-    async def _panel_lang(self, interaction: Interaction) -> str:
-        return self.lang
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         if interaction.user.id != self.user_id:
@@ -206,7 +203,7 @@ class DmPanelView(BattleView):
             self._drop()
 
 
-async def open_dm_panels(hubs) -> list[int]:
+async def open_dm_panels(hubs, *, hold_lock: bool = True) -> list[int]:
     hubs = [h for h in hubs if h is not None]
     engine = hubs[0].engine
     failed: list[int] = []
@@ -222,7 +219,79 @@ async def open_dm_panels(hubs) -> list[int]:
             log.warning("could not DM a battle menu to %s", uid, exc_info=True)
             failed.append(uid)
 
-    async with engine.ui_lock:
+    async def open_all() -> None:
         if not engine.is_over:
             await asyncio.gather(*(open_one(hub, uid) for hub in hubs for uid in sorted(hub._participants())))
+
+    if hold_lock:
+        async with engine.ui_lock:
+            await open_all()
+    else:
+        await open_all()
     return failed
+
+
+async def _close_panels(hubs) -> None:
+    for hub in hubs:
+        for panel in list(hub.panels.values()):
+            try:
+                if panel.message is not None:
+                    await panel.message.delete()
+            except Exception:
+                log.debug("could not remove a DM battle menu", exc_info=True)
+            panel._drop()
+
+
+def _attach_observer(hubs, observer: DuelObserver) -> None:
+    for hub in hubs:
+        hub.observer = observer
+
+
+async def start_private_encounter(
+    bot, rosters: dict[int, list[dict]], side_a_ids: list[int], side_b_ids: list[int], *,
+    format: str, practice: bool, allow_items: bool, channel_id: int, guild_id: int | None
+):
+    view_a, view_b = await build_pvp_hubs(
+        bot, rosters, side_a_ids, side_b_ids, format=format, practice=practice, allow_items=allow_items,
+        channel_id=channel_id, guild_id=guild_id)
+    hubs = (view_a, view_b)
+    failed = await open_dm_panels(hubs)
+    if failed:
+        await _close_panels(hubs)
+        for hub in hubs:
+            hub.stop()
+        return None, None, None, failed
+
+    observer = DuelObserver(view_a)
+    _attach_observer(hubs, observer)
+    for hub in hubs:
+        hub._register()
+    embed, file = await observer.render()
+    return embed, file, observer, []
+
+
+async def convert_to_private(hub: BattleView) -> None:
+    if hub.observer is not None:
+        return
+    hubs = [h for h in (hub, hub.sibling) if h is not None]
+    channel = hub.bot.get_channel(hub.channel_id) or await hub.bot.fetch_channel(hub.channel_id)
+    old_messages = [h.message for h in hubs if h.message is not None]
+
+    failed = await open_dm_panels(hubs, hold_lock=False)
+    if failed:
+        await _close_panels(hubs)
+        raise RuntimeError(f"could not DM a battle menu to {failed}")
+
+    observer = DuelObserver(hub)
+    _attach_observer(hubs, observer)
+    embed, file = await observer.render()
+    note = ut(hub.lang, "battle_view.notes.duel_message_deleted")
+    embed.description = "\n".join([note, *([embed.description] if embed.description else [])])
+    observer.message = await channel.send(embed=embed, file=file)
+    for h in hubs:
+        h.message = None
+    for message in old_messages:
+        try:
+            await message.delete()
+        except Exception:
+            log.debug("could not remove the old duel message", exc_info=True)

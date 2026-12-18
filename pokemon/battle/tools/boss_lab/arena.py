@@ -4,8 +4,7 @@ import asyncio
 import random
 from dataclasses import dataclass, field
 
-from pokemon.battle import ai as new_ai
-from pokemon.battle.ai import legacy
+from pokemon.battle.ai import legacy, policy
 from pokemon.ui.actions import MoveAction, SwitchAction
 
 from .world import build_engine
@@ -15,7 +14,7 @@ MAX_TURNS = 250
 
 def ctrl_new(profile=None):
     def run(eng, side, opp):
-        return new_ai.choose_next_actions(eng, side, opp, profile)
+        return policy.choose_next_actions(eng, side, opp, profile)
     run.name = f"new[{profile.describe() if profile else 'default'}]"
     return run
 

@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import sys
 from importlib import import_module
-from traceback import print_exc, print_exception
+from traceback import print_exception
 
 from discord import Intents, Interaction, HTTPException, Object
-from discord.app_commands import AppCommandError, CheckFailure, CommandSyncFailure, Group
+from discord.app_commands import AppCommandError, CheckFailure, CommandInvokeError, CommandSyncFailure, Group, TransformerError
 from discord.ext.commands import Bot, when_mentioned
 
 import config
-from core import i18n
+from core import error_report, i18n
 from core.command_i18n import HylTranslator, payload_size
 from core.db import db_init
 from core.db_bootstrap import ensure_postgres_ready
@@ -33,6 +34,8 @@ from pokemon.ui.battle_render import close_sprite_session
 
 INTENTS = Intents.all()
 
+log = logging.getLogger(__name__)
+
 
 class ContoreBot(Bot):
     def __init__(self):
@@ -41,6 +44,7 @@ class ContoreBot(Bot):
         self.pokemon_registries: BattleRegistries | None = None
 
     async def setup_hook(self):
+        error_report.install(self)
         start_warm_up()
 
         await db_init()
@@ -63,6 +67,8 @@ class ContoreBot(Bot):
             text = i18n.tr(lang, "errors.check_failed")
         else:
             print_exception(type(original), original, original.__traceback__)
+            if isinstance(error, (CommandInvokeError, TransformerError)):
+                error_report.report(original, where="Unhandled error in an application command", interaction=interaction)
             text = i18n.tr(lang, "errors.generic")
         try:
             if interaction.response.is_done():
@@ -71,6 +77,9 @@ class ContoreBot(Bot):
                 await interaction.response.send_message(text, ephemeral=True)
         except HTTPException:
             pass
+
+    async def on_error(self, event_method: str, /, *args, **kwargs) -> None:
+        log.exception("Unhandled exception in the %s event", event_method)
 
     async def _load_cog_module(self, name: str) -> None:
         module = import_module(name)
@@ -148,7 +157,7 @@ class ContoreBot(Bot):
             guild_cmds = await self.tree.sync(guild=Object(config.HOME_GUILD_ID))
         except CommandSyncFailure:
             await self._print_command_sizes()
-            print_exc()
+            log.exception("Syncing application commands failed")
             if os.environ.get("DEPLOY_READY_FILE"):
                 await self.close()
             raise
@@ -170,6 +179,7 @@ async def main():
         print("DISCORD_TOKEN isn't set. Put it in your environment (or a .env file config.py loads) before running the bot.")
         sys.exit(1)
 
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     bot = ContoreBot()
     async with bot:
         await bot.start(config.DISCORD_TOKEN)

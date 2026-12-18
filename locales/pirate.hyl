@@ -20,7 +20,6 @@ language: {
     set: {flag} Language set t' {name}, arr!
     note: -# Everythin' Contore says t' ye now comes in this language, images like rank cards included. Anythin' not yet translated stays in English, arr!
     note_default: -# Contore'll be speakin' English t' ye.
-    unknown: Arr, I don't know that language! Start typin' and pick one from the list, or run the command without options.
 }
 
 fake_nitro: {

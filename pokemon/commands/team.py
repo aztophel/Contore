@@ -167,12 +167,12 @@ async def team_add(ctx: Interaction, pokemon: str):
         return
     slots = await repository.get_team_slots(ctx.user.id)
     if len(slots) >= 6:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.team.full"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.team.full"), ephemeral=True)
         return
     owned = await repository.get_user_pokemon(ctx.user.id)
     candidates = [p for p in owned if p["id"] not in slots]
     if not candidates:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.team.all_on_team"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.team.all_on_team"), ephemeral=True)
         return
     p = await resolve_owned_pokemon(ctx, pokemon, candidates=candidates)
     if not p:
@@ -192,7 +192,7 @@ async def team_remove(ctx: Interaction, pokemon: str):
         return
     slots = await repository.get_team_slots(ctx.user.id)
     if not slots:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.team.empty"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.team.empty"), ephemeral=True)
         return
     team_pokemon = [p for pid in slots if (p := await repository.get_pokemon(pid))]
     p = await resolve_owned_pokemon(ctx, pokemon, candidates=team_pokemon)

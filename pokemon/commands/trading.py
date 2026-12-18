@@ -22,31 +22,31 @@ from pokemon.ui.battle_registry import ACTIVE_BATTLES
 async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_pokemon_id: int):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.in_battle"), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.trading.in_battle"), ephemeral=True)
         return
     if user.id == ctx.user.id:
         owner_hint = ""
         other = await repository.get_pokemon(their_pokemon_id)
         if other and other["owner_id"] != ctx.user.id:
             owner_hint = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.trading.owner_hint", their_pokemon_id=their_pokemon_id, owner_id=other['owner_id'])
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.self_trade", owner_hint=owner_hint), ephemeral=True, allowed_mentions=AllowedMentions.none())
+        await respond(ctx, i18n.tr(lang, "pokemon.trading.self_trade", owner_hint=owner_hint), ephemeral=True, allowed_mentions=AllowedMentions.none())
         return
 
     if not await repository.has_starter(ctx.user.id):
-        await ctx.response.send_message(
+        await respond(ctx,
             i18n.tr(lang, "pokemon.trading.not_started", command=cmd_mention('pokemon starter')),
             ephemeral=True
         )
         return
     if not await repository.has_starter(user.id):
-        await ctx.response.send_message(
+        await respond(ctx,
             i18n.tr(lang, "pokemon.trading.partner_not_started", user_mention=user.mention, command=cmd_mention('pokemon starter')), ephemeral=True
         )
         return
 
     mine = await resolve_owned_pokemon(ctx, your_pokemon)
     if not mine or mine["owner_id"] != ctx.user.id:
-        await ctx.response.send_message(i18n.tr(lang, "pokemon.trading.no_match", your_pokemon=your_pokemon), ephemeral=True)
+        await respond(ctx, i18n.tr(lang, "pokemon.trading.no_match", your_pokemon=your_pokemon), ephemeral=True)
         return
     your_pokemon_id = mine["id"]
 
