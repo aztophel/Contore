@@ -136,11 +136,20 @@ levelling: {
         list_entry_group: Level **{level:,}**: {role} ({state}) · group `{group}`
     }
 
-    admin: {
-        swapped: ✅ Swapped XP: {user1} → Level **{level1:,}** ({xp1:,} XP), {user2} → Level **{level2:,}** ({xp2:,} XP).
-        set_xp: Set {user}'s XP to **{xp:,}** (Level **{level:,}**).
-        added_xp: Added **{xp:,} XP** to {user}. Now Level **{level:,}** with **{total:,}** total XP.
-        reset_xp: Reset {user}'s XP.
+    member: {
+        bad_number: That isn't a whole number. Use digits only (separators like `,` and `_` are fine).
+        negative: Values can't be negative here. Use `/level member add` with a negative amount to take XP away.
+        need_value: Give `total_xp`, or a `level` (with optional `xp`).
+        conflict: Give either `total_xp`, or `level` and/or `xp`, not both: a level is worked out from lifetime XP.
+        set: ✅ Set {user} to level **{level}** with **{xp}** XP into it (**{total}** XP in total).
+        out_of_range: This server's formula can't reach a level that high (the highest it can express is {limit}).
+        too_large: That is more XP than can be stored (400 digits).
+        added: Added **{xp} XP** to {user}. Now level **{level}** with **{total}** total XP.
+        reset: Reset {user}'s XP.
+        swapped: ✅ Swapped XP: {user1} → Level **{level1}** ({xp1} XP), {user2} → Level **{level2}** ({xp2} XP).
+    }
+
+    data: {
         reset_all: {
             one: Reset all XP/level data for this server. Deleted {count:,} user's levels.
             other: Reset all XP/level data for this server. Deleted {count:,} users' levels.
@@ -148,7 +157,11 @@ levelling: {
     }
 
     arcane: {
-        no_token: No ARCANE_MIGRATION_TOKEN configured -- set it in the environment to use this command.
+        no_token: No Arcane token was given. Run the command again and paste your own Arcane token into the box.
+        modal_title: Arcane leaderboard sync
+        modal_label: Your Arcane token
+        modal_placeholder: Required. Used once for this sync, then discarded.
+        modal_placeholder_optional: Leave blank to use the bot's configured token.
         page_failed: Page {page}: failed.
         errors: **Errors:**
         synced: {
@@ -161,6 +174,40 @@ levelling: {
         }
     }
 
+    -- /level data import
+    import: {
+        unreadable: That file couldn't be read. Use a UTF-8 text file (CSV, TSV or JSON).
+        bad_json: That isn't JSON in a supported shape: a list of members, or a mapping of user ID to their data.
+        empty: That file is empty.
+        too_big: That file is too large (the limit is {limit} MB).
+        too_many_rows: That file has too many rows (the limit is {limit:,}).
+        no_user_column: Couldn't find a user ID column. Name it `user_id`.
+        no_data_columns: Couldn't find any of the `level`, `xp` or `total_xp` columns.
+        no_valid_rows: None of the rows in that file could be used.
+        bad_source: Invalid source formula: {error}
+        rescale_needs_total: `rescale` needs a `total_xp` column in the file, or a `source_formula` describing the formula its levels came from.
+        done: {
+            one: ✅ Imported **{count:,}** member from the {format} file.
+            other: ✅ Imported **{count:,}** members from the {format} file.
+        }
+        skipped: Skipped **{count:,}** unusable rows:
+        more: …and {count:,} more.
+
+        row: {
+            bad_user: Row {line}: not a valid user ID.
+            bad_number: Row {line}: `{column}` isn't a whole number.
+            no_level: Row {line}: no level given.
+            no_total: Row {line}: no XP given.
+        }
+
+        -- members whose XP could not be turned into a level
+        unresolved: {
+            out_of_range: **{count:,}** skipped: this server's formula can't reach their level.
+            needs_total: **{count:,}** skipped: no total XP, and no source formula to work it out from.
+            timeout: **{count:,}** skipped: ran out of time.
+        }
+    }
+
     formula: {
         length: Formula must be non-empty and under 200 characters.
         syntax: Syntax error: {error}
@@ -168,14 +215,13 @@ levelling: {
         unary: Unary operator not allowed.
         functions: Only these functions are allowed: {functions}
         keywords: Keyword arguments aren't allowed.
+        arity: `{name}` takes {expected} argument(s).
         unknown_name: Unknown name `{name}`. Only `level` is available as a variable.
         constants: Only numeric constants are allowed.
         comparison: Comparison operator not allowed.
         expression: Expression type `{kind}` isn't allowed.
-        invalid_value: Formula produced an invalid value at level {level}.
-        not_positive: Formula must always return a positive number (got {value} at level {level}).
-        zero_division: Formula divides by zero for a level in the 0-100 range.
-        failed: Formula failed to evaluate: {error}
+        zero_division: Formula divides by zero at level {level}.
+        failed: Formula failed to evaluate at level {level}: {error}
         reset: Reset the level formula to the default: `{formula}`
         invalid: ❌ Invalid formula: {error}
         current_title: Current Level Formula
@@ -183,16 +229,20 @@ levelling: {
         field: Formula
         preview: Preview
         preview_line: Lv.{level}→{next}: **{xp} XP** ​ · ​ total to reach: **{total}**
-        updated_footer: {mode} · Existing users' total XP is unchanged; only how it maps to a level/progress bar changes.
 
-        -- how the total XP for a level is worked out; shown in the footer
+        -- the footer after changing the formula
+        refit: Levels re-derived from lifetime XP ({count:,} changed); no one's XP changed.
+        refit_failed: {count:,} members couldn't be updated.
+
+        -- how levels are worked out for this formula; shown in the footer
         mode: {
-            closed_form: Exact closed-form (instant at any level, including extreme ones)
-            term_by_term: Exact term-by-term (no closed form exists; fine up to a few million levels)
-            vectorized: Exact vectorized (no closed form exists; fine up to several million levels)
+            closed_form: Closed form: instant at any size.
+            prefix: Closed form from the first few levels up: instant at any size.
+            iterative: No closed form exists for this formula, so levels are capped at {limit}. XP above that is kept and counts if the formula changes.
         }
+        clamped: Costs below 1 XP count as 1 XP.
     }
-    -- /xp config
+    -- /level config
     xp: {
         enabled: Enabled
         cooldown: Cooldown
@@ -3672,12 +3722,12 @@ help: {
 
         custom_level_formulas: {
             heading: Custom level formulas
-            body: {cmd_xp_config_formula} lets an admin replace the default XP curve with a formula of their own, written in terms of `level` (the XP needed to go from that level to the next). It supports basic arithmetic, comparisons, a small ternary conditional, and a short whitelist of math functions (abs, min, max, round, pow, sqrt, log/log2/log10, floor, ceil) plus the constants pi and e. Nothing else runs, so there's no risk in letting members suggest formulas. Contore test-evaluates it across several sample levels before accepting it, rejecting anything that errors, returns something non-numeric, or ever produces a non-positive requirement. Leave the formula blank to preview the current one, or pass reset to restore the default (`level * 100 + 75`). Changing the formula never touches anyone's stored total XP; it only changes how that XP maps to a level and progress bar going forward.
+            body: {cmd_level_config_formula} lets an admin replace the default XP curve with a formula of their own, written in terms of `level` (the XP needed to go from that level to the next). It supports basic arithmetic, comparisons, a small ternary conditional, and a short whitelist of math functions (abs, min, max, round, pow, sqrt, log/log2/log10, floor, ceil) plus the constants pi and e. Nothing else runs, so there's no risk in letting members suggest formulas. Costs are never less than 1 XP. A member's lifetime XP is what Contore stores; their level is always worked out from it and the current formula, so changing the formula re-levels everyone at once and never changes anyone's XP (2,000,000 XP under a formula of just `1` is level 2,000,000). Polynomial formulas, including ones that use min, max, abs or if on polynomials, are solved exactly at any size; formulas using sqrt, log, floor, `%` or `2 ** level` have no closed form, so their levels are capped at 250,000. Leave the formula blank to preview the current one, or pass reset to restore the default (`level * 100 + 75`). Nobody is announced or given roles when this happens.
         }
 
         admin_tools: {
             heading: Admin tools
-            body: {cmd_level_admin_setxp}, addxp, resetxp, and resetall give direct control over a user's XP for corrections or events. {cmd_level_admin_transferxp} swaps two users' progress outright, and {cmd_level_admin_arcanesync} can import existing standings from the Arcane bot's public leaderboard if a server is migrating over.
+            body: {cmd_level_member_set} sets a member's lifetime XP, or puts them at a level (with optional XP into it); the `add`, `reset` and `swap` commands next to it give direct control over a member's XP for corrections or events. XP amounts are typed as text so they can be as large as you like. {cmd_level_member_swap} swaps two members' progress outright. {cmd_level_data_import} mass-imports a CSV, TSV or JSON file with a `user_id` column plus `total_xp` and/or `level` (and optionally `xp`, the XP into that level); a `total_xp` is used as it is, while levels are turned into XP under this server's formula (`keep`) or under `source_formula` (`rescale`). {cmd_level_data_arcanesync} imports standings from the Arcane bot's leaderboard if a server is migrating over: it asks for your own Arcane token, because Arcane only shows a leaderboard to people who can see that server. The token is used once and never stored.
         }
     }
 

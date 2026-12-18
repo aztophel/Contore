@@ -174,6 +174,7 @@ class Battler(Entity):
         self.stat_raised_turn: int | None = None
         self.mimic_backup: tuple[int, object] | None = None
         self.turns_active: int = 0
+        self.generation: int | None = None
         self.micle_ready: bool = False
         self.incoming_drop: int = 0
         self.paradox_stat: str | None = None

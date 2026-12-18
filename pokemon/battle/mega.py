@@ -21,7 +21,7 @@ def mega_form_for(battler: Battler) -> SpeciesForm | None:
     ident = battler.identity
     if battler.mega_evolved or battler.transformed_into is not None:
         return None
-    species = _species_repo().get(ident.species_id)
+    species = _species_repo().for_generation(ident.species_id, battler.generation)
     if species is None or not species.mega_forms:
         return None
     stone = MEGA_STONES.get(ident.held_item or "")

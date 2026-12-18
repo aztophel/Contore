@@ -105,12 +105,12 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     return battler
 
 
-def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter) -> Battler:
+def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, generation: int | None = None) -> Battler:
     species = encounter.species
     form = encounter.form()
     base_stats = form.base_stats if form else species.base_stats
     types = list(form.types) if form else list(species.types)
-    ability = spawning.pick_ability(species)
+    ability = spawning.pick_ability(species, generation=generation)
     max_hp = int((2 * base_stats.get("hp", 1) + encounter.ivs.get("hp", 0)) * encounter.level / 100) + encounter.level + 10
     if species.id == 292:
         max_hp = 1
@@ -142,7 +142,7 @@ def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncount
             field.side_a.bench.append(b)
         field.side_a.roster.append(b)
 
-    wild = battler_from_wild_encounter("wild:0", encounter)
+    wild = battler_from_wild_encounter("wild:0", encounter, ruleset.number)
     field.side_b.place(0, wild)
     field.side_b.roster.append(wild)
     field.side_b.wild_encounter = encounter
@@ -317,9 +317,9 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friend
             await set_pokemon_current_hp(pid, min(new_max, p["current_hp"] + gained))
 
 
-def _xp_pool(fainted: Battler, *, trainer_battle: bool) -> int:
+def _xp_pool(fainted: Battler, *, trainer_battle: bool, generation: int | None = None) -> int:
     level = fainted.identity.level
-    species = get_species_repo().get(fainted.identity.species_id)
+    species = get_species_repo().for_generation(fainted.identity.species_id, generation)
     base_exp = (species.base_experience if species else None) or max(5, level * 4)
     return max(1, int(base_exp * level * (1.5 if trainer_battle else 1.0) / 7))
 
@@ -339,7 +339,7 @@ class XpLedger:
 
 
 def collect_xp_for_record(
-    ledger: XpLedger, my_side, record, *, trainer_battle: bool, friendship_gain: int
+    ledger: XpLedger, my_side, record, *, trainer_battle: bool, friendship_gain: int, generation: int | None = None
 ) -> list[Battler]:
     fighters = [b for b in record.recipients if b in my_side.roster and _owned_pokemon_id(b) is not None]
     if not fighters:
@@ -349,7 +349,7 @@ def collect_xp_for_record(
     if not fighters and not holders:
         return []
 
-    total = _xp_pool(record.fainted, trainer_battle=trainer_battle)
+    total = _xp_pool(record.fainted, trainer_battle=trainer_battle, generation=generation)
     fainted_level = record.fainted.identity.level
     if holders and fighters:
         fighter_share = max(1, int((total / 2.0) // len(fighters)))
@@ -372,13 +372,14 @@ async def award_trainer_battle_xp(bot, engine) -> list[str]:
             continue
         for record in engine.faint_records:
             if record.fainted.side is not side and record.fainted.side.wild_encounter is None:
-                collect_xp_for_record(ledger, side, record, trainer_battle=True, friendship_gain=2)
+                collect_xp_for_record(ledger, side, record, trainer_battle=True, friendship_gain=2, generation=engine.ruleset.number)
 
     await ledger.pay(bot, log, engine.lang)
     return log
 
 
-async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multiplier: float = 1.0) -> None:
+async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multiplier: float = 1.0, generation: int = 9) -> None:
+    per_stat_cap = 255 if generation <= 5 else 252  # Gens 3-5 allow 255 in one stat; Gen 6 onwards cap it at 252
     p = await get_pokemon(pokemon_id)
     if not p:
         return
@@ -393,7 +394,7 @@ async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multi
         gain = int(amount * multiplier)
         if key not in STAT_KEYS or gain <= 0:
             continue
-        actual = max(0, min(gain, 255 - evs.get(key, 0), 510 - total))
+        actual = max(0, min(gain, per_stat_cap - evs.get(key, 0), 510 - total))
         if actual <= 0:
             continue
 
@@ -428,12 +429,14 @@ async def award_wild_defeat_rewards(bot, engine, my_side, wild: Battler, species
 
     record = next((r for r in engine.faint_records if r.fainted is wild), None) or engine.make_faint_record(wild)
     ledger = XpLedger()
-    fighters = collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=3)
+    fighters = collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=3, generation=engine.ruleset.number)
     await ledger.pay(bot, log, engine.lang)
     if not fighters and mine is not None and _owned_pokemon_id(mine) is not None:
         fighters = [mine]
     for b in fighters:
-        await award_pokemon_evs(_owned_pokemon_id(b), species.effort_yield)
+        await award_pokemon_evs(
+            _owned_pokemon_id(b), get_species_repo().for_generation(species.id, engine.ruleset.number).effort_yield,
+            generation=engine.ruleset.number)
     log.extend(await try_pickup(my_side, engine.lang))
 
     if hunt_trainer_id is not None:
@@ -485,7 +488,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     record = engine.make_faint_record(wild)
     if record is not None:
         ledger = XpLedger()
-        collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=2)
+        collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=2, generation=engine.ruleset.number)
         await ledger.pay(bot, log, engine.lang)
 
     if guild_id:

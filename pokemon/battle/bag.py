@@ -230,7 +230,8 @@ class PokeBall(BagItem):
             turn=engine.turn_number, is_night=not (6 <= datetime.now().hour < 20), habitat=enc.habitat,
             dex_seen=side.dex_seen, my_species_id=mine.identity.species_id,
             my_level=mine.identity.level, my_gender=mine.identity.gender,
-            my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level)
+            my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level),
+            generation=engine.ruleset.number
         )
 
         critical = False
@@ -239,7 +240,7 @@ class PokeBall(BagItem):
         else:
             odds = res["crit_odds_256"]
             critical = odds > 0 and random.randint(0, 255) < odds
-            caught, shakes = (catching.catch_check_critical if critical else catching.catch_check)(res["a"])
+            caught, shakes = (catching.catch_check_critical if critical else catching.catch_check)(res["a"], engine.ruleset.number)
 
         await self._animate_shakes(engine, shakes, critical)
         if caught:

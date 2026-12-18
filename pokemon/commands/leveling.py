@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 
+_CURVE_ALIASES = {"slow-then-very-fast": "erratic", "fast-then-very-slow": "fluctuating"}
+
+
 def total_xp_for_level(level: int, growth_rate: str = "medium") -> int:
     n = max(1, min(level, 100))
-    gr = growth_rate.lower()
+    gr = _CURVE_ALIASES.get(growth_rate.lower(), growth_rate.lower())
+    if n == 1 and gr in ("medium", "medium-fast", "mediumfast", "erratic", "slow"):
+        return 0
     if gr in ("medium", "medium-fast", "mediumfast"):
         return n ** 3
     if gr == "erratic":

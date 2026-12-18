@@ -59,11 +59,13 @@ _HELP_COMMANDS = (
     "leave embed",
     "leave message",
     "leave variables",
-    "level admin arcanesync",
-    "level admin setxp",
-    "level admin transferxp",
+    "level config formula",
     "level config levelup",
+    "level data arcanesync",
+    "level data import",
     "level leaderboard",
+    "level member set",
+    "level member swap",
     "level reward add",
     "makeparent",
     "marry",
@@ -85,8 +87,7 @@ _HELP_COMMANDS = (
     "tag get",
     "tag list",
     "tag trigger",
-    "title",
-    "xp config formula",
+    "title"
 )
 
 _HELP_TOPICS: dict[str, tuple[str, ...]] = {
@@ -95,11 +96,10 @@ _HELP_TOPICS: dict[str, tuple[str, ...]] = {
     "family": ("relationships", "restrictions", "viewing_the_tree",),
     "proxies": ("creating_a_proxy", "per_server_nicknames", "autoproxy",),
     "tags": ("basic_tags", "rich_embed_tags", "triggers", "moderation",),
-    "server_setup": ("your_language", "server_profile", "automatic_roles", "leave_messages", "haiku_detection_and_fake_nitro", "moving_to_a_new_server",),
+    "server_setup": ("your_language", "server_profile", "automatic_roles", "leave_messages", "haiku_detection_and_fake_nitro", "moving_to_a_new_server",)
 }
 
-_HELP_ORDER = ("pokemon_basics", "pokemon_battling", "pokemon_breeding", "pokemon_growth", "pokemon_economy",
-               "levelling", "achievements", "family", "proxies", "social", "tags", "server_setup")
+_HELP_ORDER = ("pokemon_basics", "pokemon_battling", "pokemon_breeding", "pokemon_growth", "pokemon_economy", "levelling", "achievements", "family", "proxies", "social", "tags", "server_setup")
 
 
 def _help_doc(key: str, lang: str) -> dict:
@@ -110,7 +110,7 @@ def _help_doc(key: str, lang: str) -> dict:
     return {
         "title": i18n.tr(lang, f"help.{key}.title"),
         "summary": i18n.tr(lang, f"help.{key}.summary"),
-        "sections": [(i18n.tr(lang, f"help.{key}.{sid}.heading"), i18n.tr(lang, f"help.{key}.{sid}.body", **mentions)) for sid in topic],
+        "sections": [(i18n.tr(lang, f"help.{key}.{sid}.heading"), i18n.tr(lang, f"help.{key}.{sid}.body", **mentions)) for sid in topic]
     }
 
 
@@ -151,8 +151,8 @@ def _setup_help_docs():
                 "optionally biased toward a habitat (forest, ocean, cave, and so on) that shifts which types "
                 "show up. It has a one-hour cooldown, but that shortens automatically if you demolish the "
                 "wild Pokémon fast; beating it in a single hit drops the cooldown to 40 minutes, two hits to "
-                f"50. Toggle a DM reminder for when it's ready with {cmd_mention('pokemon profile notifications')}.")),
-        ],
+                f"50. Toggle a DM reminder for when it's ready with {cmd_mention('pokemon profile notifications')}."))
+        ]
     },
     "pokemon_battling": {
         "title": "Pokeéon: Battling",
@@ -184,8 +184,8 @@ def _setup_help_docs():
                 "Winning a real duel pays out a cut of the loser's wallet (bigger cut for lower-net-worth "
                 "opponents so grinding someone into the ground has diminishing returns); losing costs you "
                 "the same amount. Wild encounters instead pay a rarity/level-scaled bounty and Exp. for your "
-                "team on a win, and nothing at all on a loss or flee.")),
-        ],
+                "team on a win, and nothing at all on a loss or flee."))
+        ]
     },
     "pokemon_breeding": {
         "title": "Pokémon: Breeding & Eggs",
@@ -214,8 +214,8 @@ def _setup_help_docs():
             ("Hatching", (
                 "Hatch time is derived from the species' real hatch-cycle count and is usually somewhere "
                 "between 6 and 40-ish hours depending on rarity. Check outstanding eggs with "
-                f"{cmd_mention('pokemon profile eggs')}.")),
-        ],
+                f"{cmd_mention('pokemon profile eggs')}."))
+        ]
     },
     "pokemon_growth": {
         "title": "Pokémon: Stats, EVs, and Evolution",
@@ -239,8 +239,8 @@ def _setup_help_docs():
                 "evolutions, and trade evolutions (which fire automatically once ownership actually changes "
                 "hands, including for held-item trade evolutions). A Guise Charm held at evolution time locks "
                 "the Pokémon's outward appearance to its pre-evolution look while keeping the new stats and "
-                "movepool.")),
-        ],
+                "movepool."))
+        ]
     },
     "pokemon_economy": {
         "title": "Pokémon: Shop, Items, Teams, and Trading",
@@ -281,8 +281,8 @@ def _setup_help_docs():
                 f"satisfy with what's in your own collection and wallet. {cmd_mention('gts fulfill')} "
                 "completes a trade with confirmation from the original lister and returns the Pokémon to "
                 f"normal availability, and {cmd_mention('gts mine')} / {cmd_mention('gts cancel')} manage "
-                "your own open listings. Cancelling returns the Pokémon to you immediately.")),
-        ],
+                "your own open listings. Cancelling returns the Pokémon to you immediately."))
+        ]
     },
     "social": {
         "title": "Birthdays, Quotes, and Games",
@@ -318,9 +318,9 @@ def _setup_help_docs():
                 f"{cmd_mention('submit truth')}, {cmd_mention('submit dare')}, and {cmd_mention('submit wyr')} "
                 "send a proposed question to the mysterious old wizard at the top of the Tower Of Endless Solemnity And Infinite Contemplation for review before it enters the shared pool, with "
                 "an option to mark it server-specific (for inside jokes) rather than global. You'll get a DM "
-                "once it has been approved or denied.")),
-        ],
-    },
+                "once it has been approved or denied."))
+        ]
+    }
 }
 
 class HelpView(View):

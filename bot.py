@@ -21,7 +21,6 @@ from core.nlp import start_warm_up
 
 from pokemon.battle.bootstrap import BattleRegistries, load_registries
 from pokemon.commands._db import ensure_schema
-from pokemon.commands.repository import backfill_tera_types
 from pokemon.commands.auto_heal import start_auto_heal_loops
 from pokemon.commands.breeding import start_egg_hatch_loop
 from pokemon.commands.boss_rewards import restore_pending_boss_rewards
@@ -108,9 +107,6 @@ class ContoreBot(Bot):
 
     async def _load_pokemon_subsystem(self) -> None:
         await ensure_schema()
-        granted = await backfill_tera_types()
-        if granted:
-            print(f"[bot] pokemon: granted a Tera type to {granted} existing Pokémon")
 
         for module_name in config.POKEMON_COMMAND_MODULES:
             import_module(module_name)

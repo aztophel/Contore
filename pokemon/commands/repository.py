@@ -44,6 +44,12 @@ def parse_evs(raw: str | dict | None) -> dict[str, int]:
     return { k: int(d.get(k, 0)) for k in STAT_KEYS }
 
 
+async def guild_generation(guild_id: int | None) -> int:
+    if guild_id is None:
+        return 9
+    return int((await get_pokemon_config(guild_id)).get("generation") or 9)
+
+
 async def get_pokemon_config(guild_id: int) -> dict:
     p = await pool()
     row = await p.fetchrow("SELECT * FROM pokemon_config WHERE guild_id=$1", guild_id)
@@ -369,23 +375,6 @@ async def set_pokemon_dynamax_level(pokemon_id: int, level: int) -> None:
 async def set_pokemon_gigantamax(pokemon_id: int, factor: bool) -> None:
     p = await pool()
     await p.execute("UPDATE pokemon_owned SET gigantamax=$1 WHERE id=$2", int(factor), pokemon_id)
-
-
-async def backfill_tera_types() -> int:
-    p = await pool()
-    rows = await p.fetch("SELECT id, species_id, form FROM pokemon_owned WHERE tera_type IS NULL")
-    if not rows:
-        return 0
-    species_repo = get_species_repo()
-    updates: list[tuple[str, int]] = []
-    for r in rows:
-        species = species_repo.get(r["species_id"])
-        tera = default_tera_type(species, r["form"], r["id"]) if species else None
-        if tera:
-            updates.append((tera, r["id"]))
-    if updates:
-        await p.executemany("UPDATE pokemon_owned SET tera_type=$1 WHERE id=$2", updates)
-    return len(updates)
 
 
 async def set_pokemon_ability(pokemon_id: int, ability: str) -> None:

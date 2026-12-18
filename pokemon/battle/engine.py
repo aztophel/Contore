@@ -316,6 +316,7 @@ class BattleEngine:
         repo = get_default_repository()
         for side in self.sides:
             for b in side.roster:
+                b.generation = self.ruleset.number
                 sp = repo.get(b.identity.species_id)
                 if sp is not None:
                     apply_to_battler(b, self.ruleset.number, sp.base_stats)

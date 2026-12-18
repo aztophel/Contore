@@ -222,7 +222,8 @@ def roll_ivs(floor: int = 0, ceiling: int = 31, rarity: str | None = None) -> di
     return ivs
 
 
-def pick_ability(species: Species, force_hidden: bool = False) -> str:
+def pick_ability(species: Species, force_hidden: bool = False, generation: int | None = None) -> str:
+    species = get_species_repo().for_generation(species.id, generation) or species
     non_hidden = [a.name for a in species.abilities if not a.is_hidden]
     hidden = [a.name for a in species.abilities if a.is_hidden]
     if force_hidden and hidden:

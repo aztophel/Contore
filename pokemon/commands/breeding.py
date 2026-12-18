@@ -94,7 +94,10 @@ def breeding_mother(mine: dict, partner: dict) -> dict | None:
     return None
 
 
-def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless", gender_b: str = "genderless", lang: str = i18n.DEFAULT_LANGUAGE) -> tuple[bool, str]:
+def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderless", gender_b: str = "genderless", lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None) -> tuple[bool, str]:
+    species_repo = get_species_repo()
+    species_a = species_repo.for_generation(species_a.id, generation) or species_a
+    species_b = species_repo.for_generation(species_b.id, generation) or species_b
     a_grps, b_grps = set(species_a.egg_groups), set(species_b.egg_groups)
     if (species_a.id in _MANAPHY_PHIONE_IDS and "ditto" in b_grps) or \
        (species_b.id in _MANAPHY_PHIONE_IDS and "ditto" in a_grps):
@@ -174,7 +177,8 @@ def inherit_egg_nature(mine: dict, partner: dict) -> str:
     return choice(NATURES)
 
 
-def inherit_egg_ability(mine: dict, partner: dict, child_species: Species) -> str:
+def inherit_egg_ability(mine: dict, partner: dict, child_species: Species, generation: int | None = None) -> str:
+    child_species = get_species_repo().for_generation(child_species.id, generation) or child_species
     ditto_mine, ditto_partner = _is_ditto(mine), _is_ditto(partner)
     if ditto_mine and ditto_partner:
         return pick_ability(child_species)
@@ -287,8 +291,8 @@ def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list
     return [{"name": name, "pp": move_pp(name), "max_pp": move_pp(name)} for name in final[-4:]]
 
 
-def egg_hatch_hours(species_id: int) -> int:
-    sp = get_species_repo().get(species_id)
+def egg_hatch_hours(species_id: int, generation: int | None = None) -> int:
+    sp = get_species_repo().for_generation(species_id, generation)
     cycles = sp.hatch_counter if sp else 20
     return max(2, round(cycles * 0.6))
 
@@ -372,12 +376,13 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             return
 
     cross_trainer = partner["owner_id"] != ctx.user.id
+    generation = await repository.guild_generation(ctx.guild_id)
     species_repo = get_species_repo()
     sp_a, sp_b = species_repo.get(mine["species_id"]), species_repo.get(partner["species_id"])
     if not sp_a or not sp_b:
         await respond(ctx, i18n.tr(lang, "pokemon.breeding.unknown_species"), ephemeral=True)
         return
-    ok, reason = can_breed(sp_a, sp_b, mine.get("gender", "genderless"), partner.get("gender", "genderless"), lang)
+    ok, reason = can_breed(sp_a, sp_b, mine.get("gender", "genderless"), partner.get("gender", "genderless"), lang, generation)
     if not ok:
         await respond(ctx, reason, ephemeral=True)
         return
@@ -430,8 +435,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         child_form = inherit_egg_form(mine2, partner2, child)
         child_moves = inherit_egg_moves(mine2, partner2, child_sp) if child_sp else []
         child_nature = inherit_egg_nature(mine2, partner2)
-        child_ability = inherit_egg_ability(mine2, partner2, child_sp) if child_sp else ""
-        hatch_hours = egg_hatch_hours(child)
+        child_ability = inherit_egg_ability(mine2, partner2, child_sp, generation) if child_sp else ""
+        hatch_hours = egg_hatch_hours(child, generation)
         now2 = datetime.now()
         await repository.add_egg(
             owner_id, mine2["id"], partner2["id"], child, child_ivs, child_form, child_moves,

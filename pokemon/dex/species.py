@@ -224,6 +224,17 @@ class SpeciesRepository:
     def all(self) -> tuple[Species, ...]:
         return tuple(self._by_id.values())
 
+    def for_generation(self, dex_id: int, generation: int | None) -> Species | None:
+        species = self.get(dex_id)
+        if species is None or generation is None:
+            return species
+        cache = self.__dict__.setdefault("_generation_cache", {})
+        hit = cache.get((species.id, generation))
+        if hit is None:
+            from pokemon.generations.species_data import overlay
+            hit = cache[(species.id, generation)] = overlay(species, generation)
+        return hit
+
     def get(self, dex_id: int) -> Species | None:
         return self._by_id.get(dex_id)
 

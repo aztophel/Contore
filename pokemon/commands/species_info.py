@@ -629,10 +629,10 @@ class SpeciesLayout(ui.LayoutView):
     def __init__(self, user_id: int, species: Species, shiny: bool = False, ability: str | None = None, generation: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE, form_slug: str | None = None):
         super().__init__(timeout=None)
         self.lang = lang
-        self.user_id, self.species, self.shiny = user_id, species, shiny
+        self.user_id, self.shiny = user_id, shiny
+        self.species = get_species_repo().for_generation(species.id, generation)
         self.generation = generation
         self.ability: str | None = ability
-        # The form (alternate or mega) being shown; None is the species itself.
         self.form_slug: str | None = form_slug if species.form(form_slug) else None
         self._bst_images: dict[str | None, bytes] = {}
 
@@ -698,7 +698,7 @@ class SpeciesLayout(ui.LayoutView):
             poketypes(shown.types)
         ]
         if flavor:
-            header.append(f"*{flavor}*")
+            header.append(f"\u200b\n*{flavor}*")
         catch_pct = catch_prob_pokeball_fullhp(species.catch_rate)
         egg_grps = ", ".join(egg_group_name(g, self.generation) for g in species.egg_groups) or i18n.tr(self.lang, "pokemon.species_info.unknown")
         facts = [
@@ -815,7 +815,7 @@ async def pokemon_species(ctx: Interaction, query: str, ephemeral: bool = True):
 
 async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None) -> tuple[ui.LayoutView, list[File]]:
     species_repo = get_species_repo()
-    species = species_repo.get(p["species_id"])
+    species = species_repo.for_generation(p["species_id"], generation)
     if not species:
         species = Species(
             id=p["species_id"], name="?", types=(), base_stats={}, abilities=(),

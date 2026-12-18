@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from datetime import datetime
+from decimal import Decimal
+from typing import Iterable
 
 import asyncpg
 
@@ -182,9 +184,9 @@ async def db_init() -> None:
     CREATE TABLE IF NOT EXISTS levelling_users (
         guild_id        BIGINT NOT NULL,
         user_id         BIGINT NOT NULL,
-        xp              DOUBLE PRECISION NOT NULL DEFAULT 0,
-        level           INTEGER NOT NULL DEFAULT 0,
-        total_xp        DOUBLE PRECISION NOT NULL DEFAULT 0,
+        xp              NUMERIC NOT NULL DEFAULT 0,
+        level           NUMERIC NOT NULL DEFAULT 0,
+        total_xp        NUMERIC NOT NULL DEFAULT 0,
         last_message_ts DOUBLE PRECISION NOT NULL DEFAULT 0,
         PRIMARY KEY (guild_id, user_id)
     );
@@ -250,6 +252,23 @@ async def db_init() -> None:
     CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC);
     CREATE INDEX IF NOT EXISTS idx_quotes_user ON quotes(user_id);
 """)
+    await _migrate_levelling_users()
+
+
+async def _migrate_levelling_users() -> None:
+    rows = await get_pool().fetch(
+        "SELECT column_name, data_type FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = 'levelling_users' "
+        "AND column_name IN ('xp', 'level', 'total_xp')"
+    )
+    stale = [r["column_name"] for r in rows if r["data_type"] != "numeric"]
+    async with get_pool().acquire() as con, con.transaction():
+        await con.execute("DROP INDEX IF EXISTS idx_levelling_users_guild_rank")
+        if stale:
+            await con.execute("DROP INDEX IF EXISTS idx_levelling_users_guild_xp")
+            for col in stale:
+                await con.execute(f"ALTER TABLE levelling_users ALTER COLUMN {col} TYPE NUMERIC USING ROUND({col}::numeric)")
+        await con.execute("CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC)")
 
 
 async def db_close() -> None:
@@ -274,8 +293,7 @@ async def db_get_auto_role_targets(guild_id: int) -> dict[str, list[int]]:
 
 
 async def db_add_auto_role(guild_id: int, target: str, role_id: int):
-    await get_pool().execute(
-        "INSERT INTO auto_roles VALUES($1,$2,$3) ON CONFLICT DO NOTHING", guild_id, str(target), role_id)
+    await get_pool().execute("INSERT INTO auto_roles VALUES($1,$2,$3) ON CONFLICT DO NOTHING", guild_id, str(target), role_id)
 
 
 async def db_remove_auto_role(guild_id: int, target: str, role_id: int | None = None) -> bool:
@@ -293,11 +311,13 @@ async def db_clear_auto_roles(guild_id: int) -> bool:
 
 
 def _rom_to_params(row: dict) -> dict:
-    return {"id": row["id"], "role": row["role_id"], "content": row["content"],
-            "auth_type": row["auth_type"], "auth_id": row["auth_id"],
-            "type": row["target_type"], "target_user": row["target_user"],
-            "time_limit": row["time_limit"] if row["time_limit"] != -1 else -1,
-            "take": bool(row["take_role"]), "sub_match": bool(row["sub_match"])}
+    return {
+        "id": row["id"], "role": row["role_id"], "content": row["content"],
+        "auth_type": row["auth_type"], "auth_id": row["auth_id"],
+        "type": row["target_type"], "target_user": row["target_user"],
+        "time_limit": row["time_limit"] if row["time_limit"] != -1 else -1,
+        "take": bool(row["take_role"]), "sub_match": bool(row["sub_match"])
+    }
 
 
 async def db_get_roles_on_messages(guild_id: int) -> list[dict]:
@@ -311,7 +331,8 @@ async def db_add_role_on_message(guild_id: int, p: dict):
         "target_type, target_user, time_limit, take_role, sub_match) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         guild_id, p["role"], p["content"], p["auth_type"], p.get("auth_id"),
         p["type"], p.get("target_user"), p.get("time_limit", -1),
-        int(p.get("take", False)), int(p.get("sub_match", False)))
+        int(p.get("take", False)), int(p.get("sub_match", False))
+    )
 
 
 async def db_delete_role_on_message(guild_id: int, rom_id: int) -> bool:
@@ -346,13 +367,13 @@ async def db_get_scheduled_roles_by_user(user_id: int) -> list[dict]:
 
 
 async def db_add_scheduled_role(guild_id: int, s: dict) -> int:
-    extra_keys = {k: v for k, v in s.items()
-                  if k not in ("role_id", "user_id", "date_pattern", "type", "duration", "assigned_at")}
+    extra_keys = { k: v for k, v in s.items() if k not in ("role_id", "user_id", "date_pattern", "type", "duration", "assigned_at") }
     return await get_pool().fetchval(
         "INSERT INTO scheduled_roles(guild_id, role_id, user_id, date_pattern, type, duration, extra) "
         "VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
         guild_id, s["role_id"], s["user_id"], s["date_pattern"], s["type"],
-        s.get("duration"), json.dumps(extra_keys) if extra_keys else None)
+        s.get("duration"), json.dumps(extra_keys) if extra_keys else None
+    )
 
 
 async def db_remove_scheduled_role(schedule_id: int) -> bool:
@@ -372,7 +393,8 @@ async def db_get_birthday(user_id: int) -> str | None:
 async def db_set_birthday(user_id: int, birthday: str):
     await get_pool().execute(
         "INSERT INTO birthdays VALUES($1,$2) ON CONFLICT (user_id) DO UPDATE SET birthday=excluded.birthday",
-        user_id, birthday)
+        user_id, birthday
+    )
 
 
 async def db_delete_birthday(user_id: int) -> bool:
@@ -382,7 +404,7 @@ async def db_delete_birthday(user_id: int) -> bool:
 
 async def db_get_all_birthdays() -> dict[int, str]:
     rows = await get_pool().fetch("SELECT user_id, birthday FROM birthdays")
-    return {r["user_id"]: r["birthday"] for r in rows}
+    return { r["user_id"]: r["birthday"] for r in rows }
 
 
 async def db_get_birthday_data(guild_id: int) -> tuple[int, int]:
@@ -394,7 +416,8 @@ async def db_set_birthday_data(guild_id: int, role_id: int, channel_id: int):
     await get_pool().execute(
         "INSERT INTO birthday_data VALUES($1,$2,$3) ON CONFLICT (guild_id) "
         "DO UPDATE SET role_id=excluded.role_id, channel_id=excluded.channel_id",
-        guild_id, role_id, channel_id)
+        guild_id, role_id, channel_id
+    )
 
 
 async def db_get_quotes(user_id: int) -> list[dict]:
@@ -402,13 +425,13 @@ async def db_get_quotes(user_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-async def db_add_quote(user_id: int, author_id: int, guild_id: int, channel_id: int, message_id: int,
-                        content: str, created_at: str, added_at: str, snapshot: list[dict] | None = None):
+async def db_add_quote(user_id: int, author_id: int, guild_id: int, channel_id: int, message_id: int, content: str, created_at: str, added_at: str, snapshot: list[dict] | None = None):
     await get_pool().execute(
         "INSERT INTO quotes(user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at, snapshot)"
         " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at,
-        json.dumps(snapshot) if snapshot is not None else None)
+        json.dumps(snapshot) if snapshot is not None else None
+    )
 
 
 async def db_get_quote_prefs(user_id: int) -> dict | None:
@@ -419,7 +442,8 @@ async def db_get_quote_prefs(user_id: int) -> dict | None:
 async def db_set_quote_prefs(user_id: int, style: dict) -> None:
     await get_pool().execute(
         "INSERT INTO quote_prefs (user_id, style) VALUES ($1, $2) "
-        "ON CONFLICT (user_id) DO UPDATE SET style = EXCLUDED.style", user_id, json.dumps(style))
+        "ON CONFLICT (user_id) DO UPDATE SET style = EXCLUDED.style", user_id, json.dumps(style)
+    )
 
 
 async def db_remove_quote(user_id: int, quote_id: int) -> bool:
@@ -429,7 +453,7 @@ async def db_remove_quote(user_id: int, quote_id: int) -> bool:
 
 def _load_restrictions(raw: str | None) -> dict:
     if not raw:
-        return {"mode": "blacklist", "lists": {}}
+        return { "mode": "blacklist", "lists": {} }
     data = json.loads(raw)
     data["lists"] = {
         int(k): {"mode": v.get("mode", "blacklist"), "users": set(v.get("users", []))}
@@ -454,7 +478,7 @@ async def db_get_family(user_id: int) -> dict:
         "parents": set(r["parent_id"] for r in parents),
         "title": row["title"] if row else None,
         "restrictions": _load_restrictions(row["restrictions"] if row else None),
-        "hidden": set(json.loads(row["hidden"])) if row and row["hidden"] else set(),
+        "hidden": set(json.loads(row["hidden"])) if row and row["hidden"] else set()
     }
 
 
@@ -513,8 +537,7 @@ async def db_set_family_title(user_id: int, title: str | None):
 
 async def db_set_family_restrictions(user_id: int, restrictions: dict):
     await db_ensure_family(user_id)
-    await get_pool().execute(
-        "UPDATE family_data SET restrictions=$1 WHERE user_id=$2", json.dumps(restrictions, default=list), user_id)
+    await get_pool().execute("UPDATE family_data SET restrictions=$1 WHERE user_id=$2", json.dumps(restrictions, default=list), user_id)
 
 
 async def db_set_family_hidden(user_id: int, hidden: set):
@@ -530,19 +553,21 @@ async def db_get_all_family_user_ids() -> list[int]:
 async def db_get_leave_msg(guild_id: int) -> dict:
     row = await get_pool().fetchrow("SELECT msg, chan, embed_data, msg_image_url FROM leave_msgs WHERE guild_id=$1", guild_id)
     if not row:
-        return {"msg": None, "chan": None, "embed": None, "msg_image": None}
-    return {"msg": row["msg"], "chan": row["chan"],
-            "embed": json.loads(row["embed_data"]) if row["embed_data"] else None,
-            "msg_image": row["msg_image_url"]}
+        return { "msg": None, "chan": None, "embed": None, "msg_image": None }
+    return {
+        "msg": row["msg"], "chan": row["chan"],
+        "embed": json.loads(row["embed_data"]) if row["embed_data"] else None,
+        "msg_image": row["msg_image_url"]
+    }
 
 
-async def db_set_leave_msg(guild_id: int, msg: str | None, chan: int | None,
-                            embed: dict | None = None, msg_image: str | None = None):
+async def db_set_leave_msg(guild_id: int, msg: str | None, chan: int | None, embed: dict | None = None, msg_image: str | None = None):
     await get_pool().execute(
         "INSERT INTO leave_msgs(guild_id, msg, chan, embed_data, msg_image_url) VALUES($1,$2,$3,$4,$5) "
         "ON CONFLICT (guild_id) DO UPDATE SET msg=excluded.msg, chan=excluded.chan, "
         "embed_data=excluded.embed_data, msg_image_url=excluded.msg_image_url",
-        guild_id, msg, chan, json.dumps(embed) if embed else None, msg_image)
+        guild_id, msg, chan, json.dumps(embed) if embed else None, msg_image
+    )
 
 
 def _row_to_ach(row) -> dict:
@@ -556,15 +581,15 @@ def _row_to_ach(row) -> dict:
 
 
 async def db_get_user_achievements(guild_id: int, user_id: int) -> dict[str, str]:
-    rows = await get_pool().fetch(
-        "SELECT achievement_id, timestamp FROM achievements_earned WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
-    return {r["achievement_id"]: r["timestamp"] for r in rows}
+    rows = await get_pool().fetch("SELECT achievement_id, timestamp FROM achievements_earned WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
+    return { r["achievement_id"]: r["timestamp"] for r in rows }
 
 
 async def db_has_achievement(guild_id: int, user_id: int, achievement_id: str) -> bool:
     row = await get_pool().fetchrow(
         "SELECT 1 FROM achievements_earned WHERE guild_id=$1 AND user_id=$2 AND achievement_id=$3",
-        guild_id, user_id, achievement_id)
+        guild_id, user_id, achievement_id
+    )
     return row is not None
 
 
@@ -572,14 +597,16 @@ async def db_grant_achievement(guild_id: int, user_id: int, achievement_id: str,
     row = await get_pool().fetchrow(
         "INSERT INTO achievements_earned VALUES($1,$2,$3,$4) "
         "ON CONFLICT (guild_id, user_id, achievement_id) DO NOTHING RETURNING achievement_id",
-        guild_id, user_id, achievement_id, timestamp)
+        guild_id, user_id, achievement_id, timestamp
+    )
     return row is not None
 
 
 async def db_revoke_achievement(guild_id: int, user_id: int, achievement_id: str):
     await get_pool().execute(
         "DELETE FROM achievements_earned WHERE guild_id=$1 AND user_id=$2 AND achievement_id=$3",
-        guild_id, user_id, achievement_id)
+        guild_id, user_id, achievement_id
+    )
 
 
 async def db_get_achievement_channel(guild_id: int) -> int | None:
@@ -590,7 +617,8 @@ async def db_get_achievement_channel(guild_id: int) -> int | None:
 async def db_set_achievement_channel(guild_id: int, channel_id: int):
     await get_pool().execute(
         "INSERT INTO achievement_channels VALUES($1,$2) ON CONFLICT (guild_id) "
-        "DO UPDATE SET channel_id=excluded.channel_id", guild_id, channel_id)
+        "DO UPDATE SET channel_id=excluded.channel_id", guild_id, channel_id
+    )
 
 
 async def db_get_all_achievement_users(guild_id: int) -> list[int]:
@@ -599,10 +627,8 @@ async def db_get_all_achievement_users(guild_id: int) -> list[int]:
 
 
 async def db_get_achievement_completion(guild_id: int, achievement_id: str) -> tuple[int, int]:
-    total_row = await get_pool().fetchrow(
-        "SELECT COUNT(DISTINCT user_id) as c FROM achievements_earned WHERE guild_id=$1", guild_id)
-    comp_row = await get_pool().fetchrow(
-        "SELECT COUNT(*) as c FROM achievements_earned WHERE guild_id=$1 AND achievement_id=$2", guild_id, achievement_id)
+    total_row = await get_pool().fetchrow("SELECT COUNT(DISTINCT user_id) as c FROM achievements_earned WHERE guild_id=$1", guild_id)
+    comp_row = await get_pool().fetchrow("SELECT COUNT(*) as c FROM achievements_earned WHERE guild_id=$1 AND achievement_id=$2", guild_id, achievement_id)
     return (comp_row["c"] if comp_row else 0), (total_row["c"] if total_row else 0)
 
 
@@ -625,8 +651,7 @@ async def db_add_achievement_def(guild_id: int, ach: dict):
     role_rewards = ach.get("role_rewards")
     sort_order = ach.get("sort_order")
     if sort_order is None:
-        sort_order = await get_pool().fetchval(
-            "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM achievement_defs WHERE guild_id=$1", guild_id)
+        sort_order = await get_pool().fetchval("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM achievement_defs WHERE guild_id=$1", guild_id)
     await get_pool().execute(
         "INSERT INTO achievement_defs(guild_id, achievement_id, name, description, icon, points, "
         "rarity, secret, trigger_data, created_at, xp_reward, role_rewards, sort_order) "
@@ -641,9 +666,11 @@ async def db_add_achievement_def(guild_id: int, ach: dict):
 
 
 async def db_update_achievement_def(guild_id: int, achievement_id: str, **kwargs):
-    col_map = {"name": "name", "description": "description", "icon": "icon", "points": "points",
-               "rarity": "rarity", "secret": "secret", "xp_reward": "xp_reward",
-               "trigger": "trigger_data", "role_rewards": "role_rewards", "sort_order": "sort_order"}
+    col_map = {
+        "name": "name", "description": "description", "icon": "icon", "points": "points",
+        "rarity": "rarity", "secret": "secret", "xp_reward": "xp_reward",
+        "trigger": "trigger_data", "role_rewards": "role_rewards", "sort_order": "sort_order"
+    }
     sets, vals = [], []
     for k, v in kwargs.items():
         col = col_map.get(k)
@@ -657,8 +684,7 @@ async def db_update_achievement_def(guild_id: int, achievement_id: str, **kwargs
     if not sets:
         return
     vals += [guild_id, achievement_id]
-    await get_pool().execute(
-        f"UPDATE achievement_defs SET {', '.join(sets)} WHERE guild_id=${len(vals) - 1} AND achievement_id=${len(vals)}", *vals)
+    await get_pool().execute(f"UPDATE achievement_defs SET {', '.join(sets)} WHERE guild_id=${len(vals) - 1} AND achievement_id=${len(vals)}", *vals)
     _ach_def_cache.pop(guild_id, None)
 
 
@@ -671,9 +697,8 @@ async def db_get_all_progress(guild_id: int, user_id: int) -> dict:
     key = (guild_id, user_id)
     if key in _prog_cache:
         return _prog_cache[key]
-    rows = await get_pool().fetch(
-        "SELECT metric, value FROM achievement_progress WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
-    d = {"messages_sent": 0.0, "reactions_added": 0.0, "voice_minutes": 0.0}
+    rows = await get_pool().fetch("SELECT metric, value FROM achievement_progress WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
+    d = { "messages_sent": 0.0, "reactions_added": 0.0, "voice_minutes": 0.0 }
     for r in rows:
         d[r["metric"]] = r["value"]
     _prog_cache[key] = d
@@ -687,7 +712,8 @@ async def db_update_progress(guild_id: int, user_id: int, metric: str, delta: fl
     await get_pool().execute(
         "INSERT INTO achievement_progress(guild_id, user_id, metric, value) VALUES($1,$2,$3,$4)"
         " ON CONFLICT (guild_id, user_id, metric) DO UPDATE SET value = excluded.value",
-        guild_id, user_id, metric, new_val)
+        guild_id, user_id, metric, new_val
+    )
 
 
 async def db_get_progress(guild_id: int, user_id: int, metric: str) -> float:
@@ -700,13 +726,13 @@ async def db_set_progress(guild_id: int, user_id: int, metric: str, value: float
     await get_pool().execute(
         "INSERT INTO achievement_progress(guild_id, user_id, metric, value) VALUES($1,$2,$3,$4)"
         " ON CONFLICT (guild_id, user_id, metric) DO UPDATE SET value = excluded.value",
-        guild_id, user_id, metric, value)
+        guild_id, user_id, metric, value
+    )
 
 
 async def db_delete_progress_metric(guild_id: int, user_id: int, metric: str):
     _prog_cache.pop((guild_id, user_id), None)
-    await get_pool().execute(
-        "DELETE FROM achievement_progress WHERE guild_id=$1 AND user_id=$2 AND metric=$3", guild_id, user_id, metric)
+    await get_pool().execute("DELETE FROM achievement_progress WHERE guild_id=$1 AND user_id=$2 AND metric=$3", guild_id, user_id, metric)
 
 
 def db_invalidate_progress_cache(guild_id: int, user_id: int):
@@ -743,7 +769,7 @@ async def db_get_proxies(user_id: int) -> dict[str, dict]:
         key = d.pop("proxy_key")
         d.pop("user_id")
         if d.get("nicks"):
-            d["nicks"] = {int(k): v for k, v in json.loads(d["nicks"]).items()}
+            d["nicks"] = { int(k): v for k, v in json.loads(d["nicks"]).items() }
         else:
             d.pop("nicks", None)
         for f in ("tracked_user_name", "tracked_user_avatar"):
@@ -767,7 +793,7 @@ async def db_get_proxy(user_id: int, key: str) -> dict[str, dict] | None:
     d.pop("proxy_key")
     d.pop("user_id")
     if d.get("nicks"):
-        d["nicks"] = {int(k): v for k, v in json.loads(d["nicks"]).items()}
+        d["nicks"] = { int(k): v for k, v in json.loads(d["nicks"]).items() }
     else:
         d.pop("nicks", None)
     for f in ("tracked_user_name", "tracked_user_avatar"):
@@ -791,7 +817,8 @@ async def db_save_proxy(user_id: int, key: str, proxy: dict):
         "tracked_user_name=excluded.tracked_user_name, tracked_user_avatar=excluded.tracked_user_avatar, "
         "avatar_url=excluded.avatar_url, nicks=excluded.nicks, description=excluded.description",
         user_id, key, proxy["invocation"], proxy.get("name"), proxy.get("tracked_user_name"),
-        proxy.get("tracked_user_avatar"), proxy.get("avatar_url"), nicks, proxy.get("description"))
+        proxy.get("tracked_user_avatar"), proxy.get("avatar_url"), nicks, proxy.get("description")
+    )
 
 
 async def db_delete_proxy(user_id: int, key: str) -> bool:
@@ -812,19 +839,21 @@ async def db_set_autoproxy(user_id: int, enabled: bool, timeout_secs: int | None
     await get_pool().execute(
         "INSERT INTO proxy_autoproxy(user_id, enabled, timeout_secs) VALUES($1,$2,$3) "
         "ON CONFLICT (user_id) DO UPDATE SET enabled=excluded.enabled, timeout_secs=excluded.timeout_secs",
-        user_id, int(enabled), timeout_secs)
+        user_id, int(enabled), timeout_secs
+    )
 
 
 async def db_update_last_proxy_use(user_id: int, proxy_key: str):
     await get_pool().execute(
         "INSERT INTO proxy_autoproxy(user_id, enabled, last_proxy_key, last_used_at) VALUES($1,0,$2,$3) "
         "ON CONFLICT (user_id) DO UPDATE SET last_proxy_key=excluded.last_proxy_key, last_used_at=excluded.last_used_at",
-        user_id, proxy_key, datetime.now().isoformat())
+        user_id, proxy_key, datetime.now().isoformat()
+    )
 
 
 async def db_get_guild_uwu(guild_id: int) -> dict[int, int]:
     rows = await get_pool().fetch("SELECT user_id, type FROM uwu WHERE guild_id=$1", guild_id)
-    return {r["user_id"]: r["type"] for r in rows}
+    return { r["user_id"]: r["type"] for r in rows }
 
 
 async def db_get_uwu_type(guild_id: int, user_id: int) -> int | None:
@@ -835,7 +864,8 @@ async def db_get_uwu_type(guild_id: int, user_id: int) -> int | None:
 async def db_set_uwu(guild_id: int, user_id: int, uwu_type: int):
     await get_pool().execute(
         "INSERT INTO uwu VALUES($1,$2,$3) ON CONFLICT (guild_id, user_id) DO UPDATE SET type=excluded.type",
-        guild_id, user_id, uwu_type)
+        guild_id, user_id, uwu_type
+    )
 
 
 async def db_clear_uwu(guild_id: int, user_id: int):
@@ -868,7 +898,7 @@ async def db_get_submissions_by_user(user_id: int) -> list[dict]:
 
 async def db_get_all_submissions() -> dict[str, dict]:
     rows = await get_pool().fetch("SELECT * FROM submissions")
-    return {r["sub_id"]: _row_to_sub(r) for r in rows}
+    return { r["sub_id"]: _row_to_sub(r) for r in rows }
 
 
 async def db_save_submission(sub: dict):
@@ -879,7 +909,8 @@ async def db_save_submission(sub: dict):
         " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         sub["sub_id"], sub["type"], json.dumps(q) if isinstance(q, (list, tuple)) else q,
         sub["submitter_id"], sub["submitter_name"], sub.get("message_id"), sub.get("guild_id"),
-        sub.get("origin_guild_id"), sub["status"])
+        sub.get("origin_guild_id"), sub["status"]
+    )
 
 
 async def db_update_submission(sub_id: str, **kwargs):
@@ -900,17 +931,21 @@ async def db_delete_submission(sub_id: str):
 
 _LVL_XP_CFG_DEFAULT = {
     "level_formula": "level * 100 + 75",
-    "message": {"enabled": True, "min_xp": 15, "max_xp": 40, "cooldown": 60, "min_length": 0,
-                "multipliers": [], "blacklisted_channels": [], "whitelisted_channels": [], "blacklisted_roles": [],
-                "no_xp_prefixes": [], "effort_xp": {"enabled": True, "bonus_percent": 10, "min_words": 25}},
-    "voice": {"enabled": True, "xp_per_minute": 35.0, "require_others": True, "muted_multiplier": 0.5,
-              "deafened_multiplier": 0.0, "afk_no_xp": True, "blacklisted_channels": []},
-    "reaction": {"enabled": False, "xp_per_reaction": 1.0, "cooldown": 30},
+    "message": {
+        "enabled": True, "min_xp": 15, "max_xp": 40, "cooldown": 60, "min_length": 0,
+        "multipliers": [], "blacklisted_channels": [], "whitelisted_channels": [], "blacklisted_roles": [],
+        "no_xp_prefixes": [], "effort_xp": { "enabled": True, "bonus_percent": 10, "min_words": 25 }
+    },
+    "voice": {
+        "enabled": True, "xp_per_minute": 35.0, "require_others": True, "muted_multiplier": 0.5,
+        "deafened_multiplier": 0.0, "afk_no_xp": True, "blacklisted_channels": []
+    },
+    "reaction": { "enabled": False, "xp_per_reaction": 1.0, "cooldown": 30 },
     "allow_bots": False,
     "allow_webhooks": False,
 }
-_LVL_LEVELUP_DEFAULT = {"enabled": True, "message": "${user_mention}, you just reached level **${level}**! 🎉\n${earned:You earned the ${mention} role!}", "channel": None, "dm": False, "image": True}
-_LVL_ROLES_DEFAULT = {"first_place": None, "rewards": []}
+_LVL_LEVELUP_DEFAULT = { "enabled": True, "message": "${user_mention}, you just reached level **${level}**! 🎉\n${earned:You earned the ${mention} role!}", "channel": None, "dm": False, "image": True }
+_LVL_ROLES_DEFAULT = { "first_place": None, "rewards": [] }
 
 
 async def db_ensure_levelling(guild_id: int):
@@ -918,15 +953,14 @@ async def db_ensure_levelling(guild_id: int):
         return
     row = await get_pool().fetchrow("SELECT * FROM levelling_config WHERE guild_id=$1", guild_id)
     if not row:
-        cfg = {"enabled": False, "xp_config": deepcopy(_LVL_XP_CFG_DEFAULT),
-               "levelup": deepcopy(_LVL_LEVELUP_DEFAULT), "roles": deepcopy(_LVL_ROLES_DEFAULT)}
+        cfg = { "enabled": False, "xp_config": deepcopy(_LVL_XP_CFG_DEFAULT), "levelup": deepcopy(_LVL_LEVELUP_DEFAULT), "roles": deepcopy(_LVL_ROLES_DEFAULT) }
         await get_pool().execute(
             "INSERT INTO levelling_config VALUES($1,$2,$3,$4,$5)",
-            guild_id, 0, json.dumps(cfg["xp_config"]), json.dumps(cfg["levelup"]), json.dumps(cfg["roles"]))
+            guild_id, 0, json.dumps(cfg["xp_config"]), json.dumps(cfg["levelup"]), json.dumps(cfg["roles"])
+        )
         _lvl_cfg_cache[guild_id] = cfg
     else:
-        cfg = {"enabled": bool(row["enabled"]), "xp_config": json.loads(row["xp_config"]),
-               "levelup": json.loads(row["levelup"]), "roles": json.loads(row["roles"])}
+        cfg = {"enabled": bool(row["enabled"]), "xp_config": json.loads(row["xp_config"]), "levelup": json.loads(row["levelup"]), "roles": json.loads(row["roles"])}
         cfg["xp_config"].setdefault("level_formula", _LVL_XP_CFG_DEFAULT["level_formula"])
         cfg["xp_config"].setdefault("allow_webhooks", False)
         mc = cfg["xp_config"].setdefault("message", {})
@@ -947,7 +981,18 @@ async def db_save_levelling_config(guild_id: int, cfg: dict):
     await get_pool().execute(
         "INSERT INTO levelling_config VALUES($1,$2,$3,$4,$5) ON CONFLICT (guild_id) DO UPDATE SET "
         "enabled=excluded.enabled, xp_config=excluded.xp_config, levelup=excluded.levelup, roles=excluded.roles",
-        guild_id, int(cfg["enabled"]), json.dumps(cfg["xp_config"]), json.dumps(cfg["levelup"]), json.dumps(cfg["roles"]))
+        guild_id, int(cfg["enabled"]), json.dumps(cfg["xp_config"]), json.dumps(cfg["levelup"]), json.dumps(cfg["roles"])
+    )
+
+
+_LVL_ORDER = "total_xp DESC, user_id ASC"
+
+
+def _lvl_row(row) -> dict:
+    d = dict(row)
+    for col in ("xp", "level", "total_xp"):
+        d[col] = int(d[col])
+    return d
 
 
 async def db_get_level_user(guild_id: int, user_id: int) -> dict:
@@ -955,7 +1000,7 @@ async def db_get_level_user(guild_id: int, user_id: int) -> dict:
     if key in _lvl_user_cache:
         return _lvl_user_cache[key]
     row = await get_pool().fetchrow("SELECT * FROM levelling_users WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
-    d = dict(row) if row else {"guild_id": guild_id, "user_id": user_id, "xp": 0.0, "level": 0, "total_xp": 0.0, "last_message_ts": 0.0}
+    d = _lvl_row(row) if row else { "guild_id": guild_id, "user_id": user_id, "xp": 0, "level": 0, "total_xp": 0, "last_message_ts": 0.0 }
     _lvl_user_cache[key] = d
     return d
 
@@ -969,8 +1014,8 @@ async def db_ensure_level_user(guild_id: int, user_id: int):
     await get_pool().execute("INSERT INTO user_profiles(user_id) VALUES($1) ON CONFLICT DO NOTHING", user_id)
 
 
-async def db_update_level_user(guild_id: int, user_id: int, xp: float, level: int, total_xp: float,
-                                last_message_ts: float | None = None):
+async def db_update_level_user(guild_id: int, user_id: int, xp: int, level: int, total_xp: int, last_message_ts: float | None = None):
+    xp, level, total_xp = int(xp), int(level), int(total_xp)
     key = (guild_id, user_id)
     cached = _lvl_user_cache.get(key, {})
     cached.update({"xp": xp, "level": level, "total_xp": total_xp})
@@ -982,11 +1027,28 @@ async def db_update_level_user(guild_id: int, user_id: int, xp: float, level: in
         "INSERT INTO levelling_users(guild_id, user_id, xp, level, total_xp, last_message_ts) VALUES($1,$2,$3,$4,$5,$6)"
         " ON CONFLICT (guild_id, user_id) DO UPDATE SET xp = excluded.xp, level = excluded.level, "
         "total_xp = excluded.total_xp, last_message_ts = excluded.last_message_ts",
-        guild_id, user_id, xp, level, total_xp, ts)
+        guild_id, user_id, Decimal(xp), Decimal(level), Decimal(total_xp), ts
+    )
+
+
+async def db_bulk_set_level_users(guild_id: int, rows: Iterable[tuple[int, int, int, int]]) -> int:
+    batch = [(guild_id, uid, Decimal(level), Decimal(xp), Decimal(total)) for uid, level, xp, total in rows]
+    if not batch:
+        return 0
+    async with get_pool().acquire() as con, con.transaction():
+        await con.executemany(
+            "INSERT INTO levelling_users(guild_id, user_id, level, xp, total_xp) VALUES($1, $2, $3, $4, $5) "
+            "ON CONFLICT (guild_id, user_id) DO UPDATE SET level = excluded.level, xp = excluded.xp, "
+            "total_xp = excluded.total_xp", batch
+        )
+        await con.executemany("INSERT INTO user_profiles(user_id) VALUES($1) ON CONFLICT DO NOTHING", [(b[1],) for b in batch])
+    for _, uid, *_ in batch:
+        _lvl_user_cache.pop((guild_id, uid), None)
+    return len(batch)
 
 
 async def db_get_leaderboard(guild_id: int, limit: int | None = None) -> list[tuple[int, dict]]:
-    q = "SELECT * FROM levelling_users WHERE guild_id=$1 ORDER BY total_xp DESC"
+    q = f"SELECT * FROM levelling_users WHERE guild_id=$1 ORDER BY {_LVL_ORDER}"
     params = [guild_id]
     if limit:
         q += " LIMIT $2"
@@ -994,7 +1056,7 @@ async def db_get_leaderboard(guild_id: int, limit: int | None = None) -> list[tu
     rows = await get_pool().fetch(q, *params)
     result = []
     for r in rows:
-        d = dict(r)
+        d = _lvl_row(r)
         _lvl_user_cache[(guild_id, d["user_id"])] = d
         result.append((d["user_id"], d))
     return result
@@ -1014,7 +1076,7 @@ async def db_reset_all_level_users(guild_id: int):
 
 
 async def db_rank_in_guild(guild, user_id: int) -> int | None:
-    rows = await get_pool().fetch("SELECT user_id FROM levelling_users WHERE guild_id=$1 ORDER BY total_xp DESC", guild.id)
+    rows = await get_pool().fetch(f"SELECT user_id FROM levelling_users WHERE guild_id=$1 ORDER BY {_LVL_ORDER}", guild.id)
     rank = 0
     for row in rows:
         if guild.get_member(row["user_id"]) is None:
@@ -1027,14 +1089,15 @@ async def db_rank_in_guild(guild, user_id: int) -> int | None:
 
 async def db_get_user_profile(user_id: int) -> dict:
     row = await get_pool().fetchrow("SELECT * FROM user_profiles WHERE user_id=$1", user_id)
-    return {"custom_bg": row["custom_bg"], "custom_color": row["custom_color"]} if row else {"custom_bg": None, "custom_color": None}
+    return { "custom_bg": row["custom_bg"], "custom_color": row["custom_color"] } if row else { "custom_bg": None, "custom_color": None }
 
 
 async def db_save_user_profile(user_id: int, custom_bg: str | None, custom_color: str | None):
     await get_pool().execute(
         "INSERT INTO user_profiles VALUES($1,$2,$3) ON CONFLICT (user_id) "
         "DO UPDATE SET custom_bg=excluded.custom_bg, custom_color=excluded.custom_color",
-        user_id, custom_bg, custom_color)
+        user_id, custom_bg, custom_color
+    )
 
 
 async def db_get_user_language(user_id: int) -> str | None:
@@ -1044,7 +1107,8 @@ async def db_get_user_language(user_id: int) -> str | None:
 async def db_set_user_language(user_id: int, code: str):
     await get_pool().execute(
         "INSERT INTO user_languages (user_id, code) VALUES ($1, $2) "
-        "ON CONFLICT (user_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", user_id, code)
+        "ON CONFLICT (user_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", user_id, code
+    )
 
 
 async def db_get_guild_language(guild_id: int) -> str | None:
@@ -1054,17 +1118,18 @@ async def db_get_guild_language(guild_id: int) -> str | None:
 async def db_set_guild_language(guild_id: int, code: str):
     await get_pool().execute(
         "INSERT INTO guild_languages (guild_id, code) VALUES ($1, $2) "
-        "ON CONFLICT (guild_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", guild_id, code)
+        "ON CONFLICT (guild_id) DO UPDATE SET code=EXCLUDED.code, updated_at=now()", guild_id, code
+    )
 
 
 async def db_get_all_levelling_for_user(user_id: int) -> list[dict]:
     rows = await get_pool().fetch("SELECT * FROM levelling_users WHERE user_id=$1", user_id)
-    return [dict(r) for r in rows]
+    return [_lvl_row(r) for r in rows]
 
 
 async def db_get_top_level_user(guild_id: int) -> tuple[int, dict] | None:
-    row = await get_pool().fetchrow("SELECT * FROM levelling_users WHERE guild_id=$1 ORDER BY total_xp DESC LIMIT 1", guild_id)
-    return (row["user_id"], dict(row)) if row else None
+    row = await get_pool().fetchrow(f"SELECT * FROM levelling_users WHERE guild_id=$1 ORDER BY {_LVL_ORDER} LIMIT 1", guild_id)
+    return (row["user_id"], _lvl_row(row)) if row else None
 
 
 async def db_get_haiku_enabled(guild_id: int) -> bool:
@@ -1075,7 +1140,8 @@ async def db_get_haiku_enabled(guild_id: int) -> bool:
 async def db_set_haiku_enabled(guild_id: int, enabled: bool):
     await get_pool().execute(
         "INSERT INTO haiku_config VALUES($1,$2) ON CONFLICT (guild_id) DO UPDATE SET enabled=excluded.enabled",
-        guild_id, int(enabled))
+        guild_id, int(enabled)
+    )
 
 
 async def db_get_fake_nitro_enabled(guild_id: int) -> bool:
@@ -1086,7 +1152,8 @@ async def db_get_fake_nitro_enabled(guild_id: int) -> bool:
 async def db_set_fake_nitro_enabled(guild_id: int, enabled: bool):
     await get_pool().execute(
         "INSERT INTO nitro_config VALUES($1,$2) ON CONFLICT (guild_id) DO UPDATE SET enabled=excluded.enabled",
-        guild_id, int(enabled))
+        guild_id, int(enabled)
+    )
 
 
 async def db_get_tag(guild_id: int, name: str) -> dict | None:
@@ -1107,19 +1174,22 @@ async def db_get_all_tags(guild_id: int) -> list[dict]:
 async def db_save_tag(guild_id: int, name: str, content: str, creator_id: int, image_url: str | None = None):
     await get_pool().execute(
         "INSERT INTO tags(guild_id, name, content, creator_id, created_at, uses, image_url) VALUES($1,$2,$3,$4,$5,0,$6)",
-        guild_id, name.lower(), content, creator_id, datetime.now().isoformat(), image_url)
+        guild_id, name.lower(), content, creator_id, datetime.now().isoformat(), image_url
+    )
 
 
 async def db_set_tag_trigger(guild_id: int, name: str, trigger: str | None) -> bool:
     if trigger:
         row = await get_pool().fetchrow(
             "SELECT name FROM tags WHERE guild_id=$1 AND trigger_phrase=$2 AND name!=$3",
-            guild_id, trigger.lower(), name.lower())
+            guild_id, trigger.lower(), name.lower()
+        )
         if row:
             return False
     await get_pool().execute(
         "UPDATE tags SET trigger_phrase=$1 WHERE guild_id=$2 AND name=$3",
-        trigger.lower() if trigger else None, guild_id, name.lower())
+        trigger.lower() if trigger else None, guild_id, name.lower()
+    )
     return True
 
 
@@ -1131,7 +1201,8 @@ async def db_get_tag_restrict(guild_id: int) -> bool:
 async def db_set_tag_restrict(guild_id: int, restrict: bool):
     await get_pool().execute(
         "INSERT INTO tag_config VALUES($1,$2) ON CONFLICT (guild_id) DO UPDATE SET restrict_creation=excluded.restrict_creation",
-        guild_id, int(restrict))
+        guild_id, int(restrict)
+    )
 
 
 async def db_delete_tag(guild_id: int, name: str) -> bool:
@@ -1151,21 +1222,26 @@ async def db_update_tag_embed(guild_id: int, name: str, embed_data: dict | None,
     if content is not None:
         await get_pool().execute(
             "UPDATE tags SET content=$1, embed_data=$2 WHERE guild_id=$3 AND name=$4",
-            content, json.dumps(embed_data) if embed_data else None, guild_id, name.lower())
+            content, json.dumps(embed_data) if embed_data else None, guild_id, name.lower()
+        )
     else:
         await get_pool().execute(
             "UPDATE tags SET embed_data=$1 WHERE guild_id=$2 AND name=$3",
-            json.dumps(embed_data) if embed_data else None, guild_id, name.lower())
+            json.dumps(embed_data) if embed_data else None, guild_id, name.lower()
+        )
 
 
-async def db_create_poll(message_id: int, channel_id: int, guild_id: int | None,
-                          requester_id: int, question: str, options: list[str], anonymous: bool = False,
-                          hide_results: bool = False):
+async def db_create_poll(
+    message_id: int, channel_id: int, guild_id: int | None,
+    requester_id: int, question: str, options: list[str], anonymous: bool = False,
+    hide_results: bool = False
+):
     await get_pool().execute(
         "INSERT INTO polls(message_id, channel_id, guild_id, requester_id, question, options, votes, ended, created_at, anonymous, hide_results)"
         " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         message_id, channel_id, guild_id, requester_id, question, json.dumps(options),
-        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous), int(anonymous and hide_results))
+        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous), int(anonymous and hide_results)
+    )
 
 
 async def db_get_poll(message_id: int) -> dict | None:
@@ -1187,7 +1263,8 @@ async def db_set_poll_vote(message_id: int, user_id: int, option_idx: int) -> di
     poll["votes"][user_id] = option_idx
     await get_pool().execute(
         "UPDATE polls SET votes=$1 WHERE message_id=$2",
-        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id)
+        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
+    )
     return poll
 
 
@@ -1198,7 +1275,8 @@ async def db_clear_poll_vote(message_id: int, user_id: int) -> dict | None:
     del poll["votes"][user_id]
     await get_pool().execute(
         "UPDATE polls SET votes=$1 WHERE message_id=$2",
-        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id)
+        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
+    )
     return poll
 
 

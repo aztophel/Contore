@@ -84,7 +84,9 @@ async def pokemon_cr(
         my_species_id=my_pokemon["species_id"] if my_pokemon else None,
         my_level=my_pokemon["level"] if my_pokemon else None,
         my_gender=my_pokemon.get("gender") if my_pokemon else None,
-        dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, habitat=(area or "").strip().lower() or None, my_ref_level=my_ref_level, wild_level=level)
+        dex_seen=caught_ids, turn=max(1, turn), is_night=is_night, habitat=(area or "").strip().lower() or None, my_ref_level=my_ref_level, wild_level=level,
+        generation=await repository.guild_generation(ctx.guild_id)
+    )
 
     lang = await i18n.get_user_language(ctx.user.id)
 

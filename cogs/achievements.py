@@ -17,7 +17,7 @@ from discord.ui import Button, View, button
 from discord.utils import MISSING
 
 import core.db as db
-from cogs.levelling import award_xp
+from cogs.levelling import award_xp, get_level_user
 from config import OWNER_ID, PERMS
 from core import i18n
 from core.choices import ChoiceSet
@@ -231,10 +231,10 @@ async def evaluate_condition_tree(cond: dict, guild_id: int, user_id: int, conte
     if t == "role":
         return any(r.id == cond.get("role_id") for r in (context.get("roles") or []))
     if t == "level":
-        ud = await db.db_get_level_user(guild_id, user_id)
+        ud = await get_level_user(guild_id, user_id)
         return ud.get("level", 0) >= cond.get("level", 0)
     if t == "xp":
-        ud = await db.db_get_level_user(guild_id, user_id)
+        ud = await get_level_user(guild_id, user_id)
         return ud.get("total_xp", 0) >= cond.get("xp", 0)
     if t == "custom":
         return prog.get(cond.get("metric", ""), 0) >= cond.get("count", 0)
@@ -1744,7 +1744,7 @@ class AchievementsCog(commands.Cog):
         completion_bar = "█" * filled + "░" * (bar_length - filled)
 
         progress = await db.db_get_all_progress(ctx.guild_id, target.id)
-        level_data = await db.db_get_level_user(ctx.guild_id, target.id)
+        level_data = await get_level_user(ctx.guild_id, target.id)
         target_member = ctx.guild.get_member(target.id)
         target_roles = target_member.roles if target_member else []
 
@@ -1812,7 +1812,7 @@ class AchievementsCog(commands.Cog):
         lang = await i18n.get_user_language(ctx.user.id)
 
         progress = await db.db_get_all_progress(ctx.guild_id, target.id)
-        level_data = await db.db_get_level_user(ctx.guild_id, target.id)
+        level_data = await get_level_user(ctx.guild_id, target.id)
         user_achievements = await db.db_get_user_achievements(ctx.guild_id, target.id)
         target_member = ctx.guild.get_member(target.id)
         target_roles = target_member.roles if target_member else []
