@@ -540,7 +540,7 @@ class SpeciesButtons(ui.ActionRow):
     @ui.button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
     async def btn_moves(self, ctx: Interaction, _: Button):
         lang = await i18n.get_user_language(ctx.user.id)
-        learnset = get_learnsets().get(self.species.id)
+        learnset = get_learnsets().get(self.species.id, self.generation)
 
         def _line(mv_name: str, tag: str) -> str:
             summary = move_summary(mv_name)

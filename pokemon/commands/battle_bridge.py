@@ -124,7 +124,7 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, gener
         emoji=str(species_emoji(species.id, encounter.shiny, encounter.form_slug))
     )
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
-    rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level)
+    rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level, generation)
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
     battler.tera_type = roll_tera_type(species, encounter.form_slug)
     return battler
@@ -297,7 +297,7 @@ def _t(lang: str, key: str, /, **fmt) -> str:
     return i18n.tr(lang, f"pokemon.commands.battle_bridge.{key}", **fmt)
 
 
-async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friendship: int = 0, lang: str = DEFAULT_LANGUAGE) -> None:
+async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friendship: int = 0, lang: str = DEFAULT_LANGUAGE, ruleset: int = 9) -> None:
     old_level, new_level = await award_pokemon_xp(pid, amount)
     p = await get_pokemon(pid)
     if p is None:
@@ -308,7 +308,7 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friend
     engine_log.append(_t(lang, "exp_gained.one" if abs(amount) == 1 else "exp_gained.other", pokemon=pokedisplay(p), amount=amount))
     if new_level > old_level:
         engine_log.append(_t(lang, "level_up", pokemon=pokedisplay(p), level=new_level))
-        await handle_level_up(bot, pid, old_level, new_level, engine_log)
+        await handle_level_up(bot, pid, old_level, new_level, engine_log, ruleset)
         species = get_species_repo().get(p["species_id"])
         if species and p.get("current_hp") is not None and not p.get("fainted_at"):
             old_max = pokemon_max_hp({**p, "level": old_level}, species)
@@ -333,9 +333,9 @@ class XpLedger:
         self.xp[battler] = self.xp.get(battler, 0) + xp
         self.friendship[battler] = self.friendship.get(battler, 0) + friendship
 
-    async def pay(self, bot, log: list[str], lang: str = DEFAULT_LANGUAGE) -> None:
+    async def pay(self, bot, log: list[str], lang: str = DEFAULT_LANGUAGE, ruleset: int = 9) -> None:
         for battler, xp in self.xp.items():
-            await _grant_xp(bot, _owned_pokemon_id(battler), xp, log, friendship=self.friendship.get(battler, 0), lang=lang)
+            await _grant_xp(bot, _owned_pokemon_id(battler), xp, log, friendship=self.friendship.get(battler, 0), lang=lang, ruleset=ruleset)
 
 
 def collect_xp_for_record(
@@ -365,7 +365,7 @@ def collect_xp_for_record(
     return fighters
 
 
-async def award_trainer_battle_xp(bot, engine) -> list[str]:
+async def award_trainer_battle_xp(bot, engine: BattleEngine) -> list[str]:
     ledger, log = XpLedger(), []
     for side in engine.sides:
         if side.wild_encounter is not None:
@@ -374,12 +374,12 @@ async def award_trainer_battle_xp(bot, engine) -> list[str]:
             if record.fainted.side is not side and record.fainted.side.wild_encounter is None:
                 collect_xp_for_record(ledger, side, record, trainer_battle=True, friendship_gain=2, generation=engine.ruleset.number)
 
-    await ledger.pay(bot, log, engine.lang)
+    await ledger.pay(bot, log, engine.lang, engine.ruleset.number)
     return log
 
 
 async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multiplier: float = 1.0, generation: int = 9) -> None:
-    per_stat_cap = 255 if generation <= 5 else 252  # Gens 3-5 allow 255 in one stat; Gen 6 onwards cap it at 252
+    per_stat_cap = 255 if generation <= 5 else 252
     p = await get_pokemon(pokemon_id)
     if not p:
         return
@@ -430,7 +430,7 @@ async def award_wild_defeat_rewards(bot, engine, my_side, wild: Battler, species
     record = next((r for r in engine.faint_records if r.fainted is wild), None) or engine.make_faint_record(wild)
     ledger = XpLedger()
     fighters = collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=3, generation=engine.ruleset.number)
-    await ledger.pay(bot, log, engine.lang)
+    await ledger.pay(bot, log, engine.lang, engine.ruleset.number)
     if not fighters and mine is not None and _owned_pokemon_id(mine) is not None:
         fighters = [mine]
     for b in fighters:
@@ -489,7 +489,7 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     if record is not None:
         ledger = XpLedger()
         collect_xp_for_record(ledger, my_side, record, trainer_battle=False, friendship_gain=2, generation=engine.ruleset.number)
-        await ledger.pay(bot, log, engine.lang)
+        await ledger.pay(bot, log, engine.lang, engine.ruleset.number)
 
     if guild_id:
         cfg = await get_pokemon_config(guild_id)

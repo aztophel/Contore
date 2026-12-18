@@ -3202,6 +3202,7 @@ Tera type\: {tera}
         restored_pp_all: restored PP to all moves
         used_on: Used {item} on {pokemon}.
         used_on_2: Used **{move}** on {pokemon}.
+        cant_learn_tm: **{pokemon}** can't learn **{move}** from a TM!
         cant_use: {item} can't be used this way.
         in_battle: Finish your current battle first!
         no_revive: You have no {item}. Check {command}.
@@ -3500,14 +3501,13 @@ Tera type\: {tera}
         too_poor: Breeding these two would produce a **{predicted_sp}** egg, costing **₽{predicted_cost:,}**. You only have **₽{balance:,}**.
         accepted: Breeding accepted! 💖
         cancelled: Breeding cancelled.
-        confirm: Breed {pokemon} with {pokemon2} for **~₽{predicted_cost:,}**{discount_note}? You'll receive the **{emoji} {predicted_sp}** egg.
+        confirm: Breed {pokemon} with {pokemon2} for **~₽{predicted_cost:,}**? You'll receive the **{emoji} {predicted_sp}** egg.
         cant_afford_now: You can no longer afford the **₽{predicted_cost:,}** breeding fee.
         paid: 💖 Paid **₽{cost:,}**. An egg will hatch for you in ~{hatch_hours}h.
         declined: Declined.
         request: <@{owner_id}>, {requester} wants to breed their {pokemon} with your {pokemon2}! This will cost {requester} ~**₽{predicted_cost:,}**{discount_note}. Do you accept?
         no_longer_possible: Either the breeding fee is no longer affordable, or one of the Pokémon involved has been released and is no longer eligible for breeding.
         conceived: 💖 Paid **₽{cost:,}**. An egg was conceived! It'll hatch for you in ~{hatch_hours}h.
-        ot_discount: ({discount:.0%} off for different Original Trainers)
     }
 
     species_info: {

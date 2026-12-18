@@ -73,6 +73,18 @@ def _learnset_from_dict(species_id: int, raw: dict) -> Learnset:
 
 
 _EMPTY = Learnset(species_id=-1)
+_MODERN_GENERATION = 7
+GENERATION_DATA_PATH = DEFAULT_DATA_PATH.with_name("generation_learnsets.json")
+_generation_tables: dict[int, dict[int, Learnset]] = {}
+
+
+def _generation_table(generation: int) -> dict[int, Learnset]:
+    if not _generation_tables and GENERATION_DATA_PATH.exists():
+        with GENERATION_DATA_PATH.open(encoding="utf-8") as fh:
+            raw = json.load(fh)
+        for gen, species in raw.items():
+            _generation_tables[int(gen)] = {int(sid): _learnset_from_dict(int(sid), entry) for sid, entry in species.items()}
+    return _generation_tables.get(generation, {})
 
 
 def _reclassify_with_species_data(raw: dict[str, dict]) -> None:
@@ -95,7 +107,12 @@ class LearnsetRepository:
         _reclassify_with_species_data(raw)
         return cls({int(sid): _learnset_from_dict(int(sid), entry) for sid, entry in raw.items()})
 
-    def get(self, species_id: int) -> Learnset:
+    def get(self, species_id: int, generation: int | None = None) -> Learnset:
+        """The species' learnset, as it was in `generation` (None or Gen 7+ gives the modern, merged table)."""
+        if generation is not None and generation < _MODERN_GENERATION:
+            table = _generation_table(generation)
+            if table:
+                return table.get(species_id, _EMPTY)
         return self._by_id.get(species_id, _EMPTY)
 
     def all(self) -> list[Learnset]:

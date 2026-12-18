@@ -99,8 +99,8 @@ def ensure_attacking_move(selected: list[str], available: list[str]) -> list[str
     return selected + [replacement]
 
 
-def roll_initial_moveset(species_id: int, level: int) -> list[MoveSlot]:
-    learnable = get_learnsets().get(species_id).moves_at_or_below(level)
+def roll_initial_moveset(species_id: int, level: int, generation: int | None = None) -> list[MoveSlot]:
+    learnable = get_learnsets().get(species_id, generation).moves_at_or_below(level)
     if not learnable:
         learnable = ["tackle"]
     selected = list(dict.fromkeys(learnable))[-4:]

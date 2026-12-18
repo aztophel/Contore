@@ -33,8 +33,8 @@ async def sync_keldeo_form(pokemon_id: int) -> None:
         await repository.set_pokemon_form(pokemon_id, form)
 
 
-def relearnable_moves(p: dict, species: Species) -> list[str]:
-    learnable = get_learnsets().get(species.id).moves_at_or_below(p["level"])
+def relearnable_moves(p: dict, species: Species, generation: int | None = None) -> list[str]:
+    learnable = get_learnsets().get(species.id, generation).moves_at_or_below(p["level"])
     known = {m["name"] for m in loads(p.get("moves") or "[]")}
     return sorted({mv for mv in learnable if mv not in known})
 
@@ -282,7 +282,7 @@ async def pokemon_relearn(ctx: Interaction, pokemon: str):
         await respond(ctx, i18n.tr(lang, "pokemon.relearn.unknown_species"), ephemeral=True)
         return
 
-    moves = relearnable_moves(p, species)
+    moves = relearnable_moves(p, species, await repository.guild_generation(ctx.guild_id))
     if not moves:
         await respond(
             ctx, i18n.tr(lang, "pokemon.relearn.nothing_forgotten", name=pokemon_display_name(p)),

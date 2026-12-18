@@ -102,19 +102,19 @@ async def check_level_evolutions(pokemon: dict) -> list:
     return list(found.values())
 
 
-async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, log: list[str]) -> None:
+async def handle_level_up(bot, pokemon_id: int, old_level: int, new_level: int, log: list[str], generation: int | None = None) -> None:
     p = await repository.get_pokemon(pokemon_id)
     if not p:
         return
-    asyncio.create_task(process_level_up(bot, pokemon_id, p["owner_id"], p["species_id"], old_level, new_level))
+    asyncio.create_task(process_level_up(bot, pokemon_id, p["owner_id"], p["species_id"], old_level, new_level, generation))
 
 
-async def _teach_moves_for_level(bot, pokemon_id: int, owner_id: int, species_id: int, level: int) -> None:
-    for mv in get_learnsets().get(species_id).moves_at_exactly(level):
+async def _teach_moves_for_level(bot, pokemon_id: int, owner_id: int, species_id: int, level: int, generation: int | None = None) -> None:
+    for mv in get_learnsets().get(species_id, generation).moves_at_exactly(level):
         await _offer_move_learn(bot, pokemon_id, owner_id, mv)
 
 
-async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int, from_level: int, to_level: int) -> None:
+async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int, from_level: int, to_level: int, generation: int | None = None) -> None:
     lvl = from_level + 1
     while lvl <= to_level:
         p_now = await repository.get_pokemon(pokemon_id)
@@ -125,7 +125,7 @@ async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int,
         if conds:
             asyncio.create_task(offer_evolution(bot, temp, conds, resume_level=lvl, resume_to=to_level))
             return
-        await _teach_moves_for_level(bot, pokemon_id, owner_id, species_id, lvl)
+        await _teach_moves_for_level(bot, pokemon_id, owner_id, species_id, lvl, generation)
         lvl += 1
 
 

@@ -23,6 +23,7 @@ from pokemon.commands.stats import iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.dex.natures import NATURES, NATURE_MODS
 from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
@@ -954,6 +955,10 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
 
     if item_clean.startswith("TM: "):
         move_name = item_clean[4:]
+        species_tms = get_learnsets().get(p["species_id"], await repository.guild_generation(ctx.guild_id)).tm_moves
+        if move_name not in species_tms:
+            await respond(ctx, i18n.tr(lang, "pokemon.item_use.cant_learn_tm", move=move_display_name(move_name), pokemon=pokedisplay(p)), ephemeral=True)
+            return
 
         async def handle_move_learn():
             learned = await _offer_move_learn(ctx.client, pokemon_id, ctx.user.id, move_name)

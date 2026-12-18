@@ -262,8 +262,8 @@ def inherit_egg_form(mine: dict, partner: dict, child_species_id: int) -> str | 
     return None
 
 
-def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list[dict]:
-    learnset = get_learnsets().get(child_species.id)
+def inherit_egg_moves(mine: dict, partner: dict, child_species: Species, generation: int | None = None) -> list[dict]:
+    learnset = get_learnsets().get(child_species.id, generation)
     base_moves = learnset.moves_at_exactly(1) or learnset.moves_at_or_below(1)
     if not base_moves:
         base_moves = ["tackle"]
@@ -288,7 +288,7 @@ def inherit_egg_moves(mine: dict, partner: dict, child_species: Species) -> list
             final.pop(0)
             final.append(mv)
 
-    return [{"name": name, "pp": move_pp(name), "max_pp": move_pp(name)} for name in final[-4:]]
+    return [{ "name": name, "pp": move_pp(name), "max_pp": move_pp(name) } for name in final[-4:]]
 
 
 def egg_hatch_hours(species_id: int, generation: int | None = None) -> int:
@@ -397,18 +397,17 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     different_ot = different_original_trainers(mine, partner)
     predicted_cost = breed_cost_for_species(predicted_child, different_ot=different_ot)
     public = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
-    discount_note = i18n.sentence_separator(lang) + i18n.tr(lang, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
-    public_discount_note = i18n.sentence_separator(public) + i18n.tr(public, "pokemon.breeding.ot_discount", discount=DIFFERENT_OT_DISCOUNT) if different_ot else ""
     predicted_sp = species_repo.get(predicted_child)
 
     balance = await repository.get_pokedollars(ctx.user.id)
     if balance < predicted_cost:
         await respond(
             ctx, i18n.tr(
-            lang, "pokemon.breeding.too_poor",
-            predicted_sp=predicted_sp.name if predicted_sp else '?',
-            predicted_cost=predicted_cost,
-            balance=balance), ephemeral=True
+                lang, "pokemon.breeding.too_poor",
+                predicted_sp=predicted_sp.name if predicted_sp else '?',
+                predicted_cost=predicted_cost,
+                balance=balance
+            ), ephemeral=True
         )
         return
 
@@ -433,7 +432,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         ball_type = egg_ball_type(mine2, partner2)
         child_ivs = inherit_egg_ivs(mine2, partner2)
         child_form = inherit_egg_form(mine2, partner2, child)
-        child_moves = inherit_egg_moves(mine2, partner2, child_sp) if child_sp else []
+        child_moves = inherit_egg_moves(mine2, partner2, child_sp, generation) if child_sp else []
         child_nature = inherit_egg_nature(mine2, partner2)
         child_ability = inherit_egg_ability(mine2, partner2, child_sp, generation) if child_sp else ""
         hatch_hours = egg_hatch_hours(child, generation)
@@ -449,8 +448,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
         yes = Yes(
             lang=lang,
             users=[ctx.user.id],
-            confirm={"embed": Embed(description=i18n.tr(lang, "pokemon.breeding.accepted"), colour=0xFFD500)},
-            deny={"embed": Embed(description=i18n.tr(lang, "pokemon.breeding.cancelled"), colour=0xFF0000)}
+            confirm={ "embed": Embed(description=i18n.tr(lang, "pokemon.breeding.accepted"), colour=0xFFD500) },
+            deny={ "embed": Embed(description=i18n.tr(lang, "pokemon.breeding.cancelled"), colour=0xFF0000) }
         )
         await respond(
             ctx, i18n.tr(
@@ -458,7 +457,6 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             pokemon=_with_held_item(mine),
             pokemon2=_with_held_item(partner),
             predicted_cost=predicted_cost,
-            discount_note=discount_note,
             emoji=species_emoji(predicted_child),
             predicted_sp=predicted_sp.name if predicted_sp else '?'), view=yes, ephemeral=True
         )
@@ -476,8 +474,8 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
     yes = Yes(
         lang=public,
         users=[partner["owner_id"]],
-        confirm={"embed": Embed(description=i18n.tr(public, "pokemon.breeding.accepted"), colour=0xFFD500)},
-        deny={"embed": Embed(description=i18n.tr(public, "pokemon.breeding.declined"), colour=0xFF0000)}
+        confirm={ "embed": Embed(description=i18n.tr(public, "pokemon.breeding.accepted"), colour=0xFFD500) },
+        deny={ "embed": Embed(description=i18n.tr(public, "pokemon.breeding.declined"), colour=0xFF0000) }
     )
     await respond(
         ctx, i18n.tr(
@@ -486,8 +484,7 @@ async def pokemon_breed(ctx: Interaction, your_pokemon: str, partner_pokemon: st
             requester=ctx.user.mention,
             pokemon=_with_held_item(mine),
             pokemon2=_with_held_item(partner),
-            predicted_cost=predicted_cost,
-            discount_note=public_discount_note
+            predicted_cost=predicted_cost
         ),
         view=yes, allowed_mentions=AllowedMentions(users=True)
     )

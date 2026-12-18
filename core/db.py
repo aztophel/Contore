@@ -252,23 +252,6 @@ async def db_init() -> None:
     CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC);
     CREATE INDEX IF NOT EXISTS idx_quotes_user ON quotes(user_id);
 """)
-    await _migrate_levelling_users()
-
-
-async def _migrate_levelling_users() -> None:
-    rows = await get_pool().fetch(
-        "SELECT column_name, data_type FROM information_schema.columns "
-        "WHERE table_schema = current_schema() AND table_name = 'levelling_users' "
-        "AND column_name IN ('xp', 'level', 'total_xp')"
-    )
-    stale = [r["column_name"] for r in rows if r["data_type"] != "numeric"]
-    async with get_pool().acquire() as con, con.transaction():
-        await con.execute("DROP INDEX IF EXISTS idx_levelling_users_guild_rank")
-        if stale:
-            await con.execute("DROP INDEX IF EXISTS idx_levelling_users_guild_xp")
-            for col in stale:
-                await con.execute(f"ALTER TABLE levelling_users ALTER COLUMN {col} TYPE NUMERIC USING ROUND({col}::numeric)")
-        await con.execute("CREATE INDEX IF NOT EXISTS idx_levelling_users_guild_xp ON levelling_users(guild_id, total_xp DESC)")
 
 
 async def db_close() -> None:
