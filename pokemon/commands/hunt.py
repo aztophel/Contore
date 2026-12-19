@@ -9,6 +9,7 @@ from core import i18n
 from core.choices import ChoiceSet
 from core.text import cmd_mention
 
+from pokemon.battle.gimmick_data import roll_wild_tera_type
 from pokemon.commands import repository
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.reminders import schedule_hunt_notification
@@ -72,7 +73,8 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset,
     team_ref_level = _team_reference_level(team)
     species, leveled_as = roll_wild_species(
         ruleset, type_hints=type_hints, rarity_bias=hunt_rarity_bias(team_ref_level),
-        cr_neutral_legendary=team_ref_level >= 30)
+        cr_neutral_legendary=team_ref_level >= 30
+    )
     shiny = randint(1, 4096) == 1
     level, fixed = roll_hunt_level(species, leveled_as, team_ref_level)
     ivs = roll_ivs(rarity=species.rarity)
@@ -82,7 +84,8 @@ def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset,
     held_item = roll_wild_held_item(species)
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
-        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as, habitat=habitat
+        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as,
+        tera_type=roll_wild_tera_type(species, form_slug), habitat=habitat
     )
 
 

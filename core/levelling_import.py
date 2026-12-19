@@ -1,18 +1,3 @@
-"""Reading levelling data from CSV / TSV / JSON files (no Discord or database imports).
-
-A file lists members and their progress.  Column names are case-insensitive and a few common
-aliases are understood:
-
-    user_id   (also: id, user, member, member_id, uid, discord_id)     required
-    level     (also: lvl)                                              level the member is at
-    xp        (also: exp, xp_in_level, current_xp)                     XP into that level
-    total_xp  (also: total, lifetime_xp, xp_total)                     XP earned in total
-
-``total_xp`` is a member's lifetime XP and is used as it is.  A file with only ``level`` (+ optional
-``xp``) has it turned into a total first (see ``resolve_rows``), and an ``xp`` column with no ``level`` is
-read as total XP.  Levels are always derived from the total under the server's formula.  JSON may be a list of such objects, an object holding that list under a key such as
-``levels`` / ``users`` / ``members``, or a mapping of user id -> object (or -> total XP).
-"""
 from __future__ import annotations
 
 import csv
@@ -29,8 +14,8 @@ from typing import Any, Iterable
 from core.levelling_math import LevelFormula, LevelMathError
 
 __all__ = [
-    "MAX_FILE_BYTES", "MAX_ROWS", "ImportFileError", "ImportRow", "RowProblem", "ParsedImport",
-    "Resolved", "Unresolved", "parse_import", "resolve_rows"
+    "MAX_FILE_BYTES", "MAX_ROWS", "ImportFileError", "ImportRow", "ExportRow", "RowProblem", "ParsedImport",
+    "Resolved", "Unresolved", "parse_import", "resolve_rows", "build_csv"
 ]
 
 MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -48,6 +33,9 @@ _MENTION = re.compile(r"<@!?(\d+)>")
 _DECIMAL = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d{1,3})?")
 
 
+COLUMNS = ("rank", "user_id", "username", "level", "xp", "total_xp")
+
+
 class ImportFileError(Exception):
     def __init__(self, key: str, **fmt: Any):
         super().__init__(key)
@@ -61,6 +49,16 @@ class ImportRow:
     xp: int | None = None
     total_xp: int | None = None
     line: int = 0
+
+
+@dataclass(frozen=True)
+class ExportRow:
+    user_id: int
+    username: str
+    level: int
+    xp: int
+    total_xp: int
+    rank: int | None
 
 
 @dataclass
@@ -331,3 +329,12 @@ def resolve_rows(
         except ValueError:
             failed.append(Unresolved(row.user_id, "needs_total"))
     return done, failed
+
+
+def build_csv(rows: list[ExportRow]) -> bytes:
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(COLUMNS)
+    for row in rows:
+        writer.writerow((row.rank if row.rank is not None else "", row.user_id, row.username, row.level, row.xp, row.total_xp))
+    return out.getvalue().encode("utf-8")

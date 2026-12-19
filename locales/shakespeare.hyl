@@ -50,7 +50,6 @@ quote: {
     not_yours: Hark! This quote card belongeth to another. Make thine own by replying to a message and mentioning me.
     default_saved: Saved. New quotes thou makest shall begin with this style.
     remove_failed: Alas, I could not remove that message.
-    save_server_only: Only quotes from server messages can be saved to the quotebook.
     saved: Added {author}'s message to thy quotes.
 
     panel: {

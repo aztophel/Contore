@@ -53,6 +53,11 @@ levelling: {
     none: None
     roles_none: none
 
+    -- the reason shown in the server's audit log when the bot hands out reward roles
+    audit: {
+        rejoin_roles: Level reward roles restored after rejoining
+    }
+
     leaderboard: {
         empty: No users have earned XP yet.
         failed: Failed to generate leaderboard.
@@ -170,6 +175,15 @@ levelling: {
         achievement_xp: {
             one: Granted achievement XP to **{count}** user (**{xp:,}** total XP added).
             other: Granted achievement XP to **{count}** users (**{xp:,}** total XP added).
+        }
+    }
+
+    -- /level data export
+    export: {
+        empty: No one has earned any XP on this server yet, so there's nothing to export.
+        done: {
+            one: Exported the levelling data of {count:,} member.
+            other: Exported the levelling data of {count:,} members.
         }
     }
 
@@ -565,7 +579,6 @@ quote: {
     not_yours: This is someone else's quote card. Make your own by replying to a message and mentioning me.
     default_saved: Saved. New quotes you make will start with this style.
     remove_failed: I couldn't remove that message.
-    save_server_only: Only quotes from server messages can be saved to the quotebook.
     saved: Added {author}'s message to your quotes.
 
     -- the buttons and menus under a quote image
@@ -3554,6 +3567,8 @@ Tera type\: {tera}
         status_line: **Status** {emoji} {status}
         held_line: **Held Item** {item}
         ability_line: **Ability**: {move}
+        tera_line: **Tera Type** {type}
+        z_crystal_line: **Z-Crystal** {crystal}
         fainted_since: {fainted} **fainted** <t:{timestamp}:R>
         base_stats_bold_2: **Base Stats (BST: {display_bst:,})**
         mega_name: Mega {species}

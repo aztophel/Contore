@@ -13,7 +13,7 @@ from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot,
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
 from pokemon.battle.gimmicks import end_dynamax
-from pokemon.battle.gimmick_data import GEAR, default_tera_type, roll_tera_type
+from pokemon.battle.gimmick_data import GEAR, default_tera_type
 from pokemon.commands import moveset as moveset_mod
 from pokemon.commands import spawning
 from pokemon.commands.display import pokedisplay, species_emoji
@@ -129,7 +129,7 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, gener
     vitals = Vitals(hp=max_hp, max_hp=max_hp)
     rolled = moveset_mod.roll_initial_moveset(species.id, encounter.level, generation)
     battler = Battler(battler_id, identity, vitals, Boosts(), Moveset(_moveslots_from_rolled(rolled)))
-    battler.tera_type = roll_tera_type(species, encounter.form_slug)
+    battler.tera_type = encounter.tera_type
     return battler
 
 

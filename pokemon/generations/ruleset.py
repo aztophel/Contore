@@ -35,6 +35,10 @@ class MechanicsFlags:
     burn_damage_fraction: float = 1 / 8
 
 
+# Types that were added after Generation I. Fairy is gated by MechanicsFlags.has_fairy_type instead.
+_TYPE_INTRODUCED_IN: dict[str, int] = { "Dark": 2, "Steel": 2 }
+
+
 @dataclass(frozen=True)
 class GenerationRuleset:
     number: int
@@ -53,6 +57,11 @@ class GenerationRuleset:
 
     def ability_allowed(self, ability_slug: str) -> bool:
         return ability_slug not in self.excluded_abilities
+
+    def type_available(self, type_name: str) -> bool:
+        if type_name == "Fairy":
+            return self.mechanics.has_fairy_type
+        return self.number >= _TYPE_INTRODUCED_IN.get(type_name, 1)
 
 
 _GEN2_TO_5_CHART = {

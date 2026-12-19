@@ -4,6 +4,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime
 
+from pokemon.battle.gimmick_data import roll_wild_tera_type
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
 from pokemon.dex.form_rules import GENDER_FORM_SPECIES
 from pokemon.dex.items_repo import EVOLUTION_ITEMS
@@ -156,6 +157,7 @@ class WildEncounter:
     form_slug: str | None
     held_item: str | None
     leveled_as_rarity: str
+    tera_type: str
     habitat: str | None = None
 
     def form(self) -> SpeciesForm | None:
@@ -318,5 +320,6 @@ def roll_wild_encounter(
     held_item = roll_wild_held_item(species) if mechanics.has_held_items else None
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
-        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as
+        gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as,
+        tera_type=roll_wild_tera_type(species, form_slug)
     )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import asyncio
+import gzip
 import random
 import re
 import time
@@ -13,7 +14,7 @@ from typing import Union
 from weakref import WeakValueDictionary
 
 from aiohttp import ClientSession, ClientTimeout
-from discord import AllowedMentions, Attachment, Embed, File, Guild, Interaction, Member, Message, Object, RawReactionActionEvent, Role, TextStyle, Thread, User, app_commands, ui
+from discord import AllowedMentions, Attachment, Embed, File, Guild, HTTPException, Interaction, Member, Message, Object, RawReactionActionEvent, Role, TextStyle, Thread, User, app_commands, ui
 from discord.abc import GuildChannel, Messageable
 from discord.app_commands import Group, allowed_contexts, describe, guild_only
 from discord.ext import commands, tasks
@@ -27,7 +28,7 @@ from core.db import _LVL_XP_CFG_DEFAULT
 from core.discord_utils import ALL, ALL_INSTALLS, GUILD, GUILD_INSTALL
 from core import i18n
 from core.imaging import MEDAL_COLORS, draw_text, fetch_image_bytes, get_font, get_font_for, gradient_ring, gradient_rounded_bar, gradient_rounded_border, lerp, lerp_color, lerp_color_wrap, parse_accent_colors
-from core.levelling_import import MAX_FILE_BYTES, ImportFileError, ImportRow, Resolved, Unresolved, parse_import, resolve_rows
+from core.levelling_import import MAX_FILE_BYTES, ExportRow, ImportFileError, ImportRow, Resolved, Unresolved, build_csv, parse_import, resolve_rows
 from core.levelling_math import (
     MAX_TABLE_LEVELS, MAX_TOTAL_XP, FormulaError, LevelFormula, LevelMathError, LevelOutOfRange, TotalTooLarge,
     parse_formula, parse_whole_number, quantize_xp, resolve_formula, validate_formula
@@ -52,6 +53,39 @@ _react_cd: dict = {}
 VOICE_TRACKING: dict[int, dict[int, datetime]] = {}
 
 _bot: commands.Bot | None = None
+
+
+def _fit_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: float, ellipsis: str = "...") -> str:
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    low, high = 0, len(text)
+    while low < high:
+        mid = (low + high + 1) // 2
+        if draw.textlength(text[:mid].rstrip() + ellipsis, font=font) <= max_width:
+            low = mid
+        else:
+            high = mid - 1
+    return text[:low].rstrip() + ellipsis
+
+
+def reward_roles_for_level(rewards: list[dict], level: int) -> set[int]:
+    roles: set[int] = set()
+    best_in_group: dict[str, list[dict]] = {}
+    for reward in rewards:
+        if reward["level"] > level:
+            continue
+        group = reward.get("exclusive_group")
+        if group:
+            current = best_in_group.setdefault(group, [reward])
+            if reward["level"] > current[0]["level"]:
+                best_in_group[group] = [reward]
+            elif reward["level"] == current[0]["level"] and reward is not current[0]:
+                current.append(reward)
+        elif reward["keep"] or reward["level"] == level:
+            roles.add(reward["role_id"])
+    for winners in best_in_group.values():
+        roles.update(reward["role_id"] for reward in winners)
+    return roles
 
 
 def _render_rank_card_sync(
@@ -110,11 +144,7 @@ def _render_rank_card_sync(
 
     f_lg, f_md, f_sm = get_font("bold", 32), get_font("bold", 20), get_font("reg", 15)
     tx = ax + AV + 30
-    name_str = display_name
-    while draw.textlength(name_str, font=f_lg) > 450 and len(name_str) > 1:
-        name_str = name_str[:-1]
-    if name_str != display_name:
-        name_str += "..."
+    name_str = _fit_text(draw, display_name, f_lg, W - tx - 45)
     draw_text(img, (tx, 50), name_str, f_lg, (255, 255, 255), draw)
 
     col = lerp_color_wrap(accent_colors, 0.5)
@@ -505,6 +535,27 @@ async def _handle_level_up(gid: int, uid: int, new_level: int, old_level: int, c
             await target.send(text, allowed_mentions=AllowedMentions(users=[Object(uid)], roles=False), **kwargs)
         except Exception as e:
             print(f"[Levelling] level-up send error: {e}")
+
+
+async def restore_reward_roles(member: Member) -> list[Role]:
+    gid = member.guild.id
+    cfg = await db.db_get_levelling_config(gid)
+    if not cfg["enabled"] or not cfg["roles"]["rewards"]:
+        return []
+    ud = await get_level_user(gid, member.id)
+    if not ud["total_xp"]:
+        return []
+
+    wanted = reward_roles_for_level(cfg["roles"]["rewards"], ud["level"])
+    missing = [role for role_id in wanted if (role := member.guild.get_role(role_id)) is not None and role not in member.roles]
+    if not missing:
+        return []
+    try:
+        await member.add_roles(*missing, reason=await i18n.t_guild(gid, "levelling.audit.rejoin_roles"))
+    except HTTPException:
+        log.warning("could not restore level reward roles for %s in %s", member.id, gid, exc_info=True)
+        return []
+    return missing
 
 
 async def _update_first_place_role(gid: int):
@@ -1618,6 +1669,38 @@ class LevellingCog(commands.Cog):
         lines += _unresolved_lines(lang, failed)
         await ctx.followup.send("\n".join(lines), ephemeral=True)
 
+    @data_group.command(name="export", description="Export every member's levelling data as a CSV file")
+    @_manager
+    async def level_data_export(self, ctx: Interaction):
+        lang = await i18n.get_user_language(ctx.user.id)
+        await ctx.response.defer(ephemeral=True)
+        guild = ctx.guild
+
+        entries = [data for _, data in await db.db_get_leaderboard(guild.id)]
+        if not entries:
+            await ctx.followup.send(i18n.tr(lang, "levelling.export.empty"), ephemeral=True)
+            return
+        formula = _formula_of(await db.db_get_levelling_config(guild.id))
+        derived = await _compute(formula, _derive_all, formula, [data["total_xp"] for data in entries])
+
+        rows, rank = [], 0
+        for data, (level, xp, _) in zip(entries, derived):
+            member = guild.get_member(data["user_id"])
+            if member is not None:
+                rank += 1
+            rows.append(ExportRow(
+                user_id=data["user_id"], username=member.name if member else "", level=level, xp=xp,
+                total_xp=data["total_xp"], rank=rank if member else None
+            ))
+
+        content, filename = await asyncio.to_thread(build_csv, rows), f"levels-{guild.id}.csv"
+        if len(content) > guild.filesize_limit:
+            content, filename = await asyncio.to_thread(gzip.compress, content), filename + ".gz"
+        await ctx.followup.send(
+            i18n.tr(lang, "levelling.export.done.one" if len(rows) == 1 else "levelling.export.done.other", count=len(rows)),
+            file=File(BytesIO(content), filename=filename), ephemeral=True
+        )
+
     @data_group.command(name="arcanesync", description="Import XP data from the Arcane bot's leaderboard")
     @_manager
     @describe(
@@ -1694,6 +1777,11 @@ class LevellingCog(commands.Cog):
         if message.author.id == self.bot.user.id:
             return
         await process_message_xp(message)
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member: Member):
+        if not member.bot:
+            await restore_reward_roles(member)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: RawReactionActionEvent):

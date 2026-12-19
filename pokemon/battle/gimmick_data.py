@@ -72,11 +72,28 @@ DYNAMAX_TURNS = 3
 DYNAMAX_MAX_LEVEL = 10
 
 
+CANNOT_DYNAMAX_SPECIES = frozenset({ 888, 889, 890 })
+
+
+MAX_CANDY = "Dynamax Candy"
+MAX_SOUP = "Dynamax Soup"
+TERA_SHARD = "Tera Shard"
+TERA_SHARDS_PER_CHANGE = 50
+
+TERAPAGOS_ID = 1024
+OGERPON_ID = 1017
+STELLAR = "Stellar"
+
+_OGERPON_MASK_TYPES = {
+    "wellspring": "Water", "hearthflame": "Fire", "cornerstone": "Rock"
+}
+
+
+OFF_TYPE_TERA_CHANCE = 1 / 30
+
+
 def dynamax_hp_ratio(level: int) -> float:
     return 1.5 + max(0, min(DYNAMAX_MAX_LEVEL, int(level))) * 0.05
-
-
-CANNOT_DYNAMAX_SPECIES = frozenset({ 888, 889, 890 })
 
 
 def max_move_power(bp: int | None, type_name: str) -> int:
@@ -166,20 +183,6 @@ def gmax_move_for(species_id: int, form_slug: str | None) -> GMaxMove | None:
     return GMAX_MOVES.get(slug) if slug else None
 
 
-MAX_CANDY = "Dynamax Candy"
-MAX_SOUP = "Dynamax Soup"
-TERA_SHARD = "Tera Shard"
-TERA_SHARDS_PER_CHANGE = 50
-
-TERAPAGOS_ID = 1024
-OGERPON_ID = 1017
-STELLAR = "Stellar"
-
-_OGERPON_MASK_TYPES = {
-    "wellspring": "Water", "hearthflame": "Fire", "cornerstone": "Rock"
-}
-
-
 def _native_types(species: Any, form_slug: str | None) -> list[str]:
     form = species.form(form_slug) if form_slug else None
     return list(form.types if form is not None and form.types else species.types)
@@ -203,6 +206,17 @@ def roll_tera_type(species: Any, form_slug: str | None = None, rng: random.Rando
         return fixed
     types = _native_types(species, form_slug)
     return (rng or random).choice(types) if types else None
+
+
+def roll_wild_tera_type(species: Any, form_slug: str | None = None, rng: random.Random | None = None) -> str:
+    fixed = fixed_tera_type(species, form_slug)
+    if fixed:
+        return fixed
+    rng = rng or random
+    native = _native_types(species, form_slug)
+    if rng.random() < OFF_TYPE_TERA_CHANCE:
+        return rng.choice([t for t in TERA_TYPES if t not in native])
+    return rng.choice(native)
 
 
 def default_tera_type(species: Any, form_slug: str | None, seed: int) -> str | None:

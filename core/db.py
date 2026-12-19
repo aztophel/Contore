@@ -73,7 +73,7 @@ async def db_init() -> None:
         id         BIGSERIAL PRIMARY KEY,
         user_id    BIGINT NOT NULL,
         author_id  BIGINT NOT NULL,
-        guild_id   BIGINT NOT NULL,
+        guild_id   BIGINT,
         channel_id BIGINT NOT NULL,
         message_id BIGINT NOT NULL,
         content    TEXT,
@@ -408,12 +408,11 @@ async def db_get_quotes(user_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-async def db_add_quote(user_id: int, author_id: int, guild_id: int, channel_id: int, message_id: int, content: str, created_at: str, added_at: str, snapshot: list[dict] | None = None):
+async def db_add_quote(user_id: int, author_id: int, guild_id: int | None, channel_id: int, message_id: int, content: str, created_at: str, added_at: str):
     await get_pool().execute(
-        "INSERT INTO quotes(user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at, snapshot)"
-        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-        user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at,
-        json.dumps(snapshot) if snapshot is not None else None
+        "INSERT INTO quotes(user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at)"
+        " VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+        user_id, author_id, guild_id, channel_id, message_id, content, created_at, added_at
     )
 
 

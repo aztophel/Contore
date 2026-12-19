@@ -108,7 +108,10 @@ class LearnsetRepository:
         return cls({int(sid): _learnset_from_dict(int(sid), entry) for sid, entry in raw.items()})
 
     def get(self, species_id: int, generation: int | None = None) -> Learnset:
-        """The species' learnset, as it was in `generation` (None or Gen 7+ gives the modern, merged table)."""
+        if generation is not None:
+            species = get_species_repo().get(species_id)
+            if species is not None:
+                generation = max(generation, species.generation_introduced)
         if generation is not None and generation < _MODERN_GENERATION:
             table = _generation_table(generation)
             if table:

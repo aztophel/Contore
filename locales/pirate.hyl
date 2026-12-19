@@ -49,7 +49,6 @@ quote: {
     not_yours: Arr! This be someone else's quote card. Make yer own by replyin' t' a message and mentionin' me.
     default_saved: Saved. New quotes ye make will start with this style.
     remove_failed: Arr! I couldn't remove that message.
-    save_server_only: Avast! Only quotes from server messages can be saved t' the quotebook.
     saved: Added {author}'s message t' yer quotes.
 
     panel: {

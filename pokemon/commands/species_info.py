@@ -5,7 +5,7 @@ import random
 from datetime import datetime
 from io import BytesIO
 from json import loads
-from math import cos, pi, sin
+from math import ceil, cos, pi, sin
 
 from discord import ButtonStyle, Embed, File, Interaction, MediaGalleryItem, SelectOption, SeparatorSpacing, app_commands, ui
 from discord.ui import Button
@@ -17,6 +17,8 @@ from core.rarity import RARITY_COLORS, RARITY_EMOJI
 from core.views import SimplePageView
 
 from pokemon.battle.abilities.type_conversion import converted_move_type
+from pokemon.battle.gimmick_data import SIGNATURE_Z, default_tera_type
+from pokemon.battle.types import type_effectiveness
 from pokemon.commands import repository
 from pokemon.commands.breeding import egg_hatch_hours
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
@@ -35,8 +37,9 @@ from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.species import RARITY_TIERS, Species, SpeciesForm, carry_form_slug, egg_group_name, get_default_repository as get_species_repo
 from pokemon.dex.sprites import official_artwork_url
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
-from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER, type_effectiveness
-from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION
+from pokemon.dex.type_chart import TYPE_COLOR, TYPE_ORDER
+from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION, GenerationRuleset
+from pokemon.generations.species_types import types_override
 
 _GEN_ROMAN: dict[int, str] = { 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII", 9: "IX", 10: "X" }
 
@@ -71,6 +74,9 @@ ABILITY_TYPE_MODS: dict[str, dict[str, float]] = {
 }
 SUPER_EFFECTIVE_REDUCERS = frozenset({ "filter", "solid-rock", "prism-armor" })
 WONDER_GUARD = "wonder-guard"
+
+# TODO: make proper stellar emoji
+STELLAR_EMOJI = "⭐"
 
 
 _FONT_PATHS = {
@@ -132,6 +138,24 @@ def apply_ability(ability: str | None, attacking_type: str, base_multiplier: flo
     if ability in SUPER_EFFECTIVE_REDUCERS:
         return base_multiplier * 0.75 if base_multiplier > 1 else base_multiplier
     return base_multiplier * ABILITY_TYPE_MODS.get(ability, {}).get(attacking_type, 1.0)
+
+
+def _ruleset_for(generation: int | None) -> GenerationRuleset:
+    return ALL_GENERATIONS.get(generation, DEFAULT_GENERATION)
+
+
+def generation_types(species: Species, form: SpeciesForm | None, generation: int | None) -> tuple[str, ...]:
+    if form is not None:
+        return form.types
+    override = types_override(generation, species.id) if generation is not None else None
+    return tuple(override) if override else species.types
+
+
+def base_stat_total(base_stats: dict[str, int], unified_special: bool = False) -> int:
+    total = sum(base_stats.values())
+    if unified_special:
+        total -= base_stats.get("special-defense", 0)
+    return total
 
 
 def visual_rarity(species: Species) -> str:
@@ -359,8 +383,10 @@ def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
     return _SB_TEXT
 
 
-def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png") -> File:
-    rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0)]
+def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png", unified_special: bool = False) -> File:
+    rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0) and not (unified_special and k == "special-defense")]
+    if unified_special:
+        nature = None
     pad_x, pad_y, row_h, gap = 12, 10, 22, 2
     height = pad_y * 2 + max(1, len(rows)) * row_h - gap
 
@@ -376,7 +402,8 @@ def render_base_stats(base_stats: dict, nature: str | None = None, width: int = 
         y1 = y0 + row_h - gap
         _draw_bar(draw, bar_x0, y0, bar_x1, y1, v / 255, stat_value_rgb(v))
         mid = (y0 + y1) / 2
-        _draw_semibold(draw, (pad_x, mid), STAT_SHORT[key], font, _stat_label_rgb(key, nature), "lm")
+        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else STAT_SHORT[key]
+        _draw_semibold(draw, (pad_x, mid), label, font, _stat_label_rgb(key, nature), "lm")
         _draw_semibold(draw, (dot_x, mid), "·", font, _SB_DIM, "lm")
         _draw_semibold(draw, (num_right, mid), str(v), font, _SB_TEXT, "rm")
 
@@ -412,10 +439,11 @@ def render_level_bar(level: int, xp_into_level: int, xp_needed: int, width: int 
     return File(buf, filename=filename)
 
 
-def _generate_type_chart_image_sync(defender_types: list[str], ability: str | None = None) -> File:
-    mults = {t: apply_ability(ability, t, type_effectiveness(t, defender_types)) for t in TYPE_ORDER}
-    cols = 9
-    rows_of_types = [TYPE_ORDER[:cols], TYPE_ORDER[cols:]]
+def _generate_type_chart_image_sync(defender_types: list[str], ability: str | None = None, ruleset: GenerationRuleset | None = None) -> File:
+    types = [t for t in TYPE_ORDER if ruleset is None or ruleset.type_available(t)]
+    mults = {t: apply_ability(ability, t, type_effectiveness(t, defender_types, ruleset=ruleset)) for t in types}
+    cols = ceil(len(types) / 2)
+    rows_of_types = [types[:cols], types[cols:]]
 
     cell_x, cell_y, gap_x, gap_y_inner, gap_y_between, pad = 46, 28, 3, 2, 12, 8
     width = pad * 2 + cols * cell_x + (cols - 1) * gap_x
@@ -540,7 +568,7 @@ def _gallery(file: File) -> ui.MediaGallery:
 
 
 class SpeciesButtons(ui.ActionRow):
-    def __init__(self, user_id: int, species: Species, shiny: bool = False, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, species: Species, shiny: bool = False, generation: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__()
         self.lang = lang
         self.btn_moves.label = i18n.tr(lang, "pokemon.species_info.move_list")
@@ -548,6 +576,7 @@ class SpeciesButtons(ui.ActionRow):
         self.user_id = user_id
         self.species = species
         self.shiny = shiny
+        self.generation = generation
 
     @ui.button(label="Move List", emoji="📋", style=ButtonStyle.blurple, custom_id="sv:moves")
     async def btn_moves(self, ctx: Interaction, _: Button):
@@ -644,24 +673,32 @@ class SpeciesLayout(ui.LayoutView):
         self.user_id, self.shiny = user_id, shiny
         self.species = get_species_repo().for_generation(species.id, generation)
         self.generation = generation
+        self.ruleset = _ruleset_for(generation)
         self.ability: str | None = ability
         self.form_slug: str | None = form_slug if species.form(form_slug) else None
         self._bst_images: dict[str | None, bytes] = {}
+
+    def _chart_ability(self) -> str | None:
+        ability = self.ability
+        if not affects_type_chart(ability) or not self.ruleset.mechanics.has_abilities or not self.ruleset.ability_allowed(ability):
+            return None
+        return ability
 
     def _form_selects(self) -> list[ui.ActionRow]:
         species, shiny = self.species, self.shiny
         if not species.forms and not species.mega_forms:
             return []
+        unified = self.ruleset.mechanics.unified_special
         options = [SelectOption(
             label=species.name[:100], value=_BASE_FORM, emoji=species_emoji(species.id, shiny),
-            description=f"{' / '.join(species.types)} · BST {species.bst}", default=self.form_slug is None
+            description=f"{' / '.join(generation_types(species, None, self.generation))} · BST {base_stat_total(species.base_stats, unified)}", default=self.form_slug is None
         )]
 
         for form in (*species.forms, *species.mega_forms):
             key = "pokemon.species_info.mega_option_desc" if form.is_mega else "pokemon.species_info.form_option_desc"
             options.append(SelectOption(
                 label=form.name[:100], value=form.slug, emoji=species_emoji(species.id, shiny, form.slug),
-                description=i18n.tr(self.lang, key, types=" / ".join(form.types), bst=form.bst)[:100],
+                description=i18n.tr(self.lang, key, types=" / ".join(form.types), bst=base_stat_total(form.base_stats, unified))[:100],
                 default=form.slug == self.form_slug
             ))
 
@@ -689,12 +726,14 @@ class SpeciesLayout(ui.LayoutView):
         species, shiny = self.species, self.shiny
         form = species.form(self.form_slug)
         shown = form or species
+        shown_types = generation_types(species, form, self.generation)
+        unified = self.ruleset.mechanics.unified_special
         self.clear_items()
         rarity = visual_rarity(species).upper()
-        chart_ability = None if not affects_type_chart(self.ability) else self.ability
-        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(shown.types), chart_ability)
+        chart_ability = self._chart_ability()
+        chart_file = await asyncio.to_thread(_generate_type_chart_image_sync, list(shown_types), chart_ability, self.ruleset)
         if self.form_slug not in self._bst_images:
-            self._bst_images[self.form_slug] = (await asyncio.to_thread(render_base_stats, shown.base_stats)).fp.getvalue()
+            self._bst_images[self.form_slug] = (await asyncio.to_thread(render_base_stats, shown.base_stats, unified_special=unified)).fp.getvalue()
         bst_file = File(BytesIO(self._bst_images[self.form_slug]), filename="base_stats.png")
 
         flavor = (species.flavor_text or "").strip()
@@ -707,7 +746,7 @@ class SpeciesLayout(ui.LayoutView):
                 rarity=rarity,
                 generation=_GEN_ROMAN.get(species.generation_introduced, '?')
             ),
-            poketypes(shown.types)
+            poketypes(shown_types)
         ]
         if flavor:
             header.append(f"\u200b\n*{flavor}*")
@@ -742,7 +781,7 @@ class SpeciesLayout(ui.LayoutView):
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay("\n".join(facts)))
         container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.abilities_bold") + "\n" + ("\n".join(ab_lines) or "—")))
-        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.base_stats_bold", bst=shown.bst)))
+        container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.base_stats_bold", bst=base_stat_total(shown.base_stats, unified))))
         container.add_item(_gallery(bst_file))
         container.add_item(ui.TextDisplay(i18n.tr(self.lang, "pokemon.species_info.evolution_chain") + "\n" + evo_chain_text(species.id, shiny, self.lang, self.form_slug)))
         if species.mega_forms:
@@ -776,7 +815,7 @@ class SpeciesLayout(ui.LayoutView):
             container.add_item(ui.ActionRow(select))
         for row in self._form_selects():
             container.add_item(row)
-        container.add_item(SpeciesButtons(self.user_id, species, shiny, self.lang))
+        container.add_item(SpeciesButtons(self.user_id, species, shiny, self.generation, self.lang))
         self.add_item(container)
         return [chart_file, bst_file]
 
@@ -839,7 +878,6 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
     form = species.form(p.get("form"))
     display_types = form.types if form else species.types
     display_stats = form.base_stats if form else species.base_stats
-    display_bst = form.bst if form else species.bst
     base_name = form.name if form else species.name
     rarity = visual_rarity(species).upper()
     shiny = bool(p["shiny"])
@@ -875,7 +913,16 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
         ))
     if p.get("held_item"):
         line3.append(i18n.tr(lang, "pokemon.species_info.held_line", item=item_display(p['held_item'])))
-    info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3) if line]
+    mechanics = _ruleset_for(generation).mechanics
+    line4 = []
+    if mechanics.has_terastallization:
+        tera = p.get("tera_type") or default_tera_type(species, p.get("form"), p["id"])
+        line4.append(i18n.tr(lang, "pokemon.species_info.tera_line", type=f"{TYPE_EMOJI.get(tera, STELLAR_EMOJI)} **{tera}**"))
+    if mechanics.has_z_moves:
+        crystal = next((name for name, sig in SIGNATURE_Z.items() if sig["species_id"] == species.id), None)
+        if crystal is not None:
+            line4.append(i18n.tr(lang, "pokemon.species_info.z_crystal_line", crystal=item_display(crystal)))
+    info_lines = [" \u200b · \u200b ".join(line) for line in (line1, line2, line3, line4) if line]
     if ability:
         info_lines.extend(["\u200b", i18n.tr(lang, "pokemon.species_info.ability_line", move=move_display_name(ability))])
     if p.get("fainted_at"):
@@ -919,9 +966,9 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
     container.add_item(gap())
 
     if display_stats:
-        bst_file = await asyncio.to_thread(render_base_stats, display_stats, p["nature"])
+        bst_file = await asyncio.to_thread(render_base_stats, display_stats, p["nature"], unified_special=mechanics.unified_special)
         files.append(bst_file)
-        container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.base_stats_bold_2", display_bst=display_bst)))
+        container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.base_stats_bold_2", display_bst=base_stat_total(display_stats, mechanics.unified_special))))
         container.add_item(_gallery(bst_file))
 
     evos = get_evolution_repo().evolutions_from(p["species_id"])
@@ -938,7 +985,7 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
 
     ivs = repository.parse_ivs(p.get("ivs"))
     evs = repository.parse_evs(p.get("evs") or "{}")
-    unified_special = ALL_GENERATIONS.get(generation, DEFAULT_GENERATION).mechanics.unified_special
+    unified_special = mechanics.unified_special
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"], unified_special=unified_special)
     files.append(hex_file)
     container.add_item(ui.Separator())

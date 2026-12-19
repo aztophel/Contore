@@ -11,7 +11,7 @@ from io import BytesIO
 from typing import Any
 
 import discord
-from discord import ButtonStyle, Color, File, Interaction, Message, SelectOption, StickerFormatType, app_commands
+from discord import ButtonStyle, File, Interaction, Message, SelectOption, app_commands
 from discord.app_commands import ContextMenu, Group, allowed_contexts, allowed_installs, describe
 from discord.ext import commands
 from discord.ui import Button, Select, View
@@ -19,7 +19,6 @@ from discord.ui import Button, Select, View
 import core.db as db
 from core.choices import ChoiceSet
 from core import i18n
-from core.attachments import persist_attachment
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.imaging import fetch_image_bytes
 from core.quotes import ALIGNS, FONTS, FONT_LABELS, LIMITS, PALETTES, SIZES, QuoteData, QuoteStyle, ensure_fonts, font_available, icon, render_quote
@@ -118,70 +117,6 @@ def message_text(msg: Message) -> str:
 
 def _step(value: float, delta: float, lo: float, hi: float) -> float:
     return round(max(lo, min(hi, value + delta)), 2)
-
-
-async def _persist_message_snapshot(bot: commands.Bot, message: Message) -> list[dict]:
-    snapshot: list[dict] = []
-
-    async def _snap_one(msg: Message, prefix: str = "", color: Color = Color(0x2B2D31)) -> dict:
-        content = msg.system_content
-        files_meta = []
-        image_url = None
-        extra_images = []
-
-        if msg.attachments:
-            for attachment in msg.attachments:
-                try:
-                    url = await persist_attachment(bot, attachment)
-                except Exception:
-                    url = attachment.url
-                if attachment.content_type and attachment.content_type.startswith("image/"):
-                    if image_url is None:
-                        image_url = url
-                    else:
-                        extra_images.append(url)
-                else:
-                    files_meta.append({
-                        "url": url, "filename": attachment.filename,
-                        "spoiler": attachment.is_spoiler(), "description": attachment.description
-                    })
-
-        if msg.stickers:
-            for sticker in msg.stickers:
-                if sticker.format is StickerFormatType.apng:
-                    content += f"\n*Sent a sticker: {sticker.name}*"
-                elif image_url is None:
-                    image_url = sticker.url
-                else:
-                    extra_images.append(sticker.url)
-
-        return {
-            "type": "primary",
-            "author_name": f"{prefix}{msg.author.display_name}{' 🤖' if msg.author.bot or msg.author.system else ''}",
-            "author_icon": msg.author.display_avatar.url if msg.author.display_avatar else None,
-            "jump_url": msg.jump_url,
-            "content": content,
-            "image_url": image_url,
-            "extra_images": extra_images,
-            "color": color.value,
-            "timestamp": msg.created_at.isoformat(),
-            "files": files_meta
-        }
-
-    if message.reference and message.reference.message_id:
-        try:
-            ref_message = message.reference.cached_message or await message.channel.fetch_message(message.reference.message_id)
-            snapshot.append(await _snap_one(ref_message, prefix="Replying to "))
-        except Exception:
-            pass
-
-    snapshot.append(await _snap_one(message, color=Color(0xEEE2A0)))
-
-    for e in message.embeds:
-        if e.type == "rich" or not e.url:
-            snapshot.append({"type": "raw_embed", "data": e.to_dict()})
-
-    return snapshot
 
 
 class QuotePanel(View):
@@ -355,17 +290,16 @@ class QuotePanel(View):
 
     async def _save(self, i: Interaction) -> None:
         src = self.source
-        if src is None or src.guild is None:
-            await i.response.send_message(await i18n.t(i.user.id, "quote.save_server_only"), ephemeral=True)
+        if src is None:
+            await i.response.defer()
             return
         await i.response.defer(ephemeral=True)
-        snapshot = await _persist_message_snapshot(self.cog.bot, src)
+        guild_id = src.guild.id if src.guild else getattr(src.channel, "guild_id", None)
         await db.db_add_quote(
-            i.user.id, src.author.id, src.guild.id, src.channel.id, src.id,
+            i.user.id, src.author.id, guild_id, src.channel.id, src.id,
             message_text(src) or src.system_content,
             src.created_at.strftime("%Y-%m-%d %H:%M:%S.%f"),
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f"),
-            snapshot=snapshot
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
         )
         await i.followup.send(await i18n.t(i.user.id, "quote.saved", author=src.author.mention), ephemeral=True)
 
@@ -533,8 +467,10 @@ class QuotesCog(commands.Cog):
         if not text:
             return i18n.tr(lang, "quote.no_text")
         author = msg.author
-        data = QuoteData(text=text, author=author.display_name, handle=author.name,
-                         timestamp=msg.created_at)
+        data = QuoteData(
+            text=text, author=author.display_name, handle=author.name,
+            timestamp=msg.created_at
+        )
         avatar = await self.avatar_bytes(author)
         panel = QuotePanel(self, user_id, data, avatar, style, lang, source=msg)
         return panel, await self.render(data, style, avatar)
