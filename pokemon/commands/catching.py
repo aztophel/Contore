@@ -120,6 +120,41 @@ def heavy_ball_bonus(species: Species, generation: int = 9) -> float:
     return 0.0
 
 
+_GEN1_BALLS: dict[str, tuple[int, int]] = {
+    "Poké Ball": (255, 12), "Great Ball": (200, 8), "Ultra Ball": (150, 12), "Safari Ball": (150, 12)
+}
+
+
+def _gen1_status_value(status: str | None) -> int:
+    return 25 if status in ("sleep", "freeze") else 12 if status in ("paralysis", "poison", "bad_poison", "burn") else 0
+
+
+def gen1_catch_data(catch_rate: int, ball: str, status: str | None, hp: int, max_hp: int) -> dict:
+    rand_range, divisor = _GEN1_BALLS.get(ball, _GEN1_BALLS["Poké Ball"])
+    s = _gen1_status_value(status)
+    w = min(255, (max_hp * 255 // divisor) // max(1, hp // 4))
+    outright = min(s, rand_range + 1)
+    passing = max(0, min(catch_rate, rand_range - s) + 1) if s <= rand_range else 0
+    prob = (outright + passing * (w + 1) / 256.0) / (rand_range + 1)
+    z = catch_rate * 100 // rand_range
+    y = z * w // 255 + (5 if status in ("sleep", "freeze") else 10 if s else 0)
+    return {
+        "range": rand_range, "status": s, "catch_rate": catch_rate, "w": w, "prob": min(1.0, prob),
+        "shakes_on_fail": 0 if y < 10 else 1 if y < 30 else 2 if y < 70 else 3
+    }
+
+
+def gen1_catch_roll(data: dict) -> tuple[bool, int]:
+    rand1 = randint(0, data["range"]) - data["status"]
+    if rand1 < 0:
+        return True, 4
+    if rand1 > data["catch_rate"]:
+        return False, data["shakes_on_fail"]
+    if randint(0, 255) <= data["w"]:
+        return True, 4
+    return False, data["shakes_on_fail"]
+
+
 def exact_catch_result(
     species: Species,
     ball: str,
@@ -137,9 +172,22 @@ def exact_catch_result(
     my_level: int | None = None,
     my_gender: str | None = None,
     my_ref_level: int | None = None,
-    generation: int = 9
+    generation: int = 9,
+    wild_hp: int | None = None,
+    wild_max_hp: int | None = None
 ) -> dict:
     species = get_species_repo().for_generation(species.id, generation) or species
+    if generation == 1:
+        if ball == "Master Ball":
+            return { "a": 255.0, "guaranteed": True, "overall_prob": 1.0, "crit_odds_256": 0, "crit_prob": 0.0, "normal_prob": 1.0 }
+        max_hp = wild_max_hp or 100
+        hp = wild_hp if wild_hp is not None else max(1, round(hp_pct * max_hp))
+        data = gen1_catch_data(species.catch_rate, ball, status, hp, max_hp)
+        return {
+            "a": float(species.catch_rate), "guaranteed": False, "overall_prob": data["prob"], "crit_odds_256": 0,
+            "crit_prob": 0.0, "normal_prob": data["prob"], "gen1": data
+        }
+
     dex_seen = dex_seen or set()
     mult = ball_multiplier(
         ball, ball_data, species, wild_level=wild_level or 1, wild_gender=wild_gender, wild_status=status,

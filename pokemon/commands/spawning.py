@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
+from pokemon.dex.form_rules import GENDER_FORM_SPECIES
 from pokemon.dex.items_repo import EVOLUTION_ITEMS
 from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species, SpeciesForm
@@ -40,6 +41,12 @@ LEGENDARY_MYTHICAL_LEVELS: dict[int, int] = {
 }
 
 SHINY_ODDS = 4096
+
+
+def shiny_odds(generation: int | None) -> int | None:
+    if generation is None or generation >= 6:
+        return SHINY_ODDS
+    return None if generation <= 1 else 8192
 
 _STARTER_BASE_IDS: frozenset[int] = frozenset({
     1, 4, 7, 152, 155, 158, 252, 255, 258,
@@ -108,9 +115,6 @@ RANDOM_FORM_WEIGHTS: dict[int, list[tuple[str | None, float]]] = {
     671: [("red", .2), ("yellow", .2), ("orange", .2), ("blue", .2), ("white", .2)],
     710: [("average", .55), ("small", .2), ("large", .2), ("super", .05)],
     711: [("average", .55), ("small", .2), ("large", .2), ("super", .05)]
-}
-GENDER_FORM_SPECIES: dict[int, dict[str, str | None]] = {
-    678: {"male": None, "female": "meowstic-female"}
 }
 
 
@@ -303,13 +307,15 @@ def roll_wild_encounter(
     cr_neutral_legendary: bool = False
 ) -> WildEncounter:
     species, leveled_as = roll_wild_species(ruleset, type_hints=type_hints, rarity_bias=rarity_bias, cr_neutral_legendary=cr_neutral_legendary)
-    shiny = random.randint(1, SHINY_ODDS) == 1
+    odds = shiny_odds(ruleset.number)
+    shiny = odds is not None and random.randint(1, odds) == 1
     level, fixed = roll_wild_level(species, leveled_as)
     ivs = roll_ivs(rarity=species.rarity)
-    nature = random.choice(NATURES)
-    gender = roll_gender(species)
+    mechanics = ruleset.mechanics
+    nature = random.choice(NATURES) if ruleset.number >= 3 else "Hardy"
+    gender = roll_gender(species) #if ruleset.number >= 2 else "genderless" # genders do not exist in generation 1
     form_slug = roll_form(species, gender)
-    held_item = roll_wild_held_item(species)
+    held_item = roll_wild_held_item(species) if mechanics.has_held_items else None
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
         gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as

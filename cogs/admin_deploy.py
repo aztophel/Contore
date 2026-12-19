@@ -49,8 +49,9 @@ class DeployCog(commands.Cog):
     @deploy_group.command(name="check", description="Check whether the remote repo has unpulled commits")
     @is_owner()
     async def deploy_check(self, ctx: Interaction):
+        await ctx.response.defer(ephemeral=True)
         _, msg = await check_for_updates(lang=await i18n.get_user_language(ctx.user.id))
-        await ctx.response.send_message(msg, ephemeral=True)
+        await ctx.followup.send(msg)
 
     @deploy_group.command(
         name="pull",

@@ -9,7 +9,7 @@ from pokemon.commands import repository
 from pokemon.commands.catching import exact_catch_result
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.groups import pokemon_group
-from pokemon.commands.resolve import resolve_owned_pokemon
+from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.dex.items_repo import POKEBALL_DATA, POKEBALL_EMOJI
 
 _BALL_NAMES = tuple(POKEBALL_DATA.keys())
@@ -99,7 +99,7 @@ async def pokemon_cr(
     )
     embed.add_field(name=t("field.catch_rate"), value=f"{species.catch_rate}/255", inline=True)
     embed.add_field(name=t("field.hp"), value=f"{hp_percent:.0f}%", inline=True)
-    embed.add_field(name=t("field.status"), value=status.value if status and status.value != "None" else "—", inline=True)
+    embed.add_field(name=t("field.status"), value=status_name if status_key else "—", inline=True)
     if level is not None:
         embed.add_field(name=t("field.wild_level"), value=str(level), inline=True)
         if my_ref_level is not None:
@@ -116,7 +116,7 @@ async def pokemon_cr(
             f"-# {t('normal_check', percent=result['normal_prob'] * 100)} \u200b · \u200b "
             f"{t('critical_capture', percent=result['crit_prob'] * 100)}"
         )
-    await ctx.response.send_message(embed=embed, ephemeral=True)
+    await respond(ctx, embed=embed, ephemeral=True)
 
 
 async def setup(bot) -> None:

@@ -231,12 +231,14 @@ class PokeBall(BagItem):
             dex_seen=side.dex_seen, my_species_id=mine.identity.species_id,
             my_level=mine.identity.level, my_gender=mine.identity.gender,
             my_ref_level=max((b.identity.level for b in side.roster), default=mine.identity.level),
-            generation=engine.ruleset.number
+            generation=engine.ruleset.number, wild_hp=wild.vitals.hp, wild_max_hp=wild.vitals.max_hp
         )
 
         critical = False
         if res["guaranteed"]:
             caught, shakes = True, 1
+        elif "gen1" in res:
+            caught, shakes = catching.gen1_catch_roll(res["gen1"])
         else:
             odds = res["crit_odds_256"]
             critical = odds > 0 and random.randint(0, 255) < odds

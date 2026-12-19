@@ -54,9 +54,7 @@ def mega_status(engine: BattleEngine, battler: Battler) -> tuple[str, SpeciesFor
 
 
 def mega_display_name(battler: Battler, form: SpeciesForm) -> str:
-    base = battler.identity.species_name
-    rest = form.name.replace(base, "", 1).replace("Mega", "", 1).strip()
-    return bt("mega.mega_base", base=base) + (f" {rest}" if rest else "")
+    return form.name
 
 
 async def perform_mega_evolution(engine: BattleEngine, battle_ctx, user: Battler) -> None:

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from discord import PartialEmoji
 
-from core.emoji import emoji_name as _emoji_name, fetch_emoji_server_emojis
+from config import DATA_DIR
+from core.emoji import emoji_name as _emoji_name, load_emoji_manifest
 
 from pokemon.dex.items_repo import find_item
 from pokemon.dex.species import get_default_repository as get_species_repo
@@ -18,7 +19,7 @@ REVIVE_EMOJI = "<:revive:1519185994769891471>"
 
 STATUS_EMOJI: dict[str, str] = {
     "burn": "🔥", "paralysis": "⚡", "sleep": "💤",
-    "freeze": "🧊", "poison": "☠️", "bad_poison": "💜",
+    "freeze": "🧊", "poison": "☠️", "bad_poison": "💜"
 }
 
 TYPE_EMOJI: dict[str, str] = {
@@ -31,15 +32,14 @@ TYPE_EMOJI: dict[str, str] = {
     "Electric": "<:type_electric:1518559952497676288>", "Psychic": "<:type_psychic:1518559956293521428>",
     "Ice": "<:type_ice:1518559961137938564>", "Dragon": "<:type_dragon:1518559966116450387>",
     "Dark": "<:type_dark:1518559970835042314>", "Fairy": "<:type_fairy:1518559975318884393>",
-    "Typeless": "<:type_typeless:1582249202031792241>",
+    "Typeless": "<:type_typeless:1582249202031792241>"
 }
 
 _POKEMON_EMOJIS: dict[tuple[int, bool, str | None], object] = {}
 
 
-async def load_pokemon_emojis(bot) -> None:
-    by_name = { e.name: e for e in await fetch_emoji_server_emojis(bot) }
-    by_name.update({ e.name: e for e in await bot.fetch_application_emojis() })
+def load_pokemon_emojis() -> None:
+    by_name = load_emoji_manifest(DATA_DIR / "emoji_manifest.json")
     for sp in get_species_repo().all():
         for slug in (None, *(f.slug for f in sp.forms), *(f.slug for f in sp.mega_forms)):
             base = slug or sp.name

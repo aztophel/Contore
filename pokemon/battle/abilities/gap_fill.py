@@ -5,20 +5,26 @@ from typing import TYPE_CHECKING
 
 import random
 
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS
+
 from ..ability import Ability
-from ..ability_util import attacker_breaks_mold, makes_contact
+from ..ability_util import attacker_breaks_mold, lose_held_item, makes_contact
 from ..fixed import modify_raw
+from ..moves.ability_moves import _give_ability
+from ..moves.call_moves import _data
+from ..moves.volatile_moves import Charge
 from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
+from ..side_conditions import AuroraVeil, LightScreen, Reflect, ToxicSpikes
+from ..status import inflict_status
 from ..text import bt
-from .field_effects import get_raw_weather, set_terrain, set_weather, terrain_duration
+from ..volatile import PerishSong
+from .field_effects import announce_terrain, announce_weather, get_raw_weather, set_terrain, set_weather, terrain_duration
 from .type_conversion import _type_convert
 
 if TYPE_CHECKING:
     from ..battler import Battler
     from ..context import BattleContext, MoveContext
-
-_STATS = ("atk", "def", "spa", "spd", "spe")
 
 
 async def _boost(ctx, owner: Battler, stat: str, amount: int, *, from_foe: bool = False) -> None:
@@ -39,8 +45,6 @@ def _allies(ctx, owner: Battler) -> list[Battler]:
     side = ctx.field.side_of(owner)
     return [b for b in side.active if b is not None and b is not owner and not b.fainted]
 
-
-# --- type-boosting abilities ---------------------------------------------------------------------------------------------
 
 def _boost_type(slug: str, type_name: str, numerator: int, display: str):
     @register_ability(slug)
@@ -104,7 +108,7 @@ class LiquidVoice(Ability):
 
 @register_ability("long-reach")
 class LongReach(Ability):
-    pass  # makes_contact() checks for it
+    pass
 
 
 @register_ability("supreme-overlord")
@@ -151,14 +155,11 @@ class GorillaTactics(Ability):
         return int(value * 1.5) if owner is ctx.user and ctx.move.category is MoveCategory.PHYSICAL else None
 
 
-# --- weather / terrain engines and paradox abilities ----------------------------------------------------------------------------
-
 @register_ability("orichalcum-pulse")
 class OrichalcumPulse(Ability):
     async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
-        message = set_weather(ctx.field, "sun", owner, 5)
-        if message:
-            ctx.log(message)
+        if set_weather(ctx.field, "sun", owner, 5):
+            announce_weather(ctx, owner, "Orichalcum Pulse", "sun")
 
     async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if owner is ctx.user and get_raw_weather(ctx.field) == "sun" and ctx.move.category is MoveCategory.PHYSICAL:
@@ -170,7 +171,7 @@ class OrichalcumPulse(Ability):
 class HadronEngine(Ability):
     async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         if set_terrain(ctx.field, "electric", terrain_duration(owner)):
-            ctx.log(bt("terrain.start.electric"))
+            announce_terrain(ctx, owner, "Hadron Engine", "electric")
 
     async def on_modify_spa(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         if owner is ctx.user and ctx.field.terrain == "electric" and ctx.move.category is MoveCategory.SPECIAL:
@@ -179,9 +180,8 @@ class HadronEngine(Ability):
 
 
 def _paradox(slug: str, source: str):
-    """Protosynthesis (sun) and Quark Drive (Electric Terrain): the highest stat is boosted while active."""
     def best_stat(owner: Battler) -> str:
-        return max(_STATS, key=lambda s: owner.stat_unmodified(s) if s != "hp" else 0)
+        return max(CORE_STAGE_KEYS, key=lambda s: owner.stat_unmodified(s) if s != "hp" else 0)
 
     def active_source(ctx, owner: Battler) -> bool:
         wanted = get_raw_weather(ctx.field) == "sun" if source == "sun" else ctx.field.terrain == "electric"
@@ -203,7 +203,6 @@ def _paradox(slug: str, source: str):
                     owner.paradox_stat, owner.paradox_booster = best_stat(owner), False
                     ctx.log(bt("abilities.gap_fill.paradox_active", owner=owner.name, stat=owner.paradox_stat))
                 elif owner.effective_item() == "Booster Energy":
-                    from ..ability_util import lose_held_item
                     owner.paradox_stat, owner.paradox_booster = best_stat(owner), True
                     lose_held_item(owner, ctx)
                     ctx.log(bt("abilities.gap_fill.booster_energy", owner=owner.name, stat=owner.paradox_stat))
@@ -225,7 +224,7 @@ def _paradox(slug: str, source: str):
             return None
         return handler
 
-    for stat in _STATS:
+    for stat in CORE_STAGE_KEYS:
         setattr(_Paradox, f"on_modify_{stat}", hook(stat, 6144 if stat == "spe" else 5325))
     return _Paradox
 
@@ -240,12 +239,9 @@ class SurgeSurfer(Ability):
         return value * 2 if ctx.field.terrain == "electric" else None
 
 
-# --- priority, accuracy and protection abilities -----------------------------------------------------------------------------------
-
 @register_ability("triage")
 class Triage(Ability):
     async def on_modify_priority(self, ctx: MoveContext, owner: Battler, priority: int) -> int | None:
-        from ..moves.call_moves import _data
         spec = ctx.move.spec
         if owner is ctx.user and (spec.slug in _data(ctx.ruleset.number)["heal"] or (spec.drain or 0) > 0 or (spec.healing or 0) > 0):
             return priority + 3
@@ -263,12 +259,12 @@ class QuickDraw(Ability):
 
 @register_ability("unseen-fist")
 class UnseenFist(Ability):
-    pass  # ProtectionActive.on_try_hit looks for it
+    pass
 
 
 @register_ability("guard-dog")
 class GuardDog(Ability):
-    pass  # Intimidate raises the Attack of a Guard Dog Pokémon instead
+    pass
 
 
 def _priority_block(slug: str):
@@ -312,8 +308,6 @@ class Battery(Ability):
             return modify_raw(power, 5325)
         return None
 
-
-# --- reactions to being hit ----------------------------------------------------------------------------------------------------
 
 @register_ability("stamina")
 class Stamina(Ability):
@@ -380,7 +374,6 @@ class PurifyingSalt(Ability):
 @register_ability("electromorphosis")
 class Electromorphosis(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..moves.volatile_moves import Charge
         if _hit_target(ctx, owner) and damage > 0 and not owner.has(Charge):
             owner.add(Charge(), ctx.engine.events)
             ctx.log(bt("abilities.gap_fill.charged", owner=owner.name))
@@ -389,7 +382,6 @@ class Electromorphosis(Ability):
 @register_ability("wind-power")
 class WindPower(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..moves.volatile_moves import Charge
         if _hit_target(ctx, owner) and MoveFlag.WIND in ctx.move.spec.flags and not owner.has(Charge):
             owner.add(Charge(), ctx.engine.events)
             ctx.log(bt("abilities.gap_fill.charged", owner=owner.name))
@@ -415,7 +407,6 @@ class TanglingHair(Ability):
 @register_ability("toxic-chain")
 class ToxicChain(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..status import inflict_status
         if owner is not ctx.user or ctx.move.category is MoveCategory.STATUS or random.random() >= 0.3:
             return
         for target in ctx.targets:
@@ -426,7 +417,6 @@ class ToxicChain(Ability):
 @register_ability("toxic-debris")
 class ToxicDebris(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..side_conditions import ToxicSpikes
         if not (_hit_target(ctx, owner) and damage > 0 and ctx.move.category is MoveCategory.PHYSICAL):
             return
         side = ctx.field.other_side(ctx.field.side_of(owner))
@@ -443,7 +433,6 @@ class ToxicDebris(Ability):
 @register_ability("perish-body")
 class PerishBody(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..volatile import PerishSong
         user = ctx.user
         if not (_hit_target(ctx, owner) and damage > 0 and makes_contact(ctx)) or owner.has(PerishSong) and user.has(PerishSong):
             return
@@ -456,7 +445,6 @@ class PerishBody(Ability):
 @register_ability("wandering-spirit")
 class WanderingSpirit(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..moves.ability_moves import _give_ability
         user = ctx.user
         if not (_hit_target(ctx, owner) and damage > 0 and makes_contact(ctx)):
             return
@@ -471,7 +459,6 @@ class WanderingSpirit(Ability):
 @register_ability("lingering-aroma")
 class LingeringAroma(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
-        from ..moves.ability_moves import _give_ability
         user = ctx.user
         if (_hit_target(ctx, owner) and damage > 0 and makes_contact(ctx) and user.identity.ability_slug not in ("lingering-aroma", "wonder-guard", "multitype")):
             await _give_ability(ctx, user, "lingering-aroma")
@@ -494,7 +481,7 @@ class AngerShell(Ability):
                 await _boost(ctx, owner, stat, amount)
 
 
-def _after_hit_field(slug: str, kind: str, terrain: bool):
+def _after_hit_field(slug: str, kind: str, terrain: bool, display: str):
     @register_ability(slug)
     class _FieldOnHit(Ability):
         async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
@@ -502,16 +489,14 @@ def _after_hit_field(slug: str, kind: str, terrain: bool):
                 return
             if terrain:
                 if set_terrain(ctx.field, kind, terrain_duration(owner)):
-                    ctx.log(bt(f"terrain.start.{kind}"))
-            else:
-                message = set_weather(ctx.field, kind, owner, 5)
-                if message:
-                    ctx.log(message)
+                    announce_terrain(ctx, owner, display, kind)
+            elif set_weather(ctx.field, kind, owner, 5):
+                announce_weather(ctx, owner, display, kind)
     return _FieldOnHit
 
 
-_after_hit_field("sand-spit", "sand", False)
-_after_hit_field("seed-sower", "grassy", True)
+_after_hit_field("sand-spit", "sand", False, "Sand Spit")
+_after_hit_field("seed-sower", "grassy", True, "Seed Sower")
 
 
 @register_ability("emergency-exit")
@@ -525,15 +510,13 @@ class EmergencyExit(Ability):
             ctx.engine._pending_pivot = {"user": owner, "kind": "switch"}
 
 
-# --- reactions to knocking something out ----------------------------------------------------------------------------------------
-
 def _ko_boost(slug: str, stat: str | None):
     @register_ability(slug)
     class _KoBoost(Ability):
         async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
             if owner is not ctx.user or not any(t.fainted for t in ctx.targets):
                 return
-            chosen = stat or max(_STATS[:5], key=lambda s: owner.stat_unmodified(s))
+            chosen = stat or max(CORE_STAGE_KEYS, key=lambda s: owner.stat_unmodified(s))
             await _boost(ctx, owner, chosen, 1)
     return _KoBoost
 
@@ -542,8 +525,6 @@ _ko_boost("beast-boost", None)
 _ko_boost("chilling-neigh", "atk")
 _ko_boost("grim-neigh", "spa")
 
-
-# --- switch-in abilities -------------------------------------------------------------------------------------------------------
 
 def _once_per_battle(slug: str, stat: str, amount: int):
     @register_ability(slug)
@@ -563,7 +544,6 @@ _once_per_battle("dauntless-shield", "def", 1)
 @register_ability("screen-cleaner")
 class ScreenCleaner(Ability):
     async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
-        from ..side_conditions import AuroraVeil, LightScreen, Reflect
         removed = False
         for side in (ctx.field.side_a, ctx.field.side_b):
             for kind in (Reflect, LightScreen, AuroraVeil):
@@ -609,7 +589,7 @@ class Hospitality(Ability):
 
 @register_ability("anticipation")
 class Anticipation(Ability):
-    pass  # only ever shows a message in the games
+    pass
 
 
 @register_ability("mycelium-might")

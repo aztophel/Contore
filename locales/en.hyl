@@ -1712,7 +1712,7 @@ pokemon: {
             field_effects: {
                 owner_air_lock_eliminated: {owner}'s Air Lock eliminated all weather effects!
                 owner_cloud_nine_eliminated: {owner}'s Cloud Nine eliminated all weather effects!
-                weather_setter: {owner}'s {display} {weather}
+                weather_setter: {owner}'s {display}! {weather}
                 terrain_setter: {owner}'s {display}! {terrain}
             }
             item_tracking_abilities: {
@@ -1972,7 +1972,6 @@ pokemon: {
             }
         }
         mega: {
-            mega_base: Mega {base}
             user_has_mega_evolved: **{user}** has Mega Evolved into **{mega_display_name}**!
             user_item_reacting_mega: **{user}**'s **{item}** is reacting to the Mega Ring!
         }

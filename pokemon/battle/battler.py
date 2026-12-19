@@ -8,9 +8,10 @@ from pokemon.commands.display import species_emoji
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.natures import NATURE_MODS
-from ..dex.stat_keys import CORE_STAGE_KEYS, SHORT_TO_LONG, STAGE_KEYS
+from ..dex.stat_keys import CORE_STAGE_KEYS, LONG_TO_SHORT, SHORT_TO_LONG, STAGE_KEYS
 from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
+from ..generations.old_stats import old_stat
 from .context import MoveContext
 from .gimmicks import end_dynamax
 from .side_conditions import Tailwind
@@ -24,11 +25,11 @@ if TYPE_CHECKING:
 
 STAGE_MULT: dict[int, float] = {
     -6: 2/8, -5: 2/7, -4: 2/6, -3: 2/5, -2: 2/4, -1: 2/3,
-     0: 1.0,  1: 3/2,  2: 4/2,  3: 5/2,  4: 6/2,  5: 7/2,  6: 8/2,
+     0: 1.0,  1: 3/2,  2: 4/2,  3: 5/2,  4: 6/2,  5: 7/2,  6: 8/2
 }
 ACC_EVA_MULT: dict[int, float] = {
     -6: 3/9, -5: 3/8, -4: 3/7, -3: 3/6, -2: 3/5, -1: 3/4,
-     0: 1.0,  1: 4/3,  2: 5/3,  3: 6/3,  4: 7/3,  5: 8/3,  6: 9/3,
+     0: 1.0,  1: 4/3,  2: 5/3,  3: 6/3,  4: 7/3,  5: 8/3,  6: 9/3
 }
 
 _IGNORE_KLUTZ = frozenset({ "Ability Shield", "Macho Brace", "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight" })
@@ -41,7 +42,6 @@ _STAT_CHANGE_KEYS = {
 
 
 _FAINT_CLOCK = itertools.count(1)
-
 
 
 def nature_multiplier(nature: str, stat_key: str) -> float:
@@ -338,9 +338,13 @@ class Battler(Entity):
 
         full_key = SHORT_TO_LONG.get(key, key)
         base = self.base_stats_source().get(full_key, self.base_stats_source().get(key, 50))
-        iv = self.identity.ivs.get(key, 31)
-        ev = self.identity.evs.get(key, 0)
+        ivs = { LONG_TO_SHORT.get(k, k): v for k, v in self.identity.ivs.items() }
+        evs = { LONG_TO_SHORT.get(k, k): v for k, v in self.identity.evs.items() }
+        iv = ivs.get(key, 31)
+        ev = evs.get(key, 0)
         level = self.identity.level
+        if self.generation is not None and self.generation <= 2:
+            return float(old_stat(base, level, ivs, evs, key))
         if key == "hp":
             return float(int((2 * base + iv + ev // 4) * level / 100) + level + 10)
         raw = int((2 * base + iv + ev // 4) * level / 100) + 5

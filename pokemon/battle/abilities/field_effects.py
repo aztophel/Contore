@@ -89,12 +89,20 @@ def set_terrain(field: Field, kind: str, turns: int = 5) -> str | None:
     return _set_terrain(field, kind, turns)
 
 
+def announce_weather(ctx: BattleContext, owner: Battler, display: str, kind: str) -> None:
+    ctx.log(bt("abilities.field_effects.weather_setter", owner=owner.name, display=display, weather=bt(f"weather.start.{kind}")))
+
+
+def announce_terrain(ctx: BattleContext, owner: Battler, display: str, kind: str) -> None:
+    ctx.log(bt("abilities.field_effects.terrain_setter", owner=owner.name, display=display, terrain=bt(f"terrain.start.{kind}")))
+
+
 def _weather_setter(slug: str, kind: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _WeatherSetter(Ability):
         async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
             if _set_weather(ctx.field, kind, owner, weather_duration(kind, owner)):
-                ctx.log(bt("abilities.field_effects.weather_setter", owner=owner.name, display=display, weather=bt(f"weather.start.{kind}")))
+                announce_weather(ctx, owner, display, kind)
     _WeatherSetter.__name__ = f"{display.replace(' ', '')}Ability"
     return _WeatherSetter
 
@@ -104,7 +112,7 @@ def _terrain_setter(slug: str, kind: str, display: str) -> type[Ability]:
     class _TerrainSetter(Ability):
         async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
             if _set_terrain(ctx.field, kind, terrain_duration(owner)):
-                ctx.log(bt("abilities.field_effects.terrain_setter", owner=owner.name, display=display, terrain=bt(f"terrain.start.{kind}")))
+                announce_terrain(ctx, owner, display, kind)
     _TerrainSetter.__name__ = f"{display.replace(' ', '')}Ability"
     return _TerrainSetter
 
@@ -118,7 +126,7 @@ class SnowWarning(Ability):
     async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
         kind = "snow" if ctx.ruleset.number >= 9 else "hail"
         if _set_weather(ctx.field, kind, owner, weather_duration(kind, owner)):
-            ctx.log(bt("abilities.field_effects.weather_setter", owner=owner.name, display="Snow Warning", weather=bt(f"weather.start.{kind}")))
+            announce_weather(ctx, owner, "Snow Warning", kind)
 
 ElectricSurge = _terrain_setter("electric-surge", "electric", "Electric Surge")
 GrassySurge = _terrain_setter("grassy-surge", "grassy", "Grassy Surge")

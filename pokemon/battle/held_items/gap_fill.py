@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING
 
 import random
 
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS
+from pokemon.dex.type_chart import TYPE_ORDER
+
 from ..ability_util import lose_held_item, makes_contact
 from ..fixed import modify_raw
 from ..items import HeldItem, register_item
@@ -12,7 +15,6 @@ from ..move_spec import MoveCategory
 from ..text import bt
 from ..volatile import Confusion
 from .end_of_turn import _PINCH_HP_BERRIES, _PINCH_STAT_BERRIES, _consume
-from pokemon.dex.type_chart import TYPE_ORDER
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -341,7 +343,7 @@ async def eat_stolen_berry(ctx: MoveContext, eater: Battler, berry: str) -> None
         if msg:
             ctx.log(msg)
     elif berry == "Starf Berry":
-        stat = random.choice([s for s in ("atk", "def", "spa", "spd", "spe") if eater.stages.get(s, 0) < 6] or ["atk"])
+        stat = random.choice([s for s in CORE_STAGE_KEYS if eater.stages.get(s, 0) < 6] or ["atk"])
         msg = await eater.clamp_stage(ctx, stat, 2)
         if msg:
             ctx.log(msg)

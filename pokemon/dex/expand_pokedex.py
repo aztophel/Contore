@@ -21,6 +21,7 @@ from config import DATA_DIR
 from pokemon.battle.move_spec import MoveSpec
 from pokemon.dex import pokedex_builder as pb
 from pokemon.dex.gamedata import read_data_json, write_data_json
+from pokemon.dex.form_names import form_display_name
 from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
 from pokemon.dex.stat_keys import STAT_KEYS
 
@@ -139,10 +140,9 @@ def _abilities(pokemon: dict) -> list[dict]:
 
 
 def _form_record(slug: str, pokemon: dict, *, is_mega: bool, battle_only: bool, species_name: str) -> dict:
-    suffix = slug.split("-", 1)[1] if "-" in slug else ""
     return {
         "slug": slug,
-        "name": f"{species_name} {_title(suffix)}".strip() if suffix else species_name,
+        "name": form_display_name(species_name, slug),
         "types": _types(pokemon),
         "base_stats": _stats(pokemon),
         "abilities": _abilities(pokemon),

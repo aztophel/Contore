@@ -28,6 +28,7 @@ from pokemon.commands.resolve import resolve_owned_pokemon, respond
 from pokemon.commands.stats import calc_stat_with_nature, iv_avg_percent, pokemon_max_hp
 from pokemon.dex.abilities_repo import get_default_repository as get_ability_flavor
 from pokemon.dex.evolution import EvolutionCondition, get_default_repository as get_evolution_repo
+from pokemon.dex.form_rules import GENDER_FORM_SPECIES
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI, mega_stone_for_form
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.natures import NATURE_MODS
@@ -222,6 +223,16 @@ def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAUL
         seen.add(base)
         base = sp.prevo
 
+    viewed_gender = None
+    gender_forms = GENDER_FORM_SPECIES.get(species_id)
+    if gender_forms is not None:
+        viewed_gender = 1 if form_slug == gender_forms["female"] else 2
+
+    def applies(evo: EvolutionCondition, from_form: str | None) -> bool:
+        if not evo.allows_form(from_form):
+            return False
+        return not (evo.to_id == species_id and viewed_gender is not None and evo.gender not in (None, viewed_gender))
+
     lines: list[str] = []
 
     def _walk(sid: int, depth: int, cond: str | None = None) -> None:
@@ -229,13 +240,14 @@ def evo_chain_text(species_id: int, shiny: bool = False, lang: str = i18n.DEFAUL
             return
         sp2 = species_repo.get(sid)
         name = sp2.name if sp2 else f"#{sid}"
-        em = species_emoji(sid, shiny, carry_form_slug(origin, form_slug, sp2))
+        stage_form = carry_form_slug(origin, form_slug, sp2)
         pad = " \u200b \u200b " * depth
         hi = "**" if sid == species_id else ""
         suffix = f" \u200b *({cond})*" if cond else ""
-        lines.append(f"{pad} \u200b \u200b └ {em} {hi}{name}{hi}{suffix}")
+        lines.append(f"{pad} \u200b \u200b └ {species_emoji(sid, shiny, stage_form)} {hi}{name}{hi}{suffix}")
         for evo in evo_repo.evolutions_from(sid):
-            _walk(evo.to_id, depth + 1, evo_condition_desc(evo, lang))
+            if applies(evo, stage_form):
+                _walk(evo.to_id, depth + 1, evo_condition_desc(evo, lang))
 
     _walk(base, 0)
     return "\n".join(lines) if len(lines) > 1 else i18n.tr(lang, "pokemon.species_info.no_evolution")

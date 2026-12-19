@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 import os
 import re
+from pathlib import Path
 from unicodedata import normalize
 
-from discord import HTTPException
+from discord import PartialEmoji
 
 
 EMOJI_SERVER_PREFIX = "Contore Emojis"
@@ -27,16 +29,9 @@ async def emoji_server_guild_ids(bot, prefix: str = EMOJI_SERVER_PREFIX) -> list
     return list(dict.fromkeys(ids))
 
 
-async def fetch_emoji_server_emojis(bot) -> list:
-    found: list = []
-    for guild_id in await emoji_server_guild_ids(bot):
-        try:
-            guild = await bot.fetch_guild(guild_id)
-        except HTTPException as exc:
-            print(f"[emoji] cannot read emoji server {guild_id} ({exc.status}); is the bot in it?")
-            continue
-        found.extend(guild.emojis)
-    return found
+def load_emoji_manifest(path: Path) -> dict[str, PartialEmoji]:
+    entries = json.loads(path.read_text(encoding="utf-8"))["emojis"]
+    return { name: PartialEmoji(name=name, id=entry["id"], animated=entry["animated"]) for name, entry in entries.items() }
 
 
 def descape(name: str) -> str:

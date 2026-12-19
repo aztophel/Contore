@@ -19,6 +19,7 @@ from pokemon.commands.stats import pokemon_max_hp, pokemon_stats
 from pokemon.commands.team import get_battle_team
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.evolution import get_default_repository as get_evolution_repo
+from pokemon.dex.form_rules import GENDER_FORM_SPECIES
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import Species, carry_form_slug, get_default_repository as get_species_repo
@@ -445,9 +446,10 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
             {"name": m.name, "pp": m.pp, "max_pp": m.max_pp}
             for m in roll_initial_moveset(to_species_id, p["level"])
         ]
-    await repository.evolve_pokemon_row(
-        pokemon_id, to_species_id, new_moves, new_hp, new_ability, form=evolved_form(p.get("form"), new_sp, old_sp)
-    )
+    new_form = evolved_form(p.get("form"), new_sp, old_sp)
+    if to_species_id in GENDER_FORM_SPECIES:
+        new_form = GENDER_FORM_SPECIES[to_species_id].get(p.get("gender"), new_form)
+    await repository.evolve_pokemon_row(pokemon_id, to_species_id, new_moves, new_hp, new_ability, form=new_form)
 
     known = {m["name"] for m in new_moves}
     learnset = get_learnsets().get(to_species_id)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from json import loads
-from random import choice, randint, uniform
+from random import randint, uniform
 
 from cogs.levelling import award_xp
 from core import i18n
@@ -54,6 +54,7 @@ from pokemon.dex.species import Species
 from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset
+from pokemon.generations.old_stats import old_stat
 
 DUEL_WIN_REWARD_RANGE: tuple[float, float, float, float] = (0.03, 0.08, 50, 400)
 
@@ -75,7 +76,7 @@ def _moveslots_from_rolled(rolled: list[moveset_mod.MoveSlot]) -> list[MoveSlot]
     return [MoveSlot(move_slug=m.name, pp=m.pp, max_pp=m.max_pp) for m in rolled]
 
 
-def battler_from_owned(battler_id: str, p: dict, species: Species | None = None) -> Battler:
+def battler_from_owned(battler_id: str, p: dict, species: Species | None = None, generation: int | None = None) -> Battler:
     species = species or get_species_repo().get(p["species_id"])
     ivs = parse_ivs(p.get("ivs"))
     evs = p.get("evs")
@@ -83,7 +84,7 @@ def battler_from_owned(battler_id: str, p: dict, species: Species | None = None)
     nature = p.get("nature", "Hardy")
     level = p["level"]
     base_stats = form_base_stats(p, species)
-    max_hp = pokemon_max_hp(p, species)
+    max_hp = pokemon_max_hp(p, species, generation)
     current_hp = p.get("current_hp")
     current_hp = max_hp if current_hp is None else current_hp
 
@@ -112,6 +113,8 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, gener
     types = list(form.types) if form else list(species.types)
     ability = spawning.pick_ability(species, generation=generation)
     max_hp = int((2 * base_stats.get("hp", 1) + encounter.ivs.get("hp", 0)) * encounter.level / 100) + encounter.level + 10
+    if generation is not None and generation <= 2:
+        max_hp = old_stat(base_stats.get("hp", 1), encounter.level, dict(encounter.ivs), {}, "hp")
     if species.id == 292:
         max_hp = 1
 
@@ -134,7 +137,7 @@ def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncount
     field = Field("trainer", "wild", side_a_trainer=user.id, side_b_trainer=None)
     usable = [p for p in team if not p["fainted_at"]]
     for i, p in enumerate(usable):
-        b = battler_from_owned(f"trainer:{p['id']}", p)
+        b = battler_from_owned(f"trainer:{p['id']}", p, generation=ruleset.number)
         b.owner_id = user.id
         if i == 0:
             field.side_a.place(0, b)
@@ -152,12 +155,12 @@ def build_wild_battle_engine(bot, user, team: list[dict], encounter: WildEncount
     return engine, field.side_a, field.side_b
 
 
-def _populate_pvp_side(side, rosters: dict[int, list[dict]], user_ids: list[int], active_per_user: int) -> None:
+def _populate_pvp_side(side, rosters: dict[int, list[dict]], user_ids: list[int], active_per_user: int, generation: int | None = None) -> None:
     next_slot = 0
     for uid in user_ids:
         usable = [p for p in rosters[uid] if not p["fainted_at"]]
         for i, p in enumerate(usable):
-            b = battler_from_owned(f"trainer:{p['id']}", p)
+            b = battler_from_owned(f"trainer:{p['id']}", p, generation=generation)
             b.owner_id = uid
             if i < active_per_user:
                 side.place(next_slot, b)
@@ -173,8 +176,8 @@ def build_pvp_battle_engine(
 ):
     active_per_user = 2 if format == "Doubles" else 1
     field = Field("side_a", "side_b", side_a_trainer=side_a_ids[0], side_b_trainer=side_b_ids[0])
-    _populate_pvp_side(field.side_a, rosters, side_a_ids, active_per_user)
-    _populate_pvp_side(field.side_b, rosters, side_b_ids, active_per_user)
+    _populate_pvp_side(field.side_a, rosters, side_a_ids, active_per_user, ruleset.number)
+    _populate_pvp_side(field.side_b, rosters, side_b_ids, active_per_user, ruleset.number)
 
     engine = BattleEngine(
         field, abilities=bot.pokemon_registries.abilities, moves=bot.pokemon_registries.moves,
@@ -189,11 +192,11 @@ def build_boss_battle_engine(
     is_doubles = format in ("Doubles", "Doubles 2v2")
     active_per_user = 2 if format == "Doubles" else 1
     field = Field("challengers", "boss", side_a_trainer=challenger_ids[0], side_b_trainer=boss_user_id)
-    _populate_pvp_side(field.side_a, rosters, challenger_ids, active_per_user)
+    _populate_pvp_side(field.side_a, rosters, challenger_ids, active_per_user, ruleset.number)
 
     boss_active = 2 if is_doubles else 1
     for i, p in enumerate(boss_team):
-        b = battler_from_owned(f"boss:{p['id']}", p)
+        b = battler_from_owned(f"boss:{p['id']}", p, generation=ruleset.number)
         b.owner_id = boss_user_id
         if i < boss_active:
             field.side_b.place(i, b)

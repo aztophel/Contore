@@ -125,7 +125,7 @@ class ContoreBot(Bot):
             await self._load_cog_module(extension)
 
         register_integrations()
-        await load_pokemon_emojis(self)
+        load_pokemon_emojis()
         ensure_overlays_loaded()
         self.pokemon_registries = load_registries(config.DATA_DIR)
         print(
