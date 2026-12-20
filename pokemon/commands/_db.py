@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncpg
+from json import dumps, loads
 
 from core.db import get_pool
 
@@ -218,9 +219,79 @@ async def pool() -> asyncpg.Pool:
     return await get_pool()
 
 
+_STAT_KEY_RENAMES = (
+    ("attack", "atk"), ("defense", "def"), ("special-attack", "spa"), ("special-defense", "spd"), ("speed", "spe")
+)
+_STAT_DICT_KEYS = frozenset({"ivs", "evs", "min_ivs"})
+_STAT_JSON_COLUMNS = (
+    ("pokemon_owned", ("id",), "ivs", "ivs"),
+    ("pokemon_owned", ("id",), "evs", "stats"),
+    ("pokemon_eggs", ("id",), "ivs", "ivs"),
+    ("pokemon_boss_team_slots", ("boss_user_id", "generation", "slot"), "ivs", "ivs"),
+    ("pokemon_boss_team_slots", ("boss_user_id", "generation", "slot"), "evs", "stats"),
+    ("pokemon_gts_listings", ("id",), "want_conditions", "nested"),
+    ("pokemon_boss_pending_rewards", ("id",), "spec", "nested")
+)
+_NEW_STAT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
+
+
+def _rename_stat_keys(value, kind: str):
+    renames = dict(_STAT_KEY_RENAMES)
+    if isinstance(value, list):
+        return [_rename_stat_keys(v, "nested") for v in value]
+    if not isinstance(value, dict):
+        return value
+    if kind == "ivs":
+        return {k: 31 for k in _NEW_STAT_KEYS} | {renames.get(k, k): v for k, v in value.items()}
+    if kind == "stats":
+        return {renames.get(k, k): v for k, v in value.items()}
+    return {k: _rename_stat_keys(v, "stats" if k in _STAT_DICT_KEYS else "nested") for k, v in value.items()}
+
+
+async def _migrate_stat_keys() -> None:
+    p = await pool()
+    old = " OR ".join(f"{{c}} LIKE '%\"{old}\"%'" for old, _ in _STAT_KEY_RENAMES)
+    missing = " OR ".join(f"{{c}} NOT LIKE '%\"{new}\"%'" for new in _NEW_STAT_KEYS)
+    async with p.acquire() as con, con.transaction():
+        for table, key_columns, column, kind in _STAT_JSON_COLUMNS:
+            needs_work = (old + (" OR " + missing if kind == "ivs" else "")).format(c=column)
+            rows = await con.fetch(f"SELECT {', '.join(key_columns)}, {column} AS raw FROM {table} WHERE {needs_work}")
+            where = " AND ".join(f"{k}=${i}" for i, k in enumerate(key_columns, start=2))
+            for row in rows:
+                renamed = _rename_stat_keys(loads(row["raw"]), kind)
+                await con.execute(f"UPDATE {table} SET {column}=$1 WHERE {where}", dumps(renamed), *(row[k] for k in key_columns))
+
+
+_OLD_OPS = {"eq": "==", "ne": "!=", "lt": "<", "lte": "<=", "gt": ">", "gte": ">="}
+
+
+def _clean_boss_rule(value):
+    if isinstance(value, list):
+        return [_clean_boss_rule(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {k: _clean_boss_rule(v) for k, v in value.items()}
+    if "fact" in out and "op" in out:
+        out["fact"] = str(out["fact"]).lower()
+        op = str(out["op"]).strip().lower()
+        out["op"] = _OLD_OPS.get(op, op)
+    return out
+
+
+async def _migrate_boss_rewards() -> None:
+    p = await pool()
+    async with p.acquire() as con, con.transaction():
+        for row in await con.fetch("SELECT user_id, rewards FROM pokemon_boss_configs"):
+            cleaned = dumps(_clean_boss_rule(loads(row["rewards"])))
+            if cleaned != row["rewards"]:
+                await con.execute("UPDATE pokemon_boss_configs SET rewards=$1 WHERE user_id=$2", cleaned, row["user_id"])
+
+
 async def ensure_schema() -> None:
     p = await pool()
     await p.execute(_SCHEMA)
+    await _migrate_stat_keys()
+    await _migrate_boss_rewards()
 
 
 def affected(status: str) -> int:

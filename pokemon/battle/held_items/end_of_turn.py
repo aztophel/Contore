@@ -155,11 +155,11 @@ class PersimBerry(HeldItem):
 
 
 PINCH_BERRY_NATURE_CONFLICT = {
-    "Figy Berry": ("attack", "spicy"),
-    "Wiki Berry": ("special-attack", "dry"),
-    "Mago Berry": ("speed", "sweet"),
-    "Aguav Berry": ("special-defense", "bitter"),
-    "Iapapa Berry": ("defense", "sour"),
+    "Figy Berry": ("atk", "spicy"),
+    "Wiki Berry": ("spa", "dry"),
+    "Mago Berry": ("spe", "sweet"),
+    "Aguav Berry": ("spd", "bitter"),
+    "Iapapa Berry": ("def", "sour")
 }
 _PINCH_HP_BERRIES = tuple(PINCH_BERRY_NATURE_CONFLICT)
 

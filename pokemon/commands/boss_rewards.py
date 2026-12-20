@@ -31,7 +31,6 @@ SCOPES = ("boss", "trainer")
 REWARD_TYPES = ("money", "item", "boss_pokemon", "pokemon", "message")
 POKEMON_MODES = ("choose", "random", "all")
 OPS = { "==", "!=", "<", "<=", ">", ">=", "in", "not_in", "contains", "not_contains" }
-_OP_ALIASES = { "eq": "==", "ne": "!=", "lt": "<", "lte": "<=", "gt": ">", "gte": ">=" }
 
 FACTS: dict[str, tuple[str, str]] = {
     "outcome":          ("str",  "\"win\" or \"loss\" for the challengers"),
@@ -62,12 +61,6 @@ def fact_description(name: str, lang: str) -> str:
     return i18n.tr(lang, f"pokemon.boss_rewards.fact.{name}")
 
 
-def _norm_op(op: Any) -> str | None:
-    op = str(op).strip().lower()
-    op = _OP_ALIASES.get(op, op)
-    return op if op in OPS else None
-
-
 def validate_condition(cond: Any, path: str = "when", lang: str = i18n.DEFAULT_LANGUAGE) -> list[str]:
     if not isinstance(cond, dict):
         return [i18n.tr(lang, "pokemon.boss_rewards.err_object", path=path)]
@@ -92,15 +85,15 @@ def validate_condition(cond: Any, path: str = "when", lang: str = i18n.DEFAULT_L
         if not isinstance(chance, (int, float)) or isinstance(chance, bool) or not 0 <= chance <= 1:
             errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_chance", path=path))
     elif "fact" in keys:
-        fact = str(cond["fact"]).lower()
-        if fact not in FACTS:
-            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_fact", path=path, fact=cond['fact'], known=', '.join(FACTS)))
-        if _norm_op(cond.get("op", "")) is None:
+        fact = cond["fact"]
+        if not isinstance(fact, str) or fact not in FACTS:
+            errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_fact", path=path, fact=fact, known=', '.join(FACTS)))
+        if cond.get("op") not in OPS:
             errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_op", path=path, options=', '.join(sorted(OPS))))
         if "value" not in cond:
             errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_no_value", path=path))
         elif fact in FACTS:
-            kind, op = FACTS[fact][0], _norm_op(cond.get("op", ""))
+            kind, op = FACTS[fact][0], cond.get("op")
             if op in ("in", "not_in") and not isinstance(cond["value"], list):
                 errors.append(i18n.tr(lang, "pokemon.boss_rewards.err_needs_list", path=path, op=op))
             elif kind in ("int", "num") and op in ("<", "<=", ">", ">=", "==", "!=") and (
@@ -326,7 +319,7 @@ def evaluate(cond: dict, facts: dict[str, Any]) -> bool:
     if "chance" in cond:
         return random.random() < cond["chance"]
 
-    actual, wanted, op = facts[str(cond["fact"]).lower()], cond["value"], _norm_op(cond["op"])
+    actual, wanted, op = facts[cond["fact"]], cond["value"], cond["op"]
     if isinstance(actual, list):
         found = _lower(wanted) in actual
         return found if op == "contains" else not found
@@ -345,7 +338,7 @@ def snapshot_boss_pokemon(p: dict, *, level: int | None, shiny: bool) -> dict:
         "species_id": p["species_id"], "nickname": p.get("nickname"), "level": level or p["level"],
         "gender": p.get("gender") or "genderless", "nature": p.get("nature") or "Hardy", "ability": p.get("ability") or "",
         "held_item": p.get("held_item"), "moves": moves, "evs": repository.parse_evs(p.get("evs")),
-        "ivs": repository.parse_ivs(p.get("ivs")), "shiny": shiny, "ball": "Cherish Ball",
+        "ivs": repository.parse_ivs(p["ivs"]), "shiny": shiny, "ball": "Cherish Ball",
         "tera_type": p.get("tera_type"), "gigantamax": bool(p.get("gigantamax"))
     }
 

@@ -209,8 +209,8 @@ TYPE_BOOST_ITEMS: dict[str, str] = {
 }
 CHOICE_ITEM_STAT = { "Choice Band": "atk", "Choice Specs": "spa", "Choice Scarf": "spe" }
 POWER_ITEM_IV_STAT: dict[str, str] = {
-    "Power Weight": "hp", "Power Bracer": "attack", "Power Belt": "defense",
-    "Power Lens": "special-attack", "Power Band": "special-defense", "Power Anklet": "speed"
+    "Power Weight": "hp", "Power Bracer": "atk", "Power Belt": "def",
+    "Power Lens": "spa", "Power Band": "spd", "Power Anklet": "spe"
 }
 PLATE_TYPES: dict[str, str] = {
     "Flame Plate": "Fire", "Splash Plate": "Water", "Zap Plate": "Electric",
@@ -397,19 +397,19 @@ def mega_stone_for_form(species_id: int, form_slug: str) -> str | None:
 
 EV_VITAMINS: ItemTable = {
     "HP Up":   { "emoji": PartialEmoji(name="hp_up",   id=1519188275439337562), "stat": "hp",  "price": 2000, "gen": 1, "desc": _TR },
-    "Protein": { "emoji": PartialEmoji(name="protein", id=1519188280015589557), "stat": "attack", "price": 2000, "gen": 1, "desc": _TR },
-    "Iron":    { "emoji": PartialEmoji(name="iron",    id=1519188283794657321), "stat": "defense", "price": 2000, "gen": 1, "desc": _TR },
-    "Calcium": { "emoji": PartialEmoji(name="calcium", id=1519188288190021642), "stat": "special-attack", "price": 2000, "gen": 1, "desc": _TR },
-    "Zinc":    { "emoji": PartialEmoji(name="zinc",    id=1519188292418011268), "stat": "special-defense", "price": 2000, "gen": 1, "desc": _TR },
-    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "speed", "price": 2000, "gen": 1, "desc": _TR }
+    "Protein": { "emoji": PartialEmoji(name="protein", id=1519188280015589557), "stat": "atk", "price": 2000, "gen": 1, "desc": _TR },
+    "Iron":    { "emoji": PartialEmoji(name="iron",    id=1519188283794657321), "stat": "def", "price": 2000, "gen": 1, "desc": _TR },
+    "Calcium": { "emoji": PartialEmoji(name="calcium", id=1519188288190021642), "stat": "spa", "price": 2000, "gen": 1, "desc": _TR },
+    "Zinc":    { "emoji": PartialEmoji(name="zinc",    id=1519188292418011268), "stat": "spd", "price": 2000, "gen": 1, "desc": _TR },
+    "Carbos":  { "emoji": PartialEmoji(name="carbos",  id=1519188296880754759), "stat": "spe", "price": 2000, "gen": 1, "desc": _TR }
 }
 EV_BERRIES: ItemTable = {
     "Pomeg Berry":  { "emoji": PartialEmoji(name="pomeg_berry",  id=1519188304501801136), "stat": "hp",  "price": 500, "gen": 3, "desc": _TR },
-    "Kelpsy Berry": { "emoji": PartialEmoji(name="kelpsy_berry", id=1519188312550543413), "stat": "attack", "price": 500, "gen": 3, "desc": _TR },
-    "Qualot Berry": { "emoji": PartialEmoji(name="qualot_berry", id=1519188319999623188), "stat": "defense", "price": 500, "gen": 3, "desc": _TR },
-    "Hondew Berry": { "emoji": PartialEmoji(name="hondew_berry", id=1519188326895063070), "stat": "special-attack", "price": 500, "gen": 3, "desc": _TR },
-    "Grepa Berry":  { "emoji": PartialEmoji(name="grepa_berry",  id=1519188333643956398), "stat": "special-defense", "price": 500, "gen": 3, "desc": _TR },
-    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "speed", "price": 500, "gen": 3, "desc": _TR }
+    "Kelpsy Berry": { "emoji": PartialEmoji(name="kelpsy_berry", id=1519188312550543413), "stat": "atk", "price": 500, "gen": 3, "desc": _TR },
+    "Qualot Berry": { "emoji": PartialEmoji(name="qualot_berry", id=1519188319999623188), "stat": "def", "price": 500, "gen": 3, "desc": _TR },
+    "Hondew Berry": { "emoji": PartialEmoji(name="hondew_berry", id=1519188326895063070), "stat": "spa", "price": 500, "gen": 3, "desc": _TR },
+    "Grepa Berry":  { "emoji": PartialEmoji(name="grepa_berry",  id=1519188333643956398), "stat": "spd", "price": 500, "gen": 3, "desc": _TR },
+    "Tamato Berry": { "emoji": PartialEmoji(name="tamato_berry", id=1519188342519107715), "stat": "spe", "price": 500, "gen": 3, "desc": _TR }
 }
 CUSTOM_TRAINING_ITEMS: ItemTable = {
     "IV Booster":       { "emoji": "🧬",                                                         "price": 80000,  "gen": 6, "desc": _TR },

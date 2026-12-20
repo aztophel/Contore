@@ -8,7 +8,7 @@ from ..side_conditions import AuroraVeil, LightScreen, Reflect, Safeguard, Spike
 from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
 from ..abilities.field_effects import Weather, Terrain
 from ..move_spec import MoveCategory, MoveFlag, MoveTarget
-from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_ALIASES, STAGE_KEYS
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
 from pokemon.dex.moves_repo import FORCE_SWITCH_MOVES
 
 PHYS, SPEC, STAT = 0, 1, 2
@@ -95,11 +95,7 @@ def _build_move_info(engine, slug: str) -> MoveInfo:
     spec = engine.moves.spec(slug)
     cat = {MoveCategory.PHYSICAL: PHYS, MoveCategory.SPECIAL: SPEC, MoveCategory.STATUS: STAT}[spec.category]
     never = spec.always_hits or spec.accuracy is None
-    boosts = tuple(
-        (SI[STAGE_ALIASES.get(sc.stat, sc.stat)], sc.change)
-        for sc in spec.stat_changes
-        if STAGE_ALIASES.get(sc.stat, sc.stat) in SI
-    )
+    boosts = tuple((SI[sc.stat], sc.change) for sc in spec.stat_changes)
     self_target = spec.target in (MoveTarget.USER, MoveTarget.USERS_FIELD)
     drain = spec.drain / 100 if spec.drain > 0 else 0.0
     recoil = -spec.drain / 100 if spec.drain < 0 else 0.0

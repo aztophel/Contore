@@ -78,8 +78,8 @@ def _confusion_move(slug: str, *, target_boost: tuple[str, int] | None = None) -
 ConfuseRayMove = _confusion_move("confuse-ray")
 SupersonicMove = _confusion_move("supersonic")
 SweetKissMove = _confusion_move("sweet-kiss")
-SwaggerMove = _confusion_move("swagger", target_boost=("attack", 2))
-FlatterMove = _confusion_move("flatter", target_boost=("special-attack", 1))
+SwaggerMove = _confusion_move("swagger", target_boost=("atk", 2))
+FlatterMove = _confusion_move("flatter", target_boost=("spa", 1))
 TeeterDanceMove = _confusion_move("teeter-dance")
 
 

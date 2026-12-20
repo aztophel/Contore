@@ -11,37 +11,19 @@ from pokemon.commands import leveling, moveset, spawning
 from pokemon.commands._db import affected, pool
 from pokemon.commands.leveling import level_from_xp
 from pokemon.dex.species import Species, get_default_repository as get_species_repo, resolve_form_change
-from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
+from pokemon.dex.stat_keys import STAT_KEYS
 
 _FRIENDSHIP_RESTORE_WEEKS = 4
 
 
-def parse_ivs(raw: str | dict | None) -> dict[str, int]:
-    if isinstance(raw, str):
-        try:
-            d = loads(raw)
-        except (JSONDecodeError, TypeError):
-            d = {}
-    elif isinstance(raw, dict):
-        d = raw
-    else:
-        d = {}
-    d = {CANONICAL_STAT.get(k, k): v for k, v in d.items()}
-    return {k: int(d.get(k, 31)) for k in STAT_KEYS}
+def parse_ivs(raw: str) -> dict[str, int]:
+    ivs = loads(raw)
+    return { k: int(ivs[k]) for k in STAT_KEYS }
 
 
-def parse_evs(raw: str | dict | None) -> dict[str, int]:
-    if isinstance(raw, str):
-        try:
-            d = loads(raw)
-        except (JSONDecodeError, TypeError):
-            d = {}
-    elif isinstance(raw, dict):
-        d = raw
-    else:
-        d = {}
-    d = { CANONICAL_STAT.get(k, k): v for k, v in d.items() }
-    return { k: int(d.get(k, 0)) for k in STAT_KEYS }
+def parse_evs(raw: str | None) -> dict[str, int]:
+    evs = loads(raw) if raw else {}
+    return { k: int(evs.get(k, 0)) for k in STAT_KEYS }
 
 
 async def guild_generation(guild_id: int | None) -> int:
@@ -107,8 +89,7 @@ async def add_pokemon(
         friendship = species.base_friendship if species else 70
     if tera_type is None and species is not None:
         tera_type = roll_tera_type(species, form)
-    growth_rate = species.growth_rate if species else "medium"
-    initial_xp = leveling.total_xp_for_level(level, growth_rate)
+    initial_xp = leveling.total_xp_for_level(level, species.growth_rate)
 
     moves_json = dumps([{"name": m.name, "pp": m.pp, "max_pp": m.max_pp} for m in initial_moves])
 
@@ -483,10 +464,9 @@ async def award_pokemon_xp(pokemon_id: int, amount: int) -> tuple[int, int]:
     if row is None:
         return 0, 0
     species = get_species_repo().get(row["species_id"])
-    growth_rate = species.growth_rate if species else "medium"
     new_xp = row["xp"] + amount
     old_level = row["level"]
-    new_level = min(100, max(old_level, level_from_xp(new_xp, growth_rate)))
+    new_level = min(100, max(old_level, level_from_xp(new_xp, species.growth_rate)))
     await p.execute("UPDATE pokemon_owned SET xp=$1, level=$2 WHERE id=$3", new_xp, new_level, pokemon_id)
     return old_level, new_level
 

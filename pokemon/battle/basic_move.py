@@ -54,7 +54,7 @@ class BasicMove(Move):
         seen: set[int] = set()
         kept: list[StatChange] = []
         for sc in changes:
-            if sc.stat in ("special-attack", "special-defense", "spa", "spd"):
+            if sc.stat in ("spa", "spd"):
                 if sc.change in seen:
                     continue
                 seen.add(sc.change)

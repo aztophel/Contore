@@ -160,13 +160,13 @@ class ProtectionActive(Volatile):
                     user.vitals.hp = max(0, user.vitals.hp - amount)
                     ctx.log(bt("volatile.user_hurt_spiky_shield", user=user.name))
             elif self.kind == "king_shield":
-                await apply_stat_change(ctx, user, "attack", -2 if ctx.ruleset.number <= 7 else -1)
+                await apply_stat_change(ctx, user, "atk", -2 if ctx.ruleset.number <= 7 else -1)
             elif self.kind == "baneful_bunker":
                 await inflict_status(ctx, user, "poison")
             elif self.kind == "silk_trap":
-                await apply_stat_change(ctx, user, "speed", -1)
+                await apply_stat_change(ctx, user, "spe", -1)
             elif self.kind == "obstruct":
-                await apply_stat_change(ctx, user, "defense", -2)
+                await apply_stat_change(ctx, user, "def", -2)
             elif self.kind == "burning_bulwark":
                 await inflict_status(ctx, user, "burn")
 
@@ -512,8 +512,8 @@ class Stockpile(Volatile):
         if ctx.ruleset.number < 4:
             return
         before_def, before_spd = owner.stages["def"], owner.stages["spd"]
-        await apply_stat_change(ctx, owner, "defense", 1)
-        await apply_stat_change(ctx, owner, "special-defense", 1)
+        await apply_stat_change(ctx, owner, "def", 1)
+        await apply_stat_change(ctx, owner, "spd", 1)
         self.def_gained += owner.stages["def"] - before_def
         self.spd_gained += owner.stages["spd"] - before_spd
 
@@ -524,9 +524,9 @@ async def release_stockpile(ctx: MoveContext, owner: Battler) -> None:
         return
     owner.remove(Stockpile, ctx.events)
     if sp.def_gained:
-        await apply_stat_change(ctx, owner, "defense", -sp.def_gained)
+        await apply_stat_change(ctx, owner, "def", -sp.def_gained)
     if sp.spd_gained:
-        await apply_stat_change(ctx, owner, "special-defense", -sp.spd_gained)
+        await apply_stat_change(ctx, owner, "spd", -sp.spd_gained)
     ctx.log(bt("volatile.owner_stockpiled_effect_wore", owner=owner.name))
 
 

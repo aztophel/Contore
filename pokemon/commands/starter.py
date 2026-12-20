@@ -111,7 +111,7 @@ class StarterPickView(View):
             embed.add_field(
                 name=f"{species_emoji(sid)} {name}",
                 value=(f"{poketypes(sp.types)}\nBST: {sp.bst} | HP {bs.get('hp', '?')} / "
-                       f"Atk {bs.get('attack', '?')} / Spe {bs.get('speed', '?')}"),
+                       f"Atk {bs['atk']} / Spe {bs['spe']}"),
                 inline=False)
         return embed
 

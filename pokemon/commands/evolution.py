@@ -97,7 +97,7 @@ async def check_level_evolutions(pokemon: dict) -> list:
             continue
         if cond.relative_physical_stats is not None:
             stats = pokemon_stats(pokemon, species)
-            if (stats["attack"] > stats["defense"]) - (stats["attack"] < stats["defense"]) != cond.relative_physical_stats:
+            if (stats["atk"] > stats["def"]) - (stats["atk"] < stats["def"]) != cond.relative_physical_stats:
                 continue
         found.setdefault(cond.to_id, cond)
     return list(found.values())
@@ -356,7 +356,7 @@ async def try_spawn_shedinja(bot, nincada_before: dict) -> None:
     if not await repository.consume_item(owner_id, "Poké Ball", 1):
         return
 
-    ivs = repository.parse_ivs(nincada_before.get("ivs"))
+    ivs = repository.parse_ivs(nincada_before["ivs"])
     moves = loads(nincada_before.get("moves") or "[]")
     initial_moves = None
     if moves:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 
 def dv(ivs: dict, key: str) -> int:
-    return min(15, int(ivs.get(key, 31)) >> 1)
+    return min(15, ivs[key] >> 1)
 
 
 def hp_dv(ivs: dict) -> int:
@@ -13,7 +13,7 @@ def hp_dv(ivs: dict) -> int:
 
 
 def stat_exp_bonus(evs: dict, key: str) -> int:
-    return min(63, int(evs.get(key, 0)) // 4)
+    return min(63, evs[key] // 4)
 
 
 def old_stat(base: int, level: int, ivs: dict, evs: dict, key: str) -> int:

@@ -10,7 +10,7 @@ from config import DATA_DIR
 from .species import get_default_repository as get_species_repo
 
 DEFAULT_DATA_PATH = DATA_DIR / "learnsets.json"
-_NO_PARTNER_GROUPS = frozenset({ "no-eggs", "ditto" })
+_NO_PARTNER_GROUPS = frozenset({ "undiscovered", "ditto" })
 
 
 def _can_pass_down(record: Mapping) -> bool:

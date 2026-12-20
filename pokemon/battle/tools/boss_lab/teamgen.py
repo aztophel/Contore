@@ -43,9 +43,9 @@ def to_spec(entry: tuple) -> dict:
 
 
 def _evs_for(nature: str, moves: list[str]) -> dict:
-    return { "hp": 4, "attack": 252, "speed": 252 } if nature in ("Jolly", "Adamant", "Naive") else \
-        { "hp": 252, "defense": 128, "special-defense": 128 } if nature in ("Bold", "Impish", "Calm", "Careful", "Relaxed", "Sassy") \
-        else { "hp": 4, "special-attack": 252, "speed": 252 }
+    return { "hp": 4, "atk": 252, "spe": 252 } if nature in ("Jolly", "Adamant", "Naive") else \
+        { "hp": 252, "def": 128, "spd": 128 } if nature in ("Bold", "Impish", "Calm", "Careful", "Relaxed", "Sassy") \
+        else { "hp": 4, "spa": 252, "spe": 252 }
 
 
 def build_team(rng: random.Random, archetype: str, banned: set[str]) -> list[tuple]:

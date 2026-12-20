@@ -23,8 +23,8 @@ from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.stats import pokemon_max_hp
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.generations.ruleset import ALL_GENERATIONS
-from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS
 from pokemon.ui.battle_view import start_boss_encounter
 
 boss_group = app_commands.Group(name="boss", description=".", parent=pokemon_group)
@@ -69,18 +69,12 @@ async def is_boss(user_id: int) -> bool:
     return user_id in await _boss_user_ids()
 
 
-def _json_column(value, default):
-    value = loads(value) if isinstance(value, str) else value
-    return default if value is None else value
-
-
 def _boss_pokedata(slot_index: int, row: dict) -> dict:
     species_repo = get_species_repo()
     species = species_repo.get(row["species_id"])
-    growth_rate = species.growth_rate if species else "medium"
-    moves = _json_column(row["moves"], [])
-    ivs = { k: 31 for k in STAT_KEYS } | _json_column(row["ivs"], {})
-    evs = _json_column(row["evs"], {})
+    moves = loads(row["moves"])
+    ivs = loads(row["ivs"])
+    evs = loads(row["evs"])
 
     p = {
         "id": _BOSS_PID_START - slot_index,
@@ -90,7 +84,7 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "nickname": row.get("nickname"),
         "gender": row.get("gender", "genderless"),
         "level": row["level"],
-        "xp": float(total_xp_for_level(row["level"], growth_rate)),
+        "xp": float(total_xp_for_level(row["level"], species.growth_rate)),
         "current_hp": None,
         "fainted_at": None,
         "hurt_at": None,
@@ -273,7 +267,7 @@ def _parse_stat_pairs(text: str) -> dict[str, int]:
         if ":" not in pair:
             continue
         k, v = pair.split(":", 1)
-        k = CANONICAL_STAT.get(k.lower(), k.lower())
+        k = k.lower()
         if k in STAT_KEYS:
             out[k] = int(v)
     return out
@@ -334,8 +328,8 @@ def _chosen_tera(sp, tera_type: str | None) -> str | None:
     species="Species name/dex number",
     moves="Up to 4 moves, comma-separated", nature="Nature",
     ability="Ability (defaults to the species' first standard ability)",
-    gender="Gender", evs="EVs as 'stat:value' pairs",
-    ivs="IVs as 'stat:value' pairs",
+    gender="Gender", evs="EVs as 'stat:value' pairs, e.g. 'atk:252 spe:252' (stats: hp atk def spa spd spe)",
+    ivs="IVs as 'stat:value' pairs, e.g. 'atk:31 spe:31'",
     force="Force a mon through, regardless of legality",
     tera_type="Tera type (defaults to one of its own types; Terapagos is always Stellar)",
     dynamax_level="Dynamax level, 0-10 (default 10)",
@@ -406,8 +400,8 @@ async def boss_addmon(
     species="Change the species (name/dex number)", level="New level",
     moves="Replace its moves: up to 4, comma-separated", nickname="New nickname ('-' to remove it)",
     held_item="New held item ('-' to remove it)", nature="New nature", ability="New ability",
-    gender="New gender", evs="EVs to change, as 'stat:value' pairs (other stats are kept)",
-    ivs="IVs to change, as 'stat:value' pairs (other stats are kept)", shiny="Make it shiny or not",
+    gender="New gender", evs="EVs to change, as 'stat:value' pairs like 'atk:252' (other stats are kept)",
+    ivs="IVs to change, as 'stat:value' pairs like 'atk:0' (other stats are kept)", shiny="Make it shiny or not",
     tera_type="New Tera type (Random re-rolls it each battle; Terapagos is always Stellar)",
     dynamax_level="New Dynamax level, 0-10", gigantamax="Give or remove the Gigantamax factor",
     force="Force the change through, regardless of legality"
@@ -448,7 +442,7 @@ async def boss_editmon(
 
     fields = await _validated_fields(
         ctx, sp, moves=moves, evs=evs, ivs=ivs, ability=ability, force=force,
-        base_evs=_json_column(row["evs"], {}), base_ivs={k: 31 for k in STAT_KEYS} | _json_column(row["ivs"], {})
+        base_evs=loads(row["evs"]), base_ivs=loads(row["ivs"])
     )
     if fields is None:
         return

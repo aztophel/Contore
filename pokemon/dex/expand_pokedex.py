@@ -123,7 +123,7 @@ def _types(pokemon: dict) -> list[str]:
 
 
 def _stats(pokemon: dict) -> dict[str, int]:
-    by_name = {s["stat"]["name"]: s["base_stat"] for s in pokemon["stats"]}
+    by_name = { pb.POKEAPI_STATS[s["stat"]["name"]]: s["base_stat"] for s in pokemon["stats"] }
     return { k: by_name.get(k, 0) for k in STAT_KEYS }
 
 
@@ -224,14 +224,14 @@ class Expander:
                 "generation_introduced": GENERATIONS.get(sp["generation"]["name"], pb.species_gen_from_dex_number(dex_id)),
                 "rarity": old.get("rarity", "common"),
                 "catch_rate": sp.get("capture_rate", 45),
-                "growth_rate": (sp.get("growth_rate") or {}).get("name", "medium"),
+                "growth_rate": pb.POKEAPI_GROWTH_RATES[sp["growth_rate"]["name"]],
                 "base_friendship": sp.get("base_happiness") if sp.get("base_happiness") is not None else 70,
                 "hatch_counter": sp.get("hatch_counter") or 20,
                 "gender_rate": sp.get("gender_rate", -1),
-                "egg_groups": [g["name"] for g in sp.get("egg_groups", [])],
+                "egg_groups": [pb.POKEAPI_EGG_GROUPS[g["name"]] for g in sp["egg_groups"]],
                 "height_m": (pokemon.get("height") or 0) / 10,
                 "weight_kg": (pokemon.get("weight") or 0) / 10,
-                "effort_yield": {s["stat"]["name"]: s["effort"] for s in pokemon["stats"] if s["effort"] > 0},
+                "effort_yield": {pb.POKEAPI_STATS[s["stat"]["name"]]: s["effort"] for s in pokemon["stats"] if s["effort"] > 0},
                 "base_experience": pokemon.get("base_experience") or 64,
                 "genus": _en(sp.get("genera", []), "genus") or "",
                 "flavor_text": _latest_flavor_text(sp.get("flavor_text_entries", [])) or old.get("flavor_text"),

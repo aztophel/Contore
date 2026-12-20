@@ -248,7 +248,7 @@ def ball_multiplier(
     if cond is None:
         return mult
     if cond == "fast":
-        return mult if species.base_stats.get("speed", 0) >= 100 else 1.0
+        return mult if species.base_stats["spe"] >= 100 else 1.0
     if cond == "heavy":
         return 1.0
     if cond == "level" and my_level is not None:

@@ -51,7 +51,7 @@ from pokemon.commands.spawning import WildEncounter
 from pokemon.commands.stats import form_base_stats, form_types, pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
 from pokemon.dex.species import Species
-from pokemon.dex.stat_keys import STAT_KEYS, CANONICAL_STAT
+from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset
 from pokemon.generations.old_stats import old_stat
@@ -78,10 +78,9 @@ def _moveslots_from_rolled(rolled: list[moveset_mod.MoveSlot]) -> list[MoveSlot]
 
 def battler_from_owned(battler_id: str, p: dict, species: Species | None = None, generation: int | None = None) -> Battler:
     species = species or get_species_repo().get(p["species_id"])
-    ivs = parse_ivs(p.get("ivs"))
-    evs = p.get("evs")
-    evs = evs = parse_evs(p.get("evs")) if isinstance(evs, str) else (evs or {})
-    nature = p.get("nature", "Hardy")
+    ivs = parse_ivs(p["ivs"])
+    evs = parse_evs(p.get("evs"))
+    nature = p["nature"]
     level = p["level"]
     base_stats = form_base_stats(p, species)
     max_hp = pokemon_max_hp(p, species, generation)
@@ -112,9 +111,10 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, gener
     base_stats = form.base_stats if form else species.base_stats
     types = list(form.types) if form else list(species.types)
     ability = spawning.pick_ability(species, generation=generation)
-    max_hp = int((2 * base_stats.get("hp", 1) + encounter.ivs.get("hp", 0)) * encounter.level / 100) + encounter.level + 10
+    no_evs = { k: 0 for k in STAT_KEYS }
+    max_hp = int((2 * base_stats["hp"] + encounter.ivs["hp"]) * encounter.level / 100) + encounter.level + 10
     if generation is not None and generation <= 2:
-        max_hp = old_stat(base_stats.get("hp", 1), encounter.level, dict(encounter.ivs), {}, "hp")
+        max_hp = old_stat(base_stats["hp"], encounter.level, encounter.ivs, no_evs, "hp")
     if species.id == 292:
         max_hp = 1
 
@@ -122,7 +122,7 @@ def battler_from_wild_encounter(battler_id: str, encounter: WildEncounter, gener
         species_id=species.id, species_name=species.name, types=types, base_stats=dict(base_stats),
         ability_slug=ability, held_item=encounter.held_item or "", gender=encounter.gender,
         nickname=None, level=encounter.level, nature=encounter.nature, ivs=dict(encounter.ivs),
-        evs={}, weight_kg=species.weight_kg, friendship=70, can_evolve=bool(species.evolves_to),
+        evs=no_evs, weight_kg=species.weight_kg, friendship=70, can_evolve=bool(species.evolves_to),
         shiny=encounter.shiny, form_slug=encounter.form_slug,
         emoji=str(species_emoji(species.id, encounter.shiny, encounter.form_slug))
     )
@@ -392,16 +392,15 @@ async def award_pokemon_evs(pokemon_id: int, effort_yield: dict[str, int], multi
     if total >= 510:
         return
 
-    for raw_stat, amount in effort_yield.items():
-        key = CANONICAL_STAT.get(raw_stat, raw_stat)
+    for key, amount in effort_yield.items():
         gain = int(amount * multiplier)
-        if key not in STAT_KEYS or gain <= 0:
+        if gain <= 0:
             continue
-        actual = max(0, min(gain, per_stat_cap - evs.get(key, 0), 510 - total))
+        actual = max(0, min(gain, per_stat_cap - evs[key], 510 - total))
         if actual <= 0:
             continue
 
-        evs[key] = evs.get(key, 0) + actual
+        evs[key] = evs[key] + actual
         total += actual
         if total >= 510:
             break

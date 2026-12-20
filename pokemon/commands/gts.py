@@ -22,7 +22,7 @@ from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.natures import NATURES
 from pokemon.dex.species import get_default_repository as get_species_repo
-from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS, STAT_LABEL
+from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 
@@ -33,10 +33,9 @@ def _parse_min_ivs(text: str | None) -> dict[str, int] | None:
     if not text:
         return None
     parsed = {}
-    for k, v in re.findall(r"([a-z-]+)\s*:\s*(\d+)", text.lower()):
-        canonical = CANONICAL_STAT.get(k)
-        if canonical:
-            parsed[canonical] = int(v)
+    for k, v in re.findall(r"([a-z]+)\s*:\s*(\d+)", text.lower()):
+        if k in STAT_KEYS:
+            parsed[k] = int(v)
     return parsed or None
 
 
@@ -85,9 +84,9 @@ def _condition_matches(cond: dict, candidate: dict, money: int | None = None) ->
     if cond.get("shiny") is not None and bool(candidate["shiny"]) != bool(cond["shiny"]):
         return False
     if cond.get("min_ivs"):
-        cand_ivs = repository.parse_ivs(candidate.get("ivs"))
+        cand_ivs = repository.parse_ivs(candidate["ivs"])
         for stat, val in cond["min_ivs"].items():
-            if cand_ivs.get(stat, 0) < val:
+            if cand_ivs[stat] < val:
                 return False
     if cond.get("money") and money is not None and money < cond["money"]:
         return False
@@ -145,7 +144,7 @@ def _pokemon_line(p: dict) -> str:
 
 
 def _build_detail_embed(listing: dict, p: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:
-    ivs = repository.parse_ivs(p.get("ivs"))
+    ivs = repository.parse_ivs(p["ivs"])
     moves = loads(p.get("moves") or "[]")
 
     move_lines = "\n".join(f"• {move_display_name(m['name'])}" for m in moves) or i18n.tr(lang, "pokemon.gts.none_moves")
@@ -162,7 +161,7 @@ def _build_detail_embed(listing: dict, p: dict, lang: str = i18n.DEFAULT_LANGUAG
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.shiny"), value=i18n.tr(lang, "pokemon.gts.yes", shiny=SHINY) if p["shiny"] else i18n.tr(lang, "pokemon.gts.no"), inline=True)
     if p.get("held_item"):
         embed.add_field(name=i18n.tr(lang, "pokemon.gts.held_item"), value=item_display(p["held_item"]), inline=True)
-    iv_line = " / ".join(f"{STAT_LABEL[k]} {ivs.get(k, 0)}" for k in STAT_KEYS)
+    iv_line = " / ".join(f"{STAT_LABEL[k]} {ivs[k]}" for k in STAT_KEYS)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.ivs", iv=iv_avg_percent(ivs)), value=iv_line, inline=False)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.moves"), value=move_lines, inline=False)
     return embed
@@ -210,8 +209,8 @@ class GTSBrowseView(View):
                 if not p or p["owner_id"] != listing["lister_id"]:
                     continue
                 if f.get("min_ivs"):
-                    p_ivs = repository.parse_ivs(p.get("ivs"))
-                    if any(p_ivs.get(s, 0) < v for s, v in f["min_ivs"].items()):
+                    p_ivs = repository.parse_ivs(p["ivs"])
+                    if any(p_ivs[s] < v for s, v in f["min_ivs"].items()):
                         continue
                 if f.get("fulfillable_only") and not await _user_can_fulfill_listing(self.user_id, listing):
                     continue
@@ -365,7 +364,7 @@ class GTSBuyView(View):
         if self.money_ok and self.money_cost:
             options.append(SelectOption(label=i18n.tr(self.lang, "pokemon.gts.pay", money_cost=self.money_cost), value=_MONEY_CHOICE, emoji="💰"))
         for p in self.offers[:24 if options else 25]:
-            ivs = repository.parse_ivs(p.get("ivs"))
+            ivs = repository.parse_ivs(p["ivs"])
             options.append(SelectOption(
                 label=f"{pokedisplay_naked(p)}"[:25] or "Pokémon", value=str(p["id"]),
                 description=f"Lv.{p['level']} \u200b · \u200b IV {iv_avg_percent(ivs):.0f}% \u200b · \u200b #{p['id']}"[:100]))
@@ -447,7 +446,7 @@ class GTSBuyView(View):
 @app_commands.describe(
     pokemon="The Pokémon you're offering",
     want_pokemon="Species you want in return (leave blank if you only want money/traits)",
-    want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31'",
+    want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31' (stats: hp atk def spa spd spe)",
     want_nature="Required nature", want_ability="Required ability",
     want_gender="Required gender", want_shiny="Require the trade to be shiny",
     want_money="Pokédollars you want instead of/alongside a Pokémon"
@@ -503,7 +502,7 @@ async def gts_list(
 @gts_group.command(name="addcondition", description="Add an alternative (OR) way to fulfill one of your GTS listings")
 @app_commands.describe(
     listing_id="The GTS listing ID", want_pokemon="Species that would satisfy this alternative condition",
-    want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31'",
+    want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31' (stats: hp atk def spa spd spe)",
     want_nature="Required nature", want_ability="Required ability",
     want_gender="Required gender", want_shiny="Require the trade to be shiny"
 )

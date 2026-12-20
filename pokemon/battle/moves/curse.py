@@ -23,9 +23,9 @@ class CurseMove(Move):
 
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if "ghost" not in (t.lower() for t in ctx.user.effective_types()):
-            await apply_stat_change(ctx, target, "speed", -1)
-            await apply_stat_change(ctx, target, "attack", 1)
-            await apply_stat_change(ctx, target, "defense", 1)
+            await apply_stat_change(ctx, target, "spe", -1)
+            await apply_stat_change(ctx, target, "atk", 1)
+            await apply_stat_change(ctx, target, "def", 1)
             return
 
         if target.has(Curse):

@@ -115,7 +115,7 @@ class WindRider(Ability):
         if MoveFlag.WIND not in ctx.move.spec.flags:
             return None
         ctx.log(bt("abilities.move_blocking.wind_rider_made_owner", owner=owner.name))
-        await apply_stat_change(ctx, owner, "attack", 1)
+        await apply_stat_change(ctx, owner, "atk", 1)
         return True
 
 

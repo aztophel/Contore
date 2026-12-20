@@ -14,7 +14,7 @@ from pokemon.battle.bootstrap import BattleRegistries, load_registries  # noqa: 
 from pokemon.battle.engine import BattleEngine  # noqa: E402
 from pokemon.battle.field import Field  # noqa: E402
 from pokemon.dex.species import get_default_repository as species_repo  # noqa: E402
-from pokemon.dex.stat_keys import CANONICAL_STAT, STAT_KEYS  # noqa: E402
+from pokemon.dex.stat_keys import STAT_KEYS  # noqa: E402
 from pokemon.generations.ruleset import ALL_GENERATIONS, GEN_6  # noqa: E402
 
 DEFAULT_GENERATION = 6
@@ -29,9 +29,8 @@ def ruleset(gen: int = DEFAULT_GENERATION):
     return ALL_GENERATIONS.get(gen, GEN_6)
 
 
-def _long_stats(d: dict | None, default: int) -> dict[str, int]:
-    d = {CANONICAL_STAT.get(k, k): v for k, v in (d or {}).items()}
-    return {k: int(d.get(k, default)) for k in STAT_KEYS}
+def _stats(d: dict | None, default: int) -> dict[str, int]:
+    return {k: int((d or {}).get(k, default)) for k in STAT_KEYS}
 
 
 def max_hp_for(base_hp: int, level: int, iv: int, ev: int) -> int:
@@ -42,10 +41,10 @@ def make_battler(battler_id: str, spec: dict, owner_id=None) -> Battler:
     sp = species_repo().by_name(spec["species"])
     if sp is None:
         raise KeyError(f"unknown species {spec['species']!r}")
-    ivs = _long_stats(spec.get("ivs"), 31)
-    evs = _long_stats(spec.get("evs"), 0)
+    ivs = _stats(spec.get("ivs"), 31)
+    evs = _stats(spec.get("evs"), 0)
     level = int(spec.get("level", 50))
-    max_hp = 1 if sp.id == 292 else max_hp_for(sp.base_stats.get("hp", 1), level, ivs["hp"], evs["hp"])
+    max_hp = 1 if sp.id == 292 else max_hp_for(sp.base_stats["hp"], level, ivs["hp"], evs["hp"])
     ability = spec.get("ability") or next((a.name for a in sp.abilities if not a.is_hidden), "")
     identity = Identity(
         species_id=sp.id, species_name=sp.name, types=list(sp.types), base_stats=dict(sp.base_stats),

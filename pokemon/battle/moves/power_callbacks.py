@@ -130,12 +130,12 @@ _HP_STAT_ORDER = ("hp", "atk", "def", "spe", "spa", "spd")
 
 
 def hidden_power_type(ivs: dict[str, int]) -> str:
-    n = sum((ivs.get(k, 31) & 1) << i for i, k in enumerate(_HP_STAT_ORDER))
+    n = sum((ivs[k] & 1) << i for i, k in enumerate(_HP_STAT_ORDER))
     return _HP_TYPES[n * 15 // 63]
 
 
 def hidden_power_bp(ivs: dict[str, int]) -> int:
-    n = sum(((ivs.get(k, 31) >> 1) & 1) << i for i, k in enumerate(_HP_STAT_ORDER))
+    n = sum(((ivs[k] >> 1) & 1) << i for i, k in enumerate(_HP_STAT_ORDER))
     return n * 40 // 63 + 30
 
 

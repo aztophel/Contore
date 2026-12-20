@@ -336,9 +336,8 @@ class IVBoosterView(View):
                 self.remove_item(item)
         if self.pool > 0:
             options = [
-                SelectOption(label=f"{STAT_LABEL[stat]}: {self.ivs.get(stat, 0)} → {self.ivs.get(stat, 0) + 1}",
-                             value=stat)
-                for stat in STAT_KEYS if self.ivs.get(stat, 0) < 31
+                SelectOption(label=f"{STAT_LABEL[stat]}: {self.ivs[stat]} → {self.ivs[stat] + 1}", value=stat)
+                for stat in STAT_KEYS if self.ivs[stat] < 31
             ]
             if options:
                 sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item_use.spend_point", pool=self.pool), options=options)
@@ -346,7 +345,7 @@ class IVBoosterView(View):
                 self.add_item(sel)
 
     def build_embed(self) -> Embed:
-        lines = [f"**{STAT_LABEL[s]:<7}** {self.ivs.get(s, 0):>2}/31" for s in STAT_KEYS]
+        lines = [f"**{STAT_LABEL[s]:<7}** {self.ivs[s]:>2}/31" for s in STAT_KEYS]
         embed = Embed(
             title=i18n.tr(self.lang, "pokemon.item_use.iv_title", pname=self.pname),
             description="\n".join(lines) + "\n\n" + i18n.tr(self.lang, "pokemon.item_use.iv_remaining", pool=self.pool), color=0xF52754
@@ -367,7 +366,7 @@ class IVBoosterView(View):
         if self.pool <= 0:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.no_points"), ephemeral=True)
             return
-        self.ivs[stat] = min(31, self.ivs.get(stat, 0) + 1)
+        self.ivs[stat] = min(31, self.ivs[stat] + 1)
         self.pool -= 1
         self._build_select()
         await ctx.response.edit_message(embed=self.build_embed(), view=self)
@@ -407,7 +406,7 @@ class EVStatInputModal(Modal):
         super().__init__(title=i18n.tr(view.lang, "pokemon.item_use.set_evs", stat_label=STAT_LABEL[stat]))
         self.view_ref = view
         self.stat = stat
-        current = view.evs.get(stat, 0)
+        current = view.evs[stat]
         other_total = view.total_used - current
         remaining_room = min(255, 510 - other_total)
         self.input = TextInput(
@@ -431,7 +430,7 @@ class EVStatInputModal(Modal):
         if val < 0 or val > 255:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.ev_range"), ephemeral=True)
             return
-        other_total = self.view_ref.total_used - self.view_ref.evs.get(self.stat, 0)
+        other_total = self.view_ref.total_used - self.view_ref.evs[self.stat]
         if other_total + val > 510:
             room = max(0, 510 - other_total)
             await ctx.response.send_message(
@@ -455,7 +454,7 @@ class EVReorganizeView(View):
         self.user_id = user_id
         self.pokemon_id = pokemon_id
         self.pname = pname
-        self.original_evs = {k: current_evs.get(k, 0) for k in STAT_KEYS}
+        self.original_evs = dict(current_evs)
         self.evs = dict(self.original_evs)
         self.total_used = sum(self.evs.values())
         self._build_select()
@@ -465,7 +464,7 @@ class EVReorganizeView(View):
             if isinstance(item, Select):
                 self.remove_item(item)
         options = [
-            SelectOption(label=f"{STAT_LABEL[stat]}: {self.evs.get(stat, 0)}/255", value=stat)
+            SelectOption(label=f"{STAT_LABEL[stat]}: {self.evs[stat]}/255", value=stat)
             for stat in STAT_KEYS
         ]
         sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item_use.choose_stat"), options=options)
@@ -475,7 +474,7 @@ class EVReorganizeView(View):
     def build_embed(self) -> Embed:
         lines = []
         for stat in STAT_KEYS:
-            v = self.evs.get(stat, 0)
+            v = self.evs[stat]
             filled = v * 20 // 255
             bar = "█" * filled + "░" * (20 - filled)
             lines.append(f"**{STAT_LABEL[stat]:<7}** `{bar}` {v:>3}/255")
@@ -702,17 +701,17 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         evs = repository.parse_evs(p.get("evs"))
         stat = EV_VITAMINS[item_clean]["stat"]
         total = sum(evs.values())
-        if evs.get(stat, 0) >= 100:
+        if evs[stat] >= 100:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.vitamin_maxed", evs=evs[stat]), ephemeral=True)
             return
         if total >= 510:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.ev_capped"), ephemeral=True)
             return
-        gain = min(10, 100 - evs.get(stat, 0), 510 - total)
+        gain = min(10, 100 - evs[stat], 510 - total)
         if not await repository.consume_item(ctx.user.id, item_clean, 1):
             await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
             return
-        evs[stat] = evs.get(stat, 0) + gain
+        evs[stat] = evs[stat] + gain
         await repository.set_pokemon_evs(pokemon_id, evs)
         await respond(
             ctx, i18n.tr(
@@ -729,13 +728,13 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
     if item_clean in EV_BERRIES:
         evs = repository.parse_evs(p.get("evs"))
         stat = EV_BERRIES[item_clean]["stat"]
-        if evs.get(stat, 0) <= 0:
+        if evs[stat] <= 0:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_evs_remove"), ephemeral=True)
             return
         if not await repository.consume_item(ctx.user.id, item_clean, 1):
             await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
             return
-        evs[stat] = max(0, evs.get(stat, 0) - 10)
+        evs[stat] = max(0, evs[stat] - 10)
         await repository.set_pokemon_evs(pokemon_id, evs)
         await respond(
             ctx,
@@ -754,7 +753,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean == "IV Booster":
-        ivs = repository.parse_ivs(p.get("ivs"))
+        ivs = repository.parse_ivs(p["ivs"])
         if all(v >= 31 for v in ivs.values()):
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.perfect_ivs"), ephemeral=True)
             return

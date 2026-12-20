@@ -120,8 +120,8 @@ STAT_BLOCK_WIDTH = 320
 _XP_RGB = (88, 160, 255)
 SHADE_CELL = 2
 
-_HEX_STAT_ORDER = ["hp", "attack", "defense", "special-defense", "speed", "special-attack"]
-_PENTAGON_STAT_ORDER = ["hp", "attack", "defense", "speed", "special-attack"]
+_HEX_STAT_ORDER = ["hp", "atk", "def", "spd", "spe", "spa"]
+_PENTAGON_STAT_ORDER = ["hp", "atk", "def", "spe", "spa"]
 _UNIFIED_SPECIAL_LABEL = "Spc"
 _NO_CHART_ABILITY = "__none__"
 
@@ -204,7 +204,7 @@ def gender_display(gender_rate: int | None, lang: str = i18n.DEFAULT_LANGUAGE) -
 
 
 def ev_yield_display(effort_yield: dict) -> str:
-    parts = [f"+{v:,} {STAT_LABEL.get(k, k)}" for k, v in effort_yield.items() if v > 0]
+    parts = [f"+{v:,} {STAT_LABEL[k]}" for k, v in effort_yield.items() if v > 0]
     return "  ".join(parts) or "—"
 
 
@@ -384,7 +384,7 @@ def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
 
 
 def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png", unified_special: bool = False) -> File:
-    rows = [(k, base_stats.get(k, 0)) for k in STAT_KEYS if base_stats.get(k, 0) and not (unified_special and k == "special-defense")]
+    rows = [(k, base_stats[k]) for k in STAT_KEYS if base_stats[k]]
     if unified_special:
         nature = None
     pad_x, pad_y, row_h, gap = 12, 10, 22, 2
@@ -507,9 +507,9 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
         lx, ly = _hex_point(cx, cy, max_r + 24, i, sides)
         label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else STAT_SHORT[key]
         if key == "hp":
-            stat_val = int((2 * base_stats.get(key, 1) + ivs.get(key, 0) + evs.get(key, 0) // 4) * level / 100) + level + 10
+            stat_val = int((2 * base_stats[key] + ivs[key] + evs[key] // 4) * level / 100) + level + 10
         else:
-            stat_val = calc_stat_with_nature(base_stats.get(key, 1), level, ivs.get(key, 0), evs.get(key, 0), key, nature)
+            stat_val = calc_stat_with_nature(base_stats[key], level, ivs[key], evs[key], key, nature)
         tw = draw.textlength(label, font=font)
         draw.text((lx - tw / 2, ly - 11), label, fill=(230, 230, 235), font=font)
         vtxt = str(stat_val)
@@ -871,7 +871,7 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
         species = Species(
             id=p["species_id"], name="?", types=(), base_stats={}, abilities=(),
             height_m=0, weight_kg=0, gender_rate=-1, catch_rate=45, base_experience=64,
-            growth_rate="medium", base_friendship=70, egg_groups=(),
+            growth_rate="medium-fast", base_friendship=70, egg_groups=(),
             generation_introduced=1, hatch_counter=20, rarity="common"
         )
 
@@ -983,8 +983,8 @@ async def build_pokemon_info_layout(p: dict, lang: str = i18n.DEFAULT_LANGUAGE, 
         stone_str = " / ".join(f"{MEGA_STONES[st]['emoji']} {st}" for st in stones)
         container.add_item(ui.TextDisplay(i18n.tr(lang, "pokemon.species_info.mega_block", form_str=form_str, stone_str=stone_str)))
 
-    ivs = repository.parse_ivs(p.get("ivs"))
-    evs = repository.parse_evs(p.get("evs") or "{}")
+    ivs = repository.parse_ivs(p["ivs"])
+    evs = repository.parse_evs(p.get("evs"))
     unified_special = mechanics.unified_special
     hex_file = await asyncio.to_thread(_generate_iv_ev_hexagon_sync, ivs, evs, display_stats, p["level"], p["nature"], unified_special=unified_special)
     files.append(hex_file)

@@ -22,8 +22,7 @@ from pokemon.dex.gamedata import ABILITIES_PATH, ITEMS_PATH, MOVES_PATH, read_da
 from pokemon.dex.items_repo import TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import reclassify_unobtainable_egg_moves
 from pokemon.dex.species import SPRITE_KEYS
-from pokemon.dex.stat_keys import SHORT_TO_LONG, STAGE_ALIASES
-from pokemon.dex.stat_keys import SHORT_TO_LONG
+from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAT_KEYS
 
 DEX_DIR = Path(__file__).resolve().parent
 
@@ -63,8 +62,18 @@ def _load_showdown_json(showdown_dir: Path, name: str, *, required: bool = True)
 
 
 
+POKEAPI_STATS = { "hp": "hp", "attack": "atk", "defense": "def", "special-attack": "spa", "special-defense": "spd", "speed": "spe" }
+POKEAPI_STAGES = { k: v for k, v in POKEAPI_STATS.items() if v != "hp" } | { "accuracy": "acc", "evasion": "eva" }
+
+
+POKEAPI_GROWTH_RATES = {
+    "slow-then-very-fast": "erratic", "fast": "fast", "medium": "medium-fast",
+    "medium-slow": "medium-slow", "slow": "slow", "fast-then-very-slow": "fluctuating"
+}
+
+
 def _map_base_stats(showdown_stats: dict[str, int]) -> dict[str, int]:
-    return {SHORT_TO_LONG[k]: v for k, v in showdown_stats.items() if k in SHORT_TO_LONG}
+    return {k: v for k, v in showdown_stats.items() if k in STAT_KEYS}
 
 
 def _map_abilities(showdown_abilities: dict[str, str]) -> list[dict]:
@@ -83,11 +92,15 @@ def _slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-_EGG_GROUP_OVERRIDES: dict[str, str] = {"Undiscovered": "no-eggs"}
+POKEAPI_EGG_GROUPS = {
+    "monster": "monster", "water1": "water-1", "water2": "water-2", "water3": "water-3", "bug": "bug", "flying": "flying",
+    "ground": "field", "fairy": "fairy", "plant": "grass", "humanshape": "human-like", "mineral": "mineral",
+    "indeterminate": "amorphous", "ditto": "ditto", "dragon": "dragon", "no-eggs": "undiscovered"
+}
 
 
 def _normalize_egg_groups(groups: list[str]) -> list[str]:
-    return [_EGG_GROUP_OVERRIDES.get(g, _slugify(g)) for g in groups]
+    return [_slugify(g) for g in groups]
 
 
 def _is_post_gen6_forme(forme: str) -> bool:
@@ -164,7 +177,7 @@ def build_pokedex_from_showdown(showdown_dir: Path) -> tuple[list[dict], dict[st
             "generation_introduced": species_gen_from_dex_number(num),
             "rarity": "common",
             "catch_rate": 45,
-            "growth_rate": "medium",
+            "growth_rate": "medium-fast",
             "base_friendship": 70,
             "hatch_counter": 20,
             "gender_rate": _gender_rate_from_ratio(base_entry),
@@ -524,7 +537,7 @@ def build_pokedex_from_pokeapi_cache(cache_dir: Path) -> list[dict]:
                 entry.get("generation"), species_gen_from_dex_number(dex_id)),
             "rarity": "common",
             "catch_rate": entry.get("catch_rate", 45),
-            "growth_rate": entry.get("growth_rate", "medium"),
+            "growth_rate": entry["growth_rate"],
             "base_friendship": entry.get("base_friendship", 70),
             "hatch_counter": entry.get("hatch_counter", 20),
             "gender_rate": entry.get("gender_rate", -1),
@@ -680,7 +693,7 @@ _PS_TARGETS = {
     "allies": "user-and-allies"
 }
 _OWN_SIDE_PS_TARGETS = frozenset({ "self", "allySide", "allyTeam", "allies", "all", "foeSide", "adjacentAllyOrSelf" })
-_PS_STATS = {k: v for k, v in SHORT_TO_LONG.items() if k != "hp"} | { "accuracy": "accuracy", "evasion": "evasion" }
+_PS_STATS = { k: k for k in CORE_STAGE_KEYS } | { "accuracy": "acc", "evasion": "eva" }
 _PS_STATUS = { "par": "paralysis", "brn": "burn", "psn": "poison", "tox": "poison", "slp": "sleep", "frz": "freeze" }
 _PS_FLAG_BITS = {
     "contact": MoveFlag.CONTACT, "sound": MoveFlag.SOUND, "bullet": MoveFlag.BULLET, "punch": MoveFlag.PUNCH,
@@ -814,11 +827,11 @@ def build_move_gimmick_data(gen_moves: dict[str, dict[str, dict]]) -> dict[str, 
             if key == "maxMove":
                 out.setdefault(slug, {})["max"] = data["basePower"]
             elif data.get("basePower"):
-                out.setdefault(slug, {})["z"] = {"bp": data["basePower"]}
+                out.setdefault(slug, {})["z"] = { "bp": data["basePower"] }
             elif data.get("effect"):
-                out.setdefault(slug, {})["z"] = {"effect": data["effect"]}
+                out.setdefault(slug, {})["z"] = { "effect": data["effect"] }
             elif data.get("boost"):
-                out.setdefault(slug, {})["z"] = {"boost": {STAGE_ALIASES[k]: v for k, v in data["boost"].items()}}
+                out.setdefault(slug, {})["z"] = { "boost": { _PS_STATS[k]: v for k, v in data["boost"].items() }}
     return out
 
 
@@ -1083,7 +1096,7 @@ async def enrich_species_from_pokeapi(species_records: list[dict]) -> None:
             pokemon = await _fetch_json(session, f"{POKEAPI_BASE}/pokemon/{rec['id']}")
             if species:
                 rec["catch_rate"] = species.get("capture_rate", rec["catch_rate"])
-                rec["growth_rate"] = (species.get("growth_rate") or {}).get("name", rec["growth_rate"])
+                rec["growth_rate"] = POKEAPI_GROWTH_RATES[species["growth_rate"]["name"]]
                 rec["base_friendship"] = species.get("base_happiness", rec["base_friendship"])
                 rec["hatch_counter"] = species.get("hatch_counter", rec["hatch_counter"])
                 rec["genus"] = next(
@@ -1100,7 +1113,7 @@ async def enrich_species_from_pokeapi(species_records: list[dict]) -> None:
             if pokemon:
                 rec["base_experience"] = pokemon.get("base_experience") or rec["base_experience"]
                 rec["effort_yield"] = {
-                    s["stat"]["name"]: s["effort"] for s in pokemon.get("stats", []) if s["effort"] > 0
+                    POKEAPI_STATS[s["stat"]["name"]]: s["effort"] for s in pokemon.get("stats", []) if s["effort"] > 0
                 }
             rec["needs_pokeapi_enrichment"] = False
             if i % 25 == 0:
@@ -1143,7 +1156,7 @@ def move_dict_from_pokeapi(data: dict) -> dict:
         "min_hits": (data.get("meta") or {}).get("min_hits") or 1,
         "max_hits": (data.get("meta") or {}).get("max_hits") or 1,
         "stat_changes": [
-            {"stat": sc["stat"]["name"], "change": sc["change"]} for sc in data.get("stat_changes", [])
+            { "stat": POKEAPI_STAGES[sc["stat"]["name"]], "change": sc["change"] } for sc in data.get("stat_changes", [])
         ],
         "stat_chance": (data.get("meta") or {}).get("stat_chance", 0),
         "always_hits": data["accuracy"] is None,

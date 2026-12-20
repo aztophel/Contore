@@ -26,15 +26,12 @@ from pokemon.commands.choice_sets import GENDER, NATURE
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.type_chart import TYPE_ORDER
-from pokemon.dex.species import EGG_GROUP_NAMES, Species, egg_group_names, get_default_repository as get_species_repo
+from pokemon.dex.species import EGG_GROUP_NAMES, Species, egg_group_name, egg_group_names, get_default_repository as get_species_repo
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 COLLECTION_COLOR = 0xF52754
 
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical")
-
-_EGG_GROUP_ALIASES = { "field": "ground", "grass": "plant", "humanlike": "humanshape", "amorphous": "indeterminate", "undiscovered": "no-eggs", "noeggs": "no-eggs" }
-
 
 def _norm(text: str) -> str:
     return sub(r"[^a-z0-9]", "", text.lower())
@@ -44,10 +41,9 @@ def _split(text: str) -> list[str]:
     return [part.strip() for part in split(r"[,/&+]", text) if part.strip()]
 
 
-def _egg_group_key(name: str) -> str | None:
+def _egg_group_key(name: str, generation: int | None) -> str | None:
     n = _norm(name)
-    n = _EGG_GROUP_ALIASES.get(n, n)
-    return next((k for k in EGG_GROUP_NAMES if _norm(k) == n), None)
+    return next((k for k in EGG_GROUP_NAMES if n == _norm(egg_group_name(k, generation))), None)
 
 
 def _types_of(pokemon: dict, species: Species) -> tuple[str, ...]:
@@ -78,7 +74,7 @@ def apply_filters(
     wanted_groups: list[str] = []
     if egg_groups:
         for part in _split(egg_groups):
-            key = _egg_group_key(part)
+            key = _egg_group_key(part, server_generation)
             if key is None:
                 return [], i18n.tr(lang, "pokemon.collection.not_egg_group", part=part, groups=', '.join(egg_group_names(server_generation)))
             wanted_groups.append(key)
@@ -374,7 +370,7 @@ async def pokemon_boxes(
         if sort_key == "Level":
             return p["level"]
         if sort_key == "IV":
-            return iv_avg_percent(repository.parse_ivs(p.get("ivs")))
+            return iv_avg_percent(repository.parse_ivs(p["ivs"]))
         if sort_key == "Name":
             return (p.get("nickname") or _species_name(p["species_id"])).lower()
         if sort_key == "Species":

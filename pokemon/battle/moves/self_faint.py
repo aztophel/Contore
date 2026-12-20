@@ -67,8 +67,8 @@ class SelfDestructAttack(AlwaysSelfDestructMove):
 class MementoMove(SelfDestructMove):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         before = dict(target.stages)
-        await apply_stat_change(ctx, target, "attack", -2)
-        await apply_stat_change(ctx, target, "special-attack", -2)
+        await apply_stat_change(ctx, target, "atk", -2)
+        await apply_stat_change(ctx, target, "spa", -2)
         if dict(target.stages) == before:
             ctx.result.failed = True
 

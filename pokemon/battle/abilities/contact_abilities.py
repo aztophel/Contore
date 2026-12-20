@@ -246,7 +246,7 @@ class AngerPoint(Ability):
     async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
         if owner not in ctx.targets or not ctx.result.critical or _defender_ability_suppressed(ctx):
             return
-        msg = await owner.clamp_stage(ctx, "atk", 6 - owner.stages.get("atk", 0))
+        msg = await owner.clamp_stage(ctx, "atk", 6 - owner.stages["atk"])
         ctx.log(msg if msg else bt("abilities.contact_abilities.owner_anger_point_maxed", owner=owner.name))
 
 

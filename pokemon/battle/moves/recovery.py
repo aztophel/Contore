@@ -133,7 +133,7 @@ class FloralHealingMove(Move):
 @register_move("strength-sap")
 class StrengthSapMove(BasicMove):
     async def on_hit(self, ctx: MoveContext, target) -> None:
-        if target.stages.get("atk", 0) <= -6:
+        if target.stages["atk"] <= -6:
             ctx.log(bt("common.but_failed"))
             return
         amount = await target.stat_async("atk", ctx)

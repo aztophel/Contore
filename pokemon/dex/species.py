@@ -102,7 +102,7 @@ class Species:
     rarity: str = "common"
 
     catch_rate: int = 45
-    growth_rate: str = "medium"
+    growth_rate: str = "medium-fast"
     base_friendship: int = 70
     hatch_counter: int = 20
     gender_rate: int = -1
@@ -149,11 +149,11 @@ class Species:
 
 
 def _abilities_from_dict(raw: list[dict]) -> tuple[AbilitySlot, ...]:
-    return tuple(AbilitySlot(name=a["name"], is_hidden=bool(a.get("is_hidden"))) for a in raw)
+    return tuple(AbilitySlot(name=a["name"], is_hidden=a["is_hidden"]) for a in raw)
 
 
 def _sprites_from_dict(raw: dict) -> dict[str, str]:
-    return {k: raw[k] for k in SPRITE_KEYS if raw.get(k)}
+    return { k: raw[k] for k in SPRITE_KEYS if raw.get(k) }
 
 
 def _form_from_dict(raw: dict) -> SpeciesForm:
@@ -162,10 +162,10 @@ def _form_from_dict(raw: dict) -> SpeciesForm:
         name=raw["name"],
         types=tuple(raw["types"]),
         base_stats=dict(raw["base_stats"]),
-        abilities=_abilities_from_dict(raw.get("abilities", [])),
-        is_mega=bool(raw.get("is_mega")),
-        is_battle_only=bool(raw.get("is_battle_only")),
-        sprites=_sprites_from_dict(raw),
+        abilities=_abilities_from_dict(raw["abilities"]),
+        is_mega=raw["is_mega"],
+        is_battle_only=raw["is_battle_only"],
+        sprites=_sprites_from_dict(raw)
     )
 
 
@@ -175,27 +175,27 @@ def _species_from_dict(raw: dict) -> Species:
         name=raw["name"],
         types=tuple(raw["types"]),
         base_stats=dict(raw["base_stats"]),
-        abilities=_abilities_from_dict(raw.get("abilities", [])),
-        generation_introduced=raw.get("generation_introduced", 1),
-        rarity=raw.get("rarity", "common"),
-        catch_rate=raw.get("catch_rate", 45),
-        growth_rate=raw.get("growth_rate", "medium"),
-        base_friendship=raw.get("base_friendship", 70),
-        hatch_counter=raw.get("hatch_counter", 20),
-        gender_rate=raw.get("gender_rate", -1),
-        egg_groups=tuple(raw.get("egg_groups", ())),
-        height_m=raw.get("height_m", 0.0),
-        weight_kg=raw.get("weight_kg", 0.0),
-        effort_yield=dict(raw.get("effort_yield", {})),
-        base_experience=raw.get("base_experience", 64),
-        genus=raw.get("genus", ""),
-        flavor_text=raw.get("flavor_text"),
-        forms=tuple(_form_from_dict(f) for f in raw.get("forms", ())),
-        mega_forms=tuple(_form_from_dict(f) for f in raw.get("mega_forms", ())),
-        prevo=raw.get("prevo"),
-        evolves_to=tuple(EvolutionLink(**e) for e in raw.get("evolves_to", ())),
-        needs_pokeapi_enrichment=bool(raw.get("needs_pokeapi_enrichment")),
-        sprites=_sprites_from_dict(raw),
+        abilities=_abilities_from_dict(raw["abilities"]),
+        generation_introduced=raw["generation_introduced"],
+        rarity=raw["rarity"],
+        catch_rate=raw["catch_rate"],
+        growth_rate=raw["growth_rate"],
+        base_friendship=raw["base_friendship"],
+        hatch_counter=raw["hatch_counter"],
+        gender_rate=raw["gender_rate"],
+        egg_groups=tuple(raw["egg_groups"]),
+        height_m=raw["height_m"],
+        weight_kg=raw["weight_kg"],
+        effort_yield=dict(raw["effort_yield"]),
+        base_experience=raw["base_experience"],
+        genus=raw["genus"],
+        flavor_text=raw["flavor_text"],
+        forms=tuple(_form_from_dict(f) for f in raw["forms"]),
+        mega_forms=tuple(_form_from_dict(f) for f in raw["mega_forms"]),
+        prevo=raw["prevo"],
+        evolves_to=tuple(EvolutionLink(**e) for e in raw["evolves_to"]),
+        needs_pokeapi_enrichment=raw["needs_pokeapi_enrichment"],
+        sprites=_sprites_from_dict(raw)
     )
 
 
@@ -309,17 +309,17 @@ def get_default_repository() -> SpeciesRepository:
 
 
 EGG_GROUP_NAMES: dict[str, str] = {
-    "monster": "Monster", "water1": "Water 1", "water2": "Water 2", "water3": "Water 3", "bug": "Bug", "flying": "Flying",
-    "ground": "Field", "fairy": "Fairy", "plant": "Grass", "humanshape": "Human-Like", "mineral": "Mineral",
-    "indeterminate": "Amorphous", "ditto": "Ditto", "dragon": "Dragon", "no-eggs": "Undiscovered"
+    "monster": "Monster", "water-1": "Water 1", "water-2": "Water 2", "water-3": "Water 3", "bug": "Bug", "flying": "Flying",
+    "field": "Field", "fairy": "Fairy", "grass": "Grass", "human-like": "Human-Like", "mineral": "Mineral",
+    "amorphous": "Amorphous", "ditto": "Ditto", "dragon": "Dragon", "undiscovered": "Undiscovered"
 }
 FIELD_EGG_GROUP_RENAMED_IN = 4
 
 
 def egg_group_name(key: str, generation: int | None = None) -> str:
-    if key == "ground" and generation is not None and generation < FIELD_EGG_GROUP_RENAMED_IN:
+    if key == "field" and generation is not None and generation < FIELD_EGG_GROUP_RENAMED_IN:
         return "Ground"
-    return EGG_GROUP_NAMES.get(key, key.replace("-", " ").title())
+    return EGG_GROUP_NAMES[key]
 
 
 def egg_group_names(generation: int | None = None) -> list[str]:

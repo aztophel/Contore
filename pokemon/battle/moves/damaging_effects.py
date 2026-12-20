@@ -226,7 +226,7 @@ class BeatUpMove(BasicMove):
         if ctx.ruleset.number <= 4:
             return 10
         stats = self._hit_ally(ctx).identity.base_stats
-        return 5 + stats.get("attack", stats.get("atk", 50)) // 10
+        return 5 + stats["atk"] // 10
 
     async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
         return "???" if ctx.ruleset.number <= 4 else None
@@ -235,7 +235,7 @@ class BeatUpMove(BasicMove):
         if ctx.ruleset.number > 4:
             return None
         mine, theirs = self._hit_ally(ctx).identity.base_stats, target.identity.base_stats
-        return (mine.get("attack", mine.get("atk", 50)), theirs.get("defense", theirs.get("def", 50)))
+        return (mine["atk"], theirs["def"])
 
 
 @register_move("feint")

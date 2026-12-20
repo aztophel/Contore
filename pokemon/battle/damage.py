@@ -260,7 +260,7 @@ def _thaws_target(ctx: MoveContext, spec: MoveSpec, move_type: str) -> bool:
 
 
 def _gen1_crit_threshold(user: Battler, move: Move) -> int:
-    chance = user.identity.base_stats.get("speed", 0) // 2
+    chance = user.identity.base_stats["spe"] // 2
     chance = chance // 2 if user.has(FocusEnergy) else max(1, min(255, chance * 2))
     if move.spec.crit_rate_stage == 0:
         chance //= 2

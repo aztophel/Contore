@@ -18,14 +18,14 @@ class BellyDrumMove(Move):
         user = ctx.user
         if user.vitals.max_hp == 1 or user.vitals.hp <= user.vitals.max_hp // 2:
             return bt("common.but_failed")
-        if user.stages.get("atk", 0) >= 6:
+        if user.stages["atk"] >= 6:
             return bt("common.but_failed")
         return None
 
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = target
         user.vitals.hp -= user.vitals.max_hp // 2
-        await apply_stat_change(ctx, user, "attack", 12)
+        await apply_stat_change(ctx, user, "atk", 12)
 
 
 def _hp_lost_ok(user, divisor: int) -> bool:

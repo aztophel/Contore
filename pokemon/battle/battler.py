@@ -8,7 +8,7 @@ from pokemon.commands.display import species_emoji
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.natures import NATURE_MODS
-from ..dex.stat_keys import CORE_STAGE_KEYS, LONG_TO_SHORT, SHORT_TO_LONG, STAGE_KEYS
+from ..dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
 from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
 from ..generations.old_stats import old_stat
@@ -33,7 +33,6 @@ ACC_EVA_MULT: dict[int, float] = {
 }
 
 _IGNORE_KLUTZ = frozenset({ "Ability Shield", "Macho Brace", "Power Anklet", "Power Band", "Power Belt", "Power Bracer", "Power Lens", "Power Weight" })
-_STAGE_ALIASES = { "accuracy": "acc", "evasion": "eva", "evasiveness": "eva" }
 
 _STAT_CHANGE_KEYS = {
     1: "rose", 2: "sharply_rose", 3: "drastically_rose",
@@ -53,7 +52,6 @@ def nature_multiplier(nature: str, stat_key: str) -> float:
     if not mod:
         return 1.0
     up, down = mod
-    stat_key = SHORT_TO_LONG.get(stat_key, stat_key)
     return 1.1 if stat_key == up else 0.9 if stat_key == down else 1.0
 
 
@@ -336,15 +334,12 @@ class Battler(Entity):
         if self.stat_override is not None and key != "hp" and key in self.stat_override:
             return float(self.stat_override[key])
 
-        full_key = SHORT_TO_LONG.get(key, key)
-        base = self.base_stats_source().get(full_key, self.base_stats_source().get(key, 50))
-        ivs = { LONG_TO_SHORT.get(k, k): v for k, v in self.identity.ivs.items() }
-        evs = { LONG_TO_SHORT.get(k, k): v for k, v in self.identity.evs.items() }
-        iv = ivs.get(key, 31)
-        ev = evs.get(key, 0)
+        base = self.base_stats_source()[key]
+        iv = self.identity.ivs[key]
+        ev = self.identity.evs[key]
         level = self.identity.level
         if self.generation is not None and self.generation <= 2:
-            return float(old_stat(base, level, ivs, evs, key))
+            return float(old_stat(base, level, self.identity.ivs, self.identity.evs, key))
         if key == "hp":
             return float(int((2 * base + iv + ev // 4) * level / 100) + level + 10)
         raw = int((2 * base + iv + ev // 4) * level / 100) + 5
@@ -356,7 +351,7 @@ class Battler(Entity):
         return float(raw)
 
     def _staged(self, stat: int, key: str, *, ignore_stages: bool, crit_ignore_neg: bool, crit_ignore_pos: bool, double: bool = False) -> int:
-        stage = max(-6, min(6, self.stages.get(key, 0)))
+        stage = max(-6, min(6, self.stages[key]))
         if double:
             stage = max(-6, min(6, stage * 2))
         if ignore_stages:
@@ -368,7 +363,7 @@ class Battler(Entity):
         return stat * (2 + stage) // 2 if stage >= 0 else stat * 2 // (2 - stage)
 
     def _stage_mult(self, key: str, *, ignore_stages: bool, crit_ignore_neg: bool, crit_ignore_pos: bool) -> float:
-        stage = max(-6, min(6, self.stages.get(key, 0)))
+        stage = max(-6, min(6, self.stages[key]))
         if key in ("acc", "eva"):
             return ACC_EVA_MULT[stage]
         if ignore_stages:
@@ -471,7 +466,6 @@ class Battler(Entity):
         self, ctx: Context, key: str, delta: int,
         *, from_foe: bool = False, silent_subject: bool = False
     ) -> str:
-        key = _STAGE_ALIASES.get(key, key)
         unified_special = ctx.ruleset.mechanics.unified_special and key in ("spa", "spd")
         if unified_special:
             key = "spa"
@@ -490,7 +484,7 @@ class Battler(Entity):
                 return ""
 
         boosts = self.ensure(Boosts, Boosts)
-        old = boosts.stages.get(key, 0)
+        old = boosts.stages[key]
         boosts.stages[key] = max(-6, min(6, old + delta))
         diff = boosts.stages[key] - old
         if unified_special:

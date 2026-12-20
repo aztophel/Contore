@@ -102,7 +102,7 @@ def can_breed(species_a: Species, species_b: Species, gender_a: str = "genderles
     if (species_a.id in _MANAPHY_PHIONE_IDS and "ditto" in b_grps) or \
        (species_b.id in _MANAPHY_PHIONE_IDS and "ditto" in a_grps):
         return True, ""
-    if "no-eggs" in a_grps or "no-eggs" in b_grps:
+    if "undiscovered" in a_grps or "undiscovered" in b_grps:
         return False, i18n.tr(lang, "pokemon.breeding.undiscovered")
     is_ditto_a, is_ditto_b = "ditto" in a_grps, "ditto" in b_grps
     if is_ditto_a or is_ditto_b:
@@ -224,8 +224,8 @@ def inherit_egg_ability(mine: dict, partner: dict, child_species: Species, gener
 
 
 def inherit_egg_ivs(mine: dict, partner: dict) -> dict[str, int]:
-    ivs_a = repository.parse_ivs(mine.get("ivs"))
-    ivs_b = repository.parse_ivs(partner.get("ivs"))
+    ivs_a = repository.parse_ivs(mine["ivs"])
+    ivs_b = repository.parse_ivs(partner["ivs"])
     num_slots = 5 if "Destiny Knot" in (mine.get("held_item"), partner.get("held_item")) else 3
 
     child_ivs = roll_ivs()
