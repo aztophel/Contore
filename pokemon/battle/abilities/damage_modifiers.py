@@ -275,7 +275,7 @@ class ParentalBond(Ability):
     })
 
     def applies(self, ctx: MoveContext, owner: Battler) -> bool:
-        return (owner is ctx.user and ctx.move.category is not MoveCategory.STATUS and ctx.move.slug not in self.EXCLUDED_MOVES and ctx.move.spec.max_hits <= 1)
+        return (owner is ctx.user and ctx.move.category is not MoveCategory.STATUS and ctx.move.slug not in self.EXCLUDED_MOVES and ctx.move.spec.max_hits <= 1 and ctx.move.powered is None)
 
 
 @register_ability("no-guard")

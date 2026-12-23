@@ -46,7 +46,7 @@ PoisonGasMove = _status_ailment_move("poison-gas", "poison")
 @register_move("dark-void")
 class DarkVoidMove(Move):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        if ctx.ruleset.number >= 7 and not ctx.user.identity.species_name.lower().startswith("darkrai"):
+        if ctx.ruleset.number >= 7 and ctx.user.identity.species_name != "Darkrai":
             return bt("common.but_failed")
         return None
 

@@ -85,7 +85,7 @@ BATTLE_ITEMS: ItemTable = {
     "Mega Ring":       { "price": 10000, "emoji": PartialEmoji(name="mega_ring",     id=1519186092681592923), "type": "gear",                               "gen": 6, "desc": _TR },
     "Z-Power Ring":    { "price": 10000, "emoji": PartialEmoji(name="z_power_ring",  id=1582295846249299980), "type": "gear",                               "gen": 7, "desc": _TR },
     "Dynamax Band":    { "price": 10000, "emoji": PartialEmoji(name="dynamax_band",  id=1582295785507397783), "type": "gear",                               "gen": 8, "desc": _TR },
-    "Tera Orb":        { "price": 10000, "emoji": "🔮",                                                       "type": "gear",                               "gen": 9, "desc": _TR }    
+    "Tera Orb":        { "price": 10000, "emoji": PartialEmoji(name="tera_orb",      id=1585094382166736926),       "type": "gear",                               "gen": 9, "desc": _TR }    
 }
 
 HELD_ITEMS: ItemTable = {
@@ -107,6 +107,7 @@ HELD_ITEMS: ItemTable = {
     "Destiny Knot":    { "emoji": PartialEmoji(name="destiny_knot",    id=1519526538582818939), "price": 5000,  "gen": 4, "desc": _TR },
     "Guise Charm":     { "emoji": "🪬",                                                         "price": 1000,  "gen": 6, "desc": _TR },
     "Exp. Share":      { "emoji": PartialEmoji(name="exp_share",       id=1522722460712042517), "price": None,  "gen": 1, "desc": _TR },
+    "Lucky Egg":       { "emoji": PartialEmoji(name="lucky_egg",       id=1585094379759079484), "price": 10000, "gen": 2, "desc": _TR },
     "Blue Orb":        { "emoji": PartialEmoji(name="blue_orb",        id=1519186201641226532), "price": 30000, "gen": 6, "desc": _TR },
     "Red Orb":         { "emoji": PartialEmoji(name="red_orb",         id=1519186210432614460), "price": 30000, "gen": 6, "desc": _TR },
     "Griseous Orb":    { "emoji": PartialEmoji(name="griseous_orb",    id=1519186218787799051), "price": 15000, "gen": 4, "desc": _TR },

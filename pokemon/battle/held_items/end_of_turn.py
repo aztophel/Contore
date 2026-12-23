@@ -27,9 +27,9 @@ class Leftovers(HeldItem):
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted or owner.vitals.hp >= owner.vitals.max_hp:
             return
-        heal = max(1, owner.vitals.max_hp // 16)
-        owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-        ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp", owner=owner.name, heal=heal))
+        healed = owner.heal(max(1, owner.vitals.max_hp // 16))
+        if healed:
+            ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp", owner=owner.name, heal=healed))
 
 
 @register_item("Black Sludge")
@@ -40,9 +40,9 @@ class BlackSludge(HeldItem):
         if "Poison" in owner.identity.types:
             if owner.vitals.hp >= owner.vitals.max_hp:
                 return
-            heal = max(1, owner.vitals.max_hp // 16)
-            owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp_2", owner=owner.name, heal=heal))
+            healed = owner.heal(max(1, owner.vitals.max_hp // 16))
+            if healed:
+                ctx.log(bt("held_items.end_of_turn.owner_restored_little_hp_2", owner=owner.name, heal=healed))
         else:
             dmg = max(1, owner.vitals.max_hp // 8)
             dmg = await owner.consult_reduce("on_indirect_damage", ctx, dmg, "item")
@@ -80,9 +80,10 @@ class SitrusBerry(HeldItem):
         heal = 30 if ctx.ruleset.number == 3 else max(1, owner.vitals.max_hp // 4)
         if owner.identity.ability_slug == "cheek-pouch":
             heal += max(1, owner.vitals.max_hp // 3)
-        owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
+        healed = owner.heal(heal)
         _consume(owner, ctx)
-        ctx.log(bt("held_items.end_of_turn.owner_sitrus_berry_restored", owner=owner.name, heal=heal))
+        if healed:
+            ctx.log(bt("held_items.end_of_turn.owner_sitrus_berry_restored", owner=owner.name, heal=healed))
 
 
 @register_item("Oran Berry")
@@ -93,9 +94,10 @@ class OranBerry(HeldItem):
         if not (0 < owner.vitals.hp <= owner.vitals.max_hp // 2):
             return
         heal = min(10, owner.vitals.max_hp - owner.vitals.hp)
-        owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
+        healed = owner.heal(heal)
         _consume(owner, ctx)
-        ctx.log(bt("held_items.end_of_turn.owner_oran_berry_restored", owner=owner.name, heal=heal))
+        if healed:
+            ctx.log(bt("held_items.end_of_turn.owner_oran_berry_restored", owner=owner.name, heal=healed))
 
 
 @register_item("Lum Berry")
@@ -180,8 +182,9 @@ def _pinch_hp_berry(item_name: str) -> type[HeldItem]:
             if not (0 < owner.vitals.hp <= limit):
                 return
             heal = max(1, max_hp // 8 if gen <= 6 else (max_hp // 2 if gen == 7 else max_hp // 3))
-            owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(bt("held_items.end_of_turn.owner_item_name_restored", owner=owner.name, item_name=item_name, heal=heal))
+            healed = owner.heal(heal)
+            if healed:
+                ctx.log(bt("held_items.end_of_turn.owner_item_name_restored", owner=owner.name, item_name=item_name, heal=healed))
             disliked, taste = PINCH_BERRY_NATURE_CONFLICT[item_name]
             mod = NATURE_MODS.get(owner.identity.nature)
             if mod and mod[1] == disliked and not owner.has(Confusion):

@@ -112,18 +112,23 @@ class SkillSwap(Move):
         await _start_ability(ctx, target)
 
 
+async def suppress_ability(ctx: MoveContext, target: Battler) -> bool:
+    slug = target.identity.ability_slug
+    if _shielded(target) or ability_flag(slug, "cantsuppress") or target.has(GastroAcid):
+        return False
+    await _end_ability(ctx, target)
+    inst = ctx.engine.abilities.get(slug)
+    target.remove(type(inst), ctx.events)
+    target.add(GastroAcid(), ctx.events)
+    ctx.log(bt("moves.ability_moves.target_ability_suppressed", target=target.name))
+    return True
+
+
 @register_move("gastro-acid")
 class GastroAcidMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
-        slug = target.identity.ability_slug
-        if _shielded(target) or ability_flag(slug, "cantsuppress") or target.has(GastroAcid):
+        if not await suppress_ability(ctx, target):
             _failed(ctx)
-            return
-        await _end_ability(ctx, target)
-        inst = ctx.engine.abilities.get(slug)
-        target.remove(type(inst), ctx.events)
-        target.add(GastroAcid(), ctx.events)
-        ctx.log(bt("moves.ability_moves.target_ability_suppressed", target=target.name))
 
 
 @register_move("soak")

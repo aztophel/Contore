@@ -7,7 +7,7 @@ from io import BytesIO
 from json import loads
 from math import ceil, cos, pi, sin
 
-from discord import ButtonStyle, Embed, File, Interaction, MediaGalleryItem, SelectOption, SeparatorSpacing, app_commands, ui
+from discord import ButtonStyle, Embed, File, Interaction, MediaGalleryItem, PartialEmoji, SelectOption, SeparatorSpacing, app_commands, ui
 from discord.ui import Button
 from discord.utils import MISSING
 from PIL import Image, ImageDraw, ImageFont
@@ -75,8 +75,7 @@ ABILITY_TYPE_MODS: dict[str, dict[str, float]] = {
 SUPER_EFFECTIVE_REDUCERS = frozenset({ "filter", "solid-rock", "prism-armor" })
 WONDER_GUARD = "wonder-guard"
 
-# TODO: make proper stellar emoji
-STELLAR_EMOJI = "⭐"
+STELLAR_EMOJI = PartialEmoji(name="type_stellar", id=1585094384364556382)
 
 
 _FONT_PATHS = {

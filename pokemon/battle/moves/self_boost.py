@@ -28,6 +28,12 @@ class BellyDrumMove(Move):
         await apply_stat_change(ctx, user, "atk", 12)
 
 
+@register_move("shelter")
+class ShelterMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        await apply_stat_change(ctx, target, "def", 2)
+
+
 def _hp_lost_ok(user, divisor: int) -> bool:
     return user.vitals.max_hp > 1 and user.vitals.hp > user.vitals.max_hp // divisor
 

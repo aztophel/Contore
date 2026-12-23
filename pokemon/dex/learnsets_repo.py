@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from collections.abc import Iterable, Mapping
 
@@ -75,7 +75,27 @@ def _learnset_from_dict(species_id: int, raw: dict) -> Learnset:
 _EMPTY = Learnset(species_id=-1)
 _MODERN_GENERATION = 7
 GENERATION_DATA_PATH = DEFAULT_DATA_PATH.with_name("generation_learnsets.json")
+XY_LEVEL_MOVES_PATH = DEFAULT_DATA_PATH.with_name("gen6_xy_level_moves.json")
 _generation_tables: dict[int, dict[int, Learnset]] = {}
+
+
+def _with_extra_level_moves(learnset: Learnset, extra: Iterable[tuple[int, str]]) -> Learnset:
+    known = {slug for _, slug in learnset.level_moves}
+    added = [(lvl, slug) for lvl, slug in extra if slug not in known]
+    if not added:
+        return learnset
+    return replace(learnset, level_moves=tuple(sorted(learnset.level_moves + tuple(added), key=lambda entry: entry[0])))
+
+
+def _merge_xy_level_moves(table: dict[int, Learnset]) -> None:
+    if not XY_LEVEL_MOVES_PATH.exists():
+        return
+    with XY_LEVEL_MOVES_PATH.open(encoding="utf-8") as fh:
+        raw = json.load(fh)
+    for sid, moves in raw.items():
+        entry = table.get(int(sid))
+        if entry is not None:
+            table[int(sid)] = _with_extra_level_moves(entry, ((lvl, slug) for lvl, slug in moves))
 
 
 def _generation_table(generation: int) -> dict[int, Learnset]:
@@ -84,6 +104,8 @@ def _generation_table(generation: int) -> dict[int, Learnset]:
             raw = json.load(fh)
         for gen, species in raw.items():
             _generation_tables[int(gen)] = {int(sid): _learnset_from_dict(int(sid), entry) for sid, entry in species.items()}
+        if 6 in _generation_tables:
+            _merge_xy_level_moves(_generation_tables[6])
     return _generation_tables.get(generation, {})
 
 

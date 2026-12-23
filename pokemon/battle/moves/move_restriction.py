@@ -4,10 +4,11 @@ from typing import TYPE_CHECKING
 from random import randint
 
 from ..ability_util import ally_blocks
+from ..basic_move import BasicMove
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
-from ..volatile import Disable, Encore, Taunt
+from ..volatile import Disable, Encore, Taunt, ThroatChopped
 from ..text import bt
 
 if TYPE_CHECKING:
@@ -36,7 +37,7 @@ class DisableMove(Move):
         if await ally_blocks(ctx, target, "volatile:disable"):
             return
         last_slug = target.last_move_slug
-        if not last_slug or last_slug == "struggle":
+        if not last_slug or last_slug == "struggle" or target.last_move_powered:
             ctx.log(bt("common.but_failed"))
             return
         slot = next((s for s in target.moves.slots if s.move_slug == last_slug), None)
@@ -60,7 +61,7 @@ class EncoreMove(Move):
         if await ally_blocks(ctx, target, "volatile:encore"):
             return
         last_slug = target.last_move_slug
-        if not last_slug or last_slug in self._FAIL_ENCORE:
+        if not last_slug or last_slug in self._FAIL_ENCORE or target.last_move_powered == "z":
             ctx.log(bt("common.but_failed"))
             return
         slot = next((s for s in target.moves.slots if s.move_slug == last_slug), None)
@@ -73,3 +74,14 @@ class EncoreMove(Move):
             turns += 1
         target.add(Encore(move_slug=last_slug, turns_remaining=turns), ctx.events)
         ctx.log(bt("moves.move_restriction.target_got_encore", target=target.name))
+
+
+@register_move("throat-chop")
+class ThroatChopMove(BasicMove):
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
+        await super().on_secondary_effect(ctx, target)
+        if target.fainted or target.has(ThroatChopped) or not ctx.hits_on_target:
+            return
+        if await ctx.events.first("on_suppress_secondary_effect", ctx):
+            return
+        target.add(ThroatChopped(), ctx.engine.events)

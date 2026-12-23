@@ -253,6 +253,8 @@ def choose_next_actions(engine, side, opp_side, profile: AIProfile | None = None
     if not _is_singles(side, opp_side):
         return legacy.choose_next_actions(engine, side, opp_side)
     try:
+        if engine.is_awaiting_revival(side):
+            return legacy.choose_revival(engine, side)
         if engine.is_awaiting_replacement(side):
             acts, _ = decide_replacement(engine, side, opp_side, prof)
             return list(acts)

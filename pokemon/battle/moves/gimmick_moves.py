@@ -9,9 +9,9 @@ from ..ability_util import ally_blocks
 from ..basic_move import BasicMove
 from ..confusion import apply_confusion
 from ..context import MoveContext
-from ..gimmicks import ZOption, _gimmick, max_move_info, powered_spec
+from ..gimmicks import Z_MOVES, ZOption, _gimmick, max_move_info, powered_spec
 from ..move import Move
-from ..move_spec import MoveCategory, MoveFlag, MoveTarget
+from ..move_spec import Z_POWER_HEAL, MoveCategory, MoveFlag, MoveTarget
 from ..side_conditions import (
     GMAX_DOT_TYPES, AuroraVeil, LightScreen, Mist, Reflect, Safeguard, Spikes, StealthRock, SteelSurge, StickyWeb,
     ToxicSpikes, set_screen
@@ -22,6 +22,7 @@ from ..registry import register_move
 from ..volatile import Attract, Binding, FocusEnergy, GMaxChiStrike, ProtectionActive, Torment, Trapped, Yawn
 from .field_effects import GravityMove
 from .misc_status import FollowMeActive
+from .power_callbacks import weather_ball_type
 from ..text import bt
 from .protect import stall_failure
 
@@ -51,7 +52,7 @@ async def apply_z_power(ctx: MoveContext, user: Battler, data: dict[str, Any] | 
                 user.stages[stat] = 0
         ctx.log(bt("moves.gimmick_moves.user_returned_decreased_stats", user=user.name))
     elif effect == "heal":
-        healed = user.heal(user.vitals.max_hp)
+        healed = user.heal(user.vitals.max_hp, cause=Z_POWER_HEAL)
         ctx.log(bt("moves.gimmick_moves.user_restored_hp_healed", user=user.name, healed=healed))
     elif effect == "healreplacement":
         side = user.require_side()
@@ -65,7 +66,7 @@ async def apply_z_power(ctx: MoveContext, user: Battler, data: dict[str, Any] | 
         ctx.log(bt("common.user_getting_pumped", user=user.name))
     elif effect == "curse":
         if "Ghost" in user.effective_types():
-            healed = user.heal(user.vitals.max_hp)
+            healed = user.heal(user.vitals.max_hp, cause=Z_POWER_HEAL)
             ctx.log(bt("moves.gimmick_moves.user_restored_hp_healed", user=user.name, healed=healed))
         else:
             await _boost(ctx, user, {"atk": 1})
@@ -117,9 +118,23 @@ def make_z_move(engine: BattleEngine, user: Battler, base_move: Move, option: ZO
         return cls(powered_spec_keep(base, f"Z-{base.display_name}"))
 
     flags = MoveFlag.CONTACT if (sig and sig.get("contact")) else MoveFlag.NONE
-    spec = powered_spec(base, slug=option.slug, name=option.name, type_name=option.type_name, category=option.category, power=option.power, target=MoveTarget.SELECTED_POKEMON, flags=flags)
-    cls = type("Z" + option.slug.title().replace("-", ""), (ZDamageMove,), { "after_terrain": sig.get("terrain") if sig else None })
+    slug, name, type_name = option.slug, option.name, option.type_name
+    weather_type = weather_ball_type(engine.field.get_weather()) if base.slug == "weather-ball" and sig is None else None
+    if weather_type is not None:  # a Z-Weather Ball used directly takes the weather's type
+        slug, name = Z_MOVES[weather_type]
+        type_name = weather_type
+    spec = powered_spec(base, slug=slug, name=name, type_name=type_name, category=option.category, power=option.power, target=MoveTarget.SELECTED_POKEMON, flags=flags)
+    cls = type("Z" + slug.title().replace("-", ""), (ZDamageMove,), { "after_terrain": sig.get("terrain") if sig else None })
     return cls(spec)
+
+
+def z_called_move(engine: BattleEngine, user: Battler, called: Move) -> Move:
+    spec = called.spec
+    data = _gimmick(spec.slug).get("z")
+    if spec.category is MoveCategory.STATUS or not data or "bp" not in data:
+        return called
+    slug, name = Z_MOVES[spec.type_name]
+    return make_z_move(engine, user, called, ZOption(slug, name, spec.type_name, spec.category, data["bp"]))
 
 
 def powered_spec_keep(base: MoveSpec, name: str) -> MoveSpec:

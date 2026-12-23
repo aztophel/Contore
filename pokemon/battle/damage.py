@@ -11,7 +11,7 @@ from .fixed import chain_mod, modify_raw
 from .gimmicks import stab_multiplier, tera_power_floor
 from .fixed import modify as _modify
 from .move import Move
-from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget, bypasses_substitute_move
+from .move_spec import DRAIN_HEAL, MoveCategory, MoveFlag, MoveSpec, MoveTarget, bypasses_substitute_move
 from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute
@@ -396,6 +396,9 @@ async def _resolve_one_hit(
     if spec.slug == "foul-play":
         atk = await target.stat_async("atk", ctx, crit_ignore_neg=is_crit)
         dfe = await target.stat_async("def", ctx, crit_ignore_pos=is_crit, ignore_stages=ign_def)
+    elif spec.slug == "body-press":
+        atk = await user.stat_async("def", ctx, crit_ignore_neg=is_crit, ignore_stages=ign_off)
+        dfe = await target.stat_async("def", ctx, crit_ignore_pos=is_crit, ignore_stages=ign_def)
     elif spec.slug in _PSYSHOCK_FAMILY:
         atk = await user.stat_async("spa", ctx, crit_ignore_neg=is_crit, ignore_stages=ign_off)
         dfe = await target.stat_async("def", ctx, crit_ignore_pos=is_crit, ignore_stages=ign_def)
@@ -407,8 +410,9 @@ async def _resolve_one_hit(
 
     atk_hook = "on_source_modify_atk" if (spec.slug == "foul-play" or (
         spec.slug not in _PSYSHOCK_FAMILY and spec.category is MoveCategory.PHYSICAL)) else "on_source_modify_spa"
-    atk = int(await target.consult_reduce(atk_hook, ctx, int(atk)))
-    atk = int(await ctx.events.reduce("on_modify_atk_any" if atk_hook == "on_source_modify_atk" else "on_modify_spa_any", ctx, int(atk)))
+    if spec.slug != "body-press":
+        atk = int(await target.consult_reduce(atk_hook, ctx, int(atk)))
+        atk = int(await ctx.events.reduce("on_modify_atk_any" if atk_hook == "on_source_modify_atk" else "on_modify_spa_any", ctx, int(atk)))
     dfe = int(await ctx.events.reduce("on_modify_def_any" if (spec.category is MoveCategory.PHYSICAL or spec.slug in _PSYSHOCK_FAMILY) else "on_modify_spd_any", ctx, int(dfe)))
 
     if (ctx.ruleset.number <= 4 and spec.slug in ("explosion", "self-destruct")
@@ -420,6 +424,8 @@ async def _resolve_one_hit(
 
     crit_mult = await ctx.events.reduce("on_modify_crit_multiplier", ctx, (1.5 if ctx.ruleset.number >= 6 else 2.0) if is_crit else 1.0)
     stab = stab_multiplier(user, move_type, ctx)
+    if ctx.force_stab:
+        stab = max(stab, 1.5)
     stab = await ctx.events.reduce("on_modify_stab", ctx, stab)
 
     power = spec.base_power or 0
@@ -584,7 +590,7 @@ async def _apply_drain_recoil(ctx: MoveContext, move: Move, user: Battler, dealt
             if amount > 0:
                 amount = await user.consult_reduce("on_modify_incoming_drain", ctx, amount)
         if amount > 0:
-            healed = user.heal(amount)
+            healed = user.heal(amount, cause=DRAIN_HEAL)
             if healed > 0:
                 ctx.log(bt("damage.user_had_energy_drained", user=user.name, healed=healed))
         elif amount < 0:

@@ -1871,6 +1871,8 @@ pokemon: {
             user_cant_use_move: **{user}** can't use **{move}** because of gravity!
             user_cant_use_move_2: **{user}** can't use **{move}** after the taunt!
             user_cant_use_move_3: **{user}** can't use **{move}** twice in a row because of the torment!
+            user_cant_use_heal_block: **{user}** can't use **{move}** because of Heal Block!
+            user_cant_use_throat_chop: **{user}** can't use **{move}** because of Throat Chop!
             user_fully_paralyzed: **{user}** is fully paralyzed!
             user_love: **{user}** is in love!
             but_failed_against_target: But it failed against **{target}**!
@@ -2044,6 +2046,8 @@ pokemon: {
                 all_stat_changes_were: All stat changes were eliminated!
                 b_couldnt_stay_airborne: **{b}** couldn't stay airborne because of gravity!
                 trick_room_start: **{user}** twisted the dimensions!
+                ion_deluge_start: A deluge of ions showers the battlefield!
+                teatime_start: It's teatime! Everyone dug in to their Berries!
                 trick_room_end: The twisted dimensions returned to normal!
                 magic_room_start: **{user}** created a bizarre area in which Pokémon's held items lose their effects!
                 magic_room_end: The area returned to normal!
@@ -2156,6 +2160,18 @@ pokemon: {
                 user_kept_going_crashed: **{user}** kept going and crashed!
                 user_shattered_barrier: **{user}** shattered the {name} barrier!
             }
+            pledge: {
+                waiting: **{user}** is waiting for **{ally}**'s move...
+                combine: The two moves have become one! It's a combined move!
+                rainbow_start: A rainbow appeared in the sky on your team's side!
+                sea_of_fire_start: A sea of fire enveloped the opposing team!
+                swamp_start: A swamp enveloped the opposing team!
+            }
+            secondary_effects: {
+                flame_burst_splash: The bursting flame hit **{target}**!
+                spectral_thief_stole: **{user}** stole **{target}**'s stat boosts!
+                eerie_spell_reduced: **{target}**'s **{move}** lost **{amount}** PP!
+            }
             recovery: {
                 user_went_sleep_became: **{user}** went to sleep and became healthy!
                 user_restored_healed_hp: **{user}** restored **{healed:,}** HP!
@@ -2235,6 +2251,7 @@ pokemon: {
             name_poisoned_toxic_spikes: {name} was poisoned by the Toxic Spikes!
             gmax_dot_hurt: **{name}** is hurt by {move}'s ravage! (−**{dmg:,}** HP)
             gmax_dot_subsided: The ravage of {move} subsided!
+            sea_of_fire_hurt: **{name}** is hurt by the sea of fire! (−**{dmg:,}** HP)
             steelsurge_bit_into: The sharp steel bit into {name}! (−**{dmg:,}** HP)
         }
         status: {
@@ -2428,6 +2445,7 @@ pokemon: {
             menu: {
                 forced_choose_who: {who}, choose your next Pokémon...
                 forced_choose: Choose your next Pokémon...
+                revive_choose: Choose a fainted Pokémon to revive...
                 no_other_pokemon: No other Pokémon available
                 undo: Undo
                 waiting_replacement: Waiting on {opponent} to send out their next Pokémon.
@@ -2785,6 +2803,7 @@ Tera type\: {tera}
                     destiny_knot: When held by a breeding parent, 5 IVs are passed instead of 3.
                     guise_charm: Give to a Pokémon before it evolves to keep its current appearance. Consumed on use.
                     exp_share: Holder earns a portion of Exp. even when it didn't participate in battle.
+                    lucky_egg: 1.5× Exp. gained by the holder after battles.
                     blue_orb: Triggers Kyogre's Primal Reversion and Primordial Sea when held in battle.
                     red_orb: Triggers Groudon's Primal Reversion and Desolate Land when held in battle.
                     griseous_orb: Shifts Giratina into Origin Forme when held.

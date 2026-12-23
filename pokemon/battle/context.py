@@ -57,6 +57,10 @@ class MoveContext:
     is_bounced: bool = False
     is_snatched: bool = False
     spread_modifier: float = 1.0
+    pledge_source: str | None = None
+    pledge_waiting_for: Battler | None = None
+    force_stab: bool = False
+    smart_split: bool = False
     pursuit_doubled: bool = False
     me_first_boost: bool = False
     user_self_ko: bool = False

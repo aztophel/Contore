@@ -53,6 +53,9 @@ class Side(Entity):
     def alive_bench(self) -> list[Battler]:
         return [b for b in self.bench if not b.fainted]
 
+    def fainted_bench(self) -> list[Battler]:
+        return [b for b in self.roster if b.fainted and b not in self.active]
+
     def has_any_left(self) -> bool:
         return bool(self.alive_active() or self.alive_bench())
 

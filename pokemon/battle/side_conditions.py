@@ -64,6 +64,41 @@ class LuckyChant(_TimedScreen):
 
 
 @dataclass
+class SeaOfFire(Effect):
+    residual_order = (5, 1)
+    turns_remaining: int = 4
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:
+        for b in owner.alive_active():
+            if "Fire" in b.effective_types() or b.effective_ability() == "magic-guard":
+                continue
+            dmg = max(1, b.vitals.max_hp // 8)
+            b.vitals.hp = max(0, b.vitals.hp - dmg)
+            ctx.log(bt("side_conditions.sea_of_fire_hurt", name=b.name, dmg=dmg))
+        self.turns_remaining -= 1
+        if self.turns_remaining <= 0:
+            owner.remove(SeaOfFire, ctx.engine.events)
+            ctx.log(bt("screen.expire.other", name="Sea of Fire"))
+
+
+@dataclass
+class Swamp(_TimedScreen):
+    kind: str = "swamp"
+    turns_remaining: int = 4
+
+
+@dataclass
+class Rainbow(_TimedScreen):
+    kind: str = "rainbow"
+    turns_remaining: int = 4
+
+    async def on_modify_secondary_chance(self, ctx, owner: Side, chance: int) -> int | None:
+        if ctx.user.side is owner and ctx.move.slug != "secret-power":
+            return chance * 2
+        return None
+
+
+@dataclass
 class StealthRock(Effect):
     pass
 

@@ -8,13 +8,13 @@ from pokemon.commands.display import species_emoji
 
 from ..dex.items_repo import CHOICE_ITEM_STAT
 from ..dex.natures import NATURE_MODS
-from ..dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
+from ..dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS, old_stat
 from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
-from ..generations.old_stats import old_stat
 from .context import MoveContext
 from .gimmicks import end_dynamax
-from .side_conditions import Tailwind
+from .move_spec import Z_POWER_HEAL, Z_POWERED_MOVE
+from .side_conditions import Swamp, Tailwind
 from .text import bt, stat_name
 from .volatile_base import SmackedDown
 
@@ -165,6 +165,8 @@ class Battler(Entity):
         self.berry_used: bool = False
         self.last_consumed_berry: str | None = None
         self.last_move_slug: str | None = None
+        self.last_move_powered: str | None = None
+        self.last_move_id: str | None = None
         self.last_damage_from: Battler | None = None
         self.last_damage_turn: int | None = None
         self.last_move_failed: bool = False
@@ -245,8 +247,10 @@ class Battler(Entity):
     def fainted(self) -> bool:
         return self.vitals.hp <= 0
 
-    def heal(self, amount: int) -> int:
-        if self.fainted or any(getattr(e, "blocks_healing", False) for e in self.effects()):
+    def heal(self, amount: int, cause: str | None = None) -> int:
+        if cause is None and Z_POWERED_MOVE.get():
+            cause = Z_POWER_HEAL
+        if self.fainted or any(e.blocks_heal(cause, self.generation) for e in self.effects()):
             return 0
         healed = max(0, min(amount, self.vitals.max_hp - self.vitals.hp))
         self.vitals.hp += healed
@@ -322,11 +326,12 @@ class Battler(Entity):
 
     def _raw_stat(self, stat_key: str) -> float:
         key = stat_key
-        if self.get(_PowerTrickMarker) is not None:
-            if key == "atk":
-                key = "def"
-            elif key == "def":
-                key = "atk"
+        for marker in (_PowerTrickMarker, _PowerShiftMarker):
+            if self.get(marker) is not None:
+                if key == "atk":
+                    key = "def"
+                elif key == "def":
+                    key = "atk"
 
         override = self.get(_PowerSplitOverride)
         if override is not None and key in override.values:
@@ -429,6 +434,8 @@ class Battler(Entity):
         if key == "spe":
             if self.side is not None and self.side.has(Tailwind):
                 raw *= 2
+            if self.side is not None and self.side.has(Swamp):
+                raw *= 0.25
             if self.vitals.status == "paralysis" and not gen1:
                 negated = await self.consult_first("on_negates_paralysis_penalty", ctx)
                 if not negated:
@@ -538,6 +545,8 @@ class Battler(Entity):
         self.ability_override = None
         self.type_override = None
         self.last_move_slug = None
+        self.last_move_powered = None
+        self.last_move_id = None
         self.last_move_failed = False
         self.choice_locked_move = None
         self.protect_consecutive_uses = 0
@@ -596,6 +605,11 @@ class _EmbargoMarker(Component):
 
 @dataclass
 class _PowerTrickMarker(Component):
+    pass
+
+
+@dataclass
+class _PowerShiftMarker(Component):
     pass
 
 

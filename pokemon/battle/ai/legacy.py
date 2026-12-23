@@ -108,7 +108,18 @@ def choose_actions(engine: BattleEngine, side: Side, opp_side: Side) -> list[Bat
     return [_choose_move_action(engine, active, foes, opp_side) for active in actives]
 
 
+def choose_revival(engine: BattleEngine, side: Side) -> list[SwitchAction]:
+    options = engine.legal_switches(side)
+    if not options:
+        raise ValueError("choose_revival called but nothing can be revived")
+    slot = next(iter(engine._awaiting_replacement.get(id(side)) or []))
+    best = max(options, key=lambda c: (sum(c.identity.base_stats.values()), c.identity.level))
+    return [SwitchAction(user=side.active[slot], replacement=best)]
+
+
 def choose_replacements(engine: BattleEngine, side: Side, opp_side: Side) -> list[SwitchAction]:
+    if engine.is_awaiting_revival(side):
+        return choose_revival(engine, side)
     options = list(engine.legal_switches(side))
     if not options:
         raise ValueError("choose_replacements called but no legal replacement exists")

@@ -7,7 +7,7 @@ from .ability_util import makes_contact, set_ability
 from .gimmick_data import MAX_GUARD_BYPASS
 from .battler import Battler, MoveSlot
 from .context import Context, BattleContext, MoveContext
-from .move_spec import MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
+from .move_spec import LEECH_SEED_HEAL, MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
 from .stats import apply_stat_change
 from .status import inflict_status
 from .volatile_base import DynamaxState, UproarActive, Volatile
@@ -61,7 +61,7 @@ class LeechSeed(Volatile):
             if gain > 0:
                 gain = await source.consult_reduce("on_modify_incoming_drain", ctx, gain)
         if gain > 0:
-            source.heal(gain)
+            source.heal(gain, cause=LEECH_SEED_HEAL)
         elif gain < 0:
             source.vitals.hp = max(0, source.vitals.hp + gain)
             ctx.log(bt("volatile.source_hurt_liquid_ooze", source=source.name))
@@ -104,10 +104,32 @@ class FlashFireBoost(Volatile):
         return None
 
 
+CONTACT_PUNISHING_PROTECTS = frozenset({ "spiky_shield", "king_shield", "baneful_bunker", "silk_trap", "burning_bulwark", "obstruct" })
+
+
 @dataclass
 class ProtectionActive(Volatile):
     slug: str = "protection-active"
     kind: str = "protect"
+
+    async def _punish_contact(self, ctx: MoveContext, king_drop: int) -> None:
+        user = ctx.user
+        if self.kind == "spiky_shield":
+            amount = max(1, user.vitals.max_hp // 8)
+            amount = await user.consult_reduce("on_indirect_damage", ctx, amount, "contact-punish")
+            if amount > 0:
+                user.vitals.hp = max(0, user.vitals.hp - amount)
+                ctx.log(bt("volatile.user_hurt_spiky_shield", user=user.name))
+        elif self.kind == "king_shield":
+            await apply_stat_change(ctx, user, "atk", king_drop)
+        elif self.kind == "baneful_bunker":
+            await inflict_status(ctx, user, "poison")
+        elif self.kind == "silk_trap":
+            await apply_stat_change(ctx, user, "spe", -1)
+        elif self.kind == "obstruct":
+            await apply_stat_change(ctx, user, "def", -2)
+        elif self.kind == "burning_bulwark":
+            await inflict_status(ctx, user, "burn")
 
     async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
         move = ctx.move
@@ -135,6 +157,8 @@ class ProtectionActive(Volatile):
         if powered and self.kind != "max_guard" and move.category is not MoveCategory.STATUS:
             ctx.log(bt("volatile.owner_couldnt_fully_protect", owner=owner.name) if hasattr(owner, "name") else bt("volatile.team_couldnt_fully_protect"))
             ctx.__dict__["protect_broken"] = True
+            if self.kind in CONTACT_PUNISHING_PROTECTS and makes_contact(ctx):
+                await self._punish_contact(ctx, king_drop=-1)  # a Z/Max move that breaks through is still punished, King's Shield only dropping Attack by 1
             return None
 
         if self.kind in ("king_shield", "obstruct", "silk_trap", "burning_bulwark", "mat_block") and move.category is MoveCategory.STATUS:
@@ -151,24 +175,8 @@ class ProtectionActive(Volatile):
         display_name = owner.name if hasattr(owner, "name") else str(owner.trainer_id)
         ctx.log(bt("volatile.display_name_protected_itself", display_name=display_name) if self.kind == "protect"
                  else bt("volatile.display_name_protected_against", display_name=display_name, title=self.kind.replace('_', ' ').title()))
-        if self.kind in ("spiky_shield", "king_shield", "baneful_bunker", "silk_trap", "burning_bulwark", "obstruct") and makes_contact(ctx):
-            user = ctx.user
-            if self.kind == "spiky_shield":
-                amount = max(1, user.vitals.max_hp // 8)
-                amount = await user.consult_reduce("on_indirect_damage", ctx, amount, "contact-punish")
-                if amount > 0:
-                    user.vitals.hp = max(0, user.vitals.hp - amount)
-                    ctx.log(bt("volatile.user_hurt_spiky_shield", user=user.name))
-            elif self.kind == "king_shield":
-                await apply_stat_change(ctx, user, "atk", -2 if ctx.ruleset.number <= 7 else -1)
-            elif self.kind == "baneful_bunker":
-                await inflict_status(ctx, user, "poison")
-            elif self.kind == "silk_trap":
-                await apply_stat_change(ctx, user, "spe", -1)
-            elif self.kind == "obstruct":
-                await apply_stat_change(ctx, user, "def", -2)
-            elif self.kind == "burning_bulwark":
-                await inflict_status(ctx, user, "burn")
+        if self.kind in CONTACT_PUNISHING_PROTECTS and makes_contact(ctx):
+            await self._punish_contact(ctx, king_drop=-2 if ctx.ruleset.number <= 7 else -1)
 
         return True
 
@@ -220,6 +228,18 @@ class DestinyBond(Volatile):
 @dataclass
 class Torment(Volatile):
     slug: str = "torment"
+
+
+@dataclass
+class ThroatChopped(Volatile):
+    turns: int = 2
+    slug: str = "throat-chop"
+    residual_order = (22, 0)
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        self.turns -= 1
+        if self.turns <= 0:
+            owner.remove(ThroatChopped, ctx.engine.events)
 
 
 _BREAKS_PROTECT = { "feint": 4, "shadow-force": 5, "phantom-force": 6, "hyperspace-hole": 6, "hyperspace-fury": 6 }

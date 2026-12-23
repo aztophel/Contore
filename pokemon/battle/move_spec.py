@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import Enum, Flag, auto
 from typing import TYPE_CHECKING, Any
@@ -9,6 +10,16 @@ from config import DATA_DIR
 
 if TYPE_CHECKING:
     pass
+
+
+REVIVAL_PIVOT = "revival-blessing"
+
+DRAIN_HEAL = "drain"
+LEECH_SEED_HEAL = "leech-seed"
+WISH_HEAL = "wish"
+Z_POWER_HEAL = "z-power"
+
+Z_POWERED_MOVE: ContextVar[bool] = ContextVar("z_powered_move", default=False)
 
 
 class MoveCategory(Enum):
@@ -166,12 +177,15 @@ class MoveSpec:
 
 
 _REFLECTABLE_MOVES: frozenset[str] | None = None
+_REFLECTABLE_FROM_GEN = { "heal-block": 5 }
 
 
-def is_reflectable(slug: str) -> bool:
+def is_reflectable(slug: str, gen: int | None = None) -> bool:
     global _REFLECTABLE_MOVES
     if _REFLECTABLE_MOVES is None:
         _REFLECTABLE_MOVES = frozenset(json.loads((DATA_DIR / "reflectable_moves.json").read_text(encoding="utf-8")))
+    if gen is not None and gen < _REFLECTABLE_FROM_GEN.get(slug, 0):
+        return False
     return slug in _REFLECTABLE_MOVES
 
 

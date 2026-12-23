@@ -18,6 +18,10 @@ _ATE_SKIPS = frozenset({ "judgment", "multi-attack", "natural-gift", "revelation
 _NORMALIZE_SKIPS = _ATE_SKIPS | { "hidden-power", "struggle" }
 
 
+def _z_attack(ctx: MoveContext) -> bool:
+    return ctx.move.powered == "z" and ctx.move.category is not MoveCategory.STATUS
+
+
 def converted_move_type(ability: str | None, move_slug: str, spec_type: str) -> str | None:
     if ability == "normalize":
         return None if move_slug in _NORMALIZE_SKIPS else "Normal"
@@ -35,10 +39,10 @@ def _type_convert(slug: str, display: str) -> type[Ability]:
     @register_ability(slug)
     class _TypeConvert(Ability):
         def _converts(self, ctx: MoveContext) -> bool:
-            return converted_move_type(slug, ctx.move.slug, ctx.move.spec.type_name) is not None
+            return not _z_attack(ctx) and converted_move_type(slug, ctx.move.slug, ctx.move.spec.type_name) is not None
 
         async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
-            if owner is not ctx.user:
+            if owner is not ctx.user or _z_attack(ctx):
                 return None
             return converted_move_type(slug, ctx.move.slug, ctx.move.spec.type_name)
 
@@ -58,12 +62,12 @@ Refrigerate = _type_convert("refrigerate", "Refrigerate")
 @register_ability("normalize")
 class Normalize(Ability):
     async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
-        if owner is not ctx.user:
+        if owner is not ctx.user or _z_attack(ctx):
             return None
         return converted_move_type("normalize", ctx.move.slug, ctx.move.spec.type_name)
 
     async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
-        if owner is not ctx.user or ctx.move.slug in _NORMALIZE_SKIPS or ctx.ruleset.number < 7:
+        if owner is not ctx.user or _z_attack(ctx) or ctx.move.slug in _NORMALIZE_SKIPS or ctx.ruleset.number < 7:
             return None
         return modify_raw(power, 4915)
 

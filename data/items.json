@@ -234,6 +234,7 @@
 "Lucarionite":{"fling":{"bp":80}},
 "Lucarionite Z":{"fling":{"bp":80}},
 "Luck Incense":{"fling":{"bp":10}},
+"Lucky Egg":{"fling":{"bp":30}},
 "Lucky Punch":{"fling":{"bp":40}},
 "Lum Berry":{"fling":{"bp":10,"berry":true},"natural_gift":{"bp":80,"type":"Flying"},"gens":{"4":{"natural_gift":{"bp":60,"type":"Flying"}},"5":{"natural_gift":{"bp":60,"type":"Flying"}}}},
 "Luminous Moss":{"fling":{"bp":30}},

@@ -17,12 +17,12 @@ if TYPE_CHECKING:
 @register_move("curse")
 class CurseMove(Move):
     async def get_targets(self, ctx: MoveContext) -> list:
-        if "ghost" in (t.lower() for t in ctx.user.effective_types()):
+        if "Ghost" in ctx.user.effective_types():
             return resolve_targets(MoveTarget.SELECTED_POKEMON, ctx)
         return [ctx.user]
 
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
-        if "ghost" not in (t.lower() for t in ctx.user.effective_types()):
+        if "Ghost" not in ctx.user.effective_types():
             await apply_stat_change(ctx, target, "spe", -1)
             await apply_stat_change(ctx, target, "atk", 1)
             await apply_stat_change(ctx, target, "def", 1)

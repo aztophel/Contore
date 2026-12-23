@@ -15,6 +15,8 @@ from .text import bt
 
 class Move(ABC):
     stalls: ClassVar[bool] = False
+    powered: ClassVar[str | None] = None
+    smart_target: ClassVar[bool] = False
 
     def __init__(self, spec: MoveSpec):
         self.spec = spec
@@ -83,6 +85,9 @@ class Move(ABC):
 
     async def on_hit_count(self, ctx: MoveContext) -> int | None:
         return None
+
+    async def smart_target_survivors(self, ctx: MoveContext, survivors: list[Battler]) -> list[Battler]:
+        return survivors
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
         return None

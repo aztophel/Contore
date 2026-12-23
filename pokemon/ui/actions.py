@@ -6,6 +6,14 @@ from ..battle.battler import Battler
 from ..battle.move_spec import MoveCategory
 
 
+HEAL_BLOCKED_REASON = "Heal Blocked"
+THROAT_CHOP_REASON = "Throat Chop"
+Z_IGNORED_REASONS = frozenset({
+    "Encored", "Choice-locked", "Disabled", "Gravity", "Taunted", "Assault Vest", "No berry eaten", "No berry",
+    HEAL_BLOCKED_REASON, THROAT_CHOP_REASON, "Tormented", "Imprisoned"
+})
+
+
 @dataclass(frozen=True)
 class LegalMove:
     slug: str

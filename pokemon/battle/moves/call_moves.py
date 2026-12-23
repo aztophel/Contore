@@ -120,7 +120,7 @@ class CopycatMove(Move):
         if last is None:
             return
         d = _data(ctx.ruleset.number)
-        generated = last.startswith(("max-", "g-max-")) or not _is_real_move(ctx, last)  # Z-/Max Moves can't be copied
+        generated = ctx.engine.last_move_global_powered == "z" or not _is_real_move(ctx, last)
         if generated or last in d["failcopycat"] or (ctx.ruleset.number == 4 and ctx.field.gravity and last in d["gravity"]):
             _failed(ctx)
             return
@@ -161,7 +161,7 @@ class MirrorMoveMove(Move):
             await _call(ctx, slug)
             return
         last = target.last_move_slug
-        if not last or last not in _data(ctx.ruleset.number)["mirror"]:
+        if not last or target.last_move_powered or last not in _data(ctx.ruleset.number)["mirror"]:
             _failed(ctx)
             return
         await _call(ctx, last, [target])

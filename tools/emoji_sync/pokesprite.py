@@ -9,14 +9,15 @@ REPO_URL = "https://github.com/msikma/pokesprite.git"
 
 POKEMON_DIR = "pokemon-gen8"
 MEGA_ICON = "icons/pokemon/mega.png"
-# TODO: manaphy egg emoji
 EGG_ICON = f"{POKEMON_DIR}/egg.png"
+MANAPHY_EGG_ICON = f"{POKEMON_DIR}/egg-manaphy.png"
 ITEM_DIR = "items-outline"
 TYPE_DIR = "misc/types/gen8"
 
 EXPLICIT: dict[str, str] = {
     "mega_o": MEGA_ICON,
-    "egg": EGG_ICON
+    "egg": EGG_ICON,
+    "egg_manaphy": MANAPHY_EGG_ICON
 }
 
 SUFFIX_CATEGORIES = { "ball": "_ball", "plate": "_plate", "berry": "_berry", "incense": "_incense" }

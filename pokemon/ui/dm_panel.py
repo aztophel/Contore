@@ -86,7 +86,8 @@ class DmPanelView(BattleView):
                 options = [_bench_option(i, b, self.lang) for i, b in enumerate(bench[:25])]
                 for option, battler in zip(options, bench):
                     option.value = str(battler.id)
-                select = Select(placeholder=ut(self.lang, "battle_view.menu.forced_choose"), options=options)
+                placeholder = ut(self.lang, "battle_view.menu.revive_choose" if eng.is_awaiting_revival(side) else "battle_view.menu.forced_choose")
+                select = Select(placeholder=placeholder, options=options)
                 select.callback = self._on_forced_pick
                 self.add_item(select)
             else:

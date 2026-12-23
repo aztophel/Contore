@@ -38,9 +38,11 @@ class DrySkin(Ability):
         if type_name != "Water" or attacker_breaks_mold(ctx):
             return None
         if owner.vitals.hp < owner.vitals.max_hp:
-            heal = max(1, owner.vitals.max_hp // 4)
-            owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(bt("abilities.weather_and_recovery.dry_skin_restored_owner", owner=owner.name, heal=heal))
+            healed = owner.heal(max(1, owner.vitals.max_hp // 4))
+            if healed:
+                ctx.log(bt("abilities.weather_and_recovery.dry_skin_restored_owner", owner=owner.name, heal=healed))
+            else:
+                ctx.log(bt("abilities.weather_and_recovery.dry_skin_made_owner", owner=owner.name))
         else:
             ctx.log(bt("abilities.weather_and_recovery.dry_skin_made_owner", owner=owner.name))
         return True
@@ -56,9 +58,9 @@ class DrySkin(Ability):
                 owner.vitals.hp = max(0, owner.vitals.hp - dmg)
                 ctx.log(bt("abilities.weather_and_recovery.owner_dry_skin_drained", owner=owner.name, dmg=dmg))
         elif _rain(field) and owner.vitals.hp < owner.vitals.max_hp:
-            heal = max(1, owner.vitals.max_hp // 8)
-            owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(bt("abilities.weather_and_recovery.owner_dry_skin_restored", owner=owner.name, heal=heal))
+            healed = owner.heal(max(1, owner.vitals.max_hp // 8))
+            if healed:
+                ctx.log(bt("abilities.weather_and_recovery.owner_dry_skin_restored", owner=owner.name, heal=healed))
 
 
 def _weather_recovery(slug: str, weather_check: Callable[[Field], bool], fraction: int, display: str) -> type[Ability]:
@@ -70,9 +72,9 @@ def _weather_recovery(slug: str, weather_check: Callable[[Field], bool], fractio
                 return
             if not weather_check(field):
                 return
-            heal = max(1, owner.vitals.max_hp // fraction)
-            owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-            ctx.log(bt("abilities.weather_and_recovery.owner_display_restored_heal", owner=owner.name, display=display, heal=heal))
+            healed = owner.heal(max(1, owner.vitals.max_hp // fraction))
+            if healed:
+                ctx.log(bt("abilities.weather_and_recovery.owner_display_restored_heal", owner=owner.name, display=display, heal=healed))
     _WeatherRecovery.__name__ = display.replace(" ", "") + "Ability"
     return _WeatherRecovery
 

@@ -8,10 +8,11 @@ import math
 import random
 from dataclasses import dataclass, replace
 
+from ..basic_move import BasicMove
 from ..context import MoveContext
 from ..move import Move
 from config import DATA_DIR
-from ..move_spec import MoveCategory
+from ..move_spec import DRAIN_HEAL, LEECH_SEED_HEAL, REVIVAL_PIVOT, WISH_HEAL, Z_POWER_HEAL, MoveCategory
 from ..registry import register_move
 from ..status import inflict_status
 from ..text import bt
@@ -83,7 +84,7 @@ class SpiteMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         slug = target.last_move_slug
         slot = next((s for s in target.moves.slots if s.move_slug == slug), None) if slug else None
-        if slot is None or slot.pp <= 0:
+        if slot is None or slot.pp <= 0 or target.last_move_powered == "z":
             _failed(ctx)
             return
         amount = 4 if ctx.ruleset.number >= 4 else random.randint(2, 5)
@@ -103,7 +104,7 @@ class MimicMove(Move):
         user = ctx.user
         slug = target.last_move_slug
         mine = [s.move_slug for s in user.moves.slots]
-        if (not slug or slug in _NO_MIMIC or slug in mine or "mimic" not in mine or user.mimic_backup is not None
+        if (not slug or target.last_move_powered or slug in _NO_MIMIC or slug in mine or "mimic" not in mine or user.mimic_backup is not None
                 or target.is_semi_invulnerable() or slug.startswith(("max-", "g-max-"))):
             _failed(ctx)
             return
@@ -126,7 +127,7 @@ class SketchMove(Move):
         user = ctx.user
         slug = target.last_move_slug
         mine = [s.move_slug for s in user.moves.slots]
-        if not slug or slug in ("sketch", "struggle", "chatter") or slug in mine and slug != "sketch" or "sketch" not in mine:
+        if not slug or target.last_move_powered or slug in ("sketch", "struggle", "chatter") or slug in mine and slug != "sketch" or "sketch" not in mine:
             _failed(ctx)
             return
         try:
@@ -215,11 +216,33 @@ class ElectrifyMove(Move):
         ctx.log(bt("moves.gap_fill.electrified", target=target.name))
 
 
+HEAL_BLOCK_TURNS = 5
+PSYCHIC_NOISE_HEAL_BLOCK_TURNS = 2
+HEAL_BLOCK_GEN4_CAUSES = frozenset({ DRAIN_HEAL, LEECH_SEED_HEAL, WISH_HEAL })
+_HEAL_BLOCK_MOVES: dict[int, frozenset[str]] | None = None
+
+
+def _heal_block_moves(gen: int) -> frozenset[str]:
+    global _HEAL_BLOCK_MOVES
+    if _HEAL_BLOCK_MOVES is None:
+        raw = json.loads((DATA_DIR / "heal_block_moves.json").read_text(encoding="utf-8"))
+        _HEAL_BLOCK_MOVES = { int(g): frozenset(moves) for g, moves in raw.items() }
+    return _HEAL_BLOCK_MOVES[max(4, min(9, gen))]
+
+
 @dataclass
 class HealBlocked(Volatile):
-    turns: int = 5
-    blocks_healing: bool = True
+    turns: int = HEAL_BLOCK_TURNS
     slug: str = "heal-block"
+    residual_order = (20, 0)
+    residual_order_gen4 = (10, 17)
+
+    def blocks_heal(self, cause: str | None, generation: int | None) -> bool:
+        if cause == Z_POWER_HEAL:
+            return False
+        if generation is not None and generation <= 4:
+            return cause in HEAL_BLOCK_GEN4_CAUSES
+        return True
 
     async def on_end_turn(self, ctx, owner: Battler) -> None:
         self.turns -= 1
@@ -238,13 +261,20 @@ class HealBlockMove(Move):
         ctx.log(bt("moves.gap_fill.heal_blocked", target=target.name))
 
 
-def heal_blocked_move(battler: Battler, slug: str, gen: int, spec=None) -> bool:
-    """Heal Block bars healing moves, and from Gen 5 on draining moves as well."""
-    if not battler.has(HealBlocked):
-        return False
-    if slug in _data(gen)["heal"]:
-        return True
-    return gen >= 5 and spec is not None and ((spec.drain or 0) > 0 or (spec.healing or 0) > 0)
+@register_move("psychic-noise")
+class PsychicNoiseMove(BasicMove):
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
+        await super().on_secondary_effect(ctx, target)
+        if target.fainted or target.has(HealBlocked) or not ctx.hits_on_target:
+            return
+        if await ctx.events.first("on_suppress_secondary_effect", ctx):
+            return
+        target.add(HealBlocked(turns=PSYCHIC_NOISE_HEAL_BLOCK_TURNS), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.heal_blocked", target=target.name))
+
+
+def heal_blocked_move(battler: Battler, slug: str, gen: int) -> bool:
+    return battler.has(HealBlocked) and slug in _heal_block_moves(gen)
 
 
 @register_move("psycho-shift")
@@ -312,7 +342,7 @@ class InstructMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         slug = target.last_move_slug
         slot = next((s for s in target.moves.slots if s.move_slug == slug), None) if slug else None
-        if (slug is None or slug in _NO_INSTRUCT or slug.startswith(("max-", "g-max-")) or slot is None or slot.pp <= 0
+        if (slug is None or target.last_move_powered or slug in _NO_INSTRUCT or slug.startswith(("max-", "g-max-")) or slot is None or slot.pp <= 0
                 or target.fainted):
             _failed(ctx)
             return
@@ -331,7 +361,7 @@ class MeFirstMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         action = ctx.engine._queued.get(id(target))
         slug = getattr(action, "move_slug", None)
-        if slug is None or target.acted_this_turn or slug in _NO_ME_FIRST:
+        if slug is None or target.acted_this_turn or slug in _NO_ME_FIRST or getattr(action, "gimmick", None) == "z" or target.dynamax_turns:
             _failed(ctx)
             return
         spec = ctx.engine.moves.spec(slug)
@@ -371,14 +401,10 @@ class AssistMove(_SelfMove):
 class RevivalBlessingMove(_SelfMove):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         user = ctx.user
-        fainted = [b for b in (user.side.roster if user.side else []) if b.fainted and b not in user.side.active]
-        if not fainted:
+        if user.side is None or not user.side.fainted_bench() or user not in user.side.active:
             _failed(ctx)
             return
-        mon = fainted[0]
-        mon.vitals.hp = max(1, (mon.vitals.max_hp + 1) // 2)
-        mon.vitals.status, mon.vitals.status_turns, mon.vitals.toxic_counter = None, 0, 0
-        ctx.log(bt("moves.gap_fill.revived", target=mon.name))
+        ctx.engine._pending_pivot = { "user": user, "kind": REVIVAL_PIVOT }
 
 
 @register_move("shed-tail")

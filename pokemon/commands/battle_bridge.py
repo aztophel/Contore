@@ -12,6 +12,7 @@ from pokemon.battle.bag import usable_bag_names
 from pokemon.battle.battler import Battler, Boosts, Identity, Moveset, MoveSlot, Vitals
 from pokemon.battle.engine import BattleEngine
 from pokemon.battle.field import Field
+from pokemon.battle.fixed import modify
 from pokemon.battle.gimmicks import end_dynamax
 from pokemon.battle.gimmick_data import GEAR, default_tera_type
 from pokemon.commands import moveset as moveset_mod
@@ -50,11 +51,12 @@ from pokemon.commands.spawn_state import update_wild_spawn_embed
 from pokemon.commands.spawning import WildEncounter
 from pokemon.commands.stats import form_base_stats, form_types, pokemon_max_hp
 from pokemon.commands.transfer import auto_add_to_team
+from pokemon.dex.evolution import get_default_repository as get_evolution_repo
+from pokemon.dex.items_repo import HELD_ITEMS
 from pokemon.dex.species import Species
-from pokemon.dex.stat_keys import STAT_KEYS
+from pokemon.dex.stat_keys import STAT_KEYS, old_stat
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.generations.ruleset import GenerationRuleset
-from pokemon.generations.old_stats import old_stat
 
 DUEL_WIN_REWARD_RANGE: tuple[float, float, float, float] = (0.03, 0.08, 50, 400)
 
@@ -327,6 +329,34 @@ def _xp_pool(fainted: Battler, *, trainer_battle: bool, generation: int | None =
     return max(1, int(base_exp * level * (1.5 if trainer_battle else 1.0) / 7))
 
 
+LUCKY_EGG = "Lucky Egg"
+LUCKY_EGG_MULTIPLIER = 1.5
+EVOLUTION_LEVEL_MULTIPLIER = 1.2
+EVOLUTION_LEVEL_BONUS_GENERATION = 6
+BOND_MULTIPLIER = 1.2
+BOND_BONUS_GENERATION = 6
+BASE_FRIENDSHIP = 70
+BOND_THRESHOLD = 50
+
+
+def reached_evolution_level(battler: Battler) -> bool:
+    identity = battler.identity
+    return any(
+        cond.trigger == "level-up" and cond.min_level and identity.level >= cond.min_level and cond.allows_form(identity.form_slug)
+        for cond in get_evolution_repo().evolutions_from(identity.species_id)
+    )
+
+
+def apply_xp_bonuses(battler: Battler, xp: int, generation: int | None = None) -> int:
+    if battler.identity.held_item == LUCKY_EGG and (generation is None or generation >= HELD_ITEMS[LUCKY_EGG]["gen"]):
+        xp = modify(xp, LUCKY_EGG_MULTIPLIER)
+    if (generation is None or generation >= EVOLUTION_LEVEL_BONUS_GENERATION) and reached_evolution_level(battler):
+        xp = modify(xp, EVOLUTION_LEVEL_MULTIPLIER)
+    if (generation is None or generation >= BOND_BONUS_GENERATION) and battler.identity.friendship - BASE_FRIENDSHIP >= BOND_THRESHOLD:
+        xp = modify(xp, BOND_MULTIPLIER)
+    return max(1, xp)
+
+
 class XpLedger:
     def __init__(self) -> None:
         self.xp: dict[Battler, int] = {}
@@ -364,7 +394,7 @@ def collect_xp_for_record(
     for group, share in ((fighters, fighter_share), (holders, holder_share)):
         for b in group:
             scale = ((2 * fainted_level + 10) / (fainted_level + b.identity.level + 10)) ** 2.5
-            ledger.add(b, max(1, int(round(share * scale))), friendship_gain)
+            ledger.add(b, apply_xp_bonuses(b, max(1, int(round(share * scale))), generation), friendship_gain)
     return fighters
 
 

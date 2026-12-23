@@ -3,8 +3,7 @@ from __future__ import annotations
 from pokemon.commands.repository import parse_evs, parse_ivs
 from pokemon.dex.natures import NATURE_MODS
 from pokemon.dex.species import Species, get_default_repository as get_species_repo
-from pokemon.dex.stat_keys import STAT_KEYS
-from pokemon.generations.old_stats import old_stat
+from pokemon.dex.stat_keys import STAT_KEYS, old_stat
 
 
 def calc_max_hp(base_hp: int, level: int, iv: int, ev: int = 0) -> int:

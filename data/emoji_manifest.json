@@ -2095,6 +2095,11 @@
       "id": 1582249194247291022,
       "where": "application"
     },
+    "egg_manaphy": {
+      "animated": false,
+      "id": 1585094378140205086,
+      "where": "1582577221976203324"
+    },
     "eiscue": {
       "animated": false,
       "id": 1582249579452301352,
@@ -4174,6 +4179,11 @@
       "animated": false,
       "id": 1519527190004498657,
       "where": "application"
+    },
+    "lucky_egg": {
+      "animated": false,
+      "id": 1585094379759079484,
+      "where": "1582577221976203324"
     },
     "ludicolo": {
       "animated": false,
@@ -14260,6 +14270,11 @@
       "id": 1519193487658979429,
       "where": "application"
     },
+    "tera_orb": {
+      "animated": false,
+      "id": 1585094382166736926,
+      "where": "1582577221976203324"
+    },
     "terapagos": {
       "animated": false,
       "id": 1582249919849435337,
@@ -14719,6 +14734,11 @@
       "animated": false,
       "id": 1518559933979824248,
       "where": "application"
+    },
+    "type_stellar": {
+      "animated": false,
+      "id": 1585094384364556382,
+      "where": "1582577221976203324"
     },
     "type_typeless": {
       "animated": false,
@@ -15520,6 +15540,11 @@
       "id": 1582295846249299980,
       "where": "1582247862811623486"
     },
+    "z_ring": {
+      "animated": false,
+      "id": 1585094386352656515,
+      "where": "1582577221976203324"
+    },
     "zacian": {
       "animated": false,
       "id": 1582249605477830696,
@@ -15666,5 +15691,5 @@
       "where": "1582577221976203324"
     }
   },
-  "generated_at": "2026-12-17T00:58:37+00:00"
+  "generated_at": "2026-12-23T00:39:11+00:00"
 }

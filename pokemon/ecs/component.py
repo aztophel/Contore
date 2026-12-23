@@ -17,6 +17,9 @@ class Effect(Component):
     residual_order: tuple[int, int]
     residual_order_gen4: tuple[int, int]
 
+    def blocks_heal(self, cause: str | None, generation: int | None) -> bool:
+        return False
+
 
 class Entity:
     __slots__ = ("id", "_components")

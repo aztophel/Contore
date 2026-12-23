@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from ..abilities.field_effects import Terrain
 from ..ability_util import ally_blocks, weather_suppressed
 from ..basic_move import BasicMove
-from ..battler import Battler, _EmbargoMarker, _Ingrain, _MagnetRise, _PowerSplitOverride, _PowerTrickMarker, _Telekinesis
+from ..battler import Battler, _EmbargoMarker, _Ingrain, _MagnetRise, _PowerShiftMarker, _PowerSplitOverride, _PowerTrickMarker, _Telekinesis
 from ..context import MoveContext
 from ..fixed import modify_raw
+from ..forms import effective_form_slug
 from ..move import Move
+from ..move_spec import WISH_HEAL
 from ..registry import register_move
 from ..side_conditions import AuroraVeil, LightScreen, Mist, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, ToxicSpikes
 from ..stats import apply_stat_change
@@ -34,8 +36,7 @@ def _failed(ctx: Context) -> None:
 
 
 def _can_set_type(mon: Battler, ctx: Context) -> bool:
-    name = mon.identity.species_name.lower()
-    if ctx.ruleset.number >= 5 and (name.startswith("arceus") or name.startswith("silvally")):
+    if ctx.ruleset.number >= 5 and mon.identity.species_name in ("Arceus", "Silvally"):
         return False
     if ctx.ruleset.number == 4 and mon.effective_ability() == "multitype":
         return False
@@ -69,7 +70,7 @@ class WishTracker(Volatile):
             _, hp = self.pending.pop(slot)
             mon = owner.active[slot] if slot < len(owner.active) else None
             if mon is not None and not mon.fainted:
-                healed = mon.heal(hp)
+                healed = mon.heal(hp, cause=WISH_HEAL)
                 if healed:
                     ctx.log(bt("moves.misc_status.wish_came_true_mon", mon=mon.name, healed=healed))
 
@@ -109,6 +110,18 @@ class PowerTrickMove(Move):
             user.remove(_PowerTrickMarker, ctx.engine.events)
         else:
             user.add(_PowerTrickMarker(), ctx.engine.events)
+        _swap_atk_def_overrides(user)
+        ctx.log(bt("moves.misc_status.user_switched_attack_defense", user=user.name))
+
+
+@register_move("power-shift")
+class PowerShiftMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        if user.get(_PowerShiftMarker) is not None:
+            user.remove(_PowerShiftMarker, ctx.engine.events)
+        else:
+            user.add(_PowerShiftMarker(), ctx.engine.events)
         _swap_atk_def_overrides(user)
         ctx.log(bt("moves.misc_status.user_switched_attack_defense", user=user.name))
 
@@ -533,9 +546,10 @@ class TelekinesisTick(Volatile):
 
 @register_move("telekinesis")
 class TelekinesisMove(Move):
+    IMMUNE = ("Diglett", "Dugtrio", "Sandygast", "Palossand")
+
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
-        name = target.identity.species_name.lower()
-        if (ctx.field.gravity or target.has(TelekinesisTick) or any(name.startswith(n) for n in ("diglett", "dugtrio", "sandygast", "palossand", "gengar-mega"))
+        if (ctx.field.gravity or target.has(TelekinesisTick) or target.identity.species_name in self.IMMUNE or effective_form_slug(target) == "gengar-mega"
                 or target.has(SmackedDown) or target.get(_Ingrain) is not None):
             _failed(ctx)
             return

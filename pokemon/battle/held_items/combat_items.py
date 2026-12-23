@@ -319,7 +319,7 @@ class PunchingGlove(HeldItem):
 class LightBall(HeldItem):
     @staticmethod
     def _is_pikachu(owner: Battler) -> bool:
-        return owner.identity.species_name.lower().startswith("pikachu")
+        return owner.identity.species_name == "Pikachu"
 
     async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
         return value * 2 if self._is_pikachu(owner) and ctx.ruleset.number != 3 else None

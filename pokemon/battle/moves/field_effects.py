@@ -1,13 +1,16 @@
 from __future__ import annotations
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..abilities.field_effects import set_terrain, set_weather, terrain_duration, weather_duration, Terrain
 from ..battler import Battler, _MagnetRise, _Telekinesis
 from ..context import MoveContext
+from ..held_items.gap_fill import eat_stolen_berry
 from ..move import Move
 from ..registry import register_move
 from ..side_conditions import set_screen, AuroraVeil, HAZARDS, LightScreen, Mist, Reflect, Safeguard, Tailwind
 from ..volatile import Charging
+from ..volatile_base import Volatile
 from ..text import bt
 from ..basic_move import BasicMove
 
@@ -104,7 +107,7 @@ def _pseudo_weather_move(
             if getattr(field, counter) > 0:
                 if toggles:
                     setattr(field, counter, 0)
-                    assert end is not None  # toggling moves always have an end message
+                    assert end is not None
                     ctx.log(bt(end))
                     await self.after_change(ctx)
                 else:
@@ -133,12 +136,6 @@ _MagicRoomBase = _pseudo_weather_move(
     "moves.field_effects.magic_room_start",
     toggles=True, end="moves.field_effects.magic_room_end", turns=_room_turns, register=False
 )
-
-
-@register_move("magic-room")
-class MagicRoomMove(_MagicRoomBase):  # type: ignore[misc, valid-type]  # base class comes from a factory
-    async def after_change(self, ctx: MoveContext) -> None:
-        ctx.engine.resync_items()
 WonderRoomMove = _pseudo_weather_move(
     "wonder-room", "wonder_room_turns",
     "moves.field_effects.wonder_room_start",
@@ -150,6 +147,12 @@ MudSportMove = _pseudo_weather_move(
 WaterSportMove = _pseudo_weather_move(
     "water-sport", "water_sport_turns", "moves.field_effects.water_sport_start", toggles=False
 )
+
+
+@register_move("magic-room")
+class MagicRoomMove(_MagicRoomBase):
+    async def after_change(self, ctx: MoveContext) -> None:
+        ctx.engine.resync_items()
 
 
 @register_move("gravity")
@@ -215,3 +218,53 @@ class CourtChangeMove(_FieldMove):
 
 
 SnowscapeMove = _weather_move("snowscape", "snow")
+
+
+@dataclass
+class IonDelugeActive(Volatile):
+    priority = -2
+    slug: str = "ion-deluge"
+
+    async def on_modify_move_type(self, ctx: MoveContext, owner, move_type: str) -> str | None:
+        return "Electric" if move_type == "Normal" else None
+
+    async def on_end_turn(self, ctx, owner) -> None:
+        owner.remove(IonDelugeActive, ctx.engine.events)
+
+
+def start_ion_deluge(ctx: MoveContext) -> bool:
+    if ctx.field.has(IonDelugeActive):
+        return False
+    ctx.field.add(IonDelugeActive(), ctx.engine.events)
+    ctx.log(bt("moves.field_effects.ion_deluge_start"))
+    return True
+
+
+@register_move("ion-deluge")
+class IonDelugeMove(_FieldMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if not start_ion_deluge(ctx):
+            ctx.log(bt("common.but_failed"))
+
+
+@register_move("plasma-fists")
+class PlasmaFistsMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        await super().on_hit(ctx, target)
+        if ctx.hits_landed > 0:
+            start_ion_deluge(ctx)
+
+
+@register_move("teatime")
+class TeatimeMove(_FieldMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        eaters = [b for b in ctx.field.all_battlers() if not b.fainted and (b.identity.held_item or "").endswith("Berry")]
+        ctx.log(bt("moves.field_effects.teatime_start"))
+        if not eaters:
+            ctx.log(bt("common.but_failed"))
+            return
+        for battler in eaters:
+            berry = battler.identity.held_item
+            battler.identity.held_item = None
+            ctx.engine.sync_ability_and_item(battler)
+            await eat_stolen_berry(ctx, battler, berry)

@@ -13,8 +13,7 @@ if TYPE_CHECKING:
 @register_ability("regenerator")
 class Regenerator(Ability):
     async def on_switch_out(self, ctx: BattleContext, owner: Battler) -> None:
-        v = owner.vitals
-        v.hp = min(v.max_hp, v.hp + v.max_hp // 3)
+        owner.heal(owner.vitals.max_hp // 3)
 
 
 @register_ability("natural-cure")

@@ -33,6 +33,10 @@ COLLECTION_COLOR = 0xF52754
 
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical")
 
+MANAPHY_ID = 490
+EGG_EMOJI = PartialEmoji(name="egg", id=1582249194247291022)
+MANAPHY_EGG_EMOJI = PartialEmoji(name="egg_manaphy", id=1585094378140205086)
+
 def _norm(text: str) -> str:
     return sub(r"[^a-z0-9]", "", text.lower())
 
@@ -449,8 +453,9 @@ async def pokemon_eggs(ctx: Interaction):
     for r in rows:
         hatch_dt = datetime.fromisoformat(r["hatch_at"])
         status = i18n.tr(lang, "pokemon.collection.egg_ready") if hatch_dt <= now else i18n.tr(lang, "pokemon.collection.egg_hatches", timestamp=int(hatch_dt.timestamp()))
-        # TODO: manaphy egg emoji
-        lines.append(i18n.tr(lang, "pokemon.collection.egg_line", emoji=PartialEmoji(name="egg", id=1582249194247291022), id=r['id'], status=status))
+        emoji = MANAPHY_EGG_EMOJI if r["species_id"] == MANAPHY_ID else EGG_EMOJI
+        lines.append(i18n.tr(lang, "pokemon.collection.egg_line", emoji=emoji, id=r['id'], status=status))
+
     await ctx.response.send_message(
         embed=Embed(title=i18n.tr(lang, "pokemon.collection.eggs_title", user=ctx.user.display_name), description="\n".join(lines), color=0xF7E4C1),
         ephemeral=True

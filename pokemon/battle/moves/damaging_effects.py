@@ -7,6 +7,7 @@ from random import random
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
+from ..forms import effective_form_slug
 from ..context import MoveContext as _MC
 from ..registry import register_move
 from ..side_conditions import AuroraVeil, LightScreen, Reflect, Spikes, StealthRock, StickyWeb, ToxicSpikes
@@ -82,7 +83,7 @@ class ClearSmogMove(BasicMove):
 @register_move("hyperspace-fury")
 class HyperspaceFuryMove(BasicMove):
     async def on_try_use(self, ctx: MoveContext) -> str | None:
-        if "unbound" not in ctx.user.identity.species_name.lower():
+        if effective_form_slug(ctx.user) != "hoopa-unbound":
             return bt("common.but_failed")
         return None
 
@@ -97,11 +98,7 @@ class SynchronoiseMove(BasicMove):
         await super().on_hit(ctx, target)
 
 
-
-
 def _departed_source(ctx: BattleContext, entry: dict[str, Any], source: Battler) -> Battler:
-    """The Pokémon that used Future Sight/Doom Desire may have switched out (it then has no side). Showdown still
-    resolves the hit using the user's recorded stats, so give it back its side for the duration of the calculation."""
     side = entry.get("source_side")
     if side is not None and source.side is None:
         source.side = side
@@ -119,19 +116,21 @@ class FutureMoveTracker(Volatile):
         if self.pending is None:
             self.pending = {}
 
-    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None:  # type: ignore[override]  # lives on a Side, not a Battler
+    async def on_end_turn(self, ctx: BattleContext, owner: Side) -> None: 
         for slot in list(self.pending):
             entry = self.pending[slot]
             entry["turns"] -= 1
             if entry["turns"] > 0:
                 continue
             del self.pending[slot]
+
             target = owner.active[slot] if slot < len(owner.active) else None
             source = entry["source"]
             if target is None or target.fainted or target is source:
                 continue
-            if source.side is None:  # the user has left the field; the hit still lands, credited to its old slot
+            if source.side is None:
                 source = _departed_source(ctx, entry, source)
+
             ctx.log(bt("moves.damaging_effects.target_took_future_attack", target=target.name, attack=entry['display']))
             move = ctx.engine.moves.get(entry["slug"])
             mctx = _MC(battle=ctx, move=move, user=source)
@@ -155,6 +154,7 @@ def _delayed_move(slug: str) -> type[Move]:
             targets = await self.get_targets(ctx)
             if not targets:
                 return bt("common.but_failed")
+
             target = targets[0]
             side = ctx.battle.field.side_of(target)
             slot = side.active.index(target)
@@ -162,10 +162,14 @@ def _delayed_move(slug: str) -> type[Move]:
             if tracker is None:
                 tracker = FutureMoveTracker()
                 side.add(tracker, ctx.engine.events)
+
             if slot in tracker.pending:
                 return bt("common.but_failed")
-            tracker.pending[slot] = {"slug": slug, "source": ctx.user, "source_side": ctx.user.side, "turns": 3, "display": self.spec.display_name}
+
+            tracker.pending[slot] = { "slug": slug, "source": ctx.user, "source_side": ctx.user.side, "turns": 3, "display": self.spec.display_name }
             ctx.user.last_move_slug = slug
+            ctx.user.last_move_powered = None
+            ctx.user.last_move_id = slug
             return bt("moves.damaging_effects.user_foresaw_attack", user=ctx.user.name)
     _Delayed.__name__ = slug.replace("-", " ").title().replace(" ", "") + "Move"
     return _Delayed
@@ -173,8 +177,6 @@ def _delayed_move(slug: str) -> type[Move]:
 
 FutureSightMove = _delayed_move("future-sight")
 DoomDesireMove = _delayed_move("doom-desire")
-
-
 
 
 @register_move("magnitude")

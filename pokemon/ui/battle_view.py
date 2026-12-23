@@ -6,7 +6,7 @@ from random import getrandbits
 from dataclasses import replace
 from time import monotonic
 
-from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, NotFound, SelectOption
+from discord import ButtonStyle, Embed, Forbidden, HTTPException, Interaction, NotFound, PartialEmoji, SelectOption
 from discord.ui import Button, Select, View
 
 from core import i18n
@@ -45,7 +45,7 @@ from ..battle.context import BattleContext
 from ..battle.field import Side
 from ..battle.targeting import target_choices
 from ..battle.volatile import Encore, Substitute, Torment
-from .actions import ForfeitAction, ItemAction, MoveAction, PassAction, RunAction, SwitchAction
+from .actions import Z_IGNORED_REASONS, ForfeitAction, ItemAction, MoveAction, PassAction, RunAction, SwitchAction
 from .battle_render import render_battle_png
 from .text import ut, ut_user
 
@@ -547,8 +547,12 @@ class BattleView(View):
             options = self._forced_switch_options()
             owner_id = next((b.owner_id for b in self.my_side.active if b is not None and b.fainted), None)
             who = self._trainer_name(owner_id or self.my_side.trainer_id)
+            if self.engine.is_awaiting_revival(self.my_side):
+                placeholder = ut(self.lang, "battle_view.menu.revive_choose")
+            else:
+                placeholder = ut(self.lang, "battle_view.menu.forced_choose_who", who=who) if who else ut(self.lang, "battle_view.menu.forced_choose")
             select = Select(
-                placeholder=ut(self.lang, "battle_view.menu.forced_choose_who", who=who) if who else ut(self.lang, "battle_view.menu.forced_choose"),
+                placeholder=placeholder,
                 options=[_bench_option(i, b, self.lang) for i, b in enumerate(options[:25])]
                 or [SelectOption(label=ut(self.lang, "battle_view.menu.no_other_pokemon"), value="__none__")]
             )
@@ -1205,8 +1209,11 @@ class RunConfirmView(_ChildBattleView):
         await self.parent.run_away(interaction)
 
 
-# TODO: add proper custom emojis for this stuff
-_GIMMICKS = { "z": ("battle_view.gimmick.z", "💎"), "dynamax": ("battle_view.gimmick.dynamax", "🔴"), "tera": ("battle_view.gimmick.tera", "🔮") }
+_GIMMICKS = {
+    "z": ("battle_view.gimmick.z", PartialEmoji(name="z_ring", id=1585094386352656515)),
+    "dynamax": ("battle_view.gimmick.dynamax", PartialEmoji(name="dynamax_band", id=1582295785507397783)),
+    "tera": ("battle_view.gimmick.tera", PartialEmoji(name="tera_orb", id=1585094382166736926))
+}
 
 
 class MoveSelectView(_ChildBattleView):
@@ -1316,7 +1323,8 @@ class MoveSelectView(_ChildBattleView):
             if self.user.has(Torment) and len(usable) > 1:
                 usable = [m for m in usable if m.slug != self.user.last_move_slug] or usable
             if self.gimmick_pending == "z":
-                usable = [m for m in usable if z_option(self.parent.engine, self.user, m.slug) is not None] or usable
+                pool = usable + [m for m in self.moves if m.disabled_reason in Z_IGNORED_REASONS] if usable else usable
+                usable = [m for m in pool if z_option(self.parent.engine, self.user, m.slug) is not None] or usable
             options = [self._option(m) for m in usable] or [self._fallback_option()]
         select = Select(placeholder=placeholder, options=options[:25])
         select.callback = self._on_pick
@@ -1325,6 +1333,11 @@ class MoveSelectView(_ChildBattleView):
         self._add_gimmick_buttons()
         self._add_back()
 
+    def _z_ignores_disable(self, m) -> bool:
+        return (self.gimmick_pending == "z" and m.disabled_reason in Z_IGNORED_REASONS
+                and any(not other.disabled for other in self.moves)
+                and z_option(self.parent.engine, self.user, m.slug) is not None)
+
     async def _on_pick(self, interaction: Interaction) -> None:
         slug = interaction.data["values"][0]
         parent = self.parent
@@ -1332,7 +1345,7 @@ class MoveSelectView(_ChildBattleView):
             await parent.submit_and_advance(interaction, self._action("struggle"))
             return
         chosen = next((m for m in self.moves if m.slug == slug), None)
-        if chosen is None or chosen.disabled:
+        if chosen is None or (chosen.disabled and not self._z_ignores_disable(chosen)):
             await interaction.response.defer()
             return
         if chosen.needs_target_prompt:

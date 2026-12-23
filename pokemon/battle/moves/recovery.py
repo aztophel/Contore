@@ -9,6 +9,7 @@ from ..registry import register_move
 from ..status import inflict_status
 from ..text import bt
 from ..basic_move import BasicMove
+from .gap_fill_status import HealBlocked
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -149,6 +150,9 @@ class PollenPuffMove(BasicMove):
         if target is not ctx.user and target in ctx.field.allies_of(ctx.user):
             if target.vitals.hp >= target.vitals.max_hp:
                 ctx.log(bt("common.but_failed"))
+                return
+            if target.has(HealBlocked):
+                ctx.log(bt("engine.user_cant_use_heal_block", user=ctx.user.name, move=ctx.move.spec.display_name))
                 return
             healed = heal_fraction(ctx, target, 1, 2)
             ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed))

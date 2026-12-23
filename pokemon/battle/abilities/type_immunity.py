@@ -50,9 +50,11 @@ def _heal_on_hit(slug: str, block_type: str, display: str) -> type[Ability]:
             if type_name != block_type or _blocked_by_mold_breaker(ctx, owner):
                 return None
             if owner.vitals.hp < owner.vitals.max_hp:
-                heal = max(1, owner.vitals.max_hp // 4)
-                owner.vitals.hp = min(owner.vitals.max_hp, owner.vitals.hp + heal)
-                ctx.log(bt("abilities.type_immunity.display_restored_owner_hp", display=display, owner=owner.name, heal=heal))
+                healed = owner.heal(max(1, owner.vitals.max_hp // 4))
+                if healed:
+                    ctx.log(bt("abilities.type_immunity.display_restored_owner_hp", display=display, owner=owner.name, heal=healed))
+                else:
+                    ctx.log(bt("abilities.type_immunity.display_made_owner_immune", display=display, owner=owner.name))
             else:
                 ctx.log(bt("abilities.type_immunity.display_made_owner_immune", display=display, owner=owner.name))
             return True

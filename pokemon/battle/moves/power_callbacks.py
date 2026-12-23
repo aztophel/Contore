@@ -111,6 +111,10 @@ _WEATHER_BALL_TYPE = {
 }
 
 
+def weather_ball_type(weather: str | None) -> str | None:
+    return _WEATHER_BALL_TYPE.get(weather or "")
+
+
 @register_move("weather-ball")
 class WeatherBallMove(BasicMove):
     async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
@@ -258,7 +262,7 @@ class TerrainPulseMove(BasicMove):
 
 
 def _form(user) -> str:
-    return (user.identity.form_slug or "").lower()
+    return user.identity.form_slug or ""
 
 
 @register_move("aura-wheel")

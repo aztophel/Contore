@@ -15,8 +15,14 @@ if TYPE_CHECKING:
 
 @register_ability("sturdy")
 class Sturdy(Ability):
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if owner not in ctx.targets or not ctx.move.spec.is_ohko or attacker_breaks_mold(ctx):
+            return None
+        ctx.log(bt("abilities.move_blocking.display_blocked_attack", display="Sturdy"))
+        return True
+
     async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
-        if (owner not in ctx.targets or attacker_breaks_mold(ctx)
+        if (ctx.ruleset.number < 5 or owner not in ctx.targets or attacker_breaks_mold(ctx)
                 or owner.vitals.hp != owner.vitals.max_hp or damage < owner.vitals.hp):
             return None
         ctx.log(bt("abilities.misc_abilities.owner_hung_using_sturdy", owner=owner.name))

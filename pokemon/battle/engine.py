@@ -14,7 +14,7 @@ from ..ecs.events import EventBus
 from ..generations.base_stats import apply_to_battler
 from ..generations.ruleset import GenerationRuleset
 from ..generations.species_types import apply_to_battler as apply_types
-from ..ui.actions import BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, PassAction, RunAction, SwitchAction
+from ..ui.actions import HEAL_BLOCKED_REASON, THROAT_CHOP_REASON, BattleAction, ForfeitAction, ItemAction, LegalMove, MoveAction, PassAction, RunAction, SwitchAction
 from . import damage as _damage_mod
 from . import forms
 from .ability import Ability
@@ -26,15 +26,17 @@ from .damage import _apply_drain_recoil, check_accuracy
 from .field import GRAVITY_BANNED_MOVES, Field, Side
 from .items import HeldItem, ItemRegistry
 from .mega import mega_status, perform_mega_evolution
-from .move_spec import MoveCategory, MoveFlag, MoveTarget, is_reflectable
+from .move import Move
+from .move_spec import REVIVAL_PIVOT, Z_POWERED_MOVE, MoveCategory, MoveFlag, MoveTarget, is_reflectable
 from .moves.gap_fill_status import SnatchActive, heal_blocked_move, is_snatchable
 from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Imprison, IngrainTick, MagnetRiseTick
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
 from .targeting import needs_target_prompt
 from .gimmick_actions import perform_dynamax, powered_move
+from .moves.gimmick_moves import z_called_move
 from .gimmicks import gimmick_status, perform_terastallize, tick_dynamax, z_option
-from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, Torment
+from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, ThroatChopped, Torment
 from .volatile_base import EndureActive, GastroAcid
 from .text import bt, in_battle_language
 
@@ -49,6 +51,12 @@ class FaintRecord:
 
 
 SELF_SWITCH_MOVES = frozenset({ "u-turn", "volt-switch", "flip-turn", "parting-shot", "teleport", "baton-pass", "chilly-reception", "shed-tail" })
+
+
+def powered_move_locks_choice(move: Move, powered: bool, choice_item: bool) -> bool:
+    if not powered:
+        return True
+    return choice_item and move.powered == "z" and move.category is MoveCategory.STATUS
 
 
 class BattleEngine:
@@ -73,6 +81,7 @@ class BattleEngine:
         self._queued: dict[int, object] = {}
         self.last_successful_move_this_turn: str | None = None
         self.last_move_global: str | None = None
+        self.last_move_global_powered: str | None = None
 
         self._pending: dict[tuple[int, int], BattleAction] = {}
         self._awaiting_replacement: dict[int, list[int]] = {}
@@ -216,9 +225,11 @@ class BattleEngine:
                 disabled, reason = True, "No berry eaten"
             elif slot.move_slug == "stuff-cheeks" and not (battler.identity.held_item or "").endswith("Berry"):
                 disabled, reason = True, "No berry"
-            elif heal_blocked_move(battler, slot.move_slug, self.ruleset.number, spec):
-                disabled, reason = True, "Heal Blocked"
-            elif torment and slot.move_slug != "struggle" and battler.last_move_slug == slot.move_slug:
+            elif not battler.dynamax_turns and heal_blocked_move(battler, slot.move_slug, self.ruleset.number):
+                disabled, reason = True, HEAL_BLOCKED_REASON
+            elif battler.has(ThroatChopped) and MoveFlag.SOUND in spec.flags:
+                disabled, reason = True, THROAT_CHOP_REASON
+            elif torment and slot.move_slug != "struggle" and battler.last_move_id == slot.move_slug:
                 disabled, reason = True, "Tormented"
             elif imprisoned and slot.move_slug in imprisoned:
                 disabled, reason = True, "Imprisoned"
@@ -237,7 +248,12 @@ class BattleEngine:
         move_type = await move.on_modify_type(ctx, None, move.spec.type_name) or move.spec.type_name
         return await self.events.reduce("on_modify_move_type", ctx, move_type)
 
+    def is_awaiting_revival(self, side: Side) -> bool:
+        return any(key[0] == id(side) and kind == REVIVAL_PIVOT for key, kind in self._pivot_slots.items())
+
     def legal_switches(self, side: Side, battler: Battler | None = None) -> list[Battler]:
+        if self.is_awaiting_revival(side):
+            return side.fainted_bench()
         if any(key[0] == id(side) for key in self._pivot_slots) or self.is_awaiting_replacement(side):
             return side.alive_bench()
         if battler is not None:
@@ -457,7 +473,10 @@ class BattleEngine:
                     idx = side.active.index(user) if user in side.active else None
                     slot = idx if idx in slots else slots[0]
                     slots.remove(slot)
-                    if (id(side), slot) in self._pivot_slots:
+                    if self._pivot_slots.get((id(side), slot)) == REVIVAL_PIVOT:
+                        del self._pivot_slots[(id(side), slot)]
+                        self._revive_teammate(side, action.replacement)
+                    elif (id(side), slot) in self._pivot_slots:
                         kind = self._pivot_slots.pop((id(side), slot))
                         substitute_hp = self._shed_tail_hp if kind == "shed-tail" else None
                         if kind == "shed-tail":
@@ -640,7 +659,9 @@ class BattleEngine:
             return False
         user = pivot["user"]
         side = user.side
-        if user.fainted or side is None or self.is_over or not side.alive_bench() or user not in side.active:
+        if user.fainted or side is None or self.is_over or user not in side.active:
+            return False
+        if not (side.fainted_bench() if pivot["kind"] == REVIVAL_PIVOT else side.alive_bench()):
             return False
         slot = side.active.index(user)
         self._awaiting_replacement[id(side)] = [slot]
@@ -767,26 +788,31 @@ class BattleEngine:
             ctx.result.messages.clear()
             return False
 
+        z_powered = ctx.move.powered == "z"  # Z-moves ignore Disable, Gravity, Taunt, Heal Block, Torment and Imprison
         disable = user.get(Disable)
-        if disable is not None and ctx.move.slug == disable.move_slug:
+        if disable is not None and ctx.move.slug == disable.move_slug and not z_powered:
             self.log.append(bt("engine.user_move_disabled", user=user.name, move=ctx.move.spec.display_name))
             return False
-        if self.field.gravity and ctx.move.slug in GRAVITY_BANNED_MOVES:
+        if self.field.gravity and ctx.move.slug in GRAVITY_BANNED_MOVES and not z_powered:
             self.log.append(bt("engine.user_cant_use_move", user=user.name, move=ctx.move.spec.display_name))
             return False
-        if user.has(Taunt) and ctx.move.category is MoveCategory.STATUS:
+        if user.has(Taunt) and ctx.move.category is MoveCategory.STATUS and not z_powered:
             self.log.append(bt("engine.user_cant_use_move_2", user=user.name, move=ctx.move.spec.display_name))
             return False
 
-        if heal_blocked_move(user, ctx.move.slug, self.ruleset.number, ctx.move.spec):
+        if user.has(ThroatChopped) and ctx.move.has_flag(MoveFlag.SOUND) and ctx.move.powered is None:
+            self.log.append(bt("engine.user_cant_use_throat_chop", user=user.name, move=ctx.move.spec.display_name))
+            return False
+
+        if not z_powered and heal_blocked_move(user, ctx.move.slug, self.ruleset.number):
+            self.log.append(bt("engine.user_cant_use_heal_block", user=user.name, move=ctx.move.spec.display_name))
+            return False
+
+        if user.has(Torment) and ctx.move.slug != "struggle" and user.last_move_id == ctx.move.slug and not z_powered:
             self.log.append(bt("engine.user_cant_use_move_3", user=user.name, move=ctx.move.spec.display_name))
             return False
 
-        if user.has(Torment) and ctx.move.slug != "struggle" and user.last_move_slug == ctx.move.slug:
-            self.log.append(bt("engine.user_cant_use_move_3", user=user.name, move=ctx.move.spec.display_name))
-            return False
-
-        if ctx.move.slug != "struggle":
+        if ctx.move.slug != "struggle" and ctx.move.powered is None:
             for foe in self.field.other_side(self.field.side_of(user)).active:
                 if foe is not None and not foe.fainted and foe.has(Imprison) and any(s.move_slug == ctx.move.slug for s in foe.moves.slots):
                     self.log.append(bt("engine.user_cant_use_sealed", user=user.name, move=ctx.move.spec.display_name))
@@ -844,12 +870,19 @@ class BattleEngine:
                 return
 
     async def _execute_move(self, battle_ctx: BattleContext, user: Battler, action) -> None:
+        token = Z_POWERED_MOVE.set(False)
+        try:
+            await self._execute_move_body(battle_ctx, user, action)
+        finally:
+            Z_POWERED_MOVE.reset(token)
+
+    async def _execute_move_body(self, battle_ctx: BattleContext, user: Battler, action) -> None:
         charging = user.get(Charging)
         if charging is not None:
             action = MoveAction(user=user, move_slug=charging.move_slug, targets=())
 
         encore = user.get(Encore)
-        if encore is not None and action.move_slug != encore.move_slug:
+        if encore is not None and action.move_slug != encore.move_slug and getattr(action, "gimmick", None) != "z":
             action = MoveAction(user=user, move_slug=encore.move_slug, targets=())
 
         locked = user.get(LockedMove)
@@ -860,8 +893,10 @@ class BattleEngine:
         powered = False
         if getattr(action, "gimmick", None) or user.dynamax_turns:
             move, powered = powered_move(self, user, move, getattr(action, "gimmick", None))
+        Z_POWERED_MOVE.set(getattr(move, "powered", None) == "z")
         ctx = MoveContext(battle=battle_ctx, move=move, user=user)
         ctx.source_effect = self._qmeta.get(id(action), {}).get("source")
+        ctx.pledge_source = self._qmeta.get(id(action), {}).get("pledge")
         ctx.pursuit_doubled = self._pursuit_target is not None and action.move_slug == "pursuit"
         user.acted_this_turn = True
         user.move_actions += 1
@@ -881,9 +916,10 @@ class BattleEngine:
             self.log.extend(ctx.result.messages)
             return
 
-        if (user.choice_locked_move is None
-                and (user.identity.held_item in CHOICE_ITEM_STAT or user.effective_ability() == "gorilla-tactics")
-                and action.move_slug != "struggle" and ctx.source_effect is None and not powered):
+        choice_item = user.identity.held_item in CHOICE_ITEM_STAT
+        if (user.choice_locked_move is None and (choice_item or user.effective_ability() == "gorilla-tactics")
+                and action.move_slug != "struggle" and ctx.source_effect is None
+                and powered_move_locks_choice(move, powered, choice_item)):
             user.choice_locked_move = action.move_slug
 
         already_biding = action.move_slug == "bide" and user.has(Bide)
@@ -912,6 +948,13 @@ class BattleEngine:
             if user.has(volatile):
                 user.remove(volatile, self.events)
 
+    def _smart_targets(self, target: Battler) -> list[Battler]:
+        side = self.field.side_of(target)
+        ally = next((b for b in side.active if b is not None and b is not target and not b.fainted), None)
+        if ally is None:
+            return [target]
+        return [ally] if target.fainted else [target, ally]
+
     async def _redirect(self, ctx: MoveContext, move, user: Battler, target: Battler) -> Battler:
         field = self.field
         if user.effective_ability() in ("stalwart", "propeller-tail"):
@@ -939,6 +982,8 @@ class BattleEngine:
 
     async def _use_called_move(self, caller_ctx: MoveContext, user: Battler, slug: str, targets=(), *, me_first: bool = False) -> None:
         move = self.moves.get(slug)
+        if caller_ctx.move.powered == "z" and caller_ctx.move.slug != "instruct":
+            move = z_called_move(self, user, move)
         ctx = MoveContext(battle=caller_ctx.battle, move=move, user=user)
         ctx.called_by = caller_ctx.move.slug
         ctx.me_first_boost = me_first
@@ -949,12 +994,14 @@ class BattleEngine:
         if fail_msg:
             self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
             user.last_move_slug = move_slug
+            user.last_move_powered = move.powered
+            user.last_move_id = move.slug
             user.last_move_failed = True
             ctx.log(fail_msg)
             self.log.extend(ctx.result.messages)
             return
 
-        if not ctx.is_snatched and is_snatchable(move_slug):
+        if not ctx.is_snatched and move.powered is None and is_snatchable(move_slug):
             snatcher = next((b for b in self.field.all_battlers() if b is not user and not b.fainted and b.has(SnatchActive)), None)
             if snatcher is not None:
                 snatcher.remove(SnatchActive, self.events)
@@ -973,10 +1020,18 @@ class BattleEngine:
             targets = await move.get_targets(ctx)
         if len(targets) == 1 and move.spec.target in (MoveTarget.SELECTED_POKEMON, MoveTarget.RANDOM_OPPONENT):
             targets = [await self._redirect(ctx, move, user, targets[0])]
+        if move.smart_target and len(targets) == 1:
+            targets = self._smart_targets(targets[0])
         ctx.targets = targets
         await self._apply_pressure(ctx, user, targets)
         await move.on_move_start(ctx)
         await user.consult("on_prepare_hit", ctx)
+        if ctx.pledge_waiting_for is not None:
+            self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
+            ctx.log(bt("moves.pledge.waiting", user=user.name, ally=ctx.pledge_waiting_for.name))
+            user.last_move_slug, user.last_move_powered, user.last_move_id = move_slug, move.powered, move.slug
+            self.log.extend(ctx.result.messages)
+            return
         if not targets:
             self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
             ctx.log(bt("common.but_failed"))
@@ -987,11 +1042,16 @@ class BattleEngine:
 
         self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
         user.last_move_slug = move_slug
+        user.last_move_powered = move.powered
+        user.last_move_id = move.slug
         connected = False
         survivors = []
         for target in targets:
             if await self._target_gate(ctx, move, user, target):
                 survivors.append(target)
+        if move.smart_target:
+            survivors = await move.smart_target_survivors(ctx, survivors)
+            ctx.smart_split = len(targets) == 2 and len(survivors) == 2
         multi = (MoveTarget.ALL_OPPONENTS,) if ctx.ruleset.number == 3 else (MoveTarget.ALL_OPPONENTS, MoveTarget.ALL_OTHER_POKEMON)
         spread = move.spec.target in multi and len(targets) > 1
         ctx.spread_modifier = 0.75 if spread else 1.0
@@ -1013,7 +1073,8 @@ class BattleEngine:
         if connected and not ctx.result.failed:
             self.last_successful_move_this_turn = move.slug
             if not ctx.called_move_used or ctx.ruleset.number <= 4:
-                self.last_move_global = move.slug
+                self.last_move_global = move_slug
+                self.last_move_global_powered = move.powered
         user.last_move_failed = not (connected and not ctx.result.failed) and not getattr(ctx, "protect_blocked", False)
         await move.on_after_move(ctx, connected)
         self.log.extend(ctx.result.messages)
@@ -1044,7 +1105,7 @@ class BattleEngine:
                 ctx.protect_blocked = True
             ctx.log(bt("engine.but_failed_against_target", target=target.name))
             return False
-        if (not ctx.is_bounced and target is not user and is_reflectable(move.slug) and not target.is_semi_invulnerable()
+        if (not ctx.is_bounced and target is not user and is_reflectable(move.slug, self.ruleset.number) and not target.is_semi_invulnerable()
                 and await target.consult_first("on_bounce_move", ctx)):
             ctx.log(bt("engine.target_bounced_move_back", target=target.name, move=move.spec.display_name))
             bounced = MoveContext(battle=ctx.battle, move=move, user=target)
@@ -1157,6 +1218,16 @@ class BattleEngine:
             for v in passed_effects:
                 replacement.add(v, self.events)
         await self._do_switch_in(battle_ctx, side, slot, replacement)
+
+    def _revive_teammate(self, side: Side, chosen: Battler) -> None:
+        candidates = side.fainted_bench()
+        target = chosen if chosen in candidates else (candidates[0] if candidates else None)
+        if target is None:
+            self.log.append(bt("common.but_failed"))
+            return
+        target.vitals.hp = max(1, target.vitals.max_hp // 2)
+        target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+        self.log.append(bt("moves.gap_fill.revived", target=target.name))
 
     def _deliver_slot_condition(self, side: Side, slot: int, mon: Battler) -> None:
         if mon.fainted:
