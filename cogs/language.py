@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from discord import Embed, Interaction, SelectOption, app_commands
-from discord.app_commands import Choice, allowed_contexts, allowed_installs, choices, default_permissions, describe, guild_only
+from discord import Embed, Interaction, SelectOption
+from discord.app_commands import Choice, allowed_contexts, allowed_installs, choices, command, default_permissions, describe, guild_only
 from discord.ext import commands
 from discord.ui import Select, View
 
@@ -66,7 +66,7 @@ class LanguageCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="language", description="Choose the language Contore uses with you")
+    @command(name="language", description="Choose the language Contore uses with you")
     @describe(language="The language to use. Leave empty to pick from a list")
     @choices(language=LANGUAGE_CHOICES)
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -82,7 +82,7 @@ class LanguageCog(commands.Cog):
             return
         await ctx.response.send_message(embed=await _apply(ctx, language.value), ephemeral=True)
 
-    @app_commands.command(name="serverlanguage", description="Choose the language Contore uses for messages everyone in this server reads")
+    @command(name="serverlanguage", description="Choose the language Contore uses for messages everyone in this server reads")
     @describe(language="The language to use. Leave empty to pick from a list")
     @choices(language=LANGUAGE_CHOICES)
     @default_permissions(administrator=True)

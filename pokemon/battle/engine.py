@@ -873,9 +873,6 @@ class BattleEngine:
             if random() < 0.5:
                 self.log.append(bt("engine.user_immobilized_love", user=user.name))
                 return False
-        if ctx.move.slug != "destiny-bond":
-            if user.has(DestinyBond):
-                user.remove(DestinyBond, self.events)
         return True
 
     async def _pursuit_intercept(self, battle_ctx: BattleContext, actions: dict, switcher: Battler) -> None:
@@ -936,7 +933,10 @@ class BattleEngine:
         if not move.stalls:
             user.protect_consecutive_uses = 0
 
-        if not await self._can_act(ctx, user):
+        acted = await self._can_act(ctx, user)
+        if user.has(DestinyBond) and not (acted and ctx.move.slug == "destiny-bond"):
+            user.remove(DestinyBond, self.events)
+        if not acted:
             self._abort_move(user)
             self.log.extend(ctx.result.messages)
             return
@@ -1246,7 +1246,7 @@ class BattleEngine:
         if target.fainted and target not in ctx.result.fainted:
             ctx.result.fainted.append(target)
             await move.on_target_faint(ctx, target)
-        if target.fainted and target is not user and target.has(DestinyBond) and not user.fainted and self.field.side_of(target) is not self.field.side_of(user):
+        if target.fainted and target is not user and target.has(DestinyBond) and not user.fainted and not user.dynamax_turns and self.field.side_of(target) is not self.field.side_of(user):
             ctx.log(bt("engine.target_took_user_down", target=target.name, user=user.name))
             user.vitals.hp = 0
         failed_text = bt("common.but_failed")

@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from discord import ButtonStyle, Embed, File, Interaction, MediaGalleryItem, PartialEmoji, SelectOption, SeparatorSpacing
 from discord.app_commands import autocomplete, describe
-from discord.ui import ActionRow, Button, Container, LayoutView, MediaGallery, Section, Select, Separator, TextDisplay, Thumbnail
+from discord.ui import ActionRow, Button, Container, LayoutView, MediaGallery, Section, Select, Separator, TextDisplay, Thumbnail, button
 from discord.utils import MISSING
 
 from core import i18n
@@ -155,7 +155,7 @@ def generation_types(species: Species, form: SpeciesForm | None, generation: int
 def base_stat_total(base_stats: dict[str, int], unified_special: bool = False) -> int:
     total = sum(base_stats.values())
     if unified_special:
-        total -= base_stats.get("special-defense", 0)
+        total -= base_stats.get("spd", 0)
     return total
 
 
@@ -386,7 +386,7 @@ def _stat_label_rgb(stat: str, nature: str | None) -> tuple[int, int, int]:
 
 
 def render_base_stats(base_stats: dict, nature: str | None = None, width: int = STAT_BLOCK_WIDTH, filename: str = "base_stats.png", unified_special: bool = False) -> File:
-    rows = [(k, base_stats[k]) for k in STAT_KEYS if base_stats[k]]
+    rows = [(k, base_stats[k]) for k in STAT_KEYS if base_stats[k] and not (unified_special and k == "spd")]
     if unified_special:
         nature = None
     pad_x, pad_y, row_h, gap = 12, 10, 22, 2
@@ -404,7 +404,7 @@ def render_base_stats(base_stats: dict, nature: str | None = None, width: int = 
         y1 = y0 + row_h - gap
         _draw_bar(draw, bar_x0, y0, bar_x1, y1, v / 255, stat_value_rgb(v))
         mid = (y0 + y1) / 2
-        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else STAT_SHORT[key]
+        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "spa" else STAT_SHORT[key]
         _draw_semibold(draw, (pad_x, mid), label, font, _stat_label_rgb(key, nature), "lm")
         _draw_semibold(draw, (dot_x, mid), "·", font, _SB_DIM, "lm")
         _draw_semibold(draw, (num_right, mid), str(v), font, _SB_TEXT, "rm")
@@ -444,13 +444,14 @@ def render_level_bar(level: int, xp_into_level: int, xp_needed: int, width: int 
 def _generate_type_chart_image_sync(defender_types: list[str], ability: str | None = None, ruleset: GenerationRuleset | None = None) -> File:
     types = [t for t in TYPE_ORDER if ruleset is None or ruleset.type_available(t)]
     mults = {t: apply_ability(ability, t, type_effectiveness(t, defender_types, ruleset=ruleset)) for t in types}
-    cols = ceil(len(types) / 2)
-    rows_of_types = [types[:cols], types[cols:]]
+    rows = 3 if len(types) == 15 else 2  # Gen 1's fifteen types fit a tidy 3 x 5 block
+    cols = ceil(len(types) / rows)
+    rows_of_types = [types[i:i + cols] for i in range(0, len(types), cols)]
 
     cell_x, cell_y, gap_x, gap_y_inner, gap_y_between, pad = 46, 28, 3, 2, 12, 8
     width = pad * 2 + cols * cell_x + (cols - 1) * gap_x
     row_block_h = cell_y + gap_y_inner + cell_y
-    height = pad * 2 + 2 * row_block_h + gap_y_between
+    height = pad * 2 + rows * row_block_h + (rows - 1) * gap_y_between
 
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img, "RGBA")
@@ -508,7 +509,7 @@ def _generate_iv_ev_hexagon_sync(ivs: dict, evs: dict, base_stats: dict, level: 
         x, y = _hex_point(cx, cy, max_r, i, sides)
         draw.line([(cx, cy), (x, y)], fill=(120, 120, 130, 140), width=1)
         lx, ly = _hex_point(cx, cy, max_r + 24, i, sides)
-        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "special-attack" else STAT_SHORT[key]
+        label = _UNIFIED_SPECIAL_LABEL if unified_special and key == "spa" else STAT_SHORT[key]
         if stat_values:
             stat_val = stat_values[key]
         elif key == "hp":

@@ -147,8 +147,9 @@ class DestinyBondMove(Move):
         user = ctx.user
         if user.has(DestinyBond):
             user.remove(DestinyBond, ctx.events)
-            _failed(ctx)
-            return
+            if ctx.ruleset.number >= 7:
+                _failed(ctx)
+                return
         user.add(DestinyBond(), ctx.events)
         ctx.log(bt("moves.ability_moves.user_trying_take_foe", user=user.name))
 

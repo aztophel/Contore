@@ -1375,10 +1375,14 @@ class SwitchSelectView(_ChildBattleView):
         super().__init__(parent, timeout=timeout)
         self.user = user
         self.options = options
+        placeholder = ut(self.lang, "battle_view.switch.to")
+        empty = ut(self.lang, "battle_view.menu.no_other_pokemon")
+        if not options and parent.engine.is_trapped(user):
+            placeholder = empty = ut(self.lang, "battle_view.menu.cant_switch", name=user.name)
         select = Select(
-            placeholder=ut(self.lang, "battle_view.switch.to"),
+            placeholder=placeholder[:150],
             options=[_bench_option(i, b, self.lang) for i, b in enumerate(options[:25])]
-            or [SelectOption(label=ut(self.lang, "battle_view.menu.no_other_pokemon"), value="__none__")]
+            or [SelectOption(label=empty[:100], value="__none__")]
         )
         select.callback = self._on_pick
         self.add_item(select)

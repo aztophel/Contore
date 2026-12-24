@@ -20,6 +20,7 @@ from core.discord_utils import ALL, ALL_INSTALLS
 from core.emoji import custom_hash, descape
 from core.text import vote_bar as _vote_bar
 
+
 TRUTHS = [
     "What's the biggest lie you've ever told and gotten away with?",
     "What's the most embarassing thing in your phone's gallery?",

@@ -240,7 +240,9 @@ async def db_init() -> None:
         ended        INTEGER NOT NULL DEFAULT 0,
         created_at   TEXT   NOT NULL,
         anonymous    INTEGER NOT NULL DEFAULT 0,
-        hide_results INTEGER NOT NULL DEFAULT 0
+        hide_results INTEGER NOT NULL DEFAULT 0,
+        level_influence TEXT NOT NULL DEFAULT '0',
+        weights      TEXT   NOT NULL DEFAULT '{}'
     );
 
     CREATE TABLE IF NOT EXISTS quote_prefs (
@@ -925,7 +927,7 @@ _LVL_XP_CFG_DEFAULT = {
     },
     "reaction": { "enabled": False, "xp_per_reaction": 1.0, "cooldown": 30 },
     "allow_bots": False,
-    "allow_webhooks": False,
+    "allow_webhooks": False
 }
 _LVL_LEVELUP_DEFAULT = { "enabled": True, "message": "${user_mention}, you just reached level **${level}**! 🎉\n${earned:You earned the ${mention} role!}", "channel": None, "dm": False, "image": True }
 _LVL_ROLES_DEFAULT = { "first_place": None, "rewards": [] }
@@ -943,14 +945,7 @@ async def db_ensure_levelling(guild_id: int):
         )
         _lvl_cfg_cache[guild_id] = cfg
     else:
-        cfg = {"enabled": bool(row["enabled"]), "xp_config": json.loads(row["xp_config"]), "levelup": json.loads(row["levelup"]), "roles": json.loads(row["roles"])}
-        cfg["xp_config"].setdefault("level_formula", _LVL_XP_CFG_DEFAULT["level_formula"])
-        cfg["xp_config"].setdefault("allow_webhooks", False)
-        mc = cfg["xp_config"].setdefault("message", {})
-        mc.setdefault("min_xp", max(1, mc.get("base_xp", 30) // 2))
-        mc.setdefault("max_xp", mc.get("base_xp", 30))
-        mc.setdefault("effort_xp", {"enabled": True, "bonus_percent": 10, "min_words": 25})
-        mc.setdefault("no_xp_prefixes", [])
+        cfg = { "enabled": bool(row["enabled"]), "xp_config": json.loads(row["xp_config"]), "levelup": json.loads(row["levelup"]), "roles": json.loads(row["roles"]) }
         _lvl_cfg_cache[guild_id] = cfg
 
 
@@ -1217,13 +1212,13 @@ async def db_update_tag_embed(guild_id: int, name: str, embed_data: dict | None,
 async def db_create_poll(
     message_id: int, channel_id: int, guild_id: int | None,
     requester_id: int, question: str, options: list[str], anonymous: bool = False,
-    hide_results: bool = False
+    hide_results: bool = False, level_influence: str = "0"
 ):
     await get_pool().execute(
-        "INSERT INTO polls(message_id, channel_id, guild_id, requester_id, question, options, votes, ended, created_at, anonymous, hide_results)"
-        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        "INSERT INTO polls(message_id, channel_id, guild_id, requester_id, question, options, votes, ended, created_at, anonymous, hide_results, level_influence)"
+        " VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
         message_id, channel_id, guild_id, requester_id, question, json.dumps(options),
-        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous), int(anonymous and hide_results)
+        json.dumps({}), 0, datetime.now().isoformat(), int(anonymous), int(anonymous and hide_results), level_influence
     )
 
 
@@ -1231,6 +1226,7 @@ def _poll_row(row) -> dict:
     d = dict(row)
     d["options"] = json.loads(d["options"])
     d["votes"] = {int(k): v for k, v in json.loads(d["votes"]).items()}
+    d["weights"] = {int(k): v for k, v in json.loads(d["weights"]).items()}
     d["ended"] = bool(d["ended"])
     d["hide_results"] = bool(d.get("hide_results", 0))
     return d
@@ -1247,20 +1243,26 @@ async def _change_poll_votes(message_id: int, change) -> dict | None:
         if not row:
             return None
         poll = _poll_row(row)
-        change(poll["votes"])
+        change(poll["votes"], poll["weights"])
         await con.execute(
-            "UPDATE polls SET votes=$1 WHERE message_id=$2",
-            json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
+            "UPDATE polls SET votes=$1, weights=$2 WHERE message_id=$3",
+            json.dumps({str(k): v for k, v in poll["votes"].items()}),
+            json.dumps({str(k): v for k, v in poll["weights"].items()}), message_id
         )
     return poll
 
 
-async def db_set_poll_vote(message_id: int, user_id: int, option_idx: int) -> dict | None:
-    return await _change_poll_votes(message_id, lambda votes: votes.__setitem__(user_id, option_idx))
+async def db_set_poll_vote(message_id: int, user_id: int, option_idx: int, weight: float = 1.0) -> dict | None:
+    def change(votes, weights):
+        votes[user_id], weights[user_id] = option_idx, weight
+    return await _change_poll_votes(message_id, change)
 
 
 async def db_clear_poll_vote(message_id: int, user_id: int) -> dict | None:
-    return await _change_poll_votes(message_id, lambda votes: votes.pop(user_id, None))
+    def change(votes, weights):
+        votes.pop(user_id, None)
+        weights.pop(user_id, None)
+    return await _change_poll_votes(message_id, change)
 
 
 async def db_end_poll(message_id: int) -> dict | None:

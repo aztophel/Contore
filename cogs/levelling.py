@@ -15,12 +15,13 @@ from weakref import WeakValueDictionary
 
 from aiohttp import ClientSession, ClientTimeout
 from discord import (
-    AllowedMentions, Attachment, Embed, File, Guild, HTTPException, Interaction, Member, Message, Object, RawReactionActionEvent,
-    Role, TextStyle, Thread, User, ui
+    AllowedMentions, Attachment, Embed, File, Guild, HTTPException, Interaction, Member, Message, Object,
+    RawReactionActionEvent, Role, TextStyle, Thread, User
 )
 from discord.abc import GuildChannel, Messageable
 from discord.app_commands import Group, checks, allowed_contexts, choices, command, describe, guild_only
 from discord.ext import commands, tasks
+from discord.ui import Modal, TextInput
 from PIL import Image, ImageDraw
 
 from config import ARCANE_MIGRATION_TOKEN
@@ -782,11 +783,11 @@ def _unresolved_lines(lang: str, failed: list[Unresolved]) -> list[str]:
     return [i18n.tr(lang, f"levelling.import.unresolved.{reason}", count=n) for reason, n in counts.items()]
 
 
-class _ArcaneTokenModal(ui.Modal):
+class _ArcaneTokenModal(Modal):
     def __init__(self, lang: str, callback, *, required: bool):
         super().__init__(title=i18n.tr(lang, "levelling.arcane.modal_title"), timeout=600)
         self._callback = callback
-        self.token = ui.TextInput(
+        self.token = TextInput(
             label=i18n.tr(lang, "levelling.arcane.modal_label"),
             placeholder=i18n.tr(lang, "levelling.arcane.modal_placeholder" if required else "levelling.arcane.modal_placeholder_optional"),
             style=TextStyle.short, required=required, max_length=2000
@@ -1093,7 +1094,7 @@ class LevellingCog(commands.Cog):
     async def xp_config_effort(self, ctx: Interaction, bonus_percent: int = None, min_words: int = None, enabled: bool = None):
         cfg = await db.db_get_levelling_config(ctx.guild_id)
         mc = cfg["xp_config"]["message"]
-        effort = mc.setdefault("effort_xp", {"enabled": True, "bonus_percent": 10, "min_words": 25})
+        effort = mc["effort_xp"]
 
         if enabled is not None:
             effort["enabled"] = enabled

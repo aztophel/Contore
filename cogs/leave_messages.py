@@ -38,7 +38,7 @@ def format_message(template: str, member, inviter=None, invite=None) -> str:
         "${invite_channel}": invite.channel.mention if invite and invite.channel else "Unknown",
         "${invite_uses}": str(invite.uses) if invite else "Unknown",
         "${guild_name}": member.guild.name,
-        "${guild_membercount}": str(member.guild.member_count),
+        "${guild_membercount}": str(member.guild.member_count)
     }
     for k, v in replacements.items():
         template = template.replace(k, v)
@@ -70,7 +70,8 @@ class LeaveMessagesCog(commands.Cog):
         await ctx.response.send_message(await i18n.t(
             ctx.user.id, "leave.variables",
             owner_name=owner.name if owner else "aztophel", owner_display=owner.display_name if owner else "Jack",
-            owner_id=owner.id if owner else 1038466644353232967), ephemeral=True)
+            owner_id=owner.id if owner else 1038466644353232967), ephemeral=True
+        )
 
     @leave_group.command(name="message", description="Set the leave message, channel, and (optionally) an image")
     @default_permissions(manage_guild=True)

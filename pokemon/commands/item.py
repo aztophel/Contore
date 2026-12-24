@@ -33,7 +33,6 @@ from pokemon.dex.items_repo import (
     HELD_ITEMS,
     HOLDABLE_ITEMS,
     MEGA_STONES,
-    PLACEHOLDER_EMOJI_ID,
     POKEBALL_DATA,
     POKEBALL_EMOJI,
     SHOP_CATEGORIES,

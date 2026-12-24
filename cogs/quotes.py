@@ -10,11 +10,11 @@ from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any
 
-import discord
-from discord import ButtonStyle, File, Interaction, Message, SelectOption
+from discord import ButtonStyle, File, Interaction, HTTPException, Message, SelectOption, User
 from discord.app_commands import ContextMenu, Group, allowed_contexts, allowed_installs, choices, command, describe
 from discord.ext import commands
 from discord.ui import Button, Select, View
+from discord.utils import utcnow
 
 import core.db as db
 from core.choices import ChoiceSet
@@ -22,6 +22,7 @@ from core import i18n
 from core.discord_utils import ALL, ALL_INSTALLS
 from core.imaging import fetch_image_bytes
 from core.quotes import ALIGNS, FONTS, FONT_LABELS, LIMITS, PALETTES, SIZES, QuoteData, QuoteStyle, ensure_fonts, font_available, icon, render_quote
+
 
 VIEW_SORT = ChoiceSet(("Date Added", "Display Name (Alphabetical)", "Username (Alphabetical)", "Account ID"))
 VIEW_ORDER = ChoiceSet(("Descending", "Ascending"))
@@ -191,10 +192,11 @@ class QuotePanel(View):
             details.callback = self._on_details(details)
             self.add_item(details)
 
-    def _add_button(self, row: int, emoji_name: str | None, label: str | None, handler, active: bool, *,
-                    style: ButtonStyle | None = None) -> None:
-        btn = Button(label=label, emoji=icon(emoji_name) if emoji_name else None, row=row,
-                     style=style or (ButtonStyle.primary if active else ButtonStyle.secondary))
+    def _add_button(self, row: int, emoji_name: str | None, label: str | None, handler, active: bool, *, style: ButtonStyle | None = None) -> None:
+        btn = Button(
+            label=label, emoji=icon(emoji_name) if emoji_name else None, row=row,
+            style=style or (ButtonStyle.primary if active else ButtonStyle.secondary)
+        )
 
         async def callback(interaction: Interaction, h=handler):
             await h(interaction)
@@ -212,7 +214,7 @@ class QuotePanel(View):
         if self.message is not None:
             try:
                 await self.message.edit(view=None)
-            except discord.HTTPException:
+            except HTTPException:
                 pass
 
     async def refresh(self, interaction: Interaction) -> None:
@@ -282,7 +284,7 @@ class QuotePanel(View):
             if target is not None:
                 await target.delete()
             self.stop()
-        except discord.HTTPException:
+        except HTTPException:
             await i.response.send_message(await i18n.t(i.user.id, "quote.remove_failed"), ephemeral=True)
             return
         if not i.response.is_done():
@@ -426,7 +428,7 @@ class QuotesCog(commands.Cog):
         except asyncio.TimeoutError:
             return await asyncio.to_thread(render_quote, data, style, avatar, emoji=False)
 
-    async def avatar_bytes(self, user: discord.abc.User) -> bytes | None:
+    async def avatar_bytes(self, user: User) -> bytes | None:
         asset = user.display_avatar
         try:
             url = asset.replace(size=512, format="png").url
@@ -446,7 +448,7 @@ class QuotesCog(commands.Cog):
         entry = next((e for e in reversed(snapshot) if e.get("type") == "primary"), {})
         try:
             user = self.bot.get_user(row["author_id"]) or await self.bot.fetch_user(row["author_id"])
-        except discord.HTTPException:
+        except HTTPException:
             user = None
         if user is not None:
             name, handle, avatar = user.display_name, user.name, await self.avatar_bytes(user)
@@ -576,7 +578,7 @@ class QuotesCog(commands.Cog):
         if not isinstance(ref, Message):
             try:
                 ref = await message.channel.fetch_message(message.reference.message_id)
-            except discord.HTTPException:
+            except HTTPException:
                 return
         async with message.channel.typing():
             built = await self.build(message.author.id, ref, style)
@@ -605,7 +607,7 @@ class QuotesCog(commands.Cog):
     )
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     @allowed_installs(guilds=True, users=True)
-    async def quote_command(self, ctx: Interaction, message: str | None = None, text: str | None = None, user: discord.User | None = None, private: bool = False) -> None:
+    async def quote_command(self, ctx: Interaction, message: str | None = None, text: str | None = None, user: User | None = None, private: bool = False) -> None:
         if not message and not text:
             await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.usage"), ephemeral=True)
             return
@@ -619,7 +621,7 @@ class QuotesCog(commands.Cog):
             built = await self.build(ctx.user.id, msg, style)
         else:
             who = user or ctx.user
-            data = QuoteData(text=clean_text(text or ""), author=who.display_name, handle=who.name, timestamp=discord.utils.utcnow())
+            data = QuoteData(text=clean_text(text or ""), author=who.display_name, handle=who.name, timestamp=utcnow())
             if not data.text:
                 await ctx.followup.send(await i18n.t(ctx.user.id, "quote.no_custom_text"), ephemeral=True)
                 return
@@ -645,7 +647,7 @@ class QuotesCog(commands.Cog):
                 return None
             channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
             return await channel.fetch_message(message_id)
-        except (discord.HTTPException, AttributeError, TypeError):
+        except (HTTPException, AttributeError, TypeError):
             return None
 
 

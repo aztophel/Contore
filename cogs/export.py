@@ -5,8 +5,8 @@ from datetime import datetime
 from io import BytesIO
 from typing import Awaitable, Callable
 
-from discord import File, Interaction, app_commands
-from discord.app_commands import allowed_contexts
+from discord import File, Interaction
+from discord.app_commands import allowed_contexts, command
 from discord.ext import commands
 
 import core.db as db
@@ -20,7 +20,7 @@ class ExportCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="export", description="Download a copy of every piece of data Contore has stored about you")
+    @command(name="export", description="Download a copy of every piece of data Contore has stored about you")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def export_data(self, ctx: Interaction):
         await ctx.response.defer(ephemeral=True)

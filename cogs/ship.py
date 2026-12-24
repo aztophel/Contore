@@ -9,8 +9,8 @@ from io import BytesIO
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from discord import AllowedMentions, Embed, File, Interaction, User, app_commands
-from discord.app_commands import allowed_contexts, describe
+from discord import AllowedMentions, Embed, File, Interaction, User
+from discord.app_commands import allowed_contexts, command, describe
 from discord.ext import commands
 from discord.utils import escape_markdown
 
@@ -20,6 +20,7 @@ from core.imaging import get_font
 from core.ship_names import ship_name
 from tools.ship_card.card import HEIGHT, WIDTH, load_card, rainbow, tier_of
 from tools.ship_card.heart import GOLD
+
 
 log = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ class ShipCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="ship", description="See how well two people go together, and what their ship name would be")
+    @command(name="ship", description="See how well two people go together, and what their ship name would be")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     @describe(
         user="Who to ship you with, or the first half of the pair if you name someone else too",

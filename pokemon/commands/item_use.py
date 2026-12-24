@@ -23,7 +23,7 @@ from pokemon.commands.spawning import has_natures
 from pokemon.commands.stats import iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.dex.natures import NATURES, NATURE_MODS
-from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, HELD_FORM_ITEMS, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
@@ -543,16 +543,13 @@ class EVReorganizeView(View):
         self.stop()
 
 
-_USABLE_FORM_ITEMS = tuple(n for n in FORM_ITEMS if n not in HELD_FORM_ITEMS)
-
-
 async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
     qties = await repository.get_item_qties(ctx.user.id)
     usable_catalogs = (
         BATTLE_ITEMS, EV_VITAMINS, EV_BERRIES, CUSTOM_TRAINING_ITEMS, EVOLUTION_ITEMS,
-        TRADE_EVOLUTION_ITEMS, _USABLE_FORM_ITEMS,
+        TRADE_EVOLUTION_ITEMS, FORM_ITEMS
     )
-    names = {n for cat in usable_catalogs for n in cat} | {"DNA Splicers", "PP Up", "PP Max"}
+    names = { n for cat in usable_catalogs for n in cat } | { "DNA Splicers", "PP Up", "PP Max" }
     current = strip_item_label(current)
     options = []
     for name in sorted(names):
@@ -627,7 +624,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
     item_clean = strip_item_label(item)
     all_named = (
         list(BATTLE_ITEMS) + list(EV_VITAMINS) + list(EV_BERRIES) + list(CUSTOM_TRAINING_ITEMS)
-        + list(EVOLUTION_ITEMS) + list(TRADE_EVOLUTION_ITEMS) + list(_USABLE_FORM_ITEMS) + ["DNA Splicers"]
+        + list(EVOLUTION_ITEMS) + list(TRADE_EVOLUTION_ITEMS) + list(FORM_ITEMS) + ["DNA Splicers"]
     )
     matched = next((n for n in all_named if n.lower() == item_clean.lower()), None)
     if not matched and item_clean.startswith("TM: "):

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from discord import Interaction, User, app_commands
-from discord.app_commands import default_permissions, describe, guild_only
+from discord import Interaction, User
+from discord.app_commands import command, default_permissions, describe, guild_only
 from discord.ext import commands
 
 import core.db as db
@@ -13,7 +13,7 @@ class TextFiltersCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="uwuify", description="Uwuify your enemies")
+    @command(name="uwuify", description="Uwuify your enemies")
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(victim="Your enemy")
@@ -31,7 +31,7 @@ class TextFiltersCog(commands.Cog):
             if victim.id == OWNER_ID and ctx.user.id != OWNER_ID:
                 await victim.send(await i18n.t(victim.id, "text_filters.uwuify.notice", user=ctx.user.mention))
 
-    @app_commands.command(name="invert", description="Invert your enemies")
+    @command(name="invert", description="Invert your enemies")
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(victim="Your enemy")

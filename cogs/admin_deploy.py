@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import io
 
-from discord import File, Interaction, app_commands
+from discord import File, Interaction
+from discord.app_commands import Group, describe
 from discord.ext import commands
+
+from config import HOME_GUILD_ID
 
 from core import i18n
 from core.permissions import is_owner
@@ -32,7 +35,7 @@ class DeployCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    deploy_group = app_commands.Group(name="deploy", description=".")
+    deploy_group = Group(name="deploy", description=".", guild_ids=[HOME_GUILD_ID])
 
     async def _report(self, ctx: Interaction, outcome: DeployOutcome) -> None:
         if outcome.ok:
@@ -55,16 +58,16 @@ class DeployCog(commands.Cog):
 
     @deploy_group.command(
         name="pull",
-        description="Pull a branch, restart onto it, and automatically roll back if it fails to start"
+        description="Update Contore"
     )
-    @app_commands.describe(branch="Branch to deploy", force="Restart even if already up to date")
+    @describe(branch="Branch to deploy", force="Restart even if already up to date")
     @is_owner()
     async def deploy_pull(self, ctx: Interaction, branch: str = "master", force: bool = False):
         await ctx.response.defer(ephemeral=True)
         await self._report(ctx, await deploy(branch, force=force, lang=await i18n.get_user_language(ctx.user.id)))
 
     @deploy_group.command(name="rollback", description="Hard-reset to a specific commit and restart")
-    @app_commands.describe(commit="Commit hash to roll back to")
+    @describe(commit="Commit hash to roll back to")
     @is_owner()
     async def deploy_rollback(self, ctx: Interaction, commit: str):
         await ctx.response.defer(ephemeral=True)

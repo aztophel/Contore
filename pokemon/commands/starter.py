@@ -13,10 +13,12 @@ from pokemon.commands.groups import pokemon_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name, roll_initial_moveset
 from pokemon.commands.spawning import has_natures, roll_gender, roll_ivs, roll_nature, roll_shiny
+from pokemon.commands.species_info import base_stat_total, generation_types
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import POKEBALL_EMOJI
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
+from pokemon.generations.ruleset import ALL_GENERATIONS, DEFAULT_GENERATION
 
 STARTER_INFO: dict[int, dict] = {
     1: { "ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"),      "gen_name": "Kanto" },
@@ -32,6 +34,15 @@ STARTER_INFO: dict[int, dict] = {
 }
 
 _ROMAN = ["O", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+
+
+def _starter_species(species_id: int, generation: int) -> Species | None:
+    return get_species_repo().for_generation(species_id, generation)
+
+
+def _starter_bst(species: Species, generation: int) -> int:
+    ruleset = ALL_GENERATIONS.get(generation, DEFAULT_GENERATION)
+    return base_stat_total(species.base_stats, ruleset.mechanics.unified_special)
 
 
 def build_region_embed(lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:
@@ -65,23 +76,23 @@ class StarterGenView(View):
 
     async def _on_gen(self, ctx: Interaction):
         gen = int(ctx.data["values"][0])
-        view = StarterPickView(self.user_id, gen, STARTER_INFO[gen], self.lang)
+        view = StarterPickView(self.user_id, gen, STARTER_INFO[gen], await repository.guild_generation(ctx.guild_id), self.lang)
         await ctx.response.edit_message(embed=await view.build_embed(), view=view)
 
 
 class StarterPickView(View):
-    def __init__(self, user_id: int, gen: int, info: dict, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, gen: int, info: dict, generation: int, lang: str = i18n.DEFAULT_LANGUAGE):
         super().__init__(timeout=None)
         self.user_id = user_id
         self.lang = lang
         self.gen = gen
         self.info = info
-        species_repo = get_species_repo()
+        self.generation = generation
         options = []
         for i, (sid, name) in enumerate(zip(info["ids"], info["names"])):
-            sp = species_repo.get(sid)
-            types = "/".join(sp.types) if sp else "?"
-            bst = sp.bst if sp else "?"
+            sp = _starter_species(sid, generation)
+            types = "/".join(generation_types(sp, None, generation)) if sp else "?"
+            bst = _starter_bst(sp, generation) if sp else "?"
             options.append(SelectOption(
                 label=name, value=str(i), emoji=species_emoji(sid),
                 description=i18n.tr(self.lang, "pokemon.starter.option_desc", types=types, bst=bst)
@@ -94,19 +105,18 @@ class StarterPickView(View):
         self.add_item(back)
 
     async def build_embed(self) -> Embed:
-        species_repo = get_species_repo()
         embed = Embed(
             title=i18n.tr(self.lang, "pokemon.starter.starters_title", gen=self.gen, gen_name=self.info['gen_name']),
             description=i18n.tr(self.lang, "pokemon.starter.choose_wisely"), color=0x2ECC71)
         for sid, name in zip(self.info["ids"], self.info["names"]):
-            sp = species_repo.get(sid)
+            sp = _starter_species(sid, self.generation)
             if not sp:
                 embed.add_field(name=name, value=i18n.tr(self.lang, "pokemon.starter.not_loaded"), inline=False)
                 continue
             bs = sp.base_stats
             embed.add_field(
                 name=f"{species_emoji(sid)} {name}",
-                value=(f"{poketypes(sp.types)}\nBST: {sp.bst} | HP {bs.get('hp', '?')} / "
+                value=(f"{poketypes(generation_types(sp, None, self.generation))}\nBST: {_starter_bst(sp, self.generation)} | HP {bs.get('hp', '?')} / "
                        f"Atk {bs['atk']} / Spe {bs['spe']}"),
                 inline=False)
         return embed

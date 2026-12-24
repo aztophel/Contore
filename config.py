@@ -49,7 +49,6 @@ EXTENSIONS: list[str] = [
     "cogs.tags",
     "cogs.polls",
     "cogs.export",
-    "cogs.migrate",
     "cogs.misc",
     "cogs.context_menus",
     "cogs.help"

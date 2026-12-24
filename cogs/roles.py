@@ -18,6 +18,7 @@ from core.permissions import is_admin
 from core.scheduling import spawn_task, sleep_until_next_hour
 from core.views import SimplePageView
 
+
 MESSAGE_TARGET = ChoiceSet(("Self", "Specific User", "Mentions"))
 AUTHORIZATION_LEVEL = ChoiceSet(("Everyone", "Specific User", "Specific Role", "Administrators", "Owner"))
 

@@ -56,6 +56,15 @@ def vote_bar(count: int, total: int, bar_length: int = 20) -> str:
     return f"{bar} **{pct}%** · {count} {noun}"
 
 
+def weighted_vote_bar(count: int, weight: float, total_weight: float, bar_length: int = 20) -> str:
+    share = weight / total_weight if total_weight else 0
+    filled = round(bar_length * share)
+    bar = "█" * filled + "░" * (bar_length - filled)
+    noun = "vote" if count == 1 else "votes"
+    shown = f"{weight:,.2f}".rstrip("0").rstrip(".")
+    return f"{bar} **{round(100 * share)}%** · {count} {noun} (weight {shown})"
+
+
 def format_reply(msg: Message | str) -> str:
     is_msg = isinstance(msg, Message)
     content = (msg.system_content or msg.content) if is_msg else msg

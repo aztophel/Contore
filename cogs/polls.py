@@ -3,35 +3,78 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 
-from discord import ButtonStyle, Embed, Interaction, Object, RawReactionActionEvent, app_commands
-from discord.app_commands import allowed_contexts, describe
+from discord import ButtonStyle, Embed, Interaction, Object, RawReactionActionEvent
+from discord.app_commands import allowed_contexts, command, describe
 from discord.ext import commands
 from discord.ui import Button, View, button
 
 import core.db as db
 from core import i18n
 from core.emoji import custom_hash
-from core.text import vote_bar as _vote_bar
+from core.levelling_math import FormulaError, parse_formula, validate_formula
+from core.text import vote_bar as _vote_bar, weighted_vote_bar
+
 
 _POLL_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
 _POLL_VOTE_LOCKS: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+_NO_INFLUENCE = "0"
+_MAX_WEIGHT = 1e12
+
+
+def vote_weight(formula: str, level: int) -> float:
+    if formula == _NO_INFLUENCE:
+        return 1.0
+    try:
+        extra = float(parse_formula(formula).evaluate(level))
+    except OverflowError:
+        return _MAX_WEIGHT
+    except (FormulaError, ArithmeticError, ValueError, TypeError):
+        return 1.0
+    return round(1.0 + min(max(extra, 0.0), _MAX_WEIGHT - 1.0), 4)
+
+
+async def _voter_weight(poll: dict, user_id: int) -> float:
+    formula = poll["level_influence"]
+    if formula == _NO_INFLUENCE:
+        return 1.0
+    level = 0
+    if poll["guild_id"] is not None:
+        level = (await db.db_get_level_user(poll["guild_id"], user_id))["level"]
+    return await asyncio.to_thread(vote_weight, formula, level)
+
+
+def _embed_for(poll: dict, name: str, icon: str | None, lang: str, *, final: bool = False) -> Embed:
+    return build_poll_embed(
+        poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, final=final,
+        anonymous=poll["anonymous"], hide_results=poll["hide_results"], lang=lang,
+        weights=poll["weights"], level_influence=poll["level_influence"]
+    )
 
 
 def build_poll_embed(
     question: str, options: list[str], votes: dict[int, int], requester_id: int, requester_name: str,
     requester_icon: str | None = None, *, final: bool = False, anonymous: bool = True, hide_results: bool = False,
-    lang: str = i18n.DEFAULT_LANGUAGE
+    lang: str = i18n.DEFAULT_LANGUAGE, weights: dict[int, float] | None = None, level_influence: str = _NO_INFLUENCE
 ) -> Embed:
     counts = [0] * len(options)
-    for opt_idx in votes.values():
+    weighed = [0.0] * len(options)
+    for user_id, opt_idx in votes.items():
         if 0 <= opt_idx < len(counts):
             counts[opt_idx] += 1
+            weighed[opt_idx] += (weights or {}).get(user_id, 1.0)
     total = sum(counts)
+    influenced = level_influence != _NO_INFLUENCE
 
     embed = Embed(title=question, color=custom_hash(requester_id))
     concealed = hide_results and not final
     for i, (opt, count) in enumerate(zip(options, counts)):
-        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value=i18n.tr(lang, "polls.hidden") if concealed else _vote_bar(count, total), inline=False)
+        if concealed:
+            value = i18n.tr(lang, "polls.hidden")
+        elif influenced:
+            value = weighted_vote_bar(count, weighed[i], sum(weighed))
+        else:
+            value = _vote_bar(count, total)
+        embed.add_field(name=f"{_POLL_EMOJIS[i]}\u200b  {opt}", value=value, inline=False)
     embed.set_author(name=i18n.tr(lang, "polls.requested_by", name=requester_name), icon_url=requester_icon)
 
     if final:
@@ -43,7 +86,10 @@ def build_poll_embed(
     else:
         status = i18n.tr(lang, "polls.status.vote")
     votes = i18n.tr(lang, "polls.votes_cast.one" if total == 1 else "polls.votes_cast.other", count=total)
-    embed.set_footer(text=f"{status}  ·  {votes}")
+    footer = f"{status}  ·  {votes}"
+    if influenced:
+        footer += "\n" + i18n.tr(lang, "polls.weighted", formula=level_influence)
+    embed.set_footer(text=footer)
     return embed
 
 
@@ -101,11 +147,10 @@ class PollView(View):
             await ctx.response.defer()
             return
 
-        poll = await db.db_set_poll_vote(ctx.message.id, ctx.user.id, idx)
+        poll = await db.db_set_poll_vote(ctx.message.id, ctx.user.id, idx, await _voter_weight(poll, ctx.user.id))
         lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
         name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
-        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-                                 hide_results=poll["hide_results"], lang=lang)
+        embed = _embed_for(poll, name, icon, lang)
         await ctx.response.edit_message(embed=embed)
         if poll["hide_results"]:
             await ctx.followup.send(await i18n.t(ctx.user.id, "polls.vote_recorded", option=poll["options"][idx]), ephemeral=True)
@@ -125,8 +170,7 @@ class PollView(View):
         poll = await db.db_end_poll(ctx.message.id)
         lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
         name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
-        embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon, final=True,
-                                 hide_results=poll["hide_results"], lang=lang)
+        embed = _embed_for(poll, name, icon, lang, final=True)
 
         locked = View(timeout=None)
         for i, opt in enumerate(poll["options"]):
@@ -190,10 +234,7 @@ class PollEndView(View):
         poll = await db.db_end_poll(ctx.message.id)
         lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
         name, icon = await _resolve_poll_display(ctx.client, ctx.guild, poll["requester_id"], lang)
-        embed = build_poll_embed(
-            poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-            final=True, anonymous=False, lang=lang
-        )
+        embed = _embed_for(poll, name, icon, lang, final=True)
 
         locked = View(timeout=None)
         locked.add_item(Button(label=i18n.tr(lang, "polls.ended_button"), style=ButtonStyle.red, emoji="🔒", disabled=True))
@@ -208,7 +249,7 @@ class PollsCog(commands.Cog):
         self.bot.add_view(PollView())
         self.bot.add_view(PollEndView())
 
-    @app_commands.command(name="poll", description="Create a poll with up to 10 options")
+    @command(name="poll", description="Create a poll with up to 10 options")
     @describe(
         question="The poll question",
         option1="First option", option2="Second option",
@@ -217,6 +258,7 @@ class PollsCog(commands.Cog):
         option7="Seventh option (optional)", option8="Eighth option (optional)",
         option9="Ninth option (optional)", option10="Tenth option (optional)",
         anonymous="Hide who voted for what (default: no)",
+        level_influence="Extra vote weight from a voter's level, e.g. level / 10 (default: 0, none)",
         hide_results="Anonymous polls only: keep the results hidden until the poll ends (default: no)",
     )
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -225,7 +267,7 @@ class PollsCog(commands.Cog):
         option3: str = None, option4: str = None, option5: str = None,
         option6: str = None, option7: str = None, option8: str = None,
         option9: str = None, option10: str = None,
-        anonymous: bool = False, hide_results: bool = False
+        anonymous: bool = False, hide_results: bool = False, level_influence: str = _NO_INFLUENCE
     ):
         lang = await i18n.get_user_language(ctx.user.id)
         public_lang = await i18n.get_public_language(ctx.guild_id, ctx.user.id)
@@ -237,10 +279,19 @@ class PollsCog(commands.Cog):
             await ctx.response.send_message(i18n.tr(lang, "polls.option_too_long"), ephemeral=True)
             return
 
+        level_influence = level_influence.strip() or _NO_INFLUENCE
+        if level_influence != _NO_INFLUENCE:
+            try:
+                level_influence = validate_formula(level_influence).source
+            except FormulaError as e:
+                await ctx.response.send_message(
+                    i18n.tr(lang, "levelling.formula.invalid", error=i18n.tr(lang, e.key, **e.fmt)), ephemeral=True)
+                return
+
         hide_results = hide_results and anonymous
         embed = build_poll_embed(
             question, options, {}, ctx.user.id, ctx.user.display_name, ctx.user.display_avatar.url,
-            anonymous=anonymous, hide_results=hide_results, lang=public_lang
+            anonymous=anonymous, hide_results=hide_results, lang=public_lang, level_influence=level_influence
         )
 
         if anonymous:
@@ -255,7 +306,7 @@ class PollsCog(commands.Cog):
                 except Exception:
                     break
 
-        await db.db_create_poll(msg.id, msg.channel.id, ctx.guild_id, ctx.user.id, question, options, anonymous, hide_results)
+        await db.db_create_poll(msg.id, msg.channel.id, ctx.guild_id, ctx.user.id, question, options, anonymous, hide_results, level_influence)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: RawReactionActionEvent):
@@ -295,13 +346,11 @@ class PollsCog(commands.Cog):
                 except Exception:
                     pass
 
-            poll = await db.db_set_poll_vote(payload.message_id, payload.user_id, idx)
+            poll = await db.db_set_poll_vote(payload.message_id, payload.user_id, idx, await _voter_weight(poll, payload.user_id))
             guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
             lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
             name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"], lang)
-            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-                                     anonymous=False, lang=lang)
-            await message.edit(embed=embed)
+            await message.edit(embed=_embed_for(poll, name, icon, lang))
 
     @commands.Cog.listener()
     async def on_raw_reaction_remove(self, payload: RawReactionActionEvent):
@@ -332,9 +381,7 @@ class PollsCog(commands.Cog):
             guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
             lang = await i18n.get_public_language(poll["guild_id"], poll["requester_id"])
             name, icon = await _resolve_poll_display(self.bot, guild, poll["requester_id"], lang)
-            embed = build_poll_embed(poll["question"], poll["options"], poll["votes"], poll["requester_id"], name, icon,
-                                     anonymous=False, lang=lang)
-            await message.edit(embed=embed)
+            await message.edit(embed=_embed_for(poll, name, icon, lang))
 
 
 async def setup(bot: commands.Bot):

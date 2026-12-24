@@ -808,6 +808,7 @@ polls: {
     vote_recorded: Your vote for **{option}** has been recorded. Results are revealed when the poll ends.
     min_options: Provide at least two options.
     option_too_long: Keep each option under 80 characters.
+    weighted: Vote weight = 1 + {formula}
 }
 
 tags: {
@@ -2479,6 +2480,7 @@ pokemon: {
                 forced_choose: Choose your next Pokémon...
                 revive_choose: Choose a fainted Pokémon to revive...
                 no_other_pokemon: No other Pokémon available
+                cant_switch: {name} can't switch out!
                 undo: Undo
                 waiting_replacement: Waiting on {opponent} to send out their next Pokémon.
                 waiting_partner: Waiting on the others...

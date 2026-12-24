@@ -28,12 +28,26 @@ def _table() -> dict[str, dict[str, dict]]:
 
 
 def overlay(species: Species, generation: int | None) -> Species:
-    if generation is None or generation >= _MODERN:
+    if generation is None:
         return species
     from pokemon.dex.species import AbilitySlot
 
     row = _table().get(str(generation), {}).get(str(species.id), {})
     changes: dict = {}
+    stats = _base_stats.base_stats_override(generation, species.id)
+    if stats:
+        changes["base_stats"] = {**species.base_stats, **stats}
+    if "forms" in row:
+        for attr in ("forms", "mega_forms"):
+            current = getattr(species, attr)
+            patched = tuple(
+                replace(f, base_stats={**f.base_stats, **row["forms"][f.slug].get("base_stats", {})}) if f.slug in row["forms"] else f
+                for f in current
+            )
+            if patched != current:
+                changes[attr] = patched
+    if generation >= _MODERN:
+        return replace(species, **changes) if changes else species
     for field, key in (("base_experience", "base_experience"), ("catch_rate", "catch_rate"), ("hatch_counter", "hatch_counter")):
         if key in row:
             changes[field] = row[key]
@@ -41,9 +55,6 @@ def overlay(species: Species, generation: int | None) -> Species:
         changes["effort_yield"] = dict(row["effort_yield"])
     if "egg_groups" in row:
         changes["egg_groups"] = tuple(row["egg_groups"])
-    stats = _base_stats.base_stats_override(generation, species.id)
-    if stats:
-        changes["base_stats"] = {**species.base_stats, **stats}
 
     if generation <= 2:
         changes["abilities"] = ()
@@ -59,15 +70,6 @@ def overlay(species: Species, generation: int | None) -> Species:
         slots = tuple(AbilitySlot(name) for name in regular) + ((AbilitySlot(hidden, True),) if hidden else ())
         if slots != species.abilities:
             changes["abilities"] = slots
-    if "forms" in row:
-        for attr in ("forms", "mega_forms"):
-            current = getattr(species, attr)
-            patched = tuple(
-                replace(f, base_stats={**f.base_stats, **row["forms"][f.slug].get("base_stats", {})}) if f.slug in row["forms"] else f
-                for f in current
-            )
-            if patched != current:
-                changes[attr] = patched
     if generation <= 7 and species.mega_forms:
         allowed = _gen6_mega_slugs()
         kept = tuple(f for f in changes.get("mega_forms", species.mega_forms) if f.slug in allowed or species.id == 384)
