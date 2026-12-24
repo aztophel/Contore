@@ -24,7 +24,7 @@ def _excluded_for(min_gen_by_slug: dict[str, int], generation_number: int) -> fr
 def load_availability(path: Path | str = DEFAULT_AVAILABILITY_PATH) -> dict:
     path = Path(path)
     if not path.exists():
-        return {"species": {}, "moves": {}, "abilities": {}}
+        return { "species": {}, "moves": {}, "abilities": {} }
     with path.open(encoding="utf-8") as fh:
         return json.load(fh)
 
