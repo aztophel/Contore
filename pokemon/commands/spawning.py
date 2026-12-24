@@ -12,7 +12,7 @@ from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species, SpeciesForm
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
-from pokemon.generations.ruleset import GenerationRuleset
+from pokemon.generations.ruleset import ALL_GENERATIONS, GenerationRuleset
 
 RARITY_WEIGHTS: dict[str, float] = {
     "common": 1000, "uncommon": 450, "rare": 120, "epic": 69, "legendary": 20, "mythical": 5
@@ -48,6 +48,19 @@ def shiny_odds(generation: int | None) -> int | None:
     if generation is None or generation >= 6:
         return SHINY_ODDS
     return None if generation <= 1 else 8192
+
+
+def roll_shiny(generation: int | None) -> bool:
+    odds = shiny_odds(generation)
+    return odds is not None and random.randint(1, odds) == 1
+
+
+def has_natures(generation: int | None) -> bool:
+    return generation is None or generation >= 3
+
+
+def roll_nature(generation: int | None = None) -> str:
+    return random.choice(NATURES) if has_natures(generation) else "Hardy"
 
 _STARTER_BASE_IDS: frozenset[int] = frozenset({
     1, 4, 7, 152, 155, 158, 252, 255, 258,
@@ -306,18 +319,18 @@ def roll_wild_encounter(
     *,
     type_hints: list[str] | None = None,
     rarity_bias: dict[str, float] | None = None,
-    cr_neutral_legendary: bool = False
+    cr_neutral_legendary: bool = False,
+    rules_generation: int | None = None
 ) -> WildEncounter:
+    rules = ALL_GENERATIONS.get(rules_generation, ruleset)
     species, leveled_as = roll_wild_species(ruleset, type_hints=type_hints, rarity_bias=rarity_bias, cr_neutral_legendary=cr_neutral_legendary)
-    odds = shiny_odds(ruleset.number)
-    shiny = odds is not None and random.randint(1, odds) == 1
+    shiny = roll_shiny(rules.number)
     level, fixed = roll_wild_level(species, leveled_as)
     ivs = roll_ivs(rarity=species.rarity)
-    mechanics = ruleset.mechanics
-    nature = random.choice(NATURES) if ruleset.number >= 3 else "Hardy"
+    nature = roll_nature(rules.number)
     gender = roll_gender(species) #if ruleset.number >= 2 else "genderless" # genders do not exist in generation 1
     form_slug = roll_form(species, gender)
-    held_item = roll_wild_held_item(species) if mechanics.has_held_items else None
+    held_item = roll_wild_held_item(species) if rules.mechanics.has_held_items else None
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
         gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as,

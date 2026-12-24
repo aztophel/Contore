@@ -2,17 +2,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..abilities.field_effects import set_terrain, set_weather, terrain_duration, weather_duration, Terrain
+from ..abilities.field_effects import Terrain, set_terrain, set_weather, terrain_duration, weather_duration
+from ..basic_move import BasicMove
 from ..battler import Battler, _MagnetRise, _Telekinesis
 from ..context import MoveContext
-from ..held_items.gap_fill import eat_stolen_berry
+from ..held_items.end_of_turn import eat_stolen_berry
 from ..move import Move
 from ..registry import register_move
-from ..side_conditions import set_screen, AuroraVeil, HAZARDS, LightScreen, Mist, Reflect, Safeguard, Tailwind
-from ..volatile import Charging
-from ..volatile_base import Volatile
+from ..side_conditions import HAZARDS, AuroraVeil, LightScreen, Mist, Reflect, Safeguard, Tailwind, set_screen
+from ..volatile import Charging, Disable, FocusEnergy, LeechSeed
+from ..volatile_base import Confusion, Volatile
 from ..text import bt
-from ..basic_move import BasicMove
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -164,7 +164,7 @@ class GravityMove(_pseudo_weather_move(
         for b in ctx.battle.field.all_battlers():
             charging = b.get(Charging)
             fell = False
-            if charging is not None and charging.move_slug in ("fly", "bounce"):
+            if charging is not None and charging.move_slug in ("fly", "bounce", "sky-drop"):
                 b.remove(Charging, ctx.events)
                 fell = True
             for marker in (_MagnetRise, _Telekinesis):
@@ -183,10 +183,25 @@ class HazeMove(_FieldMove):
                 b.stages[k] = 0
             b.g1_speed_quarters = b.g1_attack_halves = 0
             if ctx.ruleset.number == 1:
-                b.vitals.toxic_counter = 0
-                if b.vitals.status == "bad_poison":
-                    b.vitals.status = "poison"
+                self._gen1_reset(ctx, b)
         ctx.log(bt("moves.field_effects.all_stat_changes_were"))
+
+    @staticmethod
+    def _gen1_reset(ctx: MoveContext, b: Battler) -> None:
+        events = ctx.engine.events
+        side = ctx.battle.field.side_of(b)
+        for effect in (Confusion, FocusEnergy, LeechSeed, Disable):
+            if b.has(effect):
+                b.remove(effect, events)
+        for condition in (Reflect, LightScreen, Mist):
+            side.remove(condition, events)
+        b.vitals.toxic_counter = 0
+        if b.vitals.status == "bad_poison":
+            b.vitals.status = "poison"
+        if side is not ctx.battle.field.side_of(ctx.user):
+            if b.vitals.status in ("sleep", "freeze"):
+                b.acted_this_turn = b.gen1_loses_turn = True
+            b.vitals.status = None
 
 
 @register_move("ice-spinner")
@@ -268,3 +283,11 @@ class TeatimeMove(_FieldMove):
             battler.identity.held_item = None
             ctx.engine.sync_ability_and_item(battler)
             await eat_stolen_berry(ctx, battler, berry)
+
+
+@register_move("chilly-reception")
+class ChillyReceptionMove(_FieldMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.log(bt("moves.gap_fill.chilly_reception", user=ctx.user.name))
+        if set_weather(ctx.field, "snow", ctx.user, weather_duration("snow", ctx.user)):
+            ctx.log(bt("weather.start.snow"))

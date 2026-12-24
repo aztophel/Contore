@@ -9,6 +9,7 @@ from ..stats import apply_stat_change
 from ..status import inflict_status
 from ..text import bt
 from ..types import type_effectiveness
+from .misc_status import _failed
 
 
 def _status_ailment_move(slug: str, status: str) -> type[Move]:
@@ -98,3 +99,18 @@ class ThunderWaveMove(Move):
         landed = await inflict_status(ctx, target, "paralysis")
         if not landed and not ctx.result.messages:
             ctx.log(bt("common.but_failed"))
+
+
+@register_move("psycho-shift")
+class PsychoShiftMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        status = user.vitals.status
+        if not status or target.vitals.status:
+            _failed(ctx)
+            return
+        if not await inflict_status(ctx, target, status, from_foe=False):
+            _failed(ctx)
+            return
+        user.vitals.status, user.vitals.status_turns, user.vitals.toxic_counter = None, 0, 0
+        ctx.log(bt("moves.gap_fill.status_shifted", user=user.name))

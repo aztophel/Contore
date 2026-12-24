@@ -7,7 +7,9 @@ from ..context import MoveContext
 from ..registry import register_move
 from ..stats import apply_stat_change
 from ..text import bt
-from ..volatile import Charging
+from ..volatile import Charging, SkyDropLink, SkyDropped, Substitute
+from ..battler import Battler
+import math
 
 if TYPE_CHECKING:
     from ..move import Move
@@ -31,7 +33,7 @@ def _charge_move(slug: str, charge_message: str, *, weather_skip: str | None = N
                 return None
 
             if weather_skip is not None:
-                if ctx.field.weather == weather_skip and not weather_suppressed(ctx.field):
+                if ctx.field.weather_for(ctx.user) == weather_skip and not weather_suppressed(ctx.field):
                     return None
 
             user.add(Charging(move_slug=slug), ctx.battle.engine.events)
@@ -56,3 +58,45 @@ GeomancyMove = _charge_move("geomancy", "moves.charging.geomancy")
 SolarBladeMove = _charge_move("solar-blade", "moves.charging.solar_beam", weather_skip="sun")
 MeteorBeamMove = _charge_move("meteor-beam", "moves.charging.meteor_beam", charge_boost=("spa", 1))
 ElectroShotMove = _charge_move("electro-shot", "moves.charging.electro_shot", weather_skip="rain", charge_boost=("spa", 1))
+
+
+HEAVY_KG = 200.0
+HEAVY_LIMIT_GENERATION = 6
+
+
+@register_move("sky-drop")
+class SkyDropMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        if ctx.user.get(SkyDropLink) is not None:
+            ctx.user.remove(Charging, ctx.engine.events)
+        return None
+
+    async def get_targets(self, ctx: MoveContext) -> list[Battler]:
+        link = ctx.user.get(SkyDropLink)
+        if link is None:
+            return await super().get_targets(ctx)
+        return [] if link.target.fainted else [link.target]
+
+    async def on_modify_accuracy(self, ctx: MoveContext, target: Battler, accuracy: float) -> float | None:
+        return math.inf if ctx.user.get(SkyDropLink) is None else None
+
+    async def on_try_immunity(self, ctx: MoveContext, target: Battler) -> bool:
+        if ctx.user.get(SkyDropLink) is not None:
+            return "Flying" not in target.effective_types()
+        return True
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        if user.get(SkyDropLink) is not None:
+            await super().on_hit(ctx, target)
+            return
+        if target.side is user.side or target.has(Substitute) or target.fainted:
+            ctx.log(bt("common.but_failed"))
+            return
+        if ctx.ruleset.number >= HEAVY_LIMIT_GENERATION and await target.effective_weight(ctx) >= HEAVY_KG:
+            ctx.log(bt("moves.sky_drop.too_heavy", target=target.name))
+            return
+        user.add(Charging(move_slug="sky-drop"), ctx.engine.events)
+        user.add(SkyDropLink(target=target), ctx.engine.events)
+        target.add(SkyDropped(by=user), ctx.engine.events)
+        ctx.log(bt("moves.sky_drop.prepare", user=user.name, target=target.name))

@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..ability import Ability
-from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold
+from ..ability_util import ABILITY_STATUS_IMMUNITY, attacker_breaks_mold, boost_stat, is_hit_target, move_type_of
 from ..registry import register_ability
 from ..status import SYNCHRONIZE_STATUSES, inflict_status
 from .field_effects import get_weather
@@ -10,7 +10,7 @@ from ..text import bt
 
 if TYPE_CHECKING:
     from ..battler import Battler
-    from ..context import Context
+    from ..context import Context, MoveContext
 
 def _fixed_status_immunity(slug: str, display: str) -> type[Ability]:
     statuses = ABILITY_STATUS_IMMUNITY[slug]
@@ -85,3 +85,24 @@ class Synchronize(Ability):
 class MagicGuard(Ability):
     async def on_indirect_damage(self, ctx: Context, owner: Battler, damage: int, source: str = "") -> int | None:
         return 0
+
+
+@register_ability("thermal-exchange")
+class ThermalExchange(Ability):
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
+        if is_hit_target(ctx, owner) and damage > 0 and move_type_of(ctx) == "Fire":
+            await boost_stat(ctx, owner, "atk", 1)
+
+    async def on_status_immunity(self, ctx, owner: Battler, status: str) -> bool | None:
+        return True if status == "burn" and not attacker_breaks_mold(ctx) else None
+
+
+@register_ability("purifying-salt")
+class PurifyingSalt(Ability):
+    async def on_status_immunity(self, ctx, owner: Battler, status: str) -> bool | None:
+        return True if not attacker_breaks_mold(ctx) else None
+
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
+        if owner in ctx.targets and move_type_of(ctx) == "Ghost" and not attacker_breaks_mold(ctx):
+            return damage // 2
+        return None

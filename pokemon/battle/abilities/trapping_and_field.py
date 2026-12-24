@@ -5,6 +5,8 @@ from ..ability import Ability
 from ..move_spec import MoveCategory
 from ..registry import register_ability
 from ..text import bt
+from ..moves.call_moves import _data
+import random
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -77,3 +79,27 @@ class GaleWings(Ability):
         if owner is not ctx.user or ctx.move.spec.type_name != "Flying":
             return None
         return priority + 1
+
+
+@register_ability("triage")
+class Triage(Ability):
+    async def on_modify_priority(self, ctx: MoveContext, owner: Battler, priority: int) -> int | None:
+        spec = ctx.move.spec
+        if owner is ctx.user and (spec.slug in _data(ctx.ruleset.number)["heal"] or (spec.drain or 0) > 0 or (spec.healing or 0) > 0):
+            return priority + 3
+        return None
+
+
+@register_ability("quick-draw")
+class QuickDraw(Ability):
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
+        if owner is ctx.user and ctx.move.category is not MoveCategory.STATUS and random.random() < 0.3:
+            ctx.log(bt("abilities.gap_fill.quick_draw", owner=owner.name))
+            return 0.1
+        return None
+
+
+@register_ability("mycelium-might")
+class MyceliumMight(Ability):
+    async def on_fractional_priority(self, ctx: MoveContext, owner: Battler, bonus: float, priority: int) -> float | None:
+        return -0.1 if owner is ctx.user and ctx.move.category is MoveCategory.STATUS else None

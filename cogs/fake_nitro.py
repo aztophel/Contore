@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 import re
 
-from discord import Emoji, Interaction, Message, NotFound, PartialEmoji
-from discord.app_commands import Group, default_permissions, guild_only
+from discord import AllowedMentions, Emoji, Interaction, Message, NotFound, PartialEmoji
+from discord.app_commands import Group, checks, default_permissions, guild_only
 from discord.ext import commands
 
 import core.db as db
@@ -90,7 +90,10 @@ async def handle_react_command(bot: commands.Bot, message: Message) -> bool:
 
     emoji = resolve_emoji_token(bot, m.group(1).strip())
     if emoji is None:
-        await message.reply(await i18n.t(message.author.id, "fake_nitro.emoji_not_found", query=m.group(1).strip()), mention_author=False)
+        await message.reply(
+            await i18n.t(message.author.id, "fake_nitro.emoji_not_found", query=m.group(1).strip()),
+            mention_author=False, allowed_mentions=AllowedMentions.none()
+        )
         return True
 
     target = None
@@ -126,6 +129,7 @@ class FakeNitroCog(commands.Cog):
     @nitro_group.command(name="toggle", description="Enable or disable automatic animated-emoji rendering (Fake Nitro)")
     @default_permissions(manage_guild=True)
     @guild_only()
+    @checks.has_permissions(manage_guild=True)
     async def nqn_toggle(self, ctx: Interaction, enabled: bool):
         if not ctx.permissions.manage_guild:
             return

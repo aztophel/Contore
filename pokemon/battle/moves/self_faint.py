@@ -9,6 +9,7 @@ from ..move import Move
 from ..registry import register_move
 from ..stats import apply_stat_change
 from ..text import bt
+from .self_boost import lose_hp
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -105,3 +106,28 @@ class MistyExplosionMove(AlwaysSelfDestructMove):
         if ctx.field.get_terrain() == "misty" and ctx.user.is_grounded(field=ctx.field):
             return (self.spec.base_power or 100) * 3 // 2
         return None
+
+
+def _blow_up_half_hp(slug: str):
+    @register_move(slug)
+    class _HalfHpRecoil(BasicMove):
+        async def on_try_use(self, ctx: MoveContext) -> str | None:
+            holder = damp_blocker(ctx)
+            if holder is not None:
+                return bt("moves.self_faint.holder_damp_prevents_user", holder=holder.name, user=ctx.user.name, name=self.spec.display_name)
+            return None
+
+        async def on_after_move(self, ctx: MoveContext, connected: bool) -> None:
+            await super().on_after_move(ctx, connected)
+            user = ctx.user
+            if user.fainted or user.effective_ability() == "magic-guard":
+                return
+            lose_hp(ctx, user, (user.vitals.max_hp + 1) // 2, "moves.later_gen.hurt_by_recoil")
+            if user.fainted:
+                ctx.log(bt("common.target_fainted", target=user.name))
+    _HalfHpRecoil.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
+    return _HalfHpRecoil
+
+
+for _slug in ("mind-blown", "chloroblast"):
+    _blow_up_half_hp(_slug)

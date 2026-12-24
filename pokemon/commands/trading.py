@@ -126,8 +126,9 @@ async def pokemon_trade(ctx: Interaction, user: User, your_pokemon: str, their_p
     await transfer.auto_add_received_to_team(user.id, your_pokemon_id)
     await transfer.auto_add_received_to_team(ctx.user.id, their_pokemon_id)
 
-    await maybe_trigger_trade_evolution(ctx.client, your_pokemon_id, partner_species_id=theirs["species_id"])
-    await maybe_trigger_trade_evolution(ctx.client, their_pokemon_id, partner_species_id=mine["species_id"])
+    generation = await repository.guild_generation(ctx.guild_id)
+    await maybe_trigger_trade_evolution(ctx.client, your_pokemon_id, partner_species_id=theirs["species_id"], generation=generation)
+    await maybe_trigger_trade_evolution(ctx.client, their_pokemon_id, partner_species_id=mine["species_id"], generation=generation)
 
     await ctx.channel.send(await i18n.t(ctx.user.id, "trading.complete", user=ctx.user.mention, partner=user.mention))
 

@@ -228,11 +228,17 @@ def assign_rarity_tiers(species_records: list[dict]) -> None:
 _LEARNSET_CODE_RE = re.compile(r"^(\d)")
 
 
+def move_slug_from_name(name: str) -> str:
+    slug = _slugify(name.replace("'", "").replace("\u2019", ""))
+    return "vice-grip" if slug == "vise-grip" else slug
+
+
 def build_generation_availability(showdown_dir: Path, species_records: list[dict]) -> dict[str, Any]:
     learnsets = _load_showdown_json(showdown_dir, "Learnsets")
     pokedex = _load_showdown_json(showdown_dir, "Pokedex")
     abilities = _load_showdown_json(showdown_dir, "Abilities")
     gen2_learnsets = _load_showdown_json(showdown_dir, "Gen2Learnsets", required=False)
+    move_slugs = { sid: move_slug_from_name(m["name"]) for sid, m in _load_showdown_json(showdown_dir, "Moves").items() }
 
     species_gen = {rec["id"]: rec["generation_introduced"] for rec in species_records}
 
@@ -242,7 +248,10 @@ def build_generation_availability(showdown_dir: Path, species_records: list[dict
             dex_num = pokedex.get(sid, {}).get("num")
             if dex_num is None or dex_num > NATIONAL_DEX_MAX:
                 continue
-            for move_slug, codes in entry.get("learnset", {}).items():
+            for move_id, codes in entry.get("learnset", {}).items():
+                move_slug = move_slugs.get(move_id)
+                if move_slug is None:
+                    continue
                 for code in codes:
                     m = _LEARNSET_CODE_RE.match(code)
                     if not m:
@@ -565,11 +574,24 @@ _EVOLUTION_OVERRIDES: dict[tuple[int, int, str], dict[str, Any]] = {
     (133, 470, "level-up"): {"near_special_rock": True},
     (133, 471, "level-up"): {"near_special_rock": True},
     (133, 700, "level-up"): {"min_happiness": 160, "known_move_type": "fairy"},
-    (82, 462, "level-up"): {"location": "special-magnetic-field"},
+    (82,  462, "level-up"): {"location": "special-magnetic-field"},
     (299, 476, "level-up"): {"location": "special-magnetic-field"},
-    (588, 589, "trade"): {"trade_species": 616},
-    (616, 617, "trade"): {"trade_species": 588},
+    (588, 589, "trade"):    {"trade_species": 616},
+    (616, 617, "trade"):    {"trade_species": 588},
     (458, 226, "level-up"): {"party_species": 223},
+    (83,  865, "level-up"): {"form": "galar"},
+    (122, 866, "level-up"): {"form": "galar"},
+    (222, 864, "level-up"): {"form": "galar"},
+    (264, 862, "level-up"): {"form": "galar"},
+    (194, 195, "level-up"): {"not_form": "paldea"},
+    (194, 980, "level-up"): {"form": "paldea"},
+    (211, 904, "level-up"): {"form": "hisui"},
+    (215, 461, "level-up"): {"not_form": "hisui"},
+    (215, 903, "level-up"): {"form": "hisui"},
+    (215, 903, "use-item"): {"form": "hisui"},
+    (625, 983, "three-defeated-bisharp"): {"trigger": "level-up", "min_level": 64},
+    (808, 809, "meltan-candies"): {"trigger": "level-up", "min_level": 40},
+    (999, 1000, "gimmighoul-coins"): {"trigger": "level-up", "min_level": 36}
 }
 
 _UNFULFILLABLE_FILTER_FIELDS = (
@@ -862,7 +884,8 @@ def apply_showdown_move_generations(showdown_dir: Path) -> dict[str, dict]:
     for slug, fixes in base["fixes"].items():
         moves[slug].update(fixes)
     for slug, entry in moves.items():
-        entry.pop("gimmick", None)
+        if slug in base["flags"]:
+            entry.pop("gimmick", None)
         if slug in gimmicks:
             entry["gimmick"] = gimmicks[slug]
     return moves
@@ -933,14 +956,13 @@ def run_add_missing_moves_pass(showdown_dir: Path) -> None:
     print(f"[pokedex_builder] {len(added)} Showdown moves missing from moves.json")
     _write_json(MOVES_PATH, { **existing, **added })
 
-    nums = { _slugify(m["name"].replace("'", "")): m["num"] for m in _load_showdown_json(showdown_dir, "Moves").values() }
+    nums = { move_slug_from_name(m["name"]): m["num"] for m in _load_showdown_json(showdown_dir, "Moves").values() }
     availability_path = DATA_DIR / "generation_availability.json"
     availability = read_data_json(availability_path, { "species": {}, "moves": {}, "abilities": {} })
     dated = 0
     for slug in added:
-        key = slug.replace("-", "")
-        if key not in availability["moves"] and slug in nums:
-            availability["moves"][key] = move_generation_from_num(nums[slug])
+        if slug not in availability["moves"] and slug in nums:
+            availability["moves"][slug] = move_generation_from_num(nums[slug])
             dated += 1
     if dated:
         _write_json(availability_path, availability)

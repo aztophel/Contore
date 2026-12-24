@@ -28,3 +28,7 @@ HyperBeamMove = _recharge_move("hyper-beam")
 GigaImpactMove = _recharge_move("giga-impact")
 RockWreckerMove = _recharge_move("rock-wrecker")
 RoarOfTimeMove = _recharge_move("roar-of-time")
+
+
+for _slug in ("blast-burn", "frenzy-plant", "hydro-cannon", "eternabeam", "prismatic-laser", "meteor-assault"):
+    _recharge_move(_slug)

@@ -5,6 +5,7 @@ import random
 
 from ..basic_move import BasicMove
 from ..context import MoveContext
+from ..forms import effective_form_slug
 from ..move import Move
 from ..move_spec import MoveCategory
 from ..registry import register_move
@@ -14,6 +15,8 @@ from ..types import single_type_effectiveness
 from ..volatile import FuryCutter
 from .fixed_damage import _check_type_immunity, apply_fixed_damage
 from pokemon.dex.items_repo import PLATE_TYPES
+from pokemon.dex.stat_keys import dv
+from pokemon.dex.type_chart import GEN3_PHYSICAL_TYPES
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -118,13 +121,13 @@ def weather_ball_type(weather: str | None) -> str | None:
 @register_move("weather-ball")
 class WeatherBallMove(BasicMove):
     async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
-        return _WEATHER_BALL_TYPE.get(ctx.field.get_weather() or "")
+        return _WEATHER_BALL_TYPE.get(ctx.field.weather_for(ctx.user) or "")
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
-        return (self.spec.base_power or 0) * 2 if ctx.field.get_weather() in _WEATHER_BALL_TYPE else None
+        return (self.spec.base_power or 0) * 2 if ctx.field.weather_for(ctx.user) in _WEATHER_BALL_TYPE else None
 
     async def on_modify_category(self, ctx: MoveContext, target: Battler, category: MoveCategory) -> MoveCategory | None:
-        if ctx.ruleset.number == 3 and _WEATHER_BALL_TYPE.get(ctx.field.get_weather() or "") in {"Fire", "Water", "Ice"}:
+        if ctx.ruleset.number == 3 and _WEATHER_BALL_TYPE.get(ctx.field.weather_for(ctx.user) or "") in {"Fire", "Water", "Ice"}:
             return MoveCategory.SPECIAL
         return None
 
@@ -143,12 +146,50 @@ def hidden_power_bp(ivs: dict[str, int]) -> int:
     return n * 40 // 63 + 30
 
 
-@register_move("hidden-power")
-class HiddenPowerMove(BasicMove):
-    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
-        return hidden_power_type(ctx.user.identity.ivs)
+def gen2_hidden_power(ivs: dict[str, int]) -> tuple[str, int]:
+    atk, dfe, spe, spc = (dv(ivs, k) for k in ("atk", "def", "spe", "spa"))
+    high = (atk >> 3) * 8 + (dfe >> 3) * 4 + (spe >> 3) * 2 + (spc >> 3)
+    return _HP_TYPES[(atk & 3) * 4 + (dfe & 3)], (5 * high + (spc & 3)) // 2 + 31
+
+
+@register_move("iron-head")
+class IronHeadMove(BasicMove):
+    @staticmethod
+    def _crowned(ctx: MoveContext) -> bool:
+        return ctx.user.identity.species_id in (888, 889) and (effective_form_slug(ctx.user) or "").endswith("-crowned")
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        return 100 if self._crowned(ctx) else None
+
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
+        if not self._crowned(ctx):
+            await super().on_secondary_effect(ctx, target)
+
+
+@register_move("multi-attack")
+class MultiAttackMove(BasicMove):
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
+        item = ctx.user.effective_item() or ""
+        return item.split()[0] if item.endswith(" Memory") else None
+
+
+@register_move("hidden-power")
+class HiddenPowerMove(BasicMove):
+    def _type(self, ctx: MoveContext) -> str:
+        ivs = ctx.user.identity.ivs
+        return gen2_hidden_power(ivs)[0] if ctx.ruleset.number == 2 else hidden_power_type(ivs)
+
+    async def on_modify_type(self, ctx: MoveContext, target: Battler, current_type: str) -> str | None:
+        return self._type(ctx)
+
+    async def on_modify_category(self, ctx: MoveContext, target: Battler, category: MoveCategory) -> MoveCategory | None:
+        if ctx.ruleset.number not in (2, 3):
+            return None
+        return MoveCategory.PHYSICAL if self._type(ctx) in GEN3_PHYSICAL_TYPES else MoveCategory.SPECIAL
+
+    async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+        if ctx.ruleset.number == 2:
+            return gen2_hidden_power(ctx.user.identity.ivs)[1]
         return hidden_power_bp(ctx.user.identity.ivs) if ctx.ruleset.number <= 5 else None
 
 
@@ -168,12 +209,24 @@ JudgmentMove = _item_typed_move("judgment", PLATE_TYPES)
 TechnoBlastMove = _item_typed_move("techno-blast", _DRIVES)
 
 
+def psywave_damage(ctx: MoveContext) -> int:
+    level, gen = ctx.user.identity.level, ctx.ruleset.number
+    if gen <= 2:
+        low = 0 if gen == 1 and ctx.battle.field.side_of(ctx.user) is ctx.battle.field.side_b else 1
+        return random.randrange(low, max(low + 1, level * 3 // 2))
+    if gen == 3:
+        return level * (random.randint(0, 10) * 10 + 50) // 100
+    if gen == 4:
+        return max(1, level * random.randint(5, 15) // 10)
+    return max(1, level * random.randint(50, 150) // 100)
+
+
 @register_move("psywave")
 class PsywaveMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await _check_type_immunity(ctx, self, target):
             return
-        await apply_fixed_damage(ctx, target, max(1, ctx.user.identity.level * random.randint(50, 150) // 100))
+        await apply_fixed_damage(ctx, target, psywave_damage(ctx))
 
 
 class _IgnoresTargetBoosts(BasicMove):

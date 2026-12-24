@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from random import choice, randint
 
 from discord import ButtonStyle, Embed, Interaction, SelectOption
 from discord.ui import Button, Select, View
@@ -13,14 +12,11 @@ from pokemon.commands.display import POTION_EMOJI, REVIVE_EMOJI, SHINY, gender_s
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name, roll_initial_moveset
-from pokemon.commands.spawning import roll_gender, roll_ivs
+from pokemon.commands.spawning import has_natures, roll_gender, roll_ivs, roll_nature, roll_shiny
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import POKEBALL_EMOJI
-from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
 from pokemon.dex.species import get_default_repository as get_species_repo
-
-STARTER_SHINY_CHANCE = 4096
 
 STARTER_INFO: dict[int, dict] = {
     1: { "ids": (1, 4, 7), "names": ("Bulbasaur", "Charmander", "Squirtle"),      "gen_name": "Kanto" },
@@ -139,17 +135,18 @@ class StarterPickView(View):
             await ctx.response.send_message(i18n.tr(lang, "pokemon.starter.data_not_loaded"), ephemeral=True)
             return
 
-        shiny = randint(1, STARTER_SHINY_CHANCE) == 1
+        generation = await repository.guild_generation(ctx.guild_id)
+        shiny = roll_shiny(generation)
         gender = roll_gender(species)
         ivs = roll_ivs(floor=20)
-        nature = choice(NATURES)
-        initial_moves = roll_initial_moveset(species_id, 5)
+        nature = roll_nature(generation)
+        initial_moves = roll_initial_moveset(species_id, 5, generation)
 
         await repository.set_starter(ctx.user.id, species_id, datetime.now().isoformat())
         pid = await repository.add_pokemon(
             ctx.user.id, species_id, 5, ivs, nature,
             shiny=shiny, caught_guild_id=ctx.guild_id if ctx.guild else None, ball_type="Poké Ball",
-            initial_moves=initial_moves, gender=gender, friendship=species.base_friendship
+            initial_moves=initial_moves, gender=gender, friendship=species.base_friendship, generation=generation
         )
 
         await repository.set_pokemon_favorite(ctx.user.id, pid)
@@ -175,7 +172,7 @@ class StarterPickView(View):
                 gender=gender_txt or i18n.tr(lang, "pokemon.species_info.genderless")
             ),
             description=i18n.tr(
-                lang, "pokemon.starter.summary",
+                lang, "pokemon.starter.summary" if has_natures(generation) else "pokemon.starter.summary_no_nature",
                 types=poketypes(species.types),
                 iv=iv_avg_percent(ivs),
                 nature=nature,

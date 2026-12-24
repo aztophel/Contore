@@ -74,12 +74,16 @@ async def auto_revive_check() -> None:
     candidates = await repository.get_fainted_team_pokemon(cutoff)
     species_repo = get_species_repo()
     revive_rows: list[tuple[int, int]] = []
+    generations: dict[int | None, int] = {}
     for r in candidates:
         hrs = _auto_heal_hours_for(r["species_id"])["revive"]
         if now - datetime.fromisoformat(r["fainted_at"]) < timedelta(hours=hrs):
             continue
         species = species_repo.get(r["species_id"])
-        mhp = pokemon_max_hp(dict(r), species) if species else 1
+        guild_id = r["caught_guild_id"]
+        if guild_id not in generations:
+            generations[guild_id] = await repository.guild_generation(guild_id)
+        mhp = pokemon_max_hp(dict(r), species, generations[guild_id]) if species else 1
         revive_rows.append((r["id"], max(1, mhp // 2)))
     await repository.bulk_revive(revive_rows)
 

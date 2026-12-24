@@ -68,9 +68,18 @@ async def reconcile(engine: BattleEngine, battle_ctx: BattleContext, *, end_of_t
             continue
         cur = effective_form_slug(battler)
 
-        weather_rules = _rules(battler, "weather")
+        ability = battler.effective_ability()
+        rules = FORM_CHANGE_RULES.get(battler.identity.species_id, [])
+        lost = next(
+            (r for r in rules if r["to_slug"] == cur and r.get("ability") not in (None, ability)
+             and r.get("from_slug") != r["to_slug"]), None
+        )
+        if lost is not None and (lost["kind"] == "weather" or lost.get("below_pct") is not None):
+            set_battle_form(engine, battler, lost.get("from_slug"))
+            cur = effective_form_slug(battler)
+        weather_rules = [r for r in _rules(battler, "weather") if r.get("ability") in (None, ability)]
         if weather_rules:
-            weather = (engine.field.get_weather() or "").replace("-", "_")
+            weather = (engine.field.weather_for(battler) or "").replace("-", "_")
             target = next((r["to_slug"] for r in weather_rules if weather in r["weathers"]), None)
             if target != cur and (target is not None or any(r["to_slug"] == cur for r in weather_rules)):
                 set_battle_form(engine, battler, target)
@@ -82,7 +91,7 @@ async def reconcile(engine: BattleEngine, battle_ctx: BattleContext, *, end_of_t
         v = battler.vitals
         pct = v.hp / v.max_hp if v.max_hp > 0 else 0.0
         for rule in _rules(battler, "hp_threshold"):
-            if rule["from_slug"] != cur:
+            if rule["from_slug"] != cur or rule.get("ability") not in (None, ability):
                 continue
             below, above = rule.get("below_pct"), rule.get("above_pct")
             if (below is not None and pct <= below) or (above is not None and pct > above):
@@ -103,9 +112,10 @@ async def primal_reversion(engine: BattleEngine, battle_ctx: BattleContext, batt
     ident = battler.identity
     if battler.permanent_form or battler.mega_evolved or not _eligible(battler):
         return False
-    rule = next((r for r in _rules(battler, "held_item")
-                 if r.get("battle_only") and r["item"] == ident.held_item and r["from_slug"] == effective_form_slug(battler)),
-                None)
+    rule = next(
+        (r for r in _rules(battler, "held_item") if r.get("battle_only")
+         and r["item"] == ident.held_item and r["from_slug"] == effective_form_slug(battler)), None
+    )
     if rule is None:
         return False
 

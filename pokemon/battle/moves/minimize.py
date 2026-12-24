@@ -17,6 +17,6 @@ class MinimizeMove(BasicMove):
         if ctx.ruleset.number >= 5:
             await super().on_hit(ctx, target)
         else:
-            await apply_stat_change(ctx, target, "evasion", 1)
+            await apply_stat_change(ctx, target, "eva", 1)
         if not target.has(Minimize):
             target.add(Minimize(), ctx.events)

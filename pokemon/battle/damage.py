@@ -16,6 +16,7 @@ from .side_conditions import LuckyChant, screen_mult
 from .types import single_type_effectiveness, type_effectiveness
 from .volatile import FocusEnergy, Substitute
 from .volatile_base import EndureActive, SmackedDown, negates_type_immunity
+from ..dex.items_repo import TYPE_BOOST_ITEMS
 from .text import bt, bt_join
 
 _ALWAYS_CRIT_MOVES = frozenset({ "storm-throw", "frost-breath" })
@@ -30,6 +31,28 @@ _GEN2_CRIT_TABLE = (0, 17, 32, 64, 85, 128)
 
 
 _GEN1_STAGE_TABLE = (25, 28, 33, 40, 50, 66, 100, 150, 200, 250, 300, 350, 400)
+_GEN34_ACCURACY_TABLE = (33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300)
+
+_GEN1_RESIST_FIRST = frozenset((a, r, w) for a, rs, ws in (
+    ("Water", "Water Grass", "Ground"), ("Fire", "Fire Water", "Bug"), ("Grass", "Grass Fire", "Ground"),
+    ("Grass", "Grass Fire Bug Poison", "Rock"), ("Electric", "Electric Grass", "Flying"),
+    ("Ground", "Grass Bug", "Rock Poison"), ("Ice", "Ice Water", "Grass Ground Flying Dragon"),
+    ("Psychic", "Psychic", "Fighting Poison"), ("Fighting", "Poison Flying Psychic Bug", "Rock Ice"),
+    ("Poison", "Poison Ground", "Bug"), ("Flying", "Electric", "Fighting Bug Grass"),
+    ("Bug", "Fire", "Grass Psychic Poison"), ("Bug", "Fighting Flying", "Psychic Poison"), ("Bug", "Ghost", "Poison"),
+    ("Rock", "Fighting Ground", "Flying Bug Ice")) for r in rs.split() for w in ws.split()
+)
+_GEN2_RESIST_FIRST = frozenset((a, r, w) for a, rs, ws in (
+    ("Fire", "Fire Water", "Grass Ice Bug Steel"), ("Fire", "Rock Dragon", "Steel"),
+    ("Water", "Water Grass", "Ground Rock"), ("Water", "Grass", "Ground Rock"), ("Electric", "Electric Grass", "Flying"),
+    ("Grass", "Fire", "Water Ground Rock"), ("Grass", "Grass Poison", "Ground Rock"), ("Grass", "Flying Bug", "Rock"),
+    ("Ice", "Water", "Grass Ground Flying Dragon"), ("Ice", "Ice", "Ground Flying Dragon"),
+    ("Fighting", "Poison Flying Psychic Bug", "Rock Dark Steel"), ("Ground", "Grass", "Poison Rock Steel"),
+    ("Ground", "Bug", "Rock Steel"), ("Flying", "Electric", "Grass Fighting Bug"),
+    ("Bug", "Fire", "Grass Psychic Dark"), ("Bug", "Fighting Poison Flying", "Psychic Dark"), ("Bug", "Ghost", "Dark"),
+    ("Rock", "Fighting Ground", "Flying Bug"), ("Ghost", "Dark Steel", "Ghost"), ("Dark", "Fighting", "Psychic Ghost"),
+    ("Steel", "Fire Water Electric", "Ice Rock")) for r in rs.split() for w in ws.split()
+)
 
 
 async def _gen1_check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
@@ -83,15 +106,14 @@ async def check_accuracy(ctx: MoveContext, move: Move, target: Battler) -> bool:
 
 async def _legacy_accuracy(ctx: MoveContext, move: Move, target: Battler, accuracy: float) -> float | None:
     simple = lambda mon: ctx.ruleset.number == 4 and mon.identity.ability_slug == "simple"
+    stage = 0
     if not await ctx.events.first("on_ignore_accuracy_boost", ctx):
-        b = max(-6, min(6, ctx.user.stages.get("acc", 0) * (2 if simple(ctx.user) else 1)))
-        accuracy = accuracy * _LEGACY_BOOST_TABLE[b] if b > 0 else accuracy / _LEGACY_BOOST_TABLE[-b]
+        stage = max(-6, min(6, ctx.user.stages.get("acc", 0) * (2 if simple(ctx.user) else 1)))
     if not move.ignores_evasion() and not await ctx.events.first("on_ignore_evasion", ctx):
-        b = max(-6, min(6, target.stages.get("eva", 0) * (2 if simple(target) else 1)))
-        if b > 0:
-            accuracy /= _LEGACY_BOOST_TABLE[b]
-        elif b < 0:
-            accuracy *= _LEGACY_BOOST_TABLE[-b]
+        stage -= max(-6, min(6, target.stages.get("eva", 0) * (2 if simple(target) else 1)))
+    stage = max(-6, min(6, stage))
+    if stage:
+        accuracy = int(accuracy) * _GEN34_ACCURACY_TABLE[stage + 6] // 100
     accuracy = await ctx.events.reduce("on_set_accuracy", ctx, accuracy)
     if accuracy == float("inf"):
         return None
@@ -154,7 +176,7 @@ async def _resolve_hit_count(ctx: MoveContext, move: Move) -> tuple[int, bool]:
     if min_hits == max_hits:
         n_hits = min_hits
     elif min_hits == 2 and max_hits == 5:
-        weights = [3, 3, 1, 1] if ctx.ruleset.number == 1 else [35, 35, 15, 15]
+        weights = [3, 3, 1, 1] if ctx.ruleset.number <= 4 else [35, 35, 15, 15]
         n_hits = random.choices([2, 3, 4, 5], weights=weights)[0]
     else:
         n_hits = random.randint(min_hits, max_hits)
@@ -194,26 +216,45 @@ async def _early_damage(
         atk, dfe = max(1, (atk // 4) % 256), max(1, (dfe // 4) % 256)
 
     d = (((2 * level) // 5 + 2) * power * atk) // dfe // 50
-    if gen == 2 and is_crit:
-        d *= 2
-    d = max(1, min(997, d))
-    if gen == 2 and weather_mult != 1.0:
-        d = _modify(d, weather_mult)
-    d += 2
     if gen == 2:
+        if TYPE_BOOST_ITEMS.get(user.effective_item()) == move_type:
+            d = d * 110 // 100
+        if is_crit:
+            d *= 2
+    d = min(997, d) + 2
+    if gen == 2:
+        if weather_mult != 1.0:
+            d = d * int(weather_mult * 10) // 10
         d = int(await ctx.events.reduce("on_modify_damage_phase2", ctx, d))
-    d = _modify(d, stab)
-    steps = round(math.log2(eff)) if eff > 0 else 0
-
-    for _ in range(steps):
-        d *= 2
-    for _ in range(-steps):
-        d //= 2
+    d = d + d // 2 if stab == 1.5 else _modify(d, stab)
+    d = _early_type_damage(ctx, d, move_type, target, eff, gen)
+    if d == 0:
+        return 0
     if d > 1:
         d = d * random.randint(217, 255) // 255
 
     d = int(await ctx.events.reduce("on_modify_damage", ctx, d))
     return max(1, d)
+
+
+def _early_type_damage(ctx: MoveContext, d: int, move_type: str, target: Battler, eff: float, gen: int) -> int:
+    types = [t for t in target.effective_types() if t != "Typeless"]
+    if move_type == "Ground" and "Flying" in types and target.is_grounded(types, ctx.field):
+        types.remove("Flying")
+    mults = [(t, single_type_effectiveness(move_type, t, ruleset=ctx.ruleset)) for t in dict.fromkeys(types)]
+    if math.prod(m for _, m in mults) != eff:
+        mults = [("", eff)]
+    resist_first = _GEN1_RESIST_FIRST if gen == 1 else _GEN2_RESIST_FIRST
+    mults.sort(key=lambda m: m[1])
+    if len(mults) == 2 and mults[0][1] < 1 < mults[1][1] and (move_type, mults[0][0], mults[1][0]) not in resist_first:
+        mults.reverse()
+    for _, mult in mults:
+        d = d * int(mult * 10) // 10
+        if d == 0:
+            if gen == 1:
+                return 0
+            d = 1
+    return d
 
 
 async def _legacy_damage(ctx: MoveContext, spec: MoveSpec, user: Battler, target: Battler, *, base: int, power_mult: float, is_crit: bool, stab: float,
@@ -354,8 +395,7 @@ async def _resolve_one_hit(
             defender_types, ctx.field, ignore_ability=attacker_breaks_mold(ctx),
             negate_immunity=target.effective_item() == "Ring Target",
         ):
-            if (target.effective_ability() == "levitate" and "Flying" not in defender_types
-                    and not attacker_breaks_mold(ctx)):
+            if (target.effective_ability() in ("levitate", "eelevate") and "Flying" not in defender_types and not attacker_breaks_mold(ctx)):
                 ctx.log(bt("damage.target_makes_ground_moves", target=target.name))
             else:
                 ctx.log(bt("common.doesnt_affect_target", target=target.name))
@@ -460,7 +500,8 @@ async def _resolve_one_hit(
     atk_i, dfe_i = int(atk), max(1, int(dfe))
     d = ((((2 * level) // 5 + 2) * power * atk_i) // dfe_i) // 50 + 2
     screen_category = "physical" if spec.slug in _PSYSHOCK_FAMILY else spec.category.value
-    weather_mult = 1.0 if weather_suppressed else ctx.field.damage_mult(move_type)
+    shielded = ctx.field.weather_for(target) is None
+    weather_mult = 1.0 if weather_suppressed or shielded else ctx.field.damage_mult(move_type)
     if weather_mult == 0.0:
         ctx.log(bt("damage.water_type_attack_evaporated") if move_type == "Water"
                 else bt("damage.fire_type_attack_fizzled"))
@@ -477,6 +518,10 @@ async def _resolve_one_hit(
                 damage = first_hit[1]
             else:
                 ctx.gen1_first_hit = (is_crit, damage)
+            if damage == 0:
+                ctx.log(bt("engine.user_attack_missed_target", user=user.name, target=target.name))
+                ctx.hit_blocked = True
+                return
     elif gen <= 4:
         scr = screen_mult(ctx.target_side(target), screen_category, is_crit=is_crit, bypasses_screens=bypasses_screens, gen=gen)
         damage = await _legacy_damage(
@@ -514,8 +559,9 @@ async def _resolve_one_hit(
         ctx.hit_substitute = target.get(Substitute) is not None and not bypasses_substitute
         damage = int(await ctx.events.reduce("on_modify_damage", ctx, d))
         damage = int(await ctx.events.reduce("on_modify_damage_taken", ctx, damage))
-        if gen != 5 and damage == 0:
+        if gen != 5 and damage == 0 and not ctx.damage_absorbed:
             damage = 1
+        ctx.damage_absorbed = False
     damage &= 0xFFFF
 
     sub = target.get(Substitute)

@@ -35,7 +35,7 @@ class MechanicsFlags:
     burn_damage_fraction: float = 1 / 8
 
 
-# Types that were added after Generation I. Fairy is gated by MechanicsFlags.has_fairy_type instead.
+# TODO: remove MechanicsFlags.has_fairy_type and replace with this
 _TYPE_INTRODUCED_IN: dict[str, int] = { "Dark": 2, "Steel": 2 }
 
 

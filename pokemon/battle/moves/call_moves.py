@@ -7,10 +7,12 @@ from random import choice
 from config import DATA_DIR
 
 from ..context import MoveContext
-from ..move import Move
+from ..move import Move, SelfMove
 from ..registry import register_move
 from ..volatile import Encore
 from ..text import bt
+from ..move_spec import MoveCategory
+import random
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -165,3 +167,70 @@ class MirrorMoveMove(Move):
             _failed(ctx)
             return
         await _call(ctx, last, [target])
+
+
+_NO_INSTRUCT = frozenset({
+    "assist", "bide", "celebrate", "copycat", "focus-punch", "ice-ball", "instruct", "kings-shield", "me-first",
+    "metronome", "mimic", "mirror-move", "nature-power", "obstruct", "outrage", "rollout", "shell-trap", "sketch",
+    "sleep-talk", "spiky-shield", "struggle", "thrash", "transform", "petal-dance", "dynamax-cannon", "beak-blast", "hold-hands"
+})
+
+
+@register_move("instruct")
+class InstructMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        slug = target.last_move_slug
+        slot = next((s for s in target.moves.slots if s.move_slug == slug), None) if slug else None
+        if (slug is None or target.last_move_powered or slug in _NO_INSTRUCT or slug.startswith(("max-", "g-max-")) or slot is None or slot.pp <= 0
+                or target.fainted):
+            _failed(ctx)
+            return
+        ctx.log(bt("moves.gap_fill.instructed", user=ctx.user.name, target=target.name))
+        foe_side = ctx.battle.field.other_side(target.side)
+        targets = [b for b in foe_side.active if b is not None and not b.fainted][:1]
+        slot.pp -= 1
+        await ctx.engine._use_called_move(ctx, target, slug, targets=targets)
+
+
+_NO_ME_FIRST = frozenset({ "chatter", "counter", "covet", "focus-punch", "me-first", "metal-burst", "mirror-coat", "struggle", "thief" })
+
+
+@register_move("me-first")
+class MeFirstMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        action = ctx.engine._queued.get(id(target))
+        slug = getattr(action, "move_slug", None)
+        if slug is None or target.acted_this_turn or slug in _NO_ME_FIRST or getattr(action, "gimmick", None) == "z" or target.dynamax_turns:
+            _failed(ctx)
+            return
+        spec = ctx.engine.moves.spec(slug)
+        if spec.category is MoveCategory.STATUS:
+            _failed(ctx)
+            return
+        await ctx.engine._use_called_move(ctx, ctx.user, slug, targets=[target], me_first=True)
+
+
+_NO_ASSIST = frozenset({
+    "assist", "belch", "bestow", "bounce", "chatter", "circle-throw", "copycat", "counter", "covet", "destiny-bond", "detect",
+    "dig", "dive", "dragon-tail", "endure", "feint", "fly", "focus-punch", "follow-me", "helping-hand", "me-first",
+    "metronome", "mimic", "mirror-coat", "mirror-move", "nature-power", "phantom-force", "protect", "rage-powder",
+    "shadow-force", "sketch", "sleep-talk", "snatch", "struggle", "switcheroo", "thief", "transform", "trick",
+    "uproar", "sky-drop", "spiky-shield", "kings-shield", "baneful-bunker", "spotlight", "magic-coat", "hold-hands"
+})
+
+
+@register_move("assist")
+class AssistMove(SelfMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        pool: list[str] = []
+        for mate in (user.side.roster if user.side else []):
+            if mate is user:
+                continue
+            pool += [s.move_slug for s in mate.moves.slots
+                     if s.move_slug not in _NO_ASSIST and not s.move_slug.startswith(("max-", "g-max-"))]
+        if not pool:
+            _failed(ctx)
+            return
+        slug = random.choice(pool)
+        await ctx.engine._use_called_move(ctx, user, slug)

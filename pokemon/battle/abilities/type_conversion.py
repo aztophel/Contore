@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from ..ability import Ability
 from ..ability_util import attacker_breaks_mold
 from ..fixed import modify_raw
-from ..move_spec import MoveCategory
+from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..text import bt
 from pokemon.dex.abilities_repo import NORMAL_CONVERT_ABILITY
@@ -115,3 +115,15 @@ class HeavyMetal(Ability):
 class LightMetal(Ability):
     async def on_modify_weight(self, ctx: Context, owner: Battler, weight_kg: float) -> float | None:
         return weight_kg / 2.0
+
+
+Galvanize = _type_convert("galvanize", "Galvanize")
+
+
+@register_ability("liquid-voice")
+class LiquidVoice(Ability):
+    async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
+        return "Water" if owner is ctx.user and MoveFlag.SOUND in ctx.move.spec.flags else None
+
+
+_type_convert("dragonize", "Dragonize")

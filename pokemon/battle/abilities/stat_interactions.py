@@ -106,3 +106,20 @@ class Simple(Ability):
         if ctx.ruleset.number == 4:
             return None
         return delta * 2
+
+
+@register_ability("mirror-armor")
+class MirrorArmor(Ability):
+    async def on_stat_drop_immunity(self, ctx, owner: Battler, key: str) -> bool | None:
+        source = getattr(ctx, "user", None)
+        if source is None or source is owner or source.fainted or attacker_breaks_mold(ctx) or getattr(ctx, "mirror_armor_active", False):
+            return None
+        ctx.mirror_armor_active = True
+        try:
+            ctx.log(bt("abilities.gap_fill.mirror_armor", owner=owner.name))
+            msg = await source.clamp_stage(ctx, key, owner.incoming_drop or -1, from_foe=True)
+            if msg:
+                ctx.log(msg)
+        finally:
+            ctx.mirror_armor_active = False
+        return True

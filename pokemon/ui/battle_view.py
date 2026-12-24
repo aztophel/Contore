@@ -275,11 +275,6 @@ async def start_boss_encounter(
 
 
 class DuelObserver:
-    """The one channel message of a private duel: the battle as a spectator sees it, with no menus.
-
-    Both trainers pick their actions in DM panels; this message just follows the battle along.
-    """
-
     def __init__(self, hub: BattleView):
         self.hub = hub
         self.message = None
@@ -315,11 +310,9 @@ class DuelObserver:
         except HTTPException as e:
             if e.status != 401 and e.code != 50027:
                 raise
-            # The command's webhook token expired; the bot can still edit its own message directly.
             await self.hub.bot.get_partial_messageable(message.channel.id).get_partial_message(message.id).edit(**kwargs, view=None)
 
     async def _repost(self, *, embed: Embed, attachments) -> None:
-        """The channel message was deleted: post a fresh one so spectators can still follow along."""
         hub = self.hub
         channel = hub.bot.get_channel(hub.channel_id) or await hub.bot.fetch_channel(hub.channel_id)
         for file in attachments:
@@ -840,7 +833,6 @@ class BattleView(View):
             await interaction.followup.send(await ut_user(actor_id, "battle_view.reply.menu_expired"), ephemeral=True)
 
     async def _advance(self, interaction: Interaction | None, action, actor_id: int, epoch: int) -> bool:
-        """Queue an action and resolve the turn if it was the last one. False if the turn moved on first."""
         async with self.engine.ui_lock:
             if self.engine.is_over or epoch != self.engine.ui_epoch:
                 return False
@@ -1212,7 +1204,7 @@ class RunConfirmView(_ChildBattleView):
 _GIMMICKS = {
     "z": ("battle_view.gimmick.z", PartialEmoji(name="z_ring", id=1585094386352656515)),
     "dynamax": ("battle_view.gimmick.dynamax", PartialEmoji(name="dynamax_band", id=1582295785507397783)),
-    "tera": ("battle_view.gimmick.tera", PartialEmoji(name="tera_orb", id=1585094382166736926))
+    "tera": ("battle_view.gimmick.tera", PartialEmoji(name="tera_orb", id=1585607619807285310))
 }
 
 

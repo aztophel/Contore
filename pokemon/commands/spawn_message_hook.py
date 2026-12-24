@@ -126,8 +126,8 @@ async def _expire_spawn(channel_id: int, message_id: int, ospawn: dict, timeout:
             pass
 
 
-async def spawn_pokemon(channel, ruleset) -> None:
-    encounter: WildEncounter = roll_wild_encounter(ruleset, cr_neutral_legendary=True)
+async def spawn_pokemon(channel, ruleset, rules_generation: int | None = None) -> None:
+    encounter: WildEncounter = roll_wild_encounter(ruleset, cr_neutral_legendary=True, rules_generation=rules_generation)
 
     file, fallback_url = await _make_silhouette(sprite_url(encounter.species.id, encounter.shiny, form_slug=encounter.form_slug, female=encounter.gender == "female"))
 
@@ -175,7 +175,7 @@ async def handle_pokemon_spawn(message: Message) -> None:
         return
 
     channel = message.guild.get_channel_or_thread(spawn_channel_id) or message.channel
-    await spawn_pokemon(channel, dex_ruleset_for(cfg))
+    await spawn_pokemon(channel, dex_ruleset_for(cfg), cfg.get("generation"))
 
 
 def reset_guild_message_count(guild_id: int) -> None:

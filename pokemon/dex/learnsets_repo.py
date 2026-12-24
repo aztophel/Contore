@@ -50,6 +50,7 @@ class Learnset:
     egg_moves: tuple[str, ...] = ()
     tm_moves: tuple[str, ...] = ()
     tutor_moves: tuple[str, ...] = ()
+    event_moves: tuple[str, ...] = ()
 
     def moves_at_or_below(self, level: int) -> list[str]:
         return [slug for lvl, slug in self.level_moves if lvl <= level]
@@ -59,7 +60,7 @@ class Learnset:
 
     def all_learnable(self) -> set[str]:
         return {slug for _, slug in self.level_moves} | set(self.egg_moves) \
-            | set(self.tm_moves) | set(self.tutor_moves)
+            | set(self.tm_moves) | set(self.tutor_moves) | set(self.event_moves)
 
 
 def _learnset_from_dict(species_id: int, raw: dict) -> Learnset:
@@ -68,7 +69,8 @@ def _learnset_from_dict(species_id: int, raw: dict) -> Learnset:
         level_moves=tuple((lvl, slug) for lvl, slug in raw.get("level_moves", ())),
         egg_moves=tuple(raw.get("egg_moves", ())),
         tm_moves=tuple(raw.get("tm_moves", ())),
-        tutor_moves=tuple(raw.get("tutor_moves", ()))
+        tutor_moves=tuple(raw.get("tutor_moves", ())),
+        event_moves=tuple(raw.get("event_moves", ()))
     )
 
 

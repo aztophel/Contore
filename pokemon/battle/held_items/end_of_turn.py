@@ -4,11 +4,11 @@ from typing import TYPE_CHECKING
 from random import choice, randint
 
 from pokemon.dex.natures import NATURE_MODS
-from pokemon.dex.stat_keys import STAGE_KEYS
+from pokemon.dex.stat_keys import STAGE_KEYS, CORE_STAGE_KEYS
 
-from ..ability_util import ABILITY_STATUS_IMMUNITY, lose_held_item
+from ..ability_util import ABILITY_STATUS_IMMUNITY, lose_held_item, makes_contact
 from ..items import HeldItem, _item_classes, register_item
-from ..volatile import Confusion
+from ..volatile_base import Confusion
 from ..text import bt, status_name
 
 if TYPE_CHECKING:
@@ -73,7 +73,7 @@ ToxicOrb = _status_orb("Toxic Orb", "bad_poison", "Toxic Orb")
 @register_item("Sitrus Berry")
 class SitrusBerry(HeldItem):
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
-        if owner.fainted or owner.berry_used:
+        if owner.fainted or owner.berry_used or owner.heal_prevented():
             return
         if not (0 < owner.vitals.hp <= owner.vitals.max_hp // 2):
             return
@@ -89,7 +89,7 @@ class SitrusBerry(HeldItem):
 @register_item("Oran Berry")
 class OranBerry(HeldItem):
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
-        if owner.fainted or owner.berry_used:
+        if owner.fainted or owner.berry_used or owner.heal_prevented():
             return
         if not (0 < owner.vitals.hp <= owner.vitals.max_hp // 2):
             return
@@ -175,7 +175,7 @@ def _pinch_hp_berry(item_name: str) -> type[HeldItem]:
     @register_item(item_name)
     class _PinchHPBerry(HeldItem):
         async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
-            if owner.fainted or owner.berry_used:
+            if owner.fainted or owner.berry_used or owner.heal_prevented():
                 return
             gen, max_hp = ctx.ruleset.number, owner.vitals.max_hp
             limit = max_hp // 2 if gen <= 6 else pinch_limit(ctx, owner)
@@ -270,3 +270,179 @@ _berries_answer_update()
 
 Leftovers.residual_order = BlackSludge.residual_order = (5, 4)
 Leftovers.residual_order_gen4 = BlackSludge.residual_order_gen4 = (10, 4)
+
+
+@register_item("Sticky Barb")
+class StickyBarb(HeldItem):
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or owner.effective_ability() == "magic-guard":
+            return
+        dmg = max(1, owner.vitals.max_hp // 8)
+        owner.vitals.hp = max(0, owner.vitals.hp - dmg)
+        ctx.log(bt("held_items.gap_fill.sticky_barb_hurt", owner=owner.name, dmg=dmg))
+
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
+        attacker = ctx.user
+        if (owner in ctx.targets and makes_contact(ctx) and not attacker.fainted and not attacker.identity.held_item
+                and attacker is not owner):
+            attacker.identity.held_item = owner.identity.held_item
+            owner.identity.held_item = None
+            ctx.engine.sync_ability_and_item(attacker)
+            ctx.engine.sync_ability_and_item(owner)
+            ctx.log(bt("held_items.gap_fill.sticky_barb_moved", attacker=attacker.name, owner=owner.name))
+
+
+@register_item("Enigma Berry")
+class EnigmaBerry(HeldItem):
+    consumable = True
+
+    async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
+        if owner not in ctx.targets or ctx.result.effectiveness <= 1.0 or owner.fainted or owner.vitals.hp >= owner.vitals.max_hp or owner.heal_prevented():
+            return
+        heal = max(1, owner.vitals.max_hp // 4)
+        owner.heal(heal)
+        _consume(owner, ctx)
+        ctx.log(bt("held_items.gap_fill.berry_restored", owner=owner.name, berry="Enigma Berry", heal=heal))
+
+
+@register_item("Leppa Berry")
+class LeppaBerry(HeldItem):
+    consumable = True
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or owner.berry_used:
+            return
+        slot = next((s for s in owner.moves.slots if s.pp <= 0 < s.max_pp), None)
+        if slot is None:
+            return
+        slot.pp = min(slot.max_pp, 10)
+        _consume(owner, ctx)
+        ctx.log(bt("held_items.gap_fill.leppa", owner=owner.name, move=ctx.engine.moves.spec(slot.move_slug).display_name))
+
+
+@register_item("Micle Berry")
+class MicleBerry(HeldItem):
+    consumable = True
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or owner.berry_used or owner.vitals.hp > owner.vitals.max_hp // 4 or owner.vitals.hp <= 0:
+            return
+        owner.micle_ready = True
+        _consume(owner, ctx)
+        ctx.log(bt("held_items.gap_fill.micle", owner=owner.name))
+
+    async def on_accuracy_modifier(self, ctx: MoveContext, owner: Battler, accuracy: float) -> float | None:
+        if owner is ctx.user and owner.micle_ready:
+            owner.micle_ready = False
+            return accuracy * 1.2
+        return None
+
+
+@register_item("Berry Juice")
+class BerryJuice(HeldItem):
+    consumable = True
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or owner.heal_prevented() or not (0 < owner.vitals.hp <= owner.vitals.max_hp // 2):
+            return
+        heal = owner.heal(20)
+        lose_held_item(owner, ctx)
+        ctx.log(bt("held_items.gap_fill.berry_restored", owner=owner.name, berry="Berry Juice", heal=heal))
+
+
+def _heal_berry_gen2(name: str, amount: int):
+    @register_item(name)
+    class _OldBerry(HeldItem):
+        consumable = True
+
+        async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+            if owner.fainted or not (0 < owner.vitals.hp <= owner.vitals.max_hp // 2):
+                return
+            heal = owner.heal(amount)
+            _consume(owner, ctx)
+            ctx.log(bt("held_items.gap_fill.berry_restored", owner=owner.name, berry=name, heal=heal))
+    return _OldBerry
+
+
+_heal_berry_gen2("Berry", 10)
+_heal_berry_gen2("Gold Berry", 30)
+
+
+def _cure_berry_gen2(name: str, statuses: tuple[str, ...], confusion: bool = False):
+    @register_item(name)
+    class _OldCure(HeldItem):
+        consumable = True
+
+        async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+            if owner.fainted or owner.berry_used:
+                return
+            cured = False
+            if owner.vitals.status in statuses:
+                owner.vitals.status, owner.vitals.status_turns, owner.vitals.toxic_counter = None, 0, 0
+                cured = True
+            if confusion and owner.has(Confusion):
+                owner.remove(Confusion, ctx.engine.events)
+                cured = True
+            if cured:
+                _consume(owner, ctx)
+                ctx.log(bt("held_items.gap_fill.berry_cured", owner=owner.name, berry=name))
+    return _OldCure
+
+
+_cure_berry_gen2("Burnt Berry", ("freeze",))
+_cure_berry_gen2("Ice Berry", ("burn",))
+_cure_berry_gen2("Mint Berry", ("sleep",))
+_cure_berry_gen2("PRZ Cure Berry", ("paralysis",))
+_cure_berry_gen2("PSN Cure Berry", ("poison", "bad_poison"))
+_cure_berry_gen2("Bitter Berry", (), confusion=True)
+_cure_berry_gen2("Miracle Berry", ("burn", "freeze", "paralysis", "poison", "bad_poison", "sleep"), confusion=True)
+
+
+@register_item("Mystery Berry")
+class MysteryBerry(HeldItem):
+    consumable = True
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or owner.berry_used:
+            return
+        slot = next((s for s in owner.moves.slots if s.pp <= 0 < s.max_pp), None)
+        if slot is None:
+            return
+        slot.pp = min(slot.max_pp, 5)
+        _consume(owner, ctx)
+        ctx.log(bt("held_items.gap_fill.leppa", owner=owner.name, move=ctx.engine.moves.spec(slot.move_slug).display_name))
+
+
+_CURES = {
+    "Cheri Berry": ("paralysis",), "Chesto Berry": ("sleep",), "Pecha Berry": ("poison", "bad_poison"), "Rawst Berry": ("burn",),
+    "Aspear Berry": ("freeze",), "Lum Berry": ("paralysis", "sleep", "poison", "bad_poison", "burn", "freeze")
+}
+
+
+async def eat_stolen_berry(ctx: MoveContext, eater: Battler, berry: str, *, message: str = "held_items.gap_fill.ate_stolen_berry") -> None:
+    eater.ate_berry = True
+    ctx.log(bt(message, owner=eater.name, berry=berry))
+    if berry in ("Sitrus Berry", "Enigma Berry"):
+        eater.heal(max(1, eater.vitals.max_hp // 4))
+    elif berry in ("Oran Berry", "Berry"):
+        eater.heal(10)
+    elif berry == "Gold Berry":
+        eater.heal(30)
+    elif berry in _PINCH_HP_BERRIES:
+        eater.heal(max(1, eater.vitals.max_hp // 3))
+    elif berry in _PINCH_STAT_BERRIES:
+        msg = await eater.clamp_stage(ctx, _PINCH_STAT_BERRIES[berry], 1)
+        if msg:
+            ctx.log(msg)
+    elif berry == "Starf Berry":
+        stat = choice([s for s in CORE_STAGE_KEYS if eater.stages.get(s, 0) < 6] or ["atk"])
+        msg = await eater.clamp_stage(ctx, stat, 2)
+        if msg:
+            ctx.log(msg)
+    elif berry in _CURES:
+        if eater.vitals.status in _CURES[berry]:
+            eater.vitals.status, eater.vitals.status_turns, eater.vitals.toxic_counter = None, 0, 0
+        if berry == "Lum Berry" and eater.has(Confusion):
+            eater.remove(Confusion, ctx.engine.events)
+    elif berry == "Persim Berry" and eater.has(Confusion):
+        eater.remove(Confusion, ctx.engine.events)

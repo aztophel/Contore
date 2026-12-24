@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-NATURE_MODS: dict[str, tuple[str, str] | None] = {  # (raised stat, lowered stat); in the order the games list them
+NATURE_MODS: dict[str, tuple[str, str] | None] = {
     "Hardy": None,
     "Lonely": ("atk", "def"),
     "Brave": ("atk", "spe"),

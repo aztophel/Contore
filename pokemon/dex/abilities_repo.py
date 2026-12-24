@@ -26,4 +26,4 @@ def get_default_repository() -> AbilityFlavorTextRepository:
 
 
 PINCH_ABILITY_TYPE = { "blaze": "Fire", "overgrow": "Grass", "torrent": "Water", "swarm": "Bug" }
-NORMAL_CONVERT_ABILITY = { "aerilate": "Flying", "pixilate": "Fairy", "refrigerate": "Ice", "galvanize": "Electric" }
+NORMAL_CONVERT_ABILITY = { "aerilate": "Flying", "pixilate": "Fairy", "refrigerate": "Ice", "galvanize": "Electric", "dragonize": "Dragon" }

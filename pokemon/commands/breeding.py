@@ -6,7 +6,8 @@ from datetime import datetime, timedelta
 from json import loads
 from random import choice, randint, random, sample
 
-from discord import AllowedMentions, Embed, Interaction, app_commands
+from discord import AllowedMentions, Embed, Interaction
+from discord.app_commands import describe
 from discord.ext import tasks
 
 from core import i18n
@@ -324,7 +325,7 @@ def _schedule_breed_notification(bot, owner_id: int, pokemon_id: int, ready_at_t
 
 
 @pokemon_group.command(name="breed", description="Breed two compatible Pokémon (yours, or yours + a partner's)")
-@app_commands.describe(
+@describe(
     your_pokemon="Pokémon ID, nickname, or species name",
     partner_pokemon="Your Pokémon (ID/nickname/species), or another trainer's Pokémon ID"
 )
@@ -519,7 +520,7 @@ async def hatch_due_eggs(bot) -> None:
             egg["owner_id"], egg["species_id"], 1, loads(egg["ivs"]),
             egg.get("nature") or choice(NATURES),
             shiny=shiny, caught_guild_id=None, ball_type=egg["ball_type"],
-            initial_moves=initial_moves, ability=egg.get("ability") or pick_ability(sp),
+            initial_moves=initial_moves, ability=egg.get("ability") or "",
             gender=roll_gender(sp), form=egg.get("form"), friendship=sp.base_friendship
         )
         await repository.delete_egg(egg["id"])

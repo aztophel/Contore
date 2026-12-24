@@ -11,8 +11,8 @@ from io import BytesIO
 from typing import Any
 
 import discord
-from discord import ButtonStyle, File, Interaction, Message, SelectOption, app_commands
-from discord.app_commands import ContextMenu, Group, allowed_contexts, allowed_installs, describe
+from discord import ButtonStyle, File, Interaction, Message, SelectOption
+from discord.app_commands import ContextMenu, Group, allowed_contexts, allowed_installs, choices, command, describe
 from discord.ext import commands
 from discord.ui import Button, Select, View
 
@@ -358,14 +358,14 @@ class QuotePageMessage(View):
 
     async def remove_quote(self, ctx: Interaction):
         if ctx.user.id != self.user_id:
-            await ctx.response.send_message(f"You can't remove quotes from <@{self.user_id}>'s quotebook.", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.book.not_yours", user=f"<@{self.user_id}>"), ephemeral=True)
             return
         removed = self.quotes.pop(self.current_page)
         self.images.pop(self.current_page)
         await db.db_remove_quote(self.user_id, removed["id"])
         if not self.quotes:
             self.stop()
-            await ctx.response.edit_message(content="You removed your last quote.", attachments=[], view=None)
+            await ctx.response.edit_message(content=await i18n.t(ctx.user.id, "quote.book.removed_last"), attachments=[], view=None)
             return
         self.current_page = max(0, self.current_page - 1)
         await self.update_buttons(ctx)
@@ -485,7 +485,7 @@ class QuotesCog(commands.Cog):
         index="The index of the quote to start on"
     )
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @app_commands.choices(sort=VIEW_SORT.choices, order=VIEW_ORDER.choices, filter_type=VIEW_FILTER.choices)
+    @choices(sort=VIEW_SORT.choices, order=VIEW_ORDER.choices, filter_type=VIEW_FILTER.choices)
     async def quotes_view(
         self, ctx: Interaction,
         sort: str = "Date Added",
@@ -500,7 +500,7 @@ class QuotesCog(commands.Cog):
         filter_type = VIEW_FILTER.resolve(filter_type)
         quotes = await db.db_get_quotes(ctx.user.id)
         if not quotes:
-            await ctx.response.send_message("you don't have any quotes!", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.book.empty"), ephemeral=True)
             return
 
         if filter_type and filter:
@@ -518,11 +518,11 @@ class QuotesCog(commands.Cog):
                     gid = int(re.sub(r"\D", "", filter))
                     quotes = [q for q in quotes if q["guild_id"] == gid]
             except (ValueError, TypeError):
-                await ctx.response.send_message("Invalid filter value for the selected filter type.", ephemeral=True)
+                await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.book.bad_filter"), ephemeral=True)
                 return
 
             if not quotes:
-                await ctx.response.send_message("No quotes match that filter.", ephemeral=True)
+                await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.book.no_match"), ephemeral=True)
                 return
 
         if sort == "Date Added":
@@ -540,7 +540,7 @@ class QuotesCog(commands.Cog):
             quotes = [q for _, q in sorted(zip(keys, quotes), key=lambda pair: pair[0])]
 
         if index < 1 or index > len(quotes):
-            await ctx.response.send_message(f"cannot use indices outside 1–{len(quotes)}", ephemeral=True)
+            await ctx.response.send_message(await i18n.t(ctx.user.id, "quote.book.bad_index", count=len(quotes)), ephemeral=True)
             return
 
         if order == "Descending":
@@ -596,7 +596,7 @@ class QuotesCog(commands.Cog):
         panel, png = built
         panel.message = await ctx.followup.send(file=File(BytesIO(png), "quote.png"), view=panel, wait=True)
 
-    @app_commands.command(name="quote", description="Turn a message into a quote image")
+    @command(name="quote", description="Turn a message into a quote image")
     @describe(
         message="A message link or ID to quote",
         text="Or: custom text to put in a quote",
@@ -624,8 +624,10 @@ class QuotesCog(commands.Cog):
                 await ctx.followup.send(await i18n.t(ctx.user.id, "quote.no_custom_text"), ephemeral=True)
                 return
             avatar = await self.avatar_bytes(who)
-            built = (QuotePanel(self, ctx.user.id, data, avatar, style, await i18n.get_user_language(ctx.user.id)),
-                     await self.render(data, style, avatar))
+            built = (
+                QuotePanel(self, ctx.user.id, data, avatar, style, await i18n.get_user_language(ctx.user.id)),
+                await self.render(data, style, avatar)
+            )
         if isinstance(built, str):
             await ctx.followup.send(built, ephemeral=True)
             return

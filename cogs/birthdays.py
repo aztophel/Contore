@@ -4,9 +4,9 @@ import re
 from datetime import datetime
 from typing import Union
 
-from discord import AllowedMentions, Embed, Interaction, Role, Thread, User, app_commands
+from discord import AllowedMentions, Embed, Interaction, Role, Thread, User
 from discord.abc import GuildChannel, Messageable
-from discord.app_commands import describe, guild_only
+from discord.app_commands import AppInstallationType, Group, checks, allowed_contexts, command, describe, guild_only
 from discord.ext import commands, tasks
 
 import core.db as db
@@ -16,10 +16,11 @@ from core.permissions import is_owner
 from core.scheduling import sleep_until_next_hour
 
 
-_MONTHS = {name: i for i, names in enumerate((
+_MONTHS = { name: i for i, names in enumerate((
     ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
     ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"),
-    ("november", "nov"), ("december", "dec")), start=1) for name in names}
+    ("november", "nov"), ("december", "dec")), start=1
+) for name in names }
 _ORDINAL_SUFFIX = re.compile(r"(?<=\d)(st|nd|rd|th)\b", re.IGNORECASE)
 _NOISE_WORDS = re.compile(r"\b(of|the|on|born|my|birthday|is)\b", re.IGNORECASE)
 
@@ -130,11 +131,11 @@ class BirthdaysCog(commands.Cog):
     def cog_unload(self):
         self._birthday_task.cancel()
 
-    birthday_group = app_commands.Group(name="birthday", description=".", allowed_contexts=ALL, allowed_installs=app_commands.AppInstallationType(guild=True, user=True))
+    birthday_group = Group(name="birthday", description=".", allowed_contexts=ALL, allowed_installs=AppInstallationType(guild=True, user=True))
 
     @birthday_group.command(name="set", description="Set your birthday!")
     @describe(date="e.g. 2001-03-14, 3/14, 14 March, Mar 14th 2001")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def birthday_set(self, ctx: Interaction, date: str):
         lang = await i18n.get_user_language(ctx.user.id)
         try:
@@ -146,7 +147,7 @@ class BirthdaysCog(commands.Cog):
         await ctx.response.send_message(i18n.tr(lang, "birthdays.set", date=_display_birthday(lang, stored)))
 
     @birthday_group.command(name="forget", description="Remove your birthday from Contore")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def birthday_forget(self, ctx: Interaction):
         if await db.db_delete_birthday(ctx.user.id):
             await ctx.response.send_message(await i18n.t(ctx.user.id, "birthdays.forgotten"))
@@ -155,20 +156,20 @@ class BirthdaysCog(commands.Cog):
 
     @birthday_group.command(name="view", description="View someone's (or your own) birthday")
     @describe(user="The user whose birthday you want to view")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def birthday_view(self, ctx: Interaction, user: User = None):
         user = user or ctx.user
         lang = await i18n.get_user_language(ctx.user.id)
         birthday = await db.db_get_birthday(user.id)
         if birthday is not None:
             date = _format_date(lang, _stored_to_date(birthday))
-            await ctx.response.send_message(i18n.tr(lang, "birthdays.view", name=user.display_name, date=date))
+            await ctx.response.send_message(i18n.tr(lang, "birthdays.view", name=user.display_name, date=date), allowed_mentions=AllowedMentions.none())
         else:
-            await ctx.response.send_message(i18n.tr(lang, "birthdays.view_none", name=user.display_name))
+            await ctx.response.send_message(i18n.tr(lang, "birthdays.view_none", name=user.display_name), allowed_mentions=AllowedMentions.none())
 
     @birthday_group.command(name="remove", description="Remove a user's birthday (owner only)")
     @describe(user="The user whose birthday you want to remove")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     @is_owner()
     async def birthday_remove(self, ctx: Interaction, user: User):
         if await db.db_delete_birthday(user.id):
@@ -178,7 +179,7 @@ class BirthdaysCog(commands.Cog):
 
     @birthday_group.command(name="forceset", description="Set a user's birthday (owner only)")
     @describe(user="The user whose birthday you want to set", date="e.g. 2001-03-14, 3/14, 14 March")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     @is_owner()
     async def birthday_forceset(self, ctx: Interaction, user: User, date: str):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -191,10 +192,10 @@ class BirthdaysCog(commands.Cog):
         await ctx.response.send_message(i18n.tr(lang, "birthdays.forceset", user=user.mention, date=_display_birthday(lang, stored)))
 
     @birthday_group.command(name="role", description="Sets the birthday role to give to birthday people on their birthdays")
-    @app_commands.checks.has_permissions(manage_roles=True, manage_guild=True)
+    @checks.has_permissions(manage_roles=True, manage_guild=True)
     @guild_only()
     @describe(role="The role to assign")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def birthday_role(self, ctx: Interaction, role: Role = None):
         if not ctx.permissions.manage_guild:
             return
@@ -206,13 +207,14 @@ class BirthdaysCog(commands.Cog):
             return
         data = await db.db_get_birthday_data(ctx.guild_id) or [-1, -1]
         await db.db_set_birthday_data(ctx.guild_id, role.id if role else -1, data[1])
-        await ctx.response.send_message(await i18n.t(ctx.user.id, "birthdays.role_set", role=role.mention), ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "birthdays.role_set", role=role.mention) if role else
+            await i18n.t(ctx.user.id, "birthdays.role_cleared"), ephemeral=True)
 
     @birthday_group.command(name="channel", description="Set birthday announcement channel")
-    @app_commands.checks.has_permissions(manage_roles=True, manage_guild=True, manage_channels=True)
+    @checks.has_permissions(manage_roles=True, manage_guild=True, manage_channels=True)
     @guild_only()
     @describe(channel="Channel for birthday messages")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def birthday_channel(self, ctx: Interaction, channel: Union[GuildChannel, Thread] = None):
         if not ctx.permissions.manage_guild:
             return
@@ -227,23 +229,24 @@ class BirthdaysCog(commands.Cog):
             return
         data = await db.db_get_birthday_data(ctx.guild_id) or [-1, -1]
         await db.db_set_birthday_data(ctx.guild_id, data[0], channel.id if channel else -1)
-        await ctx.response.send_message(await i18n.t(ctx.user.id, "birthdays.channel_set", channel=channel.mention), ephemeral=True)
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "birthdays.channel_set", channel=channel.mention) if channel else
+            await i18n.t(ctx.user.id, "birthdays.channel_cleared"), ephemeral=True)
 
-    @app_commands.command(name="birthdays", description="Displays upcoming birthdays")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @command(name="birthdays", description="Displays upcoming birthdays")
+    @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def birthdays(self, ctx: Interaction):
         lang = await i18n.get_user_language(ctx.user.id)
-        now = datetime.now()
+        today = datetime.now().date()
         upcoming = []
         for uid, info in (await db.db_get_all_birthdays()).items():
             member = ctx.guild.get_member(uid) if ctx.guild else None
             if not member:
                 continue
             bd = _stored_to_date(info)
-            this_year = _this_year(bd, now.year)
-            if this_year < now:
-                this_year = _this_year(bd, now.year + 1)
-            upcoming.append((member.display_name, this_year, (this_year - now).days))
+            this_year = _this_year(bd, today.year)
+            if this_year.date() < today:
+                this_year = _this_year(bd, today.year + 1)
+            upcoming.append((member.display_name, this_year, (this_year.date() - today).days))
         upcoming.sort(key=lambda x: x[2])
         embed = Embed(title=i18n.tr(lang, "birthdays.upcoming_title"), color=0xEB459F)
         for name, bd, days in upcoming:
@@ -277,7 +280,7 @@ class BirthdaysCog(commands.Cog):
                     continue
 
                 bd = _stored_to_date(birthday_info)
-                is_today = bd.day == now.day and bd.month == now.month
+                is_today = _this_year(bd, now.year).date() == now.date()
                 if birthday_role:
                     try:
                         if is_today and birthday_role not in member.roles:

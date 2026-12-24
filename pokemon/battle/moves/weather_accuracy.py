@@ -18,7 +18,7 @@ def _weather_accuracy_move(slug: str, never_misses_in: frozenset[str], half_in: 
     @register_move(slug)
     class _WeatherAccuracyMove(BasicMove):
         async def on_modify_accuracy(self, ctx: MoveContext, target: Battler, accuracy: float) -> float | None:
-            weather = ctx.field.weather
+            weather = ctx.field.weather_for(target)
             if min_gen > ctx.ruleset.number:
                 return None
             if weather in never_misses_in:

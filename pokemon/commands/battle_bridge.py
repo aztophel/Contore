@@ -316,8 +316,8 @@ async def _grant_xp(bot, pid: int, amount: int, engine_log: list[str], *, friend
         await handle_level_up(bot, pid, old_level, new_level, engine_log, ruleset)
         species = get_species_repo().get(p["species_id"])
         if species and p.get("current_hp") is not None and not p.get("fainted_at"):
-            old_max = pokemon_max_hp({**p, "level": old_level}, species)
-            new_max = pokemon_max_hp(p, species)
+            old_max = pokemon_max_hp({**p, "level": old_level}, species, ruleset)
+            new_max = pokemon_max_hp(p, species, ruleset)
             gained = max(0, new_max - old_max)
             await set_pokemon_current_hp(pid, min(new_max, p["current_hp"] + gained))
 
@@ -483,23 +483,29 @@ async def finalize_catch(bot, engine, my_side, *, guild_id: int | None, spawn: d
     species = enc.species
     log: list[str] = []
 
-    if spawn is not None and spawn.get("claimed"):
-        return [_t(engine.lang, "got_away")]
-
-    if species.rarity in ("legendary", "mythical"):
-        await record_legendary_catch(uid, species.id)
-        await set_trainer_flag(uid, "has_" + species.rarity, True)
+    if spawn is not None:
+        if spawn.get("claimed"):
+            return [_t(engine.lang, "got_away")]
+        spawn["claimed"] = True
 
     heal_ball = ball == "Heal Ball"
     moves = [moveset_mod.MoveSlot(name=s.move_slug, pp=s.max_pp if heal_ball else s.pp, max_pp=s.max_pp)
              for s in wild.moves.slots]
-    pid = await add_pokemon(
-        uid, species.id, enc.level, enc.ivs, enc.nature, shiny=enc.shiny, caught_guild_id=guild_id,
-        ball_type=ball, initial_moves=moves, ability=wild.identity.ability_slug, gender=enc.gender,
-        form=enc.form_slug, held_item=wild.identity.held_item or None,
-        friendship=200 if ball == "Friend Ball" else species.base_friendship,
-        tera_type=wild.tera_type
-    )
+    try:
+        pid = await add_pokemon(
+            uid, species.id, enc.level, enc.ivs, enc.nature, shiny=enc.shiny, caught_guild_id=guild_id,
+            ball_type=ball, initial_moves=moves, ability=wild.identity.ability_slug, gender=enc.gender,
+            form=enc.form_slug, held_item=wild.identity.held_item or None,
+            friendship=200 if ball == "Friend Ball" else species.base_friendship,
+            tera_type=wild.tera_type
+        )
+    except BaseException:
+        if spawn is not None:
+            spawn["claimed"] = False
+        raise
+    if species.rarity in ("legendary", "mythical"):
+        await record_legendary_catch(uid, species.id)
+        await set_trainer_flag(uid, "has_" + species.rarity, True)
     if heal_ball:
         await set_pokemon_hp_status(pid, None, None)
     else:

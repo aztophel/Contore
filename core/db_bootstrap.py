@@ -156,6 +156,8 @@ def ensure_postgres_ready(database_url: str) -> bool:
         print("[PG Bootstrap] Server didn't come up in time.")
         return False
 
+    quoted_password = password.replace("'", "''")
+
     role_exists = _run([
         "sudo", "-u", "postgres", "psql", "-tAc",
         f"SELECT 1 FROM pg_roles WHERE rolname='{user}'"
@@ -164,13 +166,13 @@ def ensure_postgres_ready(database_url: str) -> bool:
     if not role_exists:
         print(f"[PG Bootstrap] Creating role '{user}'...")
         r = _run(["sudo", "-u", "postgres", "psql", "-c",
-                   f"CREATE ROLE {user} WITH LOGIN PASSWORD '{password}';"])
+                   f"CREATE ROLE {user} WITH LOGIN PASSWORD '{quoted_password}';"])
         if r.returncode != 0:
             print(f"[PG Bootstrap] Role creation failed:\n{r.stderr}")
             return False
     else:
         _run(["sudo", "-u", "postgres", "psql", "-c",
-              f"ALTER ROLE {user} WITH PASSWORD '{password}';"])
+              f"ALTER ROLE {user} WITH PASSWORD '{quoted_password}';"])
 
     db_exists = _run([
         "sudo", "-u", "postgres", "psql", "-tAc",

@@ -5,14 +5,16 @@ from random import random
 
 from pokemon.dex.items_repo import PLATE_TYPES, TYPE_BOOST_ITEMS
 from pokemon.dex.stat_keys import STAGE_KEYS
+from pokemon.dex.type_chart import GEN3_PHYSICAL_TYPES, TYPE_ORDER
 
-from ..ability_util import lose_held_item, makes_contact
+from ..ability_util import lose_held_item, makes_contact, move_type_of
 from ..fixed import chain_mod, modify_raw
 from ..items import DRIVE_NAMES, PLATE_NAMES, HeldItem, register_item
 from ..move_spec import MoveCategory, MoveFlag
-from ..volatile import Attract
 from ..text import bt
+from ..volatile import Attract, Disable, Encore, Taunt, Torment
 from .end_of_turn import _consume
+from ..volatile_base import HealBlocked
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -206,22 +208,17 @@ WideLens = _accuracy_item("Wide Lens", holder_is_target=False, chain=4505, legac
 ZoomLens = _accuracy_item("Zoom Lens", holder_is_target=False, chain=4915, legacy=1.2, needs_target_moved=True)
 
 
-
-
-_GEN3_PHYSICAL_TYPES = frozenset({ "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel" })
-
-
 def _type_boost_item(item_name: str, move_type: str, gen3_stat: bool = True, gen3_mult: int = 4505) -> type[HeldItem]:
     @register_item(item_name)
     class _TypeBoostItem(HeldItem):
         async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
-            if owner is not ctx.user or ctx.move.spec.type_name != move_type or (gen3_stat and ctx.ruleset.number == 3):
+            if owner is not ctx.user or ctx.move.spec.type_name != move_type or ctx.ruleset.number == 2 or (gen3_stat and ctx.ruleset.number == 3):
                 return None
             return modify_raw(power, 4915)
 
         def _gen3(self, ctx: MoveContext, owner: Battler, physical: bool) -> bool:
             return (gen3_stat and ctx.ruleset.number == 3 and owner is ctx.user and ctx.move.spec.type_name == move_type
-                    and (move_type in _GEN3_PHYSICAL_TYPES) == physical)
+                    and (move_type in GEN3_PHYSICAL_TYPES) == physical)
 
         async def on_modify_atk(self, ctx: MoveContext, owner: Battler, value: int) -> int | None:
             return modify_raw(value, gen3_mult) if self._gen3(ctx, owner, True) else None
@@ -385,7 +382,20 @@ RazorFang = _flinch_chance_item("Razor Fang")
 
 @register_item("Mental Herb")
 class MentalHerb(HeldItem):
-    pass
+    async def on_update(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted:
+            return
+        volatiles = [Attract]
+        if ctx.ruleset.number >= 5:
+            volatiles += [Taunt, Encore, Torment, Disable, HealBlocked]
+        held = [v for v in volatiles if owner.has(v)]
+        if not held and not owner.infatuated:
+            return
+        for volatile in held:
+            owner.remove(volatile, ctx.engine.events)
+        owner.infatuated = False
+        lose_held_item(owner, ctx)
+        ctx.log(bt("held_items.combat_items.owner_mental_herb_cured", owner=owner.name))
 
 
 @register_item("White Herb")
@@ -495,3 +505,142 @@ class SafetyGoggles(HeldItem):
             return None
         ctx.log(bt("held_items.combat_items.owner_safety_goggles_protected", owner=owner.name, move=ctx.move.spec.display_name))
         return True
+
+
+OGERPON = 1017
+
+
+def _mask(name: str) -> None:
+    @register_item(name)
+    class _Mask(HeldItem):
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
+            if owner is not ctx.user or owner.identity.species_id != OGERPON:
+                return None
+            return modify_raw(power, 4915)
+
+
+for _name in ("Wellspring Mask", "Hearthflame Mask", "Cornerstone Mask"):
+    _mask(_name)
+
+
+def _gem(type_name: str):
+    @register_item(f"{type_name} Gem")
+    class _Gem(HeldItem):
+        consumable = True
+
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
+            if (owner is not ctx.user or ctx.move.category is MoveCategory.STATUS or move_type_of(ctx) != type_name
+                    or getattr(ctx, "gem_used", False) or ctx.ruleset.number < 5 or ctx.future_hit):
+                return None
+            ctx.gem_used = True
+            return modify_raw(power, 6144 if ctx.ruleset.number == 5 else 5325)
+
+        async def on_after_move_self(self, ctx: MoveContext, owner: Battler) -> None:
+            if owner is ctx.user and getattr(ctx, "gem_used", False) and owner.identity.held_item == f"{type_name} Gem":
+                lose_held_item(owner, ctx)
+                ctx.log(bt("held_items.gap_fill.gem_strengthened", gem=f"{type_name} Gem", owner=owner.name, move=ctx.move.spec.display_name))
+    _Gem.__name__ = type_name + "Gem"
+    return _Gem
+
+
+for _t in TYPE_ORDER:
+    _gem(_t)
+
+
+def _species_item(name: str, species: set[int], *, atk=None, def_=None, spa=None, spd=None, spe=None, crit=0, untransformed=False):
+    @register_item(name)
+    class _SpeciesItem(HeldItem):
+        def _holds(self, owner: Battler) -> bool:
+            return owner.identity.species_id in species and not (untransformed and owner._pre_transform_slots is not None)
+
+        async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
+            return stage + crit if crit and owner is ctx.user and self._holds(owner) else None
+
+    def stat_hook(stat: str, mult):
+        async def handler(self, ctx, owner: Battler, value: int) -> int | None:
+            if not self._holds(owner):
+                return None
+            m = mult(ctx) if callable(mult) else mult
+            return int(value * m)
+        return handler
+    for stat, mult in (("atk", atk), ("def", def_), ("spa", spa), ("spd", spd), ("spe", spe)):
+        if mult is not None:
+            setattr(_SpeciesItem, f"on_modify_{stat}", stat_hook(stat, mult))
+    _SpeciesItem.__name__ = name.replace(" ", "")
+    return _SpeciesItem
+
+
+_species_item("Thick Club", { 104, 105 }, atk=2)
+_species_item("Deep Sea Scale", { 366 }, spd=2)
+_species_item("Deep Sea Tooth", { 366 }, spa=2)
+_species_item("Metal Powder", { 132 }, def_=lambda ctx: 2 if ctx.ruleset.number >= 5 else 1.5, untransformed=True)
+_species_item("Quick Powder", { 132 }, spe=2, untransformed=True)
+_species_item("Leek", { 83, 865 }, crit=2)
+_species_item("Stick", { 83, 865 }, crit=2)
+_species_item("Lucky Punch", { 113 }, crit=2)
+
+
+def _orb(name: str, species: set[int], types: tuple[str, str]):
+    @register_item(name)
+    class _Core(HeldItem):
+        async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
+            if owner is ctx.user and owner.identity.species_id in species and move_type_of(ctx) in types:
+                return modify_raw(power, 4915)
+            return None
+    _Core.__name__ = name.replace(" ", "")
+    return _Core
+
+
+_orb("Lustrous Globe", { 484 }, ("Water", "Dragon"))
+_orb("Adamant Crystal", { 483 }, ("Steel", "Dragon"))
+_orb("Griseous Core", { 487 }, ("Ghost", "Dragon"))
+
+
+@register_item("Pink Bow")
+@register_item("Polkadot Bow")
+class PinkBow(HeldItem):
+    async def on_modify_power(self, ctx: MoveContext, owner: Battler, power: int) -> int | None:
+        return modify_raw(power, 4505) if owner is ctx.user and move_type_of(ctx) == "Normal" else None
+
+
+@register_item("Macho Brace")
+class MachoBrace(HeldItem):
+    async def on_modify_spe(self, ctx, owner: Battler, value: int) -> int | None:
+        return value // 2
+
+
+def _hit_berry(name: str, category: MoveCategory, stat: str | None):
+    @register_item(name)
+    class _HitBerry(HeldItem):
+        consumable = True
+
+        async def _trigger(self, ctx: MoveContext, owner: Battler) -> None:
+            if owner not in ctx.targets or ctx.move.category is not category or owner.fainted or ctx.result.total_damage <= 0:
+                return
+            _consume(owner, ctx)
+            if stat is not None:
+                msg = await owner.clamp_stage(ctx, stat, 1)
+                if msg:
+                    ctx.log(msg)
+            else:
+                attacker = ctx.user
+                if not attacker.fainted and attacker.effective_ability() != "magic-guard":
+                    hurt = max(1, attacker.vitals.max_hp // 8)
+                    attacker.vitals.hp = max(0, attacker.vitals.hp - hurt)
+                    ctx.log(bt("held_items.gap_fill.berry_hurt_attacker", attacker=attacker.name, owner=owner.name, dmg=hurt, berry=name))
+
+        if stat is not None:
+            async def on_after_move_secondary(self, ctx: MoveContext, owner: Battler) -> None:
+                await self._trigger(ctx, owner)
+        else:
+            async def on_after_damaged(self, ctx: MoveContext, owner: Battler, damage: int) -> None:
+                if damage > 0:
+                    await self._trigger(ctx, owner)
+    _HitBerry.__name__ = name.replace(" ", "")
+    return _HitBerry
+
+
+_hit_berry("Kee Berry", MoveCategory.PHYSICAL, "def")
+_hit_berry("Maranga Berry", MoveCategory.SPECIAL, "spd")
+_hit_berry("Jaboca Berry", MoveCategory.PHYSICAL, None)
+_hit_berry("Rowap Berry", MoveCategory.SPECIAL, None)

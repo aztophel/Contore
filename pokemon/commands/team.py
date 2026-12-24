@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
-from discord.app_commands import Choice
+from discord import ButtonStyle, Embed, Interaction, SelectOption
+from discord.app_commands import Choice, autocomplete, describe
 from discord.ui import Button, Select, View
 
 from core import i18n
@@ -28,14 +28,17 @@ async def get_battle_team(user_id: int) -> list[dict]:
     return owned[:1]
 
 
-def _team_line(index: int, p: dict | None, pokemon_id: int, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
+def _team_line(
+    index: int, p: dict | None, pokemon_id: int, lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None
+) -> str:
     if not p:
         return i18n.tr(lang, "pokemon.team.unavailable", index=index, pokemon_id=pokemon_id)
     species = get_species_repo().get(p["species_id"])
-    mhp = pokemon_max_hp(p, species) if species else p["level"]
+    mhp = pokemon_max_hp(p, species, generation) if species else p["level"]
+    cur = mhp if p.get("current_hp") is None else min(p["current_hp"], mhp)
     star = "\\*" if p["favorite"] else ""
     status = i18n.tr(lang, "pokemon.team.fainted", icon=FAINTED) if p["fainted_at"] else \
-        f"{HEALTHY} **{p.get('current_hp') if p.get('current_hp') is not None else mhp}/{mhp}**"
+        f"{HEALTHY} **{cur}/{mhp}**"
     ball = POKEBALL_EMOJI.get(p.get("ball_type", "Poké Ball"), "🔴")
     gender = gender_str(p.get("gender"))
     item = f" {HOLDING_ITEM}" if p.get("held_item") else ""
@@ -47,10 +50,11 @@ def _team_line(index: int, p: dict | None, pokemon_id: int, lang: str = i18n.DEF
 
 async def render_team_embed(ctx: Interaction, slots: list[int]) -> Embed:
     lang = await i18n.get_user_language(ctx.user.id)
+    generation = await repository.guild_generation(ctx.guild_id)
     lines = []
     for i, pid in enumerate(slots, 1):
         p = await repository.get_pokemon(pid)
-        lines.append(_team_line(i, p, pid, lang))
+        lines.append(_team_line(i, p, pid, lang, generation))
     return Embed(
         title=i18n.tr(lang, "pokemon.team.title", user=ctx.user.display_name, count=len(slots)),
         description="\n".join(lines) or i18n.tr(lang, "pokemon.team.empty_line"), color=TEAM_COLOR
@@ -58,7 +62,8 @@ async def render_team_embed(ctx: Interaction, slots: list[int]) -> Embed:
 
 
 class TeamReorderView(View):
-    def __init__(self, user_id: int, display_name: str, slots: list[int], pmap: dict[int, dict], lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, display_name: str, slots: list[int], pmap: dict[int, dict], lang: str = i18n.DEFAULT_LANGUAGE,
+                 generation: int | None = None):
         super().__init__(timeout=None)
         self.user_id = user_id
         self.display_name = display_name
@@ -66,6 +71,7 @@ class TeamReorderView(View):
         self.pmap = pmap
         self.moving_idx: int | None = None
         self.lang = lang
+        self.generation = generation
         self._step1()
 
     async def interaction_check(self, ctx: Interaction) -> bool:
@@ -87,7 +93,7 @@ class TeamReorderView(View):
         return pokemoji(p) if p else None
 
     def _embed(self, note: str = "") -> Embed:
-        desc = "\n".join(_team_line(i + 1, self.pmap.get(pid), pid, self.lang) for i, pid in enumerate(self.slots))
+        desc = "\n".join(_team_line(i + 1, self.pmap.get(pid), pid, self.lang, self.generation) for i, pid in enumerate(self.slots))
         if note:
             desc += f"\n\n{note}"
         return Embed(title=i18n.tr(self.lang, "pokemon.team.title", user=self.display_name, count=len(self.slots)), description=desc, color=TEAM_COLOR)
@@ -160,7 +166,7 @@ async def team_view(ctx: Interaction):
 
 
 @team_group.command(name="add", description="Add a Pokémon to your battle team")
-@app_commands.describe(pokemon="The Pokémon to add (ID, nickname, or species name)")
+@describe(pokemon="The Pokémon to add (ID, nickname, or species name)")
 async def team_add(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if await _refuse_if_in_battle(ctx):
@@ -185,7 +191,7 @@ async def team_add(ctx: Interaction, pokemon: str):
 
 
 @team_group.command(name="remove", description="Remove a Pokémon from your battle team")
-@app_commands.describe(pokemon="The Pokémon to remove (ID, nickname, or species name)")
+@describe(pokemon="The Pokémon to remove (ID, nickname, or species name)")
 async def team_remove(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if await _refuse_if_in_battle(ctx):
@@ -226,12 +232,15 @@ async def team_reorder(ctx: Interaction):
         await ctx.response.send_message(i18n.tr(lang, "pokemon.team.need_two"), ephemeral=True)
         return
     pmap = {pid: p for pid in slots if (p := await repository.get_pokemon(pid))}
-    view = TeamReorderView(ctx.user.id, ctx.user.display_name, slots, pmap, lang)
+    view = TeamReorderView(
+        ctx.user.id, ctx.user.display_name, slots, pmap, lang,
+        await repository.guild_generation(ctx.guild_id)
+    )
     await ctx.response.send_message(embed=view._embed(), view=view, ephemeral=True)
 
 
 @team_group.command(name="save", description="Save your current team as a named preset")
-@app_commands.describe(name="A short name for this preset (e.g. 'Rain Team')")
+@describe(name="A short name for this preset (e.g. 'Rain Team')")
 async def team_save_preset(ctx: Interaction, name: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if await _refuse_if_in_battle(ctx):
@@ -258,8 +267,8 @@ async def _resolve_preset_name(user_id: int, typed: str) -> tuple[str | None, li
 
 
 @team_group.command(name="load", description="Swap your active team to a saved preset")
-@app_commands.describe(name="The preset to load")
-@app_commands.autocomplete(name=_team_preset_autocomplete)
+@describe(name="The preset to load")
+@autocomplete(name=_team_preset_autocomplete)
 async def team_load_preset(ctx: Interaction, name: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if await _refuse_if_in_battle(ctx):
@@ -319,8 +328,8 @@ async def team_list_presets(ctx: Interaction):
 
 
 @team_group.command(name="delete", description="Delete a saved team preset")
-@app_commands.describe(name="The preset to delete")
-@app_commands.autocomplete(name=_team_preset_autocomplete)
+@describe(name="The preset to delete")
+@autocomplete(name=_team_preset_autocomplete)
 async def team_delete_preset(ctx: Interaction, name: str):
     lang = await i18n.get_user_language(ctx.user.id)
     typed_name = name

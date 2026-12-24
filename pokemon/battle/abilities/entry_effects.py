@@ -4,10 +4,11 @@ from typing import TYPE_CHECKING
 from random import choice
 
 from ..ability import Ability
-from ..ability_util import ABILITY_CANT_BE_GIVEN, set_ability
+from ..ability_util import ABILITY_CANT_BE_GIVEN, set_ability, boost_stat
 from ..registry import register_ability
 from ..volatile import Substitute, transform_into
 from ..text import bt, stat_name
+from ..side_conditions import AuroraVeil, LightScreen, Reflect
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -153,3 +154,53 @@ class Illusion(Ability):
 
     async def on_faint(self, ctx: BattleContext, owner: Battler) -> None:
         owner.illusion = None
+
+
+def _once_per_battle(slug: str, stat: str, amount: int):
+    @register_ability(slug)
+    class _OnceBoost(Ability):
+        async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+            if slug in owner.used_once_abilities:
+                return
+            owner.used_once_abilities.add(slug)
+            await boost_stat(ctx, owner, stat, amount)
+    return _OnceBoost
+
+
+_once_per_battle("intrepid-sword", "atk", 1)
+_once_per_battle("dauntless-shield", "def", 1)
+
+
+@register_ability("screen-cleaner")
+class ScreenCleaner(Ability):
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        removed = False
+        for side in (ctx.field.side_a, ctx.field.side_b):
+            for kind in (Reflect, LightScreen, AuroraVeil):
+                if side.get(kind) is not None:
+                    side.remove(kind, ctx.engine.events)
+                    removed = True
+        if removed:
+            ctx.log(bt("abilities.gap_fill.screen_cleaner", owner=owner.name))
+
+
+@register_ability("supersweet-syrup")
+class SupersweetSyrup(Ability):
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        if "supersweet-syrup" in owner.used_once_abilities:
+            return
+        owner.used_once_abilities.add("supersweet-syrup")
+        for foe in ctx.field.other_side(ctx.field.side_of(owner)).active:
+            if foe is not None and not foe.fainted:
+                await boost_stat(ctx, foe, "eva", -1, from_foe=True)
+
+
+@register_ability("anticipation")
+class Anticipation(Ability):
+    pass
+
+
+@register_ability("special-order")
+class SpecialOrder(Ability):
+    async def on_switch_in(self, ctx: BattleContext, owner: Battler) -> None:
+        await boost_stat(ctx, owner, "spa", 1)

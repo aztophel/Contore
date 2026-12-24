@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from random import randint
+from random import choice, randint
 
 from ..ability_util import ally_blocks
 from ..basic_move import BasicMove
@@ -36,6 +36,13 @@ class DisableMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         if await ally_blocks(ctx, target, "volatile:disable"):
             return
+        if ctx.ruleset.number == 1:
+            usable = [s.move_slug for s in target.moves.slots if s.pp > 0]
+            if not usable or target.has(Disable):
+                ctx.log(bt("common.but_failed"))
+                return
+            self._apply(ctx, target, choice(usable), randint(1, 8))
+            return
         last_slug = target.last_move_slug
         if not last_slug or last_slug == "struggle" or target.last_move_powered:
             ctx.log(bt("common.but_failed"))
@@ -45,9 +52,16 @@ class DisableMove(Move):
             ctx.log(bt("common.but_failed"))
             return
         gen, acted = ctx.ruleset.number, target.acted_this_turn
-        turns = (5 if acted else 4) if gen >= 5 else (randint(4, 7) if gen == 4 else randint(2, 5)) + (1 if acted else 0)
-        target.add(Disable(move_slug=last_slug, turns_remaining=turns), ctx.events)
-        ctx.log(bt("moves.move_restriction.target_spec_disabled", target=target.name, spec=ctx.engine.moves.spec(last_slug).display_name))
+        if gen == 2:
+            turns = randint(2, 8)
+        else:
+            turns = (5 if acted else 4) if gen >= 5 else (randint(4, 7) if gen == 4 else randint(2, 5)) + (1 if acted else 0)
+        self._apply(ctx, target, last_slug, turns)
+
+    @staticmethod
+    def _apply(ctx: MoveContext, target: Battler, slug: str, turns: int) -> None:
+        target.add(Disable(move_slug=slug, turns_remaining=turns, counts_on_act=ctx.ruleset.number <= 2), ctx.events)
+        ctx.log(bt("moves.move_restriction.target_spec_disabled", target=target.name, spec=ctx.engine.moves.spec(slug).display_name))
 
 
 @register_move("encore")

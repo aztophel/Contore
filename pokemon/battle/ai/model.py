@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..field import Side
-from ..moves.misc_status import Imprison
 from ..side_conditions import AuroraVeil, LightScreen, Reflect, Safeguard, Spikes, StealthRock, StickyWeb, Tailwind, ToxicSpikes
-from ..volatile import Confusion, Encore, LeechSeed, MustRecharge, Substitute, Taunt
+from ..volatile import Encore, LeechSeed, MustRecharge, Substitute, Taunt
+from ..volatile_base import Confusion
 from ..abilities.field_effects import Weather, Terrain
 from ..move_spec import MoveCategory, MoveFlag, MoveTarget
 from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
@@ -179,7 +178,7 @@ def _build_move_info(engine, slug: str) -> MoveInfo:
     if spec.min_hits == 2 and spec.max_hits == 5:
         hits = 3.1
     bp = spec.base_power or 0
-    if slug == "return" or slug == "frustration":
+    if slug in ("return", "frustration", "pika-papow", "veevee-volley"):
         bp = 102
     return MoveInfo(
         slug=slug, name=spec.display_name, type=spec.type_name, cat=cat, bp=bp,

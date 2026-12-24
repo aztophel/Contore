@@ -4,7 +4,7 @@ import json
 import re
 
 from discord import AllowedMentions, Attachment, Embed, Guild, Interaction, Member, Message
-from discord.app_commands import Choice, Group, autocomplete, default_permissions, describe, guild_only
+from discord.app_commands import Choice, Group, checks, autocomplete, default_permissions, describe, guild_only
 from discord.ext import commands
 
 import core.db as db
@@ -51,8 +51,10 @@ def _render_tag(tag: dict) -> tuple[str | None, Embed | None]:
     embed = None
     if tag.get("embed_data"):
         d = json.loads(tag["embed_data"])
-        embed = Embed(title=d.get("title") or None, description=d.get("description") or None,
-                      color=d.get("color", 0x5865F2))
+        embed = Embed(
+            title=d.get("title") or None, description=d.get("description") or None,
+            color=d.get("color", 0x5865F2)
+        )
         if d.get("image"):
             embed.set_image(url=d["image"])
         if d.get("thumbnail"):
@@ -157,9 +159,11 @@ class TagsCog(commands.Cog):
         plain_content="Plain text sent alongside the embed"
     )
     @autocomplete(name=_tag_name_autocomplete)
-    async def tag_embed(self, ctx: Interaction, name: str, title: str = None, description: str = None,
-                         color: str = None, image: Attachment = None, image_url: str = None,
-                         thumbnail: Attachment = None, thumbnail_url: str = None, plain_content: str = None):
+    async def tag_embed(
+        self, ctx: Interaction, name: str, title: str = None, description: str = None,
+        color: str = None, image: Attachment = None, image_url: str = None,
+        thumbnail: Attachment = None, thumbnail_url: str = None, plain_content: str = None
+    ):
         if len(name) > 32 or not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
             await ctx.response.send_message(await i18n.t(ctx.user.id, "tags.bad_name"), ephemeral=True)
             return
@@ -183,6 +187,8 @@ class TagsCog(commands.Cog):
         if color is not None:
             try:
                 embed_data["color"] = int(color.lstrip("#"), 16)
+                if not 0 <= embed_data["color"] <= 0xFFFFFF:
+                    raise ValueError(color)
             except ValueError:
                 await ctx.followup.send(await i18n.t(ctx.user.id, "tags.bad_color"))
                 return
@@ -273,6 +279,7 @@ class TagsCog(commands.Cog):
     @guild_only()
     @describe(phrase="The exact message that should trigger this tag (leave blank to clear)")
     @autocomplete(name=_tag_name_autocomplete)
+    @checks.has_permissions(manage_guild=True)
     async def tag_trigger(self, ctx: Interaction, name: str, phrase: str = None):
         if not ctx.permissions.manage_guild:
             return
@@ -293,6 +300,7 @@ class TagsCog(commands.Cog):
     @tag_group.command(name="config", description="Restrict tag creation to server managers only")
     @default_permissions(manage_guild=True)
     @guild_only()
+    @checks.has_permissions(manage_guild=True)
     async def tag_config(self, ctx: Interaction, restrict_creation: bool):
         if not ctx.permissions.manage_guild:
             return

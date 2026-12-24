@@ -72,7 +72,7 @@ def _clouds(img: np.ndarray, rng: np.random.Generator, y0: float, y1: float, cov
     band = _smooth(y0 * h - 40, y0 * h + 30, np.mgrid[0:h, 0:w][0].astype(np.float32)) * (1 - _smooth(y1 * h - 50, y1 * h + 20, np.mgrid[0:h, 0:w][0].astype(np.float32)))
     density = _smooth(1 - coverage - 0.08, 1 - coverage + 0.12, n) * band
     gy, gx = np.gradient(np.asarray(Image.fromarray((n * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(7)), np.float32) / 255.0)
-    shade_amount = np.clip(0.5 + (gx * light[0] + gy * light[1]) * 28.0, 0.0, 1.0)  # >0.5 faces the light
+    shade_amount = np.clip(0.5 + (gx * light[0] + gy * light[1]) * 28.0, 0.0, 1.0)
     color = np.asarray(shade, np.float32) * (1 - shade_amount[..., None]) + np.asarray(lit, np.float32) * shade_amount[..., None]
     _over(img, color, np.clip(density * opacity, 0, 1))
 
@@ -127,7 +127,7 @@ def _stars(img: np.ndarray, rng: Random, count: int, y_max: float, brightness: f
             a = int(255 * min(1, rng.uniform(0.25, 1.0) * brightness * fade))
             r = rng.choice((0.7, 0.9, 1.1, 1.3, 1.8))
             d.ellipse([x - r, y - r, x + r, y + r], fill=(*[int(c) for c in tint], a))
-            if r > 1.6 and rng.random() < 0.6:  # a few twinkle
+            if r > 1.6 and rng.random() < 0.6:
                 for dx, dy in ((1, 0), (0, 1)):
                     d.line([x - dx * 7, y - dy * 7, x + dx * 7, y + dy * 7], fill=(*[int(c) for c in tint], a // 2), width=1)
 

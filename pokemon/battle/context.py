@@ -58,7 +58,7 @@ class MoveContext:
     is_snatched: bool = False
     spread_modifier: float = 1.0
     pledge_source: str | None = None
-    pledge_waiting_for: Battler | None = None
+    hit_skipped: bool = False
     force_stab: bool = False
     smart_split: bool = False
     pursuit_doubled: bool = False
@@ -88,6 +88,8 @@ class MoveContext:
     stellar_boost: str | None = None
 
     result: MoveResult = field(default_factory=MoveResult)
+    pierced_protect: set = field(default_factory=set)
+    damage_absorbed: bool = False
 
     def log(self, message: str) -> None:
         if message == bt("common.but_failed"):

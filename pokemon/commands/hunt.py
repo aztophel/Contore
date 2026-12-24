@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import time
-from random import betavariate, choice, randint
+from random import betavariate, randint
 
-from discord import Interaction, app_commands
+from discord import Interaction
+from discord.app_commands import allowed_contexts, choices, describe
 
 from core import i18n
 from core.choices import ChoiceSet
@@ -13,11 +14,10 @@ from pokemon.battle.gimmick_data import roll_wild_tera_type
 from pokemon.commands import repository
 from pokemon.commands.groups import pokemon_group
 from pokemon.commands.reminders import schedule_hunt_notification
-from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY_RARITY, WildEncounter, roll_form, roll_gender, roll_ivs, roll_wild_held_item, roll_wild_species
+from pokemon.commands.spawning import LEGENDARY_MYTHICAL_LEVELS, LEVEL_RANGES_BY_RARITY, WildEncounter, roll_form, roll_gender, roll_ivs, roll_nature, roll_shiny, roll_wild_held_item, roll_wild_species
 from pokemon.commands.team import get_battle_team
-from pokemon.dex.natures import NATURES
 from pokemon.dex.species import Species
-from pokemon.generations.ruleset import dex_ruleset_for
+from pokemon.generations.ruleset import ALL_GENERATIONS, dex_ruleset_for
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 from pokemon.ui.battle_view import start_wild_encounter
 
@@ -69,19 +69,23 @@ def roll_hunt_level(species: Species, leveled_as_rarity: str, team_ref_level: in
     return max(lo, min(hi, lo + round(t * (hi - lo)))), False
 
 
-def roll_hunt_encounter(team: list[dict], type_hints: list[str] | None, ruleset, habitat: str | None = None) -> WildEncounter:
+def roll_hunt_encounter(
+    team: list[dict], type_hints: list[str] | None, ruleset, habitat: str | None = None,
+    *, rules_generation: int | None = None
+) -> WildEncounter:
+    rules = ALL_GENERATIONS.get(rules_generation, ruleset)
     team_ref_level = _team_reference_level(team)
     species, leveled_as = roll_wild_species(
         ruleset, type_hints=type_hints, rarity_bias=hunt_rarity_bias(team_ref_level),
         cr_neutral_legendary=team_ref_level >= 30
     )
-    shiny = randint(1, 4096) == 1
+    shiny = roll_shiny(rules.number)
     level, fixed = roll_hunt_level(species, leveled_as, team_ref_level)
     ivs = roll_ivs(rarity=species.rarity)
-    nature = choice(NATURES)
+    nature = roll_nature(rules.number)
     gender = roll_gender(species)
     form_slug = roll_form(species, gender)
-    held_item = roll_wild_held_item(species)
+    held_item = roll_wild_held_item(species) if rules.mechanics.has_held_items else None
     return WildEncounter(
         species=species, level=level, fixed_level=fixed, shiny=shiny, ivs=ivs, nature=nature,
         gender=gender, form_slug=form_slug, held_item=held_item, leveled_as_rarity=leveled_as,
@@ -93,9 +97,9 @@ AREA = ChoiceSet({ k: k.title() for k in HUNT_AREAS })
 
 
 @pokemon_group.command(name="hunt", description="Go hunting for a Pokémon (1h cooldown).")
-@app_commands.describe(area="forest · ocean · cave · mountain · plains · city · volcano · arctic · swamp · sky · ruins")
-@app_commands.choices(area=AREA.choices)
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+@describe(area="forest · ocean · cave · mountain · plains · city · volcano · arctic · swamp · sky · ruins")
+@choices(area=AREA.choices)
+@allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_hunt(ctx: Interaction, area: str | None = None):
     area = AREA.resolve(area)
     lang = await i18n.get_user_language(ctx.user.id)
@@ -131,7 +135,7 @@ async def pokemon_hunt(ctx: Interaction, area: str | None = None):
     type_hints = HUNT_AREAS.get(area or "", [])
     cfg = await repository.get_pokemon_config(ctx.guild_id) if ctx.guild_id else {}
     ruleset = dex_ruleset_for(cfg)
-    encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area)
+    encounter = roll_hunt_encounter(usable, type_hints, ruleset, habitat=area, rules_generation=cfg.get("generation"))
 
     embed, file, view = await start_wild_encounter(
         ctx.client, ctx.user, full_team, encounter, channel_id=ctx.channel_id, guild_id=ctx.guild_id,

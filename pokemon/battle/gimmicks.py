@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..dex.gamedata import moves_data
+from .ability_util import set_ability
+from .forms import effective_form_slug, refresh_emoji, set_battle_form
 from .gimmick_data import (
     CANNOT_DYNAMAX_SPECIES, DYNAMAX_IMMUNE_TO, DYNAMAX_TURNS, GEAR, GMAX_MOVES, MAX_GUARD_BYPASS, MAX_GUARD_NAME,
     MAX_GUARD_SLUG, MAX_MOVES, SIGNATURE_Z, TERA_TYPES, Z_CRYSTAL_TYPES, Z_MOVES, GMaxMove, dynamax_hp_ratio,
     gmax_move_for, max_move_power
 )
-from .forms import refresh_emoji
 from .move_spec import MoveCategory, MoveFlag, MoveSpec, MoveTarget
 from .volatile_base import DynamaxState
 from .text import bt
@@ -140,6 +141,11 @@ async def perform_terastallize(engine: BattleEngine, battle_ctx, user: Battler) 
     side.gear_used.setdefault("tera", set()).add(owner)
     user.terastallized = True
     engine.log.append(bt("gimmicks.user_terastallized_into_tera", user=user.name, tera_type=user.tera_type))
+    if user.identity.species_id == 1024:
+        if effective_form_slug(user) == "terapagos-terastal" and set_battle_form(engine, user, "terapagos-stellar"):
+            user.permanent_form = True
+            set_ability(battle_ctx, user, "teraform-zero")
+    await user.consult("on_after_tera", battle_ctx)
 
 
 def original_types(user: Battler) -> list[str]:

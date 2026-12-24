@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from collections import defaultdict
 
-from discord import ButtonStyle, Embed, Interaction, SelectOption, app_commands
-from discord.app_commands import Choice
+from discord import ButtonStyle, Embed, Interaction, SelectOption
+from discord.app_commands import Choice, allowed_contexts, autocomplete, choices, describe
 from discord.ui import Button, Select, View
 
 from core import i18n
@@ -29,7 +31,9 @@ from pokemon.dex.items_repo import (
     FORM_ITEMS,
     GENESECT_DRIVES,
     HELD_ITEMS,
+    HOLDABLE_ITEMS,
     MEGA_STONES,
+    PLACEHOLDER_EMOJI_ID,
     POKEBALL_DATA,
     POKEBALL_EMOJI,
     SHOP_CATEGORIES,
@@ -37,21 +41,37 @@ from pokemon.dex.items_repo import (
     TRADE_EVOLUTION_ITEMS
 )
 from pokemon.dex.tm_shop import compute_tm_shop_moves, tm_price
+from pokemon.generations import overlays
+from pokemon.generations.ruleset import ALL_GENERATIONS
 from pokemon.dex.type_chart import TYPE_ORDER
 from pokemon.ui.battle_registry import ACTIVE_BATTLES
 
 BAG_CATEGORIES: list[str] = [c for c, *_ in SHOP_CATEGORIES if c != "TMs"]
 TYPE_RANK = { t: i for i, t in enumerate(TYPE_ORDER) }
 
-_tm_pool: list[str] | None = None
+_tm_pools: dict[int | None, list[str]] = {}
 
 
-def tm_shop_moves() -> list[str]:
-    global _tm_pool
-    if _tm_pool is None:
+def tm_shop_moves(generation: int | None = None) -> list[str]:
+    if generation not in _tm_pools:
         registry = get_move_registry()
-        _tm_pool = compute_tm_shop_moves(get_learnsets().all(), lambda slug: slug in registry)
-    return _tm_pool
+        learnsets = get_learnsets().all()
+        ruleset = ALL_GENERATIONS.get(generation)
+        if ruleset is not None and ruleset.number < 9:
+            overlays.ensure_loaded()
+            ruleset = ALL_GENERATIONS[generation]
+            learnsets = [
+                get_learnsets().get(ls.species_id, generation)
+                for ls in learnsets if ruleset.species_allowed(ls.species_id)
+            ]
+            if generation < 7:
+                learnsets = [replace(ls, tutor_moves=()) for ls in learnsets]
+            _tm_pools[generation] = [
+                m for m in compute_tm_shop_moves(learnsets, lambda slug: slug in registry) if ruleset.move_allowed(m)
+            ]
+        else:
+            _tm_pools[generation] = compute_tm_shop_moves(learnsets, lambda slug: slug in registry)
+    return _tm_pools[generation]
 
 
 def _tm_spec(slug: str):
@@ -128,13 +148,18 @@ def _shop_category_items(category: str) -> dict[str, dict]:
     return {}
 
 
-async def _shop_items_for(user_id: int, category: str) -> dict[str, dict]:
+def _balls_in_generation(items: dict[str, dict], generation: int | None) -> dict[str, dict]:
+    return { n: d for n, d in items.items() if generation is None or d.get("gen", 1) <= generation }
+
+
+async def _shop_items_for(user_id: int, category: str, generation: int | None = None) -> dict[str, dict]:
     items = _shop_category_items(category)
     if category != "Poké Balls":
         return items
     prices = dex_ball_prices(await repository.get_pokedex_seen(user_id))
-    unlocked = {n: {**POKEBALL_DATA[n], "price": price} for n, price in prices.items()}
-    return {n: unlocked.get(n, d) for n, d in POKEBALL_DATA.items() if n in unlocked or d.get("price") is not None}
+    unlocked = { n: { **POKEBALL_DATA[n], "price": price } for n, price in prices.items() }
+    balls = { n: unlocked.get(n, d) for n, d in POKEBALL_DATA.items() if n in unlocked or d.get("price") is not None }
+    return _balls_in_generation(balls, generation)
 
 
 async def _usable_mega_stones(user_id: int) -> list[str]:
@@ -155,10 +180,9 @@ async def _usable_mega_stones(user_id: int) -> list[str]:
 
 async def held_item_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
     qties = await repository.get_item_qties(ctx.user.id)
-    all_holdable = {**HELD_ITEMS, **MEGA_STONES, **TRADE_EVOLUTION_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES}
     options = []
     current = strip_item_label(current)
-    for name in all_holdable:
+    for name in HOLDABLE_ITEMS:
         qty = qties.get(name, 0)
         if qty > 0 and current.lower() in name.lower():
             options.append(Choice(name=f"{name} (×{qty})", value=name))
@@ -175,8 +199,8 @@ async def _apply_held_item_form(pokemon_id: int, held_item: str | None) -> None:
 
 
 @item_group.command(name="give", description="Give one of your Pokémon an item to hold")
-@app_commands.describe(pokemon="The Pokémon to give the item to (ID, nickname, or species name)", item="The item to give")
-@app_commands.autocomplete(item=held_item_autocomplete)
+@describe(pokemon="The Pokémon to give the item to (ID, nickname, or species name)", item="The item to give")
+@autocomplete(item=held_item_autocomplete)
 async def item_give(ctx: Interaction, pokemon: str, item: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -188,9 +212,8 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
         return
     pokemon_id = p["id"]
 
-    all_holdable = {**HELD_ITEMS, **MEGA_STONES, **TRADE_EVOLUTION_ITEMS, **ARCEUS_PLATES, **GENESECT_DRIVES}
     item = strip_item_label(item)
-    matched = next((n for n in all_holdable if n.lower() == item.lower()), None)
+    matched = next((n for n in HOLDABLE_ITEMS if n.lower() == item.lower()), None)
     if not matched:
         await respond(ctx, i18n.tr(lang, "pokemon.item.cant_hold"), ephemeral=True)
         return
@@ -225,7 +248,7 @@ async def item_give(ctx: Interaction, pokemon: str, item: str):
 
 
 @item_group.command(name="take", description="Take the held item back from one of your Pokémon")
-@app_commands.describe(pokemon="The Pokémon to take the item from (ID, nickname, or species name)")
+@describe(pokemon="The Pokémon to take the item from (ID, nickname, or species name)")
 async def item_take(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -252,8 +275,8 @@ CATEGORY = ChoiceSet(( "Poké Balls", "Battle Items", "Held Items", "Evolution I
 
 
 @pokemon_group.command(name="bag", description="View the items in your bag")
-@app_commands.describe(category="Only show one category (leave blank to show everything you own)")
-@app_commands.choices(category=CATEGORY.choices)
+@describe(category="Only show one category (leave blank to show everything you own)")
+@choices(category=CATEGORY.choices)
 async def pokemon_bag(ctx: Interaction, category: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     qties = await repository.get_item_qties(ctx.user.id)
@@ -297,10 +320,11 @@ async def pokemon_bag(ctx: Interaction, category: str | None = None):
 
 
 class ShopView(View):
-    def __init__(self, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None):
         super().__init__(timeout=None)
         self.user_id = user_id
         self.lang = lang
+        self.generation = generation
         self.category: str | None = None
         self.tm_type: str | None = None
         self.page = 0
@@ -337,7 +361,10 @@ class ShopView(View):
         embed = Embed(title=i18n.tr(self.lang, "pokemon.item.shop_title"), color=0xF7B71E, description=i18n.tr(self.lang, "pokemon.item.shop_intro"))
         if self.category == "Poké Balls":
             unlocked = dex_ball_prices(await repository.get_pokedex_seen(self.user_id))
-            locked = [f"{POKEBALL_EMOJI[n]} **{n}** — {i18n.tr(self.lang, 'pokemon.shop.requirement.' + n.lower().replace(' ', '_'))}" for n in DEX_BALL_UNLOCKS if n not in unlocked]
+            locked = [
+                f"{POKEBALL_EMOJI[n]} **{n}** — {i18n.tr(self.lang, 'pokemon.shop.requirement.' + n.lower().replace(' ', '_'))}" for n in DEX_BALL_UNLOCKS
+                if n not in unlocked and n in _balls_in_generation(POKEBALL_DATA, self.generation)
+            ]
             if locked:
                 embed.add_field(name=i18n.tr(self.lang, "pokemon.item.locked"), value="\n".join(locked), inline=False)
         embed.set_footer(text=i18n.tr(self.lang, "pokemon.item.your_balance", balance=balance))
@@ -393,7 +420,7 @@ class ShopView(View):
             await self._render_tms(ctx)
             return
 
-        items = await _shop_items_for(self.user_id, self.category)
+        items = await _shop_items_for(self.user_id, self.category, self.generation)
         names = list(items.keys())
         pages = [names[i:i + 24] for i in range(0, len(names), 24)] or [[]]
         page = pages[min(self.page, len(pages) - 1)]
@@ -440,7 +467,7 @@ class ShopView(View):
         await ctx.response.edit_message(content=self._log_content(), embed=await self.render_embed(), view=self)
 
     async def _render_tms(self, ctx: Interaction):
-        pool = tm_shop_moves()
+        pool = tm_shop_moves(self.generation)
         self.clear_items()
         if not pool:
             self.add_item(self._back_button())
@@ -482,8 +509,10 @@ class ShopView(View):
             spec = _tm_spec(mv)
             options.append(SelectOption(
                 label=spec.display_name[:25], value=mv,
-                description=(f"{spec.type_name} \u200b · \u200b {spec.category.value.title()} \u200b · \u200b "
-                             f"{spec.base_power or '—'} BP \u200b · \u200b ₽{tm_price(spec):,}")[:100],
+                description=(
+                    f"{spec.type_name} \u200b · \u200b {spec.category.value.title()} \u200b · \u200b "
+                    f"{spec.base_power or '—'} BP \u200b · \u200b ₽{tm_price(spec):,}"
+                )[:100],
                 emoji=_tm_emoji(spec)))
         sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item.choose_tm", tm_type=self.tm_type), options=options)
         sel.callback = self._buy_tm
@@ -507,7 +536,7 @@ class ShopView(View):
         if item_name == "__none__":
             await ctx.response.defer()
             return
-        d = MEGA_STONES.get(item_name) if self.category == "Mega Stones" else (await _shop_items_for(self.user_id, self.category)).get(item_name)
+        d = MEGA_STONES.get(item_name) if self.category == "Mega Stones" else (await _shop_items_for(self.user_id, self.category, self.generation)).get(item_name)
         if not d:
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item.item_gone"), ephemeral=True)
             return
@@ -528,7 +557,7 @@ class ShopView(View):
         lang = await i18n.get_user_language(ctx.user.id)
         move_name = ctx.data["values"][0]
         spec = _tm_spec(move_name)
-        if spec is None or move_name not in tm_shop_moves():
+        if spec is None or move_name not in tm_shop_moves(self.generation):
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item.tm_gone"), ephemeral=True)
             return
         price = tm_price(spec)
@@ -548,13 +577,13 @@ class ShopView(View):
 
 
 @pokemon_group.command(name="shop", description="Browse and buy items for your Pokémon journey")
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+@allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_shop(ctx: Interaction):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
         await ctx.response.send_message(i18n.tr(lang, "pokemon.item.shop_in_battle"), ephemeral=True)
         return
-    view = ShopView(ctx.user.id, lang)
+    view = ShopView(ctx.user.id, lang, await repository.guild_generation(ctx.guild_id))
     await ctx.response.send_message(embed=await view.render_embed(), view=view, ephemeral=True)
 
 

@@ -139,3 +139,11 @@ class PainSplitMove(Move):
         target.vitals.hp = min(target.vitals.max_hp, average)
         user.vitals.hp = min(user.vitals.max_hp, average)
         ctx.log(bt("moves.fixed_damage.user_shared_pain_target", user=user.name, target=target.name))
+
+
+@register_move("ruination")
+class RuinationMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if await _check_type_immunity(ctx, self, target):
+            return
+        await apply_fixed_damage(ctx, target, max(1, target.vitals.hp // 2))

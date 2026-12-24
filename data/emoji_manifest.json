@@ -425,6 +425,11 @@
       "id": 1519195731012092034,
       "where": "application"
     },
+    "auspicious_armor": {
+      "animated": false,
+      "id": 1585605258879705181,
+      "where": "1582577221976203324"
+    },
     "avalugg": {
       "animated": false,
       "id": 1519195913023787008,
@@ -650,6 +655,11 @@
       "id": 1582249415152766976,
       "where": "1582242044401680485"
     },
+    "black_augurite": {
+      "animated": false,
+      "id": 1585605260716544140,
+      "where": "1582577221976203324"
+    },
     "black_belt": {
       "animated": false,
       "id": 1525763978674835506,
@@ -745,6 +755,11 @@
       "id": 1519192708608950424,
       "where": "application"
     },
+    "booster_energy": {
+      "animated": false,
+      "id": 1585605262943715378,
+      "where": "1582577221976203324"
+    },
     "bouffalant": {
       "animated": false,
       "id": 1519194787880894537,
@@ -819,6 +834,16 @@
       "animated": false,
       "id": 1519192317934702653,
       "where": "application"
+    },
+    "bug_gem": {
+      "animated": false,
+      "id": 1585605264567173162,
+      "where": "1582577221976203324"
+    },
+    "bug_memory": {
+      "animated": false,
+      "id": 1585605266957795460,
+      "where": "1582577477090283651"
     },
     "buginium_z": {
       "animated": false,
@@ -1195,6 +1220,11 @@
       "id": 1519192661561577472,
       "where": "application"
     },
+    "chipped_pot": {
+      "animated": false,
+      "id": 1585605268836716718,
+      "where": "1582577477090283651"
+    },
     "choice_band": {
       "animated": false,
       "id": 1519186110507651085,
@@ -1340,6 +1370,11 @@
       "id": 1582251065817047170,
       "where": "1582246837920866445"
     },
+    "cornerstone_mask": {
+      "animated": false,
+      "id": 1585605270661374003,
+      "where": "1582577477090283651"
+    },
     "corphish": {
       "animated": false,
       "id": 1519191685005840444,
@@ -1404,6 +1439,11 @@
       "animated": false,
       "id": 1582249257602388059,
       "where": "application"
+    },
+    "cracked_pot": {
+      "animated": false,
+      "id": 1585605273345851484,
+      "where": "1582577477090283651"
     },
     "cradily": {
       "animated": false,
@@ -1514,6 +1554,16 @@
       "animated": false,
       "id": 1582249683932422255,
       "where": "1582242696049991723"
+    },
+    "dark_gem": {
+      "animated": false,
+      "id": 1585605275266588753,
+      "where": "1582577477090283651"
+    },
+    "dark_memory": {
+      "animated": false,
+      "id": 1585605277309206541,
+      "where": "1582577477090283651"
     },
     "darkinium_z": {
       "animated": false,
@@ -1830,6 +1880,16 @@
       "id": 1525764050750017586,
       "where": "application"
     },
+    "dragon_gem": {
+      "animated": false,
+      "id": 1585605279762874388,
+      "where": "1582577477090283651"
+    },
+    "dragon_memory": {
+      "animated": false,
+      "id": 1585605281340203090,
+      "where": "1582577477090283651"
+    },
     "dragon_scale": {
       "animated": false,
       "id": 1519187650488041524,
@@ -2140,6 +2200,16 @@
       "id": 1519192965044506664,
       "where": "application"
     },
+    "electric_gem": {
+      "animated": false,
+      "id": 1585605283030372417,
+      "where": "1582577477090283651"
+    },
+    "electric_memory": {
+      "animated": false,
+      "id": 1585605285341437952,
+      "where": "1582577477090283651"
+    },
     "electrike": {
       "animated": false,
       "id": 1519191399050772610,
@@ -2250,6 +2320,11 @@
       "id": 1519186028823318610,
       "where": "application"
     },
+    "ev_reorganizer": {
+      "animated": false,
+      "id": 1585605287878991943,
+      "where": "1582577477090283651"
+    },
     "everstone": {
       "animated": false,
       "id": 1519526528596054207,
@@ -2314,6 +2389,16 @@
       "animated": false,
       "id": 1582295793879089172,
       "where": "1582247862811623486"
+    },
+    "fairy_gem": {
+      "animated": false,
+      "id": 1585605290395570259,
+      "where": "1582577477090283651"
+    },
+    "fairy_memory": {
+      "animated": false,
+      "id": 1585605295760085044,
+      "where": "1582577477090283651"
     },
     "falinks": {
       "animated": false,
@@ -2405,6 +2490,16 @@
       "id": 1582249681008857148,
       "where": "1582242696049991723"
     },
+    "fighting_gem": {
+      "animated": false,
+      "id": 1585605297534140521,
+      "where": "1582577477090283651"
+    },
+    "fighting_memory": {
+      "animated": false,
+      "id": 1585605299455262754,
+      "where": "1582577477090283651"
+    },
     "fightinium_z": {
       "animated": false,
       "id": 1582295796559118367,
@@ -2419,6 +2514,16 @@
       "animated": false,
       "id": 1519192873810268310,
       "where": "application"
+    },
+    "fire_gem": {
+      "animated": false,
+      "id": 1585605301435105370,
+      "where": "1582577477090283651"
+    },
+    "fire_memory": {
+      "animated": false,
+      "id": 1585605303250976888,
+      "where": "1582577477090283651"
     },
     "fire_stone": {
       "animated": false,
@@ -2595,6 +2700,16 @@
       "id": 1519191585495973939,
       "where": "application"
     },
+    "flying_gem": {
+      "animated": false,
+      "id": 1585605304874307594,
+      "where": "1582577477090283651"
+    },
+    "flying_memory": {
+      "animated": false,
+      "id": 1585605307151814766,
+      "where": "1582577477090283651"
+    },
     "flyinium_z": {
       "animated": false,
       "id": 1582295800682250270,
@@ -2709,6 +2824,16 @@
       "animated": false,
       "id": 1519192765785968821,
       "where": "application"
+    },
+    "galarica_cuff": {
+      "animated": false,
+      "id": 1585605309185925120,
+      "where": "1582577987973554178"
+    },
+    "galarica_wreath": {
+      "animated": false,
+      "id": 1585605313523097691,
+      "where": "1582577987973554178"
     },
     "gallade": {
       "animated": false,
@@ -2859,6 +2984,16 @@
       "animated": false,
       "id": 1582249857886720142,
       "where": "1582243866457808898"
+    },
+    "ghost_gem": {
+      "animated": false,
+      "id": 1585605315402010695,
+      "where": "1582577987973554178"
+    },
+    "ghost_memory": {
+      "animated": false,
+      "id": 1585605317725528176,
+      "where": "1582577987973554178"
     },
     "ghostium_z": {
       "animated": false,
@@ -3110,6 +3245,16 @@
       "id": 1582249530877812742,
       "where": "1582242347255865419"
     },
+    "grass_gem": {
+      "animated": false,
+      "id": 1585605319357370399,
+      "where": "1582577987973554178"
+    },
+    "grass_memory": {
+      "animated": false,
+      "id": 1585605321953513522,
+      "where": "1582577987973554178"
+    },
     "grassium_z": {
       "animated": false,
       "id": 1582295804901724203,
@@ -3220,6 +3365,16 @@
       "id": 1582250842822676551,
       "where": "1582246795126243461"
     },
+    "ground_gem": {
+      "animated": false,
+      "id": 1585605323807527063,
+      "where": "1582577987973554178"
+    },
+    "ground_memory": {
+      "animated": false,
+      "id": 1585605325556547644,
+      "where": "1582577987973554178"
+    },
     "groundium_z": {
       "animated": false,
       "id": 1582295806701215775,
@@ -3249,6 +3404,11 @@
       "animated": false,
       "id": 1519191549068574832,
       "where": "application"
+    },
+    "guise_charm": {
+      "animated": false,
+      "id": 1585605327418687518,
+      "where": "1582577987973554178"
     },
     "gulpin": {
       "animated": false,
@@ -3359,6 +3519,11 @@
       "animated": false,
       "id": 1519552426992996352,
       "where": "application"
+    },
+    "hearthflame_mask": {
+      "animated": false,
+      "id": 1585605328995881119,
+      "where": "1582577987973554178"
     },
     "heatmor": {
       "animated": false,
@@ -3545,10 +3710,25 @@
       "id": 1519189188602368080,
       "where": "application"
     },
+    "ice_gem": {
+      "animated": false,
+      "id": 1585605331122262099,
+      "where": "1582577987973554178"
+    },
     "ice_heal": {
       "animated": false,
       "id": 1519186012734095444,
       "where": "application"
+    },
+    "ice_memory": {
+      "animated": false,
+      "id": 1585605333353631867,
+      "where": "1582577987973554178"
+    },
+    "ice_stone": {
+      "animated": false,
+      "id": 1585605334893076484,
+      "where": "1582577987973554178"
     },
     "icicle_plate": {
       "animated": false,
@@ -3669,6 +3849,11 @@
       "animated": false,
       "id": 1582249872348938281,
       "where": "1582243866457808898"
+    },
+    "iv_booster": {
+      "animated": false,
+      "id": 1585605337744941167,
+      "where": "1582577987973554178"
     },
     "ivysaur": {
       "animated": false,
@@ -4380,6 +4565,11 @@
       "id": 1519155469795463252,
       "where": "application"
     },
+    "malicious_armor": {
+      "animated": false,
+      "id": 1585605340358246400,
+      "where": "1582577987973554178"
+    },
     "mamoswine": {
       "animated": false,
       "id": 1519193032011026512,
@@ -4480,6 +4670,11 @@
       "id": 1519185404685975643,
       "where": "application"
     },
+    "masterpiece_teacup": {
+      "animated": false,
+      "id": 1585605342069260358,
+      "where": "1582577987973554178"
+    },
     "maushold": {
       "animated": false,
       "id": 1582249678827683850,
@@ -4519,6 +4714,11 @@
       "animated": false,
       "id": 1519185999878426664,
       "where": "application"
+    },
+    "max_soup": {
+      "animated": false,
+      "id": 1585605344019750932,
+      "where": "1582577987973554178"
     },
     "meadow_plate": {
       "animated": false,
@@ -4669,6 +4869,11 @@
       "animated": false,
       "id": 1519188167289471151,
       "where": "application"
+    },
+    "metal_alloy": {
+      "animated": false,
+      "id": 1585605347094171690,
+      "where": "1582577987973554178"
     },
     "metal_coat": {
       "animated": false,
@@ -4830,6 +5035,11 @@
       "id": 1582249878422290543,
       "where": "1582243866457808898"
     },
+    "mirror_herb": {
+      "animated": false,
+      "id": 1585605348864299142,
+      "where": "1582577987973554178"
+    },
     "misdreavus": {
       "animated": false,
       "id": 1519190103304572978,
@@ -4985,6 +5195,11 @@
       "id": 1519189905861775401,
       "where": "application"
     },
+    "nature_capsule": {
+      "animated": false,
+      "id": 1585605352165216318,
+      "where": "1582577987973554178"
+    },
     "necrozma": {
       "animated": false,
       "id": 1582249399055024238,
@@ -5094,6 +5309,11 @@
       "animated": false,
       "id": 1519195935169576970,
       "where": "application"
+    },
+    "normal_gem": {
+      "animated": false,
+      "id": 1585605354895450284,
+      "where": "1582577987973554178"
     },
     "normalium_z": {
       "animated": false,
@@ -5234,6 +5454,11 @@
       "animated": false,
       "id": 1519193515408752681,
       "where": "application"
+    },
+    "oval_stone": {
+      "animated": false,
+      "id": 1585605356527296562,
+      "where": "1582577987973554178"
     },
     "overqwil": {
       "animated": false,
@@ -5410,6 +5635,11 @@
       "id": 1519194768330985518,
       "where": "application"
     },
+    "peat_block": {
+      "animated": false,
+      "id": 1585605359563706392,
+      "where": "1582577987973554178"
+    },
     "pecharunt": {
       "animated": false,
       "id": 1582249922491588689,
@@ -5575,6 +5805,16 @@
       "id": 1525763987176947903,
       "where": "application"
     },
+    "poison_gem": {
+      "animated": false,
+      "id": 1585605361887485962,
+      "where": "1582577987973554178"
+    },
+    "poison_memory": {
+      "animated": false,
+      "id": 1585605364504858757,
+      "where": "1582577987973554178"
+    },
     "poisonium_z": {
       "animated": false,
       "id": 1582295818743058463,
@@ -5719,6 +5959,16 @@
       "animated": false,
       "id": 1519188280015589557,
       "where": "application"
+    },
+    "psychic_gem": {
+      "animated": false,
+      "id": 1585605366253887601,
+      "where": "1582577987973554178"
+    },
+    "psychic_memory": {
+      "animated": false,
+      "id": 1585605367906308166,
+      "where": "1582577987973554178"
     },
     "psychium_z": {
       "animated": false,
@@ -6090,10 +6340,20 @@
       "id": 1582249870587076710,
       "where": "1582243866457808898"
     },
+    "rock_gem": {
+      "animated": false,
+      "id": 1585605369684688926,
+      "where": "1582577987973554178"
+    },
     "rock_incense": {
       "animated": false,
       "id": 1519527157746106561,
       "where": "application"
+    },
+    "rock_memory": {
+      "animated": false,
+      "id": 1585605371614072862,
+      "where": "1582577987973554178"
     },
     "rockium_z": {
       "animated": false,
@@ -6189,6 +6449,16 @@
       "animated": false,
       "id": 1582249561068412961,
       "where": "1582242347255865419"
+    },
+    "rusted_shield": {
+      "animated": false,
+      "id": 1585605373325213876,
+      "where": "1582577987973554178"
+    },
+    "rusted_sword": {
+      "animated": false,
+      "id": 1585605375032426536,
+      "where": "1582577987973554178"
     },
     "s_abomasnow": {
       "animated": false,
@@ -13350,6 +13620,16 @@
       "id": 1582249821664972881,
       "where": "1582243018906407096"
     },
+    "scroll_of_darkness": {
+      "animated": false,
+      "id": 1585605378052464710,
+      "where": "1582577987973554178"
+    },
+    "scroll_of_waters": {
+      "animated": false,
+      "id": 1585605380610723840,
+      "where": "1582577987973554178"
+    },
     "scyther": {
       "animated": false,
       "id": 1519189419591077970,
@@ -13975,6 +14255,16 @@
       "id": 1519189390868611236,
       "where": "application"
     },
+    "steel_gem": {
+      "animated": false,
+      "id": 1585605382364069888,
+      "where": "1582577987973554178"
+    },
+    "steel_memory": {
+      "animated": false,
+      "id": 1585605383987404840,
+      "where": "1582577987973554178"
+    },
     "steelium_z": {
       "animated": false,
       "id": 1582295839911714836,
@@ -14014,6 +14304,11 @@
       "animated": false,
       "id": 1519193581795934399,
       "where": "application"
+    },
+    "strawberry_sweet": {
+      "animated": false,
+      "id": 1585605385740615852,
+      "where": "1582577987973554178"
     },
     "stufful": {
       "animated": false,
@@ -14110,6 +14405,11 @@
       "id": 1519194290377588837,
       "where": "application"
     },
+    "sweet_apple": {
+      "animated": false,
+      "id": 1585605387577593896,
+      "where": "1582577987973554178"
+    },
     "swellow": {
       "animated": false,
       "id": 1519191111870971945,
@@ -14134,6 +14434,11 @@
       "animated": false,
       "id": 1519195739853422642,
       "where": "application"
+    },
+    "syrupy_apple": {
+      "animated": false,
+      "id": 1585605390479925289,
+      "where": "1582577987973554178"
     },
     "tadbulb": {
       "animated": false,
@@ -14194,6 +14499,11 @@
       "animated": false,
       "id": 1582249661706805360,
       "where": "1582242696049991723"
+    },
+    "tart_apple": {
+      "animated": false,
+      "id": 1585605392602370100,
+      "where": "1582577987973554178"
     },
     "tatsugiri": {
       "animated": false,
@@ -14272,8 +14582,13 @@
     },
     "tera_orb": {
       "animated": false,
-      "id": 1585094382166736926,
+      "id": 1585607619807285310,
       "where": "1582577221976203324"
+    },
+    "tera_shard": {
+      "animated": false,
+      "id": 1585607622797819935,
+      "where": "1585605481232080896"
     },
     "terapagos": {
       "animated": false,
@@ -14950,6 +15265,11 @@
       "id": 1519190352773386290,
       "where": "application"
     },
+    "unremarkable_teacup": {
+      "animated": false,
+      "id": 1585607626186825838,
+      "where": "1585605481232080896"
+    },
     "up_grade": {
       "animated": false,
       "id": 1519187660504043594,
@@ -14984,6 +15304,11 @@
       "animated": false,
       "id": 1582251078517264597,
       "where": "1582246837920866445"
+    },
+    "utility_umbrella": {
+      "animated": false,
+      "id": 1585607628732506254,
+      "where": "1585605481232080896"
     },
     "uxie": {
       "animated": false,
@@ -15275,6 +15600,16 @@
       "id": 1519193553555689492,
       "where": "application"
     },
+    "water_gem": {
+      "animated": false,
+      "id": 1585607631240962130,
+      "where": "1585605481232080896"
+    },
+    "water_memory": {
+      "animated": false,
+      "id": 1585607633610612766,
+      "where": "1585605481232080896"
+    },
     "water_stone": {
       "animated": false,
       "id": 1519187551108333580,
@@ -15324,6 +15659,11 @@
       "animated": false,
       "id": 1582250779153141850,
       "where": "1582246490556862576"
+    },
+    "wellspring_mask": {
+      "animated": false,
+      "id": 1585607635225542749,
+      "where": "1585605481232080896"
     },
     "wheel": {
       "animated": false,
@@ -15691,5 +16031,5 @@
       "where": "1582577221976203324"
     }
   },
-  "generated_at": "2026-12-23T00:39:11+00:00"
+  "generated_at": "2026-12-24T10:38:39+00:00"
 }

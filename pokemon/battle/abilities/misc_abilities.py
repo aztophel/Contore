@@ -142,3 +142,13 @@ class FlareBoost(Ability):
         if owner.vitals.status != "burn":
             return None
         return int(value * 1.5)
+
+
+@register_ability("guard-dog")
+class GuardDog(Ability):
+    pass
+
+
+@register_ability("poison-puppeteer")
+class PoisonPuppeteer(Ability):
+    pass

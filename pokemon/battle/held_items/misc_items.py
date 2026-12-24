@@ -6,7 +6,7 @@ import math
 from ..ability_util import lose_held_item
 from ..fixed import modify_raw
 from ..items import HeldItem, register_item
-from ..move_spec import MoveFlag
+from ..move_spec import MoveFlag, COPYING_BOOST
 from ..text import bt
 
 if TYPE_CHECKING:
@@ -90,3 +90,63 @@ for _n, _ty, _s in (("Absorb Bulb", "Water", "spa"), ("Luminous Moss", "Water", 
 @register_item("Ability Shield")
 class AbilityShield(HeldItem):
     pass
+
+
+@register_item("Room Service")
+class RoomService(HeldItem):
+    async def on_update(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.fainted or not ctx.field.trick_room or owner.stages.get("spe", 0) <= -6:
+            return
+        msg = await owner.clamp_stage(ctx, "spe", -1)
+        lose_held_item(owner, ctx)
+        if msg:
+            ctx.log(msg)
+
+
+@register_item("Mirror Herb")
+class MirrorHerb(HeldItem):
+    async def on_update(self, ctx: BattleContext, owner: Battler) -> None:
+        pending, owner.mirror_boosts = owner.mirror_boosts, {}
+        if not pending or owner.fainted:
+            return
+        lose_held_item(owner, ctx)
+        ctx.log(bt("held_items.combat_items.owner_mirror_herb", owner=owner.name))
+        token = COPYING_BOOST.set(True)
+        try:
+            for stat, amount in pending.items():
+                msg = await owner.clamp_stage(ctx, stat, amount)
+                if msg:
+                    ctx.log(msg)
+        finally:
+            COPYING_BOOST.reset(token)
+
+
+@register_item("Float Stone")
+class FloatStone(HeldItem):
+    async def on_modify_weight(self, ctx, owner: Battler, weight_kg: float) -> float | None:
+        return weight_kg / 2.0
+
+
+@register_item("Shed Shell")
+class ShedShell(HeldItem):
+    pass
+
+
+@register_item("Loaded Dice")
+class LoadedDice(HeldItem):
+    async def on_modify_hits(self, ctx: MoveContext, owner: Battler, min_hits: int, max_hits: int) -> tuple[int, int] | None:
+        if owner is ctx.user and max_hits == 5 and min_hits == 2:
+            return 4, 5
+        return None
+
+
+@register_item("Adrenaline Orb")
+class AdrenalineOrb(HeldItem):
+    consumable = True
+
+    async def on_stat_lowered(self, ctx, owner: Battler, key: str, diff: int) -> None:
+        if key == "atk" and not hasattr(ctx, "move") and not owner.fainted:
+            msg = await owner.clamp_stage(ctx, "spe", 1)
+            lose_held_item(owner, ctx)
+            if msg:
+                ctx.log(msg)

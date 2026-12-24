@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from json import loads
 
-from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle, app_commands
-from discord.app_commands import Choice
+from discord import ButtonStyle, Embed, Interaction, SelectOption, TextStyle
+from discord.app_commands import Choice, autocomplete, choices, describe
 from discord.ui import Button, Modal, Select, TextInput, View, button
 from discord.utils import MISSING
 
@@ -19,10 +19,11 @@ from pokemon.commands.evolution import _offer_move_learn, check_item_evolution, 
 from pokemon.commands.groups import item_group, pokemon_group
 from pokemon.commands.moveset import move_display_name, move_pp
 from pokemon.commands.resolve import resolve_owned_pokemon, respond as _respond, strip_item_label
+from pokemon.commands.spawning import has_natures
 from pokemon.commands.stats import iv_avg_percent, pokemon_max_hp
 from pokemon.dex.form_rules import resolve_item_form_change
 from pokemon.dex.natures import NATURES, NATURE_MODS
-from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, TRADE_EVOLUTION_ITEMS
+from pokemon.dex.items_repo import BATTLE_ITEMS, CUSTOM_TRAINING_ITEMS, EV_BERRIES, EV_VITAMINS, EVOLUTION_ITEMS, FORM_ITEMS, HELD_FORM_ITEMS, TRADE_EVOLUTION_ITEMS
 from pokemon.dex.learnsets_repo import get_default_repository as get_learnsets
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS, STAT_LABEL, STAT_SHORT
@@ -401,6 +402,10 @@ class IVBoosterView(View):
         self.stop()
 
 
+def ev_stat_cap(generation: int | None) -> int:
+    return 255 if generation is not None and generation <= 5 else 252
+
+
 class EVStatInputModal(Modal):
     def __init__(self, view: EVReorganizeView, stat: str):
         super().__init__(title=i18n.tr(view.lang, "pokemon.item_use.set_evs", stat_label=STAT_LABEL[stat]))
@@ -408,7 +413,7 @@ class EVStatInputModal(Modal):
         self.stat = stat
         current = view.evs[stat]
         other_total = view.total_used - current
-        remaining_room = min(255, 510 - other_total)
+        remaining_room = min(view.cap, 510 - other_total)
         self.input = TextInput(
             label=i18n.tr(
                 view.lang, "pokemon.item_use.ev_input",
@@ -427,8 +432,9 @@ class EVStatInputModal(Modal):
             await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.whole_number"), ephemeral=True)
             return
         val = int(raw)
-        if val < 0 or val > 255:
-            await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.ev_range"), ephemeral=True)
+        cap = self.view_ref.cap
+        if val < 0 or val > cap:
+            await ctx.response.send_message(i18n.tr(lang, "pokemon.item_use.ev_range", cap=cap), ephemeral=True)
             return
         other_total = self.view_ref.total_used - self.view_ref.evs[self.stat]
         if other_total + val > 510:
@@ -445,9 +451,10 @@ class EVStatInputModal(Modal):
 
 
 class EVReorganizeView(View):
-    def __init__(self, user_id: int, pokemon_id: int, pname: str, current_evs: dict, lang: str = i18n.DEFAULT_LANGUAGE):
+    def __init__(self, user_id: int, pokemon_id: int, pname: str, current_evs: dict, lang: str = i18n.DEFAULT_LANGUAGE, cap: int = 252):
         super().__init__(timeout=None)
         self.lang = lang
+        self.cap = cap
         self._save.label = i18n.tr(lang, "pokemon.item_use.save")
         self._reset.label = i18n.tr(lang, "pokemon.item_use.reset")
         self._cancel.label = i18n.tr(lang, "pokemon.item_use.cancel")
@@ -464,7 +471,7 @@ class EVReorganizeView(View):
             if isinstance(item, Select):
                 self.remove_item(item)
         options = [
-            SelectOption(label=f"{STAT_LABEL[stat]}: {self.evs[stat]}/255", value=stat)
+            SelectOption(label=f"{STAT_LABEL[stat]}: {self.evs[stat]}/{self.cap}", value=stat)
             for stat in STAT_KEYS
         ]
         sel = Select(placeholder=i18n.tr(self.lang, "pokemon.item_use.choose_stat"), options=options)
@@ -475,9 +482,9 @@ class EVReorganizeView(View):
         lines = []
         for stat in STAT_KEYS:
             v = self.evs[stat]
-            filled = v * 20 // 255
+            filled = min(20, v * 20 // self.cap)
             bar = "█" * filled + "░" * (20 - filled)
-            lines.append(f"**{STAT_LABEL[stat]:<7}** `{bar}` {v:>3}/255")
+            lines.append(f"**{STAT_LABEL[stat]:<7}** `{bar}` {v:>3}/{self.cap}")
         remaining = 510 - self.total_used
         embed = Embed(
             title=i18n.tr(self.lang, "pokemon.item_use.ev_title", pname=self.pname),
@@ -536,11 +543,14 @@ class EVReorganizeView(View):
         self.stop()
 
 
+_USABLE_FORM_ITEMS = tuple(n for n in FORM_ITEMS if n not in HELD_FORM_ITEMS)
+
+
 async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[str]]:
     qties = await repository.get_item_qties(ctx.user.id)
     usable_catalogs = (
         BATTLE_ITEMS, EV_VITAMINS, EV_BERRIES, CUSTOM_TRAINING_ITEMS, EVOLUTION_ITEMS,
-        TRADE_EVOLUTION_ITEMS, FORM_ITEMS,
+        TRADE_EVOLUTION_ITEMS, _USABLE_FORM_ITEMS,
     )
     names = {n for cat in usable_catalogs for n in cat} | {"DNA Splicers", "PP Up", "PP Max"}
     current = strip_item_label(current)
@@ -556,11 +566,11 @@ async def _item_use_autocomplete(ctx: Interaction, current: str) -> list[Choice[
 
 
 @item_group.command(name="use", description="Use any item from your bag on one of your Pokémon")
-@app_commands.describe(
+@describe(
     pokemon="The Pokémon to use the item on (ID, nickname, or species name)", item="The item to use",
     item2="Another item to use", item3="Another item to use"
 )
-@app_commands.autocomplete(item=_item_use_autocomplete, item2=_item_use_autocomplete, item3=_item_use_autocomplete)
+@autocomplete(item=_item_use_autocomplete, item2=_item_use_autocomplete, item3=_item_use_autocomplete)
 async def item_use(ctx: Interaction, pokemon: str, item: str, item2: str | None = None, item3: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -611,20 +621,23 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
     if not species:
         await respond(ctx, i18n.tr(lang, "pokemon.item_use.unknown_species"), ephemeral=True)
         return
-    mx = pokemon_max_hp(p, species)
+    generation = await repository.guild_generation(ctx.guild_id)
+    mx = pokemon_max_hp(p, species, generation)
 
     item_clean = strip_item_label(item)
     all_named = (
         list(BATTLE_ITEMS) + list(EV_VITAMINS) + list(EV_BERRIES) + list(CUSTOM_TRAINING_ITEMS)
-        + list(EVOLUTION_ITEMS) + list(TRADE_EVOLUTION_ITEMS) + list(FORM_ITEMS) + ["DNA Splicers"]
+        + list(EVOLUTION_ITEMS) + list(TRADE_EVOLUTION_ITEMS) + list(_USABLE_FORM_ITEMS) + ["DNA Splicers"]
     )
     matched = next((n for n in all_named if n.lower() == item_clean.lower()), None)
     if not matched and item_clean.startswith("TM: "):
         matched = item_clean
     if not matched:
         qties = await repository.get_item_qties(ctx.user.id)
-        matched = next((n for n, q in qties.items()
-                        if q > 0 and n.startswith("TM: ") and move_display_name(n[4:]).lower() == item_clean.lower()), None)
+        matched = next(
+            (n for n, q in qties.items()
+             if q > 0 and n.startswith("TM: ") and move_display_name(n[4:]).lower() == item_clean.lower()), None
+        )
     if not matched:
         await respond(ctx, i18n.tr(lang, "pokemon.item_use.not_usable"), ephemeral=True)
         return
@@ -672,7 +685,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean in EVOLUTION_ITEMS or item_clean in TRADE_EVOLUTION_ITEMS:
-        evo = await check_item_evolution(p, item_clean)
+        evo = await check_item_evolution(p, item_clean, generation)
         if not evo:
             await respond(
                 ctx, i18n.tr(lang, "pokemon.item_use.no_evolution", item=item_display_plural(item_clean), pokemon=pokedisplay(p)),
@@ -683,7 +696,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             await respond(ctx, await i18n.t(ctx.user.id, "pokemon.item_use.dont_have", item=item_display(item_clean)), ephemeral=True)
             return
         old_emoji, old_name = pokemoji(p), pokemon_display_name(p)
-        await evolve_pokemon(ctx.client, pokemon_id, evo.to_id)
+        await evolve_pokemon(ctx.client, pokemon_id, evo.to_id, generation)
         new_sp = get_species_repo().get(evo.to_id)
         embed = Embed(
             title=i18n.tr(
@@ -721,7 +734,8 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
                 stat_label=STAT_LABEL[stat],
                 evs=evs[stat],
                 total=sum(evs.values())
-            ), ephemeral=True
+            ),
+            ephemeral=True
         )
         return
 
@@ -748,7 +762,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         if sum(evs.values()) <= 0:
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_evs_reorganize", pokemon=pokedisplay(p)), ephemeral=True)
             return
-        view = EVReorganizeView(ctx.user.id, pokemon_id, pokedisplay_naked(p), evs, lang)
+        view = EVReorganizeView(ctx.user.id, pokemon_id, pokedisplay_naked(p), evs, lang, ev_stat_cap(generation))
         await respond(ctx, embed=view.build_embed(), view=view, ephemeral=True)
         return
 
@@ -762,6 +776,9 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         return
 
     if item_clean == "Nature Capsule":
+        if not has_natures(generation):
+            await respond(ctx, i18n.tr(lang, "pokemon.item_use.no_natures"), ephemeral=True)
+            return
         if species.rarity not in ("legendary", "mythical"):
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.capsule_legend_only"), ephemeral=True)
             return
@@ -825,7 +842,8 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
             ctx,
             i18n.tr(
                 lang, "pokemon.item_use.which_tera", pokemon=pokedisplay(p),
-                current=p.get("tera_type") or i18n.tr(lang, "pokemon.item_use.tera_none"), count=TERA_SHARDS_PER_CHANGE
+                current=p.get("tera_type") or i18n.tr(lang, "pokemon.item_use.tera_none"),
+                count=TERA_SHARDS_PER_CHANGE
             ),
             view=TeraShardView(ctx.user.id, pokemon_id, p.get("tera_type"), lang), ephemeral=True
         )
@@ -903,7 +921,7 @@ async def _use_item(ctx: Interaction, p: dict, item: str, respond) -> None:
         if d.get("type") not in ("heal", "full", "cure", "pp", "pp_all"):
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.not_outside_battle", item=item_display(item_clean)), ephemeral=True)
             return
-        cur = p["current_hp"] if p["current_hp"] is not None else mx
+        cur = min(p["current_hp"], mx) if p["current_hp"] is not None else mx
         status = p.get("status_cond")
         if d["type"] in ("heal", "full") and cur >= mx and not (d["type"] == "full" and status):
             await respond(ctx, i18n.tr(lang, "pokemon.item_use.full_hp"), ephemeral=True)
@@ -997,11 +1015,11 @@ def plan_auto_heal(qties: dict[str, int], cur: int, mx: int, status: str | None)
 
 
 @pokemon_group.command(name="heal", description="Heal one of your Pokémon using items from your bag")
-@app_commands.describe(
+@describe(
     pokemon="The Pokémon to heal (ID, nickname, or species name)",
     item="Specific item to use (leave blank to auto-select from your bag)"
 )
-@app_commands.choices(item=HEAL_ITEM.choices)
+@choices(item=HEAL_ITEM.choices)
 async def pokemon_heal(ctx: Interaction, pokemon: str, item: str | None = None):
     item = HEAL_ITEM.resolve(item)
     lang = await i18n.get_user_language(ctx.user.id)
@@ -1030,8 +1048,8 @@ async def pokemon_heal(ctx: Interaction, pokemon: str, item: str | None = None):
     if not species:
         await _respond(ctx, i18n.tr(lang, "pokemon.item_use.unknown_species"), ephemeral=True)
         return
-    mx = pokemon_max_hp(p, species)
-    cur = p["current_hp"] if p["current_hp"] is not None else mx
+    mx = pokemon_max_hp(p, species, await repository.guild_generation(ctx.guild_id))
+    cur = min(p["current_hp"], mx) if p["current_hp"] is not None else mx
     status = p.get("status_cond")
     if cur >= mx and not status:
         await _respond(ctx, i18n.tr(lang, "pokemon.item_use.topped_off", pokemon=pokedisplay(p)), ephemeral=True)

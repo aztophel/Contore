@@ -63,7 +63,7 @@ async def perform_dynamax(engine: BattleEngine, ctx: BattleContext, user: Battle
     user.remove(Torment, engine.events)
     user.dynamax_turns = DYNAMAX_TURNS
     user.undynamaxed_max_hp = user.vitals.max_hp
-    if user.identity.species_id != SHEDINJA_ID: # Shedinja's 1 HP never scales
+    if user.identity.species_id != SHEDINJA_ID: # shedinja doesn't get any extra hp
         ratio = dynamax_hp_ratio(user.dynamax_level)
         user.vitals.max_hp = int(user.vitals.max_hp * ratio)
         user.vitals.hp = int(user.vitals.hp * ratio)

@@ -162,3 +162,16 @@ class FocusEnergyMove(Move):
             return
         user.add(FocusEnergy(), ctx.events)
         ctx.log(bt("common.user_getting_pumped", user=user.name))
+
+
+@register_move("doodle")
+class DoodleMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        theirs = target.identity.ability_slug
+        user = ctx.user
+        if user.identity.ability_slug == theirs or not await _give_ability(ctx, user, theirs):
+            _failed(ctx)
+            return
+        ally = next((b for b in user.side.active if b is not None and b is not user and not b.fainted), None) if user.side else None
+        if ally is not None:
+            await _give_ability(ctx, ally, theirs)

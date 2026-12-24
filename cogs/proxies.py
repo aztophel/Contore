@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 
@@ -17,7 +18,7 @@ from core.emoji import custom_hash_string, descape
 from core.text import filter_embeds, format_reply, poshify, uwuify
 
 WEBHOOKS: dict[int, Webhook] = {}
-
+log = logging.getLogger(__name__)
 
 async def get_proxy_name(bot: commands.Bot, guild: Guild, proxy: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> str:
     if "nicks" in proxy and guild is not None and guild.id in proxy["nicks"]:
@@ -96,10 +97,10 @@ async def _prepend_reply_quote(message: Message, text: str) -> str:
     return text
 
 
-async def _relay_through_webhook(bot: commands.Bot, message: Message, webhook: Webhook, chan, text: str,
-                                  username: str, avatar_url: str | None, fwd_attachments: list, fwd_embeds: list):
+async def _relay_through_webhook(bot: commands.Bot, message: Message, webhook: Webhook, chan, text: str, username: str, avatar_url: str | None, fwd_attachments: list, fwd_embeds: list):
     all_attachments = list(message.attachments) + fwd_attachments
     all_embeds = filter_embeds(list(message.embeds) + fwd_embeds)
+    can_ping_any_role = getattr(getattr(message.author, "guild_permissions", None), "mention_everyone", False)
     try:
         await webhook.send(
             text,
@@ -109,12 +110,14 @@ async def _relay_through_webhook(bot: commands.Bot, message: Message, webhook: W
             files=[await attachment.to_file() for attachment in all_attachments] if all_attachments else MISSING,
             allowed_mentions=AllowedMentions(
                 users=message.mentions, everyone=message.mention_everyone,
-                replied_user=bool(message.reference and message.reference.cached_message
-                                   and message.reference.cached_message.author.id in message.mentions)),
-            embeds=all_embeds or MISSING,
+                roles=[role for role in message.role_mentions if role.mentionable or can_ping_any_role],
+                replied_user=bool(message.reference and message.reference.cached_message and message.reference.cached_message.author.id in message.mentions)
+            ),
+            embeds=all_embeds or MISSING
         )
     except Exception:
-        pass
+        log.warning("Couldn't relay a message through a webhook", exc_info=True)
+        return
     try:
         await message.delete()
     except NotFound:
@@ -143,7 +146,8 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
                 await _relay_through_webhook(
                     bot, message, webhook, chan, text,
                     await get_proxy_name(bot, message.guild, proxy, lang), await get_proxy_avatar(bot, message.guild, proxy),
-                    fwd_attachments, fwd_embeds)
+                    fwd_attachments, fwd_embeds
+                )
                 return
 
     ap = await db.db_get_autoproxy(message.author.id)
@@ -163,7 +167,8 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
             await _relay_through_webhook(
                 bot, message, webhook, chan, text,
                 await get_proxy_name(bot, message.guild, proxy, lang), await get_proxy_avatar(bot, message.guild, proxy),
-                fwd_attachments, fwd_embeds)
+                fwd_attachments, fwd_embeds
+            )
             return
 
     base_text = message.system_content or message.content
@@ -177,7 +182,8 @@ async def do_proxy_things(bot: commands.Bot, message: Message):
         await _relay_through_webhook(
             bot, message, webhook, chan, text,
             message.author.display_name, message.author.display_avatar.url,
-            fwd_attachments, fwd_embeds)
+            fwd_attachments, fwd_embeds
+        )
 
 
 def _proxy_embed(lang: str, username: str, invocation: str, avatar: str | None, description: str | None = None) -> Embed:
@@ -185,8 +191,7 @@ def _proxy_embed(lang: str, username: str, invocation: str, avatar: str | None, 
     body = i18n.tr(lang, "proxies.card.invocation", invocation=descape(invocation)) + "\n" + i18n.tr(lang, "proxies.card.avatar", avatar=shown)
     if description:
         body += f"\n{description}"
-    body += "\n\n" + i18n.tr(lang, "proxies.card.say_hi", name=username,
-                             example=descape(invocation).replace("text", i18n.tr(lang, "proxies.hello")))
+    body += "\n\n" + i18n.tr(lang, "proxies.card.say_hi", name=username, example=descape(invocation).replace("text", i18n.tr(lang, "proxies.hello")))
     embed = Embed(title=username, color=custom_hash_string(username), description=body)
     if avatar:
         embed.set_thumbnail(url=avatar)
@@ -214,8 +219,10 @@ class ProxiesCog(commands.Cog):
         results.sort(key=lambda x: x[1].lower())
         current = current.lower().strip()
 
-        return [Choice(name=name, value=str(key)) for key, name in results
-                if current in name.lower() or current in key.lower()][:25]
+        return [
+            Choice(name=name, value=str(key)) for key, name in results
+            if current in name.lower() or current in key.lower()
+        ][:25]
 
     @proxy_group.command(name="create", description="Creates a new proxy")
     @describe(
@@ -223,7 +230,7 @@ class ProxiesCog(commands.Cog):
         name="The name of the proxy (mention a user to copy their name)",
         pfp="The avatar of the proxy",
         pfp_url="The avatar URL of the proxy (mention a user to copy their avatar)",
-        description="The description of the proxy",
+        description="The description of the proxy"
     )
     async def proxy_create(self, ctx: Interaction, invocation: str, name: str, pfp: Attachment = None, pfp_url: str = None, description: str = None):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -277,7 +284,9 @@ class ProxiesCog(commands.Cog):
         embed = _proxy_embed(lang, username, invocation, avatar, description)
         proxies = len(await db.db_get_proxies(ctx.user.id))
         await ctx.response.send_message(
-            i18n.tr(lang, "proxies.registered.one" if proxies == 1 else "proxies.registered.other", count=proxies), embed=embed)
+            i18n.tr(lang, "proxies.registered.one" if proxies == 1 else "proxies.registered.other", count=proxies),
+            embed=embed
+        )
 
     @proxy_group.command(name="delete", description="Deletes a proxy")
     @describe(proxy="The proxy to delete")
@@ -290,7 +299,9 @@ class ProxiesCog(commands.Cog):
 
         proxies = len(await db.db_get_proxies(ctx.user.id))
         await ctx.response.send_message(
-            i18n.tr(lang, "proxies.deleted.one" if proxies == 1 else "proxies.deleted.other", count=proxies), ephemeral=True)
+            i18n.tr(lang, "proxies.deleted.one" if proxies == 1 else "proxies.deleted.other", count=proxies),
+            ephemeral=True
+        )
 
     @proxy_group.command(name="edit", description="Edits a proxy")
     @describe(
@@ -299,11 +310,10 @@ class ProxiesCog(commands.Cog):
         name="The new name for the proxy (leave blank to keep unchanged)",
         pfp="The new avatar for the proxy (leave blank to keep unchanged)",
         pfp_url="The new avatar URL for the proxy (leave blank to keep unchanged)",
-        description="The description of the proxy (leave blank to keep unchanged)",
+        description="The description of the proxy (leave blank to keep unchanged)"
     )
     @autocomplete(proxy=_proxy_autocomplete)
-    async def proxy_edit(self, ctx: Interaction, proxy: str, invocation: str = None, name: str = None,
-                          pfp: Attachment = None, pfp_url: str = None, description: str = None):
+    async def proxy_edit(self, ctx: Interaction, proxy: str, invocation: str = None, name: str = None, pfp: Attachment = None, pfp_url: str = None, description: str = None):
         lang = await i18n.get_user_language(ctx.user.id)
         p = await db.db_get_proxy(ctx.user.id, proxy)
         if not p:

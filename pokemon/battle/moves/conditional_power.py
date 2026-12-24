@@ -150,3 +150,16 @@ def _super_effective_boost(slug: str):
 
 CollisionCourseMove = _super_effective_boost("collision-course")
 ElectroDriftMove = _super_effective_boost("electro-drift")
+
+
+def _first_mover_double(slug: str):
+    @register_move(slug)
+    class _MovesFirst(BasicMove):
+        async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
+            return (self.spec.base_power or 85) * 2 if not target.acted_this_turn else None
+    _MovesFirst.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
+    return _MovesFirst
+
+
+for _slug in ("bolt-beak", "fishious-rend"):
+    _first_mover_double(_slug)

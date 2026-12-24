@@ -81,7 +81,6 @@ def _place_avatar(card: Image.Image, avatar: Image.Image, cx: int, cy: int, tier
 
 
 def render_card(percent: int, seed: int, avatar_left: bytes | None = None, avatar_right: bytes | None = None, labels: tuple[str, str] = ("?", "?")) -> bytes:
-    """Lay the two avatars over the pregenerated card for ``percent`` (see ``tools/ship_card``)."""
     tier = tier_of(percent)
     card = load_card(percent)
     cy = HEIGHT // 2

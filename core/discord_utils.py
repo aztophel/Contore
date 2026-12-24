@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from discord import Member
+from discord import AllowedMentions, Member, Object
 from discord.app_commands import AppCommandContext, AppInstallationType
 
 GUILD = AppCommandContext(guild=True)
@@ -19,3 +19,10 @@ VALID_SLASH_COMMAND_NAME = re.compile(
 
 def get_highest_role(member: Member):
     return max(member.roles, key=lambda r: r.position)
+
+
+def pings_in_template(template: str) -> AllowedMentions:
+    return AllowedMentions(
+        everyone="@everyone" in template or "@here" in template, users=True,
+        roles=[Object(int(role_id)) for role_id in re.findall(r"<@&(\d+)>", template)]
+    )

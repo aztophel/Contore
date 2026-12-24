@@ -4,7 +4,7 @@ import time
 from typing import Literal
 
 from discord import Attachment, Embed, HTTPException, Interaction
-from discord.app_commands import Group, default_permissions, describe, guild_only
+from discord.app_commands import Group, checks, default_permissions, describe, guild_only
 from discord.ext import commands
 
 from core import i18n
@@ -73,6 +73,7 @@ class GuildProfileCog(commands.Cog):
     @describe(image="The new avatar (PNG, JPEG, GIF, or WebP)")
     @default_permissions(manage_guild=True)
     @guild_only()
+    @checks.has_permissions(manage_guild=True)
     async def botprofile_avatar(self, ctx: Interaction, image: Attachment | None = None):
         await self._apply(ctx, "avatar", image)
 
@@ -80,6 +81,7 @@ class GuildProfileCog(commands.Cog):
     @describe(image="The new banner (PNG, JPEG, GIF, or WebP)")
     @default_permissions(manage_guild=True)
     @guild_only()
+    @checks.has_permissions(manage_guild=True)
     async def botprofile_banner(self, ctx: Interaction, image: Attachment | None = None):
         await self._apply(ctx, "banner", image)
 

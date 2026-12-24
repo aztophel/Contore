@@ -20,8 +20,8 @@ EXPLICIT: dict[str, str] = {
     "egg_manaphy": MANAPHY_EGG_ICON
 }
 
-SUFFIX_CATEGORIES = { "ball": "_ball", "plate": "_plate", "berry": "_berry", "incense": "_incense" }
-NON_PLAIN_CATEGORIES = { "ball", "plate", "berry", "incense", "tm", "tr" }
+SUFFIX_CATEGORIES = { "ball": "_ball", "plate": "_plate", "berry": "_berry", "incense": "_incense", "gem": "_gem", "memory": "_memory" }
+NON_PLAIN_CATEGORIES = { "ball", "plate", "berry", "incense", "gem", "memory", "tm", "tr" }
 VARIANT_CATEGORIES = { "z-crystals": "--bag" }
 
 

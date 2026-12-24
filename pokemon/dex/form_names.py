@@ -1,26 +1,19 @@
-"""Display names for alternate forms, written the way the games and fans write them.
-
-``form_display_name("Charizard", "charizard-mega-x")`` is ``"Mega Charizard X"``;
-``form_display_name("Ninetales", "ninetales-alola")`` is ``"Alolan Ninetales"``;
-``form_display_name("Deerling", "deerling-spring")`` is ``"Deerling (Spring Form)"``.
-"""
 from __future__ import annotations
 
 import re
 
-_REGION_ADJECTIVE = {"alola": "Alolan", "galar": "Galarian", "hisui": "Hisuian", "paldea": "Paldean"}
-_PREFIX = {"mega": "Mega", "primal": "Primal", "gmax": "Gigantamax"}
+_REGION_ADJECTIVE = { "alola": "Alolan", "galar": "Galarian", "hisui": "Hisuian", "paldea": "Paldean" }
+_PREFIX = { "mega": "Mega", "primal": "Primal", "gmax": "Gigantamax" }
 
-# Forms that read best with a descriptor in front of the species name.
 _BEFORE_SPECIES = {
     "Rotom": "{x} Rotom",
     "Kyurem": "{x} Kyurem",
     "Necrozma": "{x} Necrozma",
     "Calyrex": "{x} Rider Calyrex",
     "Ursaluna": "{x} Ursaluna",
-    "Hoopa": "Hoopa {x}",
+    "Hoopa": "Hoopa {x}"
 }
-# How the descriptor is worded in brackets, for species where it isn't simply "<X> Form".
+
 _BRACKET = {
     "Deoxys": "{x} Forme",
     "Dialga": "{x} Forme", "Palkia": "{x} Forme", "Giratina": "{x} Forme", "Shaymin": "{x} Forme",
@@ -41,9 +34,9 @@ _BRACKET = {
     "Koraidon": "{x}", "Miraidon": "{x}", "Ogerpon": "{x}",
     "Zacian": "{x}", "Zamazenta": "{x}",
     "Zarude": "{x}", "Greninja": "{x}", "Maushold": "{x}",
-    "Unown": "{x}", "Magearna": "{x} Color", "Eiscue": "{x} Face",
+    "Unown": "{x}", "Magearna": "{x} Color", "Eiscue": "{x} Face"
 }
-# (species, form suffix) -> the label shown in brackets, where the slug can't be turned into a label mechanically.
+
 _LABELS = {
     ("Unown", "exclamation"): "!",
     ("Unown", "question"): "?",
@@ -72,9 +65,9 @@ _LABELS = {
     ("Minior", "indigo-meteor"): "Indigo Meteor Form",
     ("Minior", "violet-meteor"): "Violet Meteor Form",
     ("Terapagos", "terastal"): "Terastal Form",
-    ("Terapagos", "stellar"): "Stellar Form",
+    ("Terapagos", "stellar"): "Stellar Form"
 }
-_CORE_COLOURS = {"red", "orange", "yellow", "green", "blue", "indigo", "violet"}
+_CORE_COLOURS = { "red", "orange", "yellow", "green", "blue", "indigo", "violet" }
 
 
 def _words(slug: str) -> str:
@@ -82,7 +75,6 @@ def _words(slug: str) -> str:
 
 
 def form_suffix(species_name: str, slug: str) -> str:
-    """What's left of a form's slug once the species' own name is removed ("charizard-mega-x" -> "mega-x")."""
     target = re.sub(r"[^a-z0-9]", "", species_name.lower())
     parts = slug.split("-")
     built = ""

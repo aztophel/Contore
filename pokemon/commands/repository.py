@@ -6,7 +6,7 @@ from json import JSONDecodeError, dumps, loads
 from cogs.achievements import check_automated_achievements
 from core.db import db_set_progress
 
-from pokemon.battle.gimmick_data import default_tera_type, roll_tera_type
+from pokemon.battle.gimmick_data import roll_tera_type
 from pokemon.commands import leveling, moveset, spawning
 from pokemon.commands._db import affected, pool
 from pokemon.commands.leveling import level_from_xp
@@ -75,14 +75,17 @@ async def add_pokemon(
     form: str | None = None,
     held_item: str | None = None,
     friendship: int | None = None,
-    tera_type: str | None = None
+    tera_type: str | None = None,
+    generation: int | None = None
 ) -> int:
     species: Species | None = get_species_repo().get(species_id)
+    if generation is None and caught_guild_id is not None:
+        generation = await guild_generation(caught_guild_id)
 
     if initial_moves is None:
-        initial_moves = moveset.roll_initial_moveset(species_id, level)
+        initial_moves = moveset.roll_initial_moveset(species_id, level, generation)
     if not ability:
-        ability = spawning.pick_ability(species) if species else ""
+        ability = spawning.pick_ability(species, generation=generation) if species else ""
     if gender is None:
         gender = spawning.roll_gender(species) if species else "genderless"
     if friendship is None:
@@ -488,7 +491,6 @@ class _InsufficientItems(Exception):
 
 
 async def add_item(user_id: int, item: str, delta: int) -> None:
-    """Change an item count atomically (concurrent calls no longer overwrite each other); never goes below zero."""
     p = await pool()
     await p.execute(
         "INSERT INTO pokemon_items(user_id, item, qty) VALUES($1,$2,GREATEST(0,$3)) "
@@ -497,7 +499,6 @@ async def add_item(user_id: int, item: str, delta: int) -> None:
 
 
 async def consume_item(user_id: int, item: str, qty: int = 1) -> bool:
-    """Take `qty` of an item only if the user has that many; the check and the decrement are a single statement."""
     p = await pool()
     status = await p.execute(
         "UPDATE pokemon_items SET qty = qty - $3 WHERE user_id=$1 AND item=$2 AND qty >= $3", user_id, item, qty
@@ -506,7 +507,6 @@ async def consume_item(user_id: int, item: str, qty: int = 1) -> bool:
 
 
 async def consume_items(user_id: int, items: dict[str, int]) -> bool:
-    """All-or-nothing version of consume_item for several items at once."""
     p = await pool()
     try:
         async with p.acquire() as conn, conn.transaction():
@@ -569,7 +569,6 @@ async def get_pokedollars(user_id: int) -> int:
 
 
 async def spend_pokedollars(user_id: int, amount: int) -> bool:
-    """Deduct money only if the balance covers it; the check and the deduction are a single statement."""
     if amount <= 0:
         return True
     p = await pool()
@@ -766,7 +765,8 @@ async def get_pp_needing_team_pokemon(cutoff_iso: str) -> list[dict]:
 async def get_fainted_team_pokemon(cutoff_iso: str) -> list[dict]:
     p = await pool()
     rows = await p.fetch(
-        "SELECT DISTINCT po.id, po.level, po.species_id, po.evs, po.ivs, po.fainted_at FROM pokemon_owned po "
+        "SELECT DISTINCT po.id, po.level, po.species_id, po.evs, po.ivs, po.fainted_at, po.caught_guild_id, po.form "
+        "FROM pokemon_owned po "
         "JOIN pokemon_team_members tm ON tm.pokemon_id = po.id "
         "WHERE po.fainted_at IS NOT NULL AND po.fainted_at <= $1", cutoff_iso
     )

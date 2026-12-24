@@ -6,7 +6,7 @@ from .ability_util import ally_blocks
 from .battler import Battler
 from .context import Context
 from .side_conditions import Safeguard
-from .volatile_base import UproarActive
+from .volatile_base import Confusion, UproarActive
 from .text import STATUS_KEYS, bt
 
 SYNCHRONIZE_STATUSES = frozenset({ "poison", "bad_poison", "burn", "paralysis" })
@@ -66,6 +66,12 @@ async def inflict_status(ctx: Context, target: Battler, status: str, *, from_foe
     target.vitals.status = status
     if status == "bad_poison":
         target.vitals.toxic_counter = 0
+    source = getattr(ctx, "user", None)
+    if (status in ("poison", "bad_poison") and source is not None and source is not target
+            and source.identity.species_id == 1025 and source.effective_ability() == "poison-puppeteer"):
+        if not target.has(Confusion):
+            target.add(Confusion(turns_remaining=random.randint(2, 5)), ctx.engine.events)
+            ctx.log(bt("abilities.modern.puppeteer", target=target.name))
     if status == "paralysis":
         target.g1_speed_quarters = 1
     elif status == "burn":

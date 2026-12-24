@@ -107,8 +107,6 @@ class CoreEnforcerMove(BasicMove):
 
 @register_move("spectral-thief")
 class SpectralThiefMove(BasicMove):
-    """Steals the target's positive stat stages before damage is dealt."""
-
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
         stages = target.ensure(Boosts, Boosts).stages
         stolen = {stat: stage for stat, stage in stages.items() if stat in _STATS and stage > 0}
@@ -168,3 +166,10 @@ async def _type_immune(ctx: MoveContext, move: BasicMove, target: Battler) -> bo
     if await target.consult_first("on_type_immunity", ctx, move_type):
         return True
     return type_effectiveness(move_type, target.effective_types(), ruleset=ctx.ruleset) == 0.0
+
+
+@register_move("burning-jealousy")
+class BurningJealousyMove(BasicMove):
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
+        if target.stat_raised_turn == ctx.engine.turn_number:
+            await super().on_secondary_effect(ctx, target)

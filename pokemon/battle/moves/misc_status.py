@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..abilities.field_effects import Terrain
 from ..ability_util import ally_blocks, weather_suppressed
@@ -648,6 +648,15 @@ class HelpingHandMove(Move):
         ctx.log(bt("moves.misc_status.user_ready_help_target", user=ctx.user.name, target=target.name))
 
 
+@register_move("hold-hands")
+class HoldHandsMove(Move):
+    async def get_targets(self, ctx: MoveContext) -> list:
+        return _alive_allies(ctx, ctx.user)[:1]
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.log(bt("moves.misc_status.user_held_hands_target", user=ctx.user.name, target=target.name))
+
+
 @register_move("torment")
 class TormentMove(Move):
     async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
@@ -666,3 +675,81 @@ class HowlMove(BasicMove):
         if ctx.ruleset.number < 8:
             return [ctx.user]
         return await super().get_targets(ctx)
+
+
+@register_move("spite")
+class SpiteMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        slug = target.last_move_slug
+        slot = next((s for s in target.moves.slots if s.move_slug == slug), None) if slug else None
+        if slot is None or slot.pp <= 0 or target.last_move_powered == "z":
+            _failed(ctx)
+            return
+        amount = 4 if ctx.ruleset.number >= 4 else random.randint(2, 5)
+        slot.pp = max(0, slot.pp - amount)
+        ctx.log(bt("moves.gap_fill.spite_reduced", target=target.name, move=ctx.engine.moves.spec(slot.move_slug).display_name, amount=min(amount, slot.pp + amount)))
+
+
+_NO_MIMIC = frozenset({
+    "chatter", "mimic", "sketch", "struggle", "transform", "metronome", "me-first", "mirror-move", "nature-power",
+    "assist", "copycat", "sleep-talk", "sketch", "counter", "mirror-coat", "encore", "hold-hands"
+})
+
+
+@register_move("mimic")
+class MimicMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        slug = target.last_move_slug
+        mine = [s.move_slug for s in user.moves.slots]
+        if (not slug or target.last_move_powered or slug in _NO_MIMIC or slug in mine or "mimic" not in mine or user.mimic_backup is not None
+                or target.is_semi_invulnerable() or slug.startswith(("max-", "g-max-"))):
+            _failed(ctx)
+            return
+        try:
+            spec = ctx.engine.moves.spec(slug)
+        except KeyError:
+            _failed(ctx)
+            return
+        index = mine.index("mimic")
+        old = user.moves.slots[index]
+        user.mimic_backup = (index, old)
+        pp = spec.pp if ctx.ruleset.number >= 5 else min(5, spec.pp)
+        user.moves.slots[index] = replace(old, move_slug=slug, pp=pp, max_pp=pp)
+        ctx.log(bt("moves.gap_fill.mimic_learned", user=user.name, move=spec.display_name))
+
+
+@register_move("sketch")
+class SketchMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        slug = target.last_move_slug
+        mine = [s.move_slug for s in user.moves.slots]
+        if not slug or target.last_move_powered or slug in ("sketch", "struggle", "chatter") or slug in mine and slug != "sketch" or "sketch" not in mine:
+            _failed(ctx)
+            return
+        try:
+            spec = ctx.engine.moves.spec(slug)
+        except KeyError:
+            _failed(ctx)
+            return
+        index = mine.index("sketch")
+        user.moves.slots[index] = replace(user.moves.slots[index], move_slug=slug, pp=spec.pp, max_pp=spec.pp)
+        ctx.log(bt("moves.gap_fill.sketched", user=user.name, move=spec.display_name))
+
+
+@register_move("speed-swap")
+class SpeedSwapMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        mine, theirs = int(user._raw_stat("spe")), int(target._raw_stat("spe"))
+        user.ensure(_PowerSplitOverride, _PowerSplitOverride).values["spe"] = theirs
+        target.ensure(_PowerSplitOverride, _PowerSplitOverride).values["spe"] = mine
+        ctx.log(bt("moves.gap_fill.speeds_swapped", user=user.name, target=target.name))
+
+
+@register_move("spotlight")
+class SpotlightMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        target.add(FollowMeActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.spotlight", target=target.name))

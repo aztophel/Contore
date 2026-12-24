@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import random
 import re
 from typing import Any
 
-from discord import Embed, Interaction, Message, app_commands
-from discord.app_commands import allowed_contexts, describe
+from discord import AllowedMentions, Embed, Interaction, Message
+from discord.app_commands import allowed_contexts, command, describe
 from discord.ext import commands
 
 from core import i18n
@@ -200,6 +201,20 @@ def roll_dice_expression(raw: str, lang: str = i18n.DEFAULT_LANGUAGE) -> dict:
     return {"mode": "single", "total": total, "rolls_detail": details, "adv_mode": adv_mode}
 
 
+def _roll_many(amount: int, sides: int, advantage: bool, disadvantage: bool) -> tuple[list[int], int]:
+    nums = []
+    for _ in range(amount):
+        num = random.randint(1, sides)
+        if advantage or disadvantage:
+            second = random.randint(1, sides)
+            if second > num and advantage:
+                num = second
+            elif second < num and disadvantage:
+                num = second
+        nums.append(num)
+    return nums, sum(nums)
+
+
 async def handle_dice(message: Message):
     m = re.search(DICE_MATCH, message.content)
     if not m:
@@ -219,33 +234,24 @@ async def handle_dice(message: Message):
 
     lang = await i18n.get_user_language(message.author.id)
     name = message.author.display_name
-    total = 0
     if dice_amount > 5000000:
         await message.reply(i18n.tr(lang, "misc.too_many_dice"))
         return
 
-    nums = []
-    for _ in range(dice_amount):
-        num = random.randint(1, die_sides)
-        if has_advantage or has_disadvantage:
-            adv_roll = random.randint(1, die_sides)
-            if adv_roll > num and has_advantage:
-                num = adv_roll
-            elif adv_roll < num and has_disadvantage:
-                num = adv_roll
-        nums.append(num)
-        total += num
+    nums, total = await asyncio.to_thread(_roll_many, dice_amount, die_sides, has_advantage, has_disadvantage)
 
     mode = "_adv" if has_advantage else "_dis" if has_disadvantage else ""
-    if dice_amount > 1:
+    if dice_amount > 100:
+        string = None
+    elif dice_amount > 1:
         head = " ".join(f"**{n:,}**," for n in nums[:-1])
         string = i18n.tr(lang, f"misc.roll.many{mode}", name=name, head=head, last=f"{nums[-1]:,}", total=f"{total:,}")
     else:
         string = i18n.tr(lang, f"misc.roll.one{mode}", name=name, num=f"{nums[0]:,}")
-    if len(string) > 500:
-        await message.channel.send(i18n.tr(lang, "misc.roll_total", name=name, total=total))
+    if string is None or len(string) > 500:
+        await message.channel.send(i18n.tr(lang, "misc.roll_total", name=name, total=total), allowed_mentions=AllowedMentions.none())
     else:
-        await message.channel.send(string)
+        await message.channel.send(string, allowed_mentions=AllowedMentions.none())
 
 
 semantic_cache: dict[str, Any] = {}
@@ -266,7 +272,7 @@ _RATING_PATTERNS = [
     r"^(score|rank|evaluate|assess|grade|judge)\b",
     r"^how would you rate\b",
     r"^what.+\b(score|rating|grade|rank|number)\b",
-    r"how\s+\w+\s+(?:am|are|is)\s+(?:i|this|that|it|he|she|they)\b",
+    r"how\s+\w+\s+(?:am|are|is)\s+(?:i|this|that|it|he|she|they)\b"
 ]
 
 
@@ -343,7 +349,7 @@ class MiscCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="roll", description="Roll dice using dice notation")
+    @command(name="roll", description="Roll dice using dice notation")
     @describe(dice="e.g. '2d20+5', '4d6kh3', '2d20dl1', '1d20-a'/'1d20-d' (adv/disadv), '6(4d6dl1)' (roll a group 6 times), '6(4d6dl1-a)' (advantage on each individual roll in the group)")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def roll_dice_command(self, ctx: Interaction, dice: str):
@@ -386,7 +392,7 @@ class MiscCog(commands.Cog):
         embed.set_footer(text=i18n.tr(lang, "misc.dice.rolled_by", name=ctx.user.display_name), icon_url=ctx.user.display_avatar.url)
         await ctx.response.send_message(embed=embed)
 
-    @app_commands.command(name="8ball", description="Query the oracle for answers to your mortal worries")
+    @command(name="8ball", description="Query the oracle for answers to your mortal worries")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def magic_8ball(self, ctx: Interaction, question: str):
         lang = await i18n.get_user_language(ctx.user.id)

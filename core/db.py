@@ -296,7 +296,7 @@ async def db_clear_auto_roles(guild_id: int) -> bool:
 def _rom_to_params(row: dict) -> dict:
     return {
         "id": row["id"], "role": row["role_id"], "content": row["content"],
-        "auth_type": row["auth_type"], "auth_id": row["auth_id"],
+        "auth_type": "Owner" if row["auth_type"] == "Alfred" else row["auth_type"], "auth_id": row["auth_id"],
         "type": row["target_type"], "target_user": row["target_user"],
         "time_limit": row["time_limit"] if row["time_limit"] != -1 else -1,
         "take": bool(row["take_role"]), "sub_match": bool(row["sub_match"])
@@ -365,7 +365,7 @@ async def db_remove_scheduled_role(schedule_id: int) -> bool:
 
 
 async def db_set_scheduled_role_assigned(schedule_id: int, dt):
-    await get_pool().execute("UPDATE scheduled_roles SET assigned_at=$1 WHERE id=$2", dt.isoformat(), schedule_id)
+    await get_pool().execute("UPDATE scheduled_roles SET assigned_at=$1 WHERE id=$2", dt.isoformat() if dt else None, schedule_id)
 
 
 async def db_get_birthday(user_id: int) -> str | None:
@@ -688,14 +688,15 @@ async def db_get_all_progress(guild_id: int, user_id: int) -> dict:
 
 
 async def db_update_progress(guild_id: int, user_id: int, metric: str, delta: float):
-    prog = await db_get_all_progress(guild_id, user_id)
-    new_val = prog.get(metric, 0.0) + delta
-    prog[metric] = new_val
-    await get_pool().execute(
+    value = await get_pool().fetchval(
         "INSERT INTO achievement_progress(guild_id, user_id, metric, value) VALUES($1,$2,$3,$4)"
-        " ON CONFLICT (guild_id, user_id, metric) DO UPDATE SET value = excluded.value",
-        guild_id, user_id, metric, new_val
+        " ON CONFLICT (guild_id, user_id, metric) DO UPDATE SET value = achievement_progress.value + excluded.value"
+        " RETURNING value",
+        guild_id, user_id, metric, float(delta)
     )
+    cached = _prog_cache.get((guild_id, user_id))
+    if cached is not None:
+        cached[metric] = max(cached.get(metric, 0.0), value) if delta >= 0 else value
 
 
 async def db_get_progress(guild_id: int, user_id: int, metric: str) -> float:
@@ -1226,10 +1227,7 @@ async def db_create_poll(
     )
 
 
-async def db_get_poll(message_id: int) -> dict | None:
-    row = await get_pool().fetchrow("SELECT * FROM polls WHERE message_id=$1", message_id)
-    if not row:
-        return None
+def _poll_row(row) -> dict:
     d = dict(row)
     d["options"] = json.loads(d["options"])
     d["votes"] = {int(k): v for k, v in json.loads(d["votes"]).items()}
@@ -1238,28 +1236,31 @@ async def db_get_poll(message_id: int) -> dict | None:
     return d
 
 
-async def db_set_poll_vote(message_id: int, user_id: int, option_idx: int) -> dict | None:
-    poll = await db_get_poll(message_id)
-    if poll is None:
-        return None
-    poll["votes"][user_id] = option_idx
-    await get_pool().execute(
-        "UPDATE polls SET votes=$1 WHERE message_id=$2",
-        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
-    )
+async def db_get_poll(message_id: int) -> dict | None:
+    row = await get_pool().fetchrow("SELECT * FROM polls WHERE message_id=$1", message_id)
+    return _poll_row(row) if row else None
+
+
+async def _change_poll_votes(message_id: int, change) -> dict | None:
+    async with get_pool().acquire() as con, con.transaction():
+        row = await con.fetchrow("SELECT * FROM polls WHERE message_id=$1 FOR UPDATE", message_id)
+        if not row:
+            return None
+        poll = _poll_row(row)
+        change(poll["votes"])
+        await con.execute(
+            "UPDATE polls SET votes=$1 WHERE message_id=$2",
+            json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
+        )
     return poll
+
+
+async def db_set_poll_vote(message_id: int, user_id: int, option_idx: int) -> dict | None:
+    return await _change_poll_votes(message_id, lambda votes: votes.__setitem__(user_id, option_idx))
 
 
 async def db_clear_poll_vote(message_id: int, user_id: int) -> dict | None:
-    poll = await db_get_poll(message_id)
-    if poll is None:
-        return None
-    del poll["votes"][user_id]
-    await get_pool().execute(
-        "UPDATE polls SET votes=$1 WHERE message_id=$2",
-        json.dumps({str(k): v for k, v in poll["votes"].items()}), message_id
-    )
-    return poll
+    return await _change_poll_votes(message_id, lambda votes: votes.pop(user_id, None))
 
 
 async def db_end_poll(message_id: int) -> dict | None:

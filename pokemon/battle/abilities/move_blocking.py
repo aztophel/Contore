@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..ability import Ability
-from ..ability_util import attacker_breaks_mold
+from ..ability_util import attacker_breaks_mold, active_allies
 from ..move_spec import MoveCategory, MoveFlag
 from ..registry import register_ability
 from ..stats import apply_stat_change
@@ -125,3 +125,33 @@ class Stall(Ability):
         if owner is not ctx.user:
             return None
         return bonus - 0.1
+
+
+def _priority_block(slug: str):
+    @register_ability(slug)
+    class _Block(Ability):
+        async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+            target = ctx.current_target
+            if target is None or ctx.user is target or ctx.user in ctx.field.side_of(owner).active or attacker_breaks_mold(ctx):
+                return None
+            if target is not owner and target not in active_allies(ctx, owner):
+                return None
+            if ctx.move.spec.priority <= 0:
+                return None
+            ctx.log(bt("abilities.gap_fill.priority_blocked", owner=owner.name, ability=slug.replace("-", " ").title()))
+            return True
+    return _Block
+
+
+for _slug in ("dazzling", "queenly-majesty", "armor-tail"):
+    _priority_block(_slug)
+
+
+@register_ability("good-as-gold")
+class GoodAsGold(Ability):
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if (ctx.current_target is owner and ctx.user is not owner and ctx.move.category is MoveCategory.STATUS
+                and not attacker_breaks_mold(ctx)):
+            ctx.log(bt("abilities.gap_fill.good_as_gold", owner=owner.name))
+            return True
+        return None

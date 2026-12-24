@@ -3,7 +3,9 @@ from __future__ import annotations
 import re
 from json import loads
 
-from discord import AllowedMentions, ButtonStyle, Embed, Interaction, SelectOption, app_commands
+from discord import AllowedMentions, ButtonStyle, Embed, Interaction, SelectOption
+from discord.abc import Messageable
+from discord.app_commands import choices, describe
 from discord.ui import Button, Select, View, button
 
 from core import i18n
@@ -18,6 +20,7 @@ from pokemon.commands.groups import gts_group
 from pokemon.commands.milestones import check_and_notify_milestones
 from pokemon.commands.moveset import move_display_name
 from pokemon.commands.resolve import resolve_owned_pokemon, respond
+from pokemon.commands.spawning import has_natures
 from pokemon.commands.stats import iv_avg_percent
 from pokemon.dex.items_repo import MEGA_STONES, POKEBALL_EMOJI
 from pokemon.dex.natures import NATURES
@@ -143,7 +146,7 @@ def _pokemon_line(p: dict) -> str:
     return f"{ball_emoji} {pokedisplay(p)}{f' {g}' if g else ''} \u200b · \u200b Lv.{p['level']}"
 
 
-def _build_detail_embed(listing: dict, p: dict, lang: str = i18n.DEFAULT_LANGUAGE) -> Embed:
+def _build_detail_embed(listing: dict, p: dict, lang: str = i18n.DEFAULT_LANGUAGE, generation: int | None = None) -> Embed:
     ivs = repository.parse_ivs(p["ivs"])
     moves = loads(p.get("moves") or "[]")
 
@@ -154,7 +157,8 @@ def _build_detail_embed(listing: dict, p: dict, lang: str = i18n.DEFAULT_LANGUAG
 
     embed = Embed(title=i18n.tr(lang, "pokemon.gts.detail_title", pokemon=pokedisplay_naked(p), id=listing['id']), color=0x2ECC71)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.level"), value=str(p["level"]), inline=True)
-    embed.add_field(name=i18n.tr(lang, "pokemon.gts.nature"), value=p.get("nature", "?"), inline=True)
+    if has_natures(generation):
+        embed.add_field(name=i18n.tr(lang, "pokemon.gts.nature"), value=p.get("nature", "?"), inline=True)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.gender"), value=g, inline=True)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.ability"), value=p["ability"].title() if p.get("ability") else "—", inline=True)
     embed.add_field(name=i18n.tr(lang, "pokemon.gts.caught_in"), value=f"{ball} {p.get('ball_type', 'Poké Ball')}", inline=True)
@@ -272,7 +276,10 @@ class GTSBrowseView(View):
     async def details_btn(self, ctx: Interaction, _: Button):
         listing = self.listings[self.page]
         p = self.pokemons[listing["pokemon_id"]]
-        await ctx.response.send_message(embed=_build_detail_embed(listing, p, self.lang), ephemeral=True)
+        await ctx.response.send_message(
+            embed=_build_detail_embed(listing, p, self.lang, await repository.guild_generation(ctx.guild_id)),
+            ephemeral=True
+        )
 
     @button(label="Buy", style=ButtonStyle.green, emoji="🛒")
     async def buy_btn(self, ctx: Interaction, _: Button):
@@ -443,7 +450,7 @@ class GTSBuyView(View):
 
 
 @gts_group.command(name="list", description="Put one of your Pokémon up on the GTS")
-@app_commands.describe(
+@describe(
     pokemon="The Pokémon you're offering",
     want_pokemon="Species you want in return (leave blank if you only want money/traits)",
     want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31' (stats: hp atk def spa spd spe)",
@@ -451,7 +458,7 @@ class GTSBuyView(View):
     want_gender="Required gender", want_shiny="Require the trade to be shiny",
     want_money="Pokédollars you want instead of/alongside a Pokémon"
 )
-@app_commands.choices(want_gender=GENDER.choices)
+@choices(want_gender=GENDER.choices)
 async def gts_list(
     ctx: Interaction, pokemon: str, want_pokemon: str | None = None, want_min_ivs: str | None = None,
     want_nature: str | None = None, want_ability: str | None = None,
@@ -500,13 +507,13 @@ async def gts_list(
 
 
 @gts_group.command(name="addcondition", description="Add an alternative (OR) way to fulfill one of your GTS listings")
-@app_commands.describe(
+@describe(
     listing_id="The GTS listing ID", want_pokemon="Species that would satisfy this alternative condition",
     want_min_ivs="Minimum IVs required, e.g. 'atk:31 spe:31' (stats: hp atk def spa spd spe)",
     want_nature="Required nature", want_ability="Required ability",
     want_gender="Required gender", want_shiny="Require the trade to be shiny"
 )
-@app_commands.choices(want_gender=GENDER.choices)
+@choices(want_gender=GENDER.choices)
 async def gts_add_condition(
     ctx: Interaction, listing_id: int, want_pokemon: str | None = None, want_min_ivs: str | None = None,
     want_nature: str | None = None, want_ability: str | None = None, want_gender: str | None = None,
@@ -543,7 +550,7 @@ async def gts_add_condition(
 
 
 @gts_group.command(name="removecondition", description="Remove one of the fulfillment conditions from your GTS listing")
-@app_commands.describe(listing_id="The GTS listing ID", index="The condition index to remove (1-based)")
+@describe(listing_id="The GTS listing ID", index="The condition index to remove (1-based)")
 async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
     lang = await i18n.get_user_language(ctx.user.id)
     listing = await repository.get_gts_listing(listing_id)
@@ -579,7 +586,7 @@ async def gts_remove_condition(ctx: Interaction, listing_id: int, index: int):
 
 
 @gts_group.command(name="browse", description="Browse GTS listings")
-@app_commands.choices(gender=GENDER.choices)
+@choices(gender=GENDER.choices)
 async def gts_browse(
     ctx: Interaction, species: str | None = None, min_ivs: str | None = None, nature: str | None = None,
     ability: str | None = None, gender: str | None = None,
@@ -675,7 +682,7 @@ async def _fulfillment_cost(user_id: int, listing: dict, offered: dict | None, l
     return cheapest.get("money")
 
 
-async def _execute_fulfillment(client, channel, user, listing_id: int, offered: dict | None, want_money: int | None, lang: str = i18n.DEFAULT_LANGUAGE) -> str | None:
+async def _execute_fulfillment(client, channel: Messageable, user, listing_id: int, offered: dict | None, want_money: int | None, lang: str = i18n.DEFAULT_LANGUAGE) -> str | None:
     listing = await repository.get_gts_listing(listing_id)
     if not listing or listing["status"] != "active":
         return i18n.tr(lang, "pokemon.gts.already_closed")
@@ -706,6 +713,9 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
 
     await check_and_notify_milestones(client, user.id, dex)
 
+    guild = getattr(channel, "guild", None)
+    generation = await repository.guild_generation(guild.id if guild else None)
+
     async def _dm_lister(text: str) -> None:
         try:
             lister = client.get_user(listing["lister_id"]) or await client.fetch_user(listing["lister_id"])
@@ -734,11 +744,11 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
             offered_name=offered_name)
         )
 
-        await maybe_trigger_trade_evolution(client, target_p["id"], partner_species_id=offered["species_id"])
-        await maybe_trigger_trade_evolution(client, offered["id"], partner_species_id=target_p["species_id"])
+        await maybe_trigger_trade_evolution(client, target_p["id"], partner_species_id=offered["species_id"], generation=generation)
+        await maybe_trigger_trade_evolution(client, offered["id"], partner_species_id=target_p["species_id"], generation=generation)
     else:
         await _dm_lister(i18n.tr(lister_lang, "pokemon.gts.sold", pokemon=pokedisplay(target_p), pokemon_id=listing['pokemon_id']))
-        await maybe_trigger_trade_evolution(client, target_p["id"])
+        await maybe_trigger_trade_evolution(client, target_p["id"], generation=generation)
 
     if channel is not None:
         await channel.send(
@@ -747,12 +757,13 @@ async def _execute_fulfillment(client, channel, user, listing_id: int, offered: 
             listing_id=listing_id,
             lister_id=listing['lister_id'],
             user_mention=user.mention),
-            allowed_mentions=AllowedMentions.none())
+            allowed_mentions=AllowedMentions.none()
+        )
     return None
 
 
 @gts_group.command(name="fulfill", description="Complete a GTS trade")
-@app_commands.describe(listing_id="The GTS listing ID", offer_pokemon="The Pokémon you're offering (if the listing wants one)")
+@describe(listing_id="The GTS listing ID", offer_pokemon="The Pokémon you're offering (if the listing wants one)")
 async def gts_fulfill(ctx: Interaction, listing_id: int, offer_pokemon: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:

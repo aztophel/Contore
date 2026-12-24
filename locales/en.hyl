@@ -48,6 +48,7 @@ levelling: {
         leaderboard: Server Activity Leaderboard
     }
 
+    not_in_guild: Levelling systems are only functional in servers.
     disabled: Levelling is not enabled on this server.
     rank_failed: Failed to generate rank card.
     none: None
@@ -572,6 +573,14 @@ trading: {
 }
 
 quote: {
+    book: {
+        not_yours: You can't remove quotes from {user}'s quotebook.
+        removed_last: You removed your last quote.
+        empty: You don't have any quotes!
+        bad_filter: That value doesn't work with the chosen filter type.
+        no_match: No quotes match that filter.
+        bad_index: The index must be between 1 and {count}.
+    }
     no_text: There's no text in that message to quote.
     no_custom_text: There's no text to quote.
     usage: Reply to a message and mention me to quote it, use the Make it a Quote message command, or give me a message link or some text here.
@@ -694,8 +703,10 @@ birthdays: {
     guild_only: you cannot use this command in dms or gcs
     no_permission: get out.
     role_set: The birthday role has been set to {role}.
+    role_cleared: The birthday role has been turned off.
     bad_channel: Please provide a valid text channel.
     channel_set: Birthday announcements will be sent to {channel}.
+    channel_cleared: Birthday announcements have been turned off.
     upcoming_title: 🎉 Upcoming Birthdays 🎉
     upcoming_entry: {date} (in {days} days)
     upcoming_none: No upcoming birthdays found.
@@ -884,7 +895,7 @@ roles: {
             mentions: Takes away {role} from mentioned users/roles
         }
         auth: {
-            alfred: Messages must be sent by Alfred
+            owner: Messages must be sent by the server owner
             administrators: Messages must be sent by an administrator
             role: Messages must be sent by someone with {role}
             user: Messages must be sent by {user}
@@ -1786,6 +1797,18 @@ pokemon: {
                 foe_hurt_bad_dreams: **{foe}** was hurt by Bad Dreams! (−**{dmg:,}** HP)
                 owner_harvest_restored_item: **{owner}**'s Harvest restored the {item}!
             }
+            modern: {
+                costar: **{owner}** copied **{ally}**'s stat changes!
+                gulp_missile: **{owner}** spat its catch at **{target}**!
+                type_changed: **{owner}** became **{type}** type!
+                neutralizing_gas: Neutralizing gas from **{owner}** filled the area!
+                neutralizing_gas_gone: The neutralizing gas wore off.
+                teraform_zero: **{owner}**'s Teraform Zero cleared the weather and terrain!
+                commander: **{owner}** jumped into **{ally}**'s mouth!
+                commanding: **{owner}** is commanding from inside!
+                puppeteer: **{target}** was confused by the poison!
+                cud_chew: **{owner}** chewed its **{berry}** again!
+            }
             gap_fill: {
                 good_as_gold: **{owner}**'s Good as Gold made the status move fail!
                 mirror_armor: **{owner}**'s Mirror Armor reflected the stat drop!
@@ -1869,6 +1892,7 @@ pokemon: {
             user_flinched_couldnt_move: **{user}** flinched and couldn't move!
             user_move_disabled: **{user}**'s **{move}** is disabled!
             user_cant_use_move: **{user}** can't use **{move}** because of gravity!
+            user_held_by_trap: **{user}** is trapped and can't use **{move}**!
             user_cant_use_move_2: **{user}** can't use **{move}** after the taunt!
             user_cant_use_move_3: **{user}** can't use **{move}** twice in a row because of the torment!
             user_cant_use_heal_block: **{user}** can't use **{move}** because of Heal Block!
@@ -1933,6 +1957,8 @@ pokemon: {
                 owner_weakness_policy_activated: **{owner}**'s Weakness Policy activated!
                 owner_air_balloon_popped: **{owner}**'s Air Balloon popped!
                 owner_white_herb_restored: **{owner}**'s White Herb restored its lowered stats!
+                owner_mental_herb_cured: **{owner}** shook it off using its Mental Herb!
+                owner_mirror_herb: **{owner}**'s Mirror Herb copied the stat boosts!
                 owner_held_up_red: **{owner}** held up its Red Card against **{attacker}**!
                 source_fell_love_owner: **{source}** fell in love with **{owner}** too!
                 owner_switched_out_eject: **{owner}** is switched out with the Eject Pack!
@@ -2102,6 +2128,7 @@ pokemon: {
                 user_sealed_any_moves: **{user}** sealed any moves its target shares with it!
                 target_cant_use_items: **{target}** can't use items anymore!
                 target_hurled_into_air: **{target}** was hurled into the air!
+                user_held_hands_target: **{user}** held hands with **{target}**!
                 user_ready_help_target: **{user}** is ready to help **{target}**!
                 target_subjected_torment: **{target}** was subjected to torment!
                 user_shared_label_target: **{user}** shared its {label} with the target!
@@ -2159,6 +2186,11 @@ pokemon: {
             power_callbacks: {
                 user_kept_going_crashed: **{user}** kept going and crashed!
                 user_shattered_barrier: **{user}** shattered the {name} barrier!
+            }
+            sky_drop: {
+                prepare: **{user}** took **{target}** into the sky!
+                freed: **{target}** was freed from the Sky Drop!
+                too_heavy: **{target}** is too heavy to be lifted!
             }
             pledge: {
                 waiting: **{user}** is waiting for **{ally}**'s move...
@@ -2616,6 +2648,8 @@ pokemon: {
             team_title: {boss}'s Team ({count}/6)
             team_line: {number}. {emoji} **{name}** · Lv.{level} · {nature}
             team_line_item: {number}. {emoji} **{name}** · Lv.{level} · {nature} · {held_item}
+            team_line_no_nature: {number}. {emoji} **{name}** · Lv.{level}
+            team_line_item_no_nature: {number}. {emoji} **{name}** · Lv.{level} · {held_item}
             reward_errors: That reward document has problems:
             {errors}{more}
             reward_errors_more: ...and {count} more.
@@ -2785,6 +2819,48 @@ Tera type\: {tera}
                     tera_orb: Required to Terastallize in battle.
                 }
                 held: {
+                    normal_gem: Powers up one Normal-type move, then is used up.
+                    fire_gem: Powers up one Fire-type move, then is used up.
+                    water_gem: Powers up one Water-type move, then is used up.
+                    electric_gem: Powers up one Electric-type move, then is used up.
+                    grass_gem: Powers up one Grass-type move, then is used up.
+                    ice_gem: Powers up one Ice-type move, then is used up.
+                    fighting_gem: Powers up one Fighting-type move, then is used up.
+                    poison_gem: Powers up one Poison-type move, then is used up.
+                    ground_gem: Powers up one Ground-type move, then is used up.
+                    flying_gem: Powers up one Flying-type move, then is used up.
+                    psychic_gem: Powers up one Psychic-type move, then is used up.
+                    bug_gem: Powers up one Bug-type move, then is used up.
+                    rock_gem: Powers up one Rock-type move, then is used up.
+                    ghost_gem: Powers up one Ghost-type move, then is used up.
+                    dragon_gem: Powers up one Dragon-type move, then is used up.
+                    dark_gem: Powers up one Dark-type move, then is used up.
+                    steel_gem: Powers up one Steel-type move, then is used up.
+                    fairy_gem: Powers up one Fairy-type move, then is used up.
+                    fire_memory: Silvally with RKS System becomes Fire type, and so does Multi-Attack.
+                    water_memory: Silvally with RKS System becomes Water type, and so does Multi-Attack.
+                    electric_memory: Silvally with RKS System becomes Electric type, and so does Multi-Attack.
+                    grass_memory: Silvally with RKS System becomes Grass type, and so does Multi-Attack.
+                    ice_memory: Silvally with RKS System becomes Ice type, and so does Multi-Attack.
+                    fighting_memory: Silvally with RKS System becomes Fighting type, and so does Multi-Attack.
+                    poison_memory: Silvally with RKS System becomes Poison type, and so does Multi-Attack.
+                    ground_memory: Silvally with RKS System becomes Ground type, and so does Multi-Attack.
+                    flying_memory: Silvally with RKS System becomes Flying type, and so does Multi-Attack.
+                    psychic_memory: Silvally with RKS System becomes Psychic type, and so does Multi-Attack.
+                    bug_memory: Silvally with RKS System becomes Bug type, and so does Multi-Attack.
+                    rock_memory: Silvally with RKS System becomes Rock type, and so does Multi-Attack.
+                    ghost_memory: Silvally with RKS System becomes Ghost type, and so does Multi-Attack.
+                    dragon_memory: Silvally with RKS System becomes Dragon type, and so does Multi-Attack.
+                    dark_memory: Silvally with RKS System becomes Dark type, and so does Multi-Attack.
+                    steel_memory: Silvally with RKS System becomes Steel type, and so does Multi-Attack.
+                    fairy_memory: Silvally with RKS System becomes Fairy type, and so does Multi-Attack.
+                    mail: A letter a Pokémon can hold.
+                    mirror_herb: Copies a foe's stat boosts once.
+                    room_service: Lowers Speed once while Trick Room is active.
+                    utility_umbrella: The holder is unaffected by sun and rain.
+                    booster_energy: Activates Protosynthesis or Quark Drive once.
+                    oval_stone: Happiny evolves while holding it.
+                    strawberry_sweet: Milcery evolves while holding it.
                     leftovers: Restores 1/16 max HP at the end of each turn.
                     choice_band: 1.5× Attack, but locks you into the first move used.
                     choice_specs: 1.5× Sp. Atk, but locks you into the first move used.
@@ -2852,6 +2928,23 @@ Tera type\: {tera}
                     eevium_z: Held by a Extreme to grant untold and vast cosmic power.
                 }
                 evolution: {
+                    ice_stone: Used to evolve certain Pokémon.
+                    galarica_cuff: Used to evolve certain Pokémon.
+                    galarica_wreath: Used to evolve certain Pokémon.
+                    black_augurite: Used to evolve certain Pokémon.
+                    peat_block: Used to evolve certain Pokémon.
+                    tart_apple: Used to evolve certain Pokémon.
+                    sweet_apple: Used to evolve certain Pokémon.
+                    syrupy_apple: Used to evolve certain Pokémon.
+                    cracked_pot: Used to evolve certain Pokémon.
+                    chipped_pot: Used to evolve certain Pokémon.
+                    metal_alloy: Used to evolve certain Pokémon.
+                    scroll_of_darkness: Used to evolve certain Pokémon.
+                    scroll_of_waters: Used to evolve certain Pokémon.
+                    auspicious_armor: Used to evolve certain Pokémon.
+                    malicious_armor: Used to evolve certain Pokémon.
+                    unremarkable_teacup: Used to evolve certain Pokémon.
+                    masterpiece_teacup: Used to evolve certain Pokémon.
                     fire_stone: Evolves Vulpix, Growlithe, Eevee, and others.
                     water_stone: Evolves Poliwhirl, Shellder, Staryu, Eevee, and others.
                     thunder_stone: Evolves Pikachu, Eevee, Eelektrik, and others.
@@ -2879,6 +2972,11 @@ Tera type\: {tera}
                     whipped_dream: Evolves a Swirlix into a Slurpuff upon trade.
                 }
                 form: {
+                    wellspring_mask: Ogerpon takes its Wellspring form (Water) and its moves get stronger.
+                    hearthflame_mask: Ogerpon takes its Hearthflame form (Fire) and its moves get stronger.
+                    cornerstone_mask: Ogerpon takes its Cornerstone form (Rock) and its moves get stronger.
+                    rusted_sword: Zacian takes its Crowned Sword form while holding it.
+                    rusted_shield: Zamazenta takes its Crowned Shield form while holding it.
                     gracidea: Changes Shaymin to Sky Forme during daytime (4–20h). Consumed on use.
                     dna_splicers: Fuses Kyurem with a Reshiram or Zekrom you own into White/Black Kyurem, or separates it back.
                     reveal_glass: Switches Tornadus/Thundurus/Landorus between Incarnate and Therian formes.
@@ -3180,7 +3278,7 @@ Tera type\: {tera}
         set_evs: Set {stat_label} EVs
         ev_input: {stat_label} (0-{remaining_room}, currently {current})
         whole_number: Please enter a whole number.
-        ev_range: Each stat must be between 0 and 255.
+        ev_range: Each stat must be between 0 and {cap}.
         ev_over_cap: That would put you over the 510 total EV cap. You have **{room}** points free for this stat.
         choose_stat: Choose a stat to edit...
         ev_title: Reorganizing EVs for {pname}
@@ -3212,6 +3310,7 @@ Tera type\: {tera}
         no_evs_reorganize: {pokemon} has no EVs to reorganize yet.
         perfect_ivs: This Pokémon already has perfect IVs.
         capsule_legend_only: Nature Capsules only work on Legendary and Mythical Pokémon. Everything else can be hunted for its Nature.
+        no_natures: Natures don't exist in this server's generation.
         which_nature: Which Nature should {pokemon} have? (Currently **{nature}**)
         no_second_ability: {pokemon} doesn't have a second standard Ability to switch to.
         ability_locked: {pokemon}'s current Ability can't be swapped with an Ability Capsule.
@@ -3337,6 +3436,11 @@ Tera type\: {tera}
         its_shiny: **It's shiny!**
         summary: **Level 5** · {types}
             **IV\:** {iv\:.1f}% avg · **Nature\:** {nature}
+            **Moves\:** {moves}{shiny_line}
+
+            You also received **8 {poke_ball} Poké Balls**, **{potion_emoji} 5 Potions**, **{revive_emoji} 3 Revives**, and **₽1,500**!
+        summary_no_nature: **Level 5** · {types}
+            **IV\:** {iv\:.1f}% avg
             **Moves\:** {moves}{shiny_line}
 
             You also received **8 {poke_ball} Poké Balls**, **{potion_emoji} 5 Potions**, **{revive_emoji} 3 Revives**, and **₽1,500**!
@@ -3554,6 +3658,7 @@ Tera type\: {tera}
         se_only: Only super-effective hits do damage
         tag_evo: Evo
         tag_egg: Egg
+        tag_event: Event
         no_move_data: *No move data loaded.*
         learnable: {emoji} {species} · Learnable Moves
         learnable_footer: Page {page}/{count}  ·  {evolution_count:,} evolution  ·  {level_count:,} level-up  ·  {egg_count:,} egg  ·  {other_count:,} TM/tutor
@@ -3718,8 +3823,6 @@ Tera type\: {tera}
         }
     }
 }
-
--- <<< pokemon (Half A) <<<
 
 -- Help topics. Command names in {cmd_...} are filled in with clickable command mentions.
 help: {

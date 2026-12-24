@@ -4,8 +4,8 @@ import re
 from io import BytesIO
 from json import dumps, loads
 
-from discord import AllowedMentions, Attachment, Embed, File, Interaction, User, app_commands
-from discord.app_commands import Choice
+from discord import AllowedMentions, Attachment, Embed, File, Interaction, User
+from discord.app_commands import Choice, Group, Range, autocomplete, choices, describe
 
 from core import i18n
 from core.text import cmd_mention
@@ -17,17 +17,16 @@ from pokemon.commands import boss_rewards, repository
 from pokemon.commands.choice_sets import GENDER, NATURE, RANDOM_TERA, TERA_TYPE
 from pokemon.commands.dex_search import resolve_species, species_autocomplete
 from pokemon.commands.display import pokedisplay_naked, species_emoji
-from pokemon.commands.groups import boss_admin_group, boss_reward_group, pokemon_group
+from pokemon.commands.groups import boss_group, boss_admin_group, boss_reward_group, pokemon_group
 from pokemon.commands.leveling import total_xp_for_level
 from pokemon.commands.move_lookup import _resolve_move_slug
 from pokemon.commands.moveset import move_display_name, move_pp
-from pokemon.commands.stats import pokemon_max_hp
+from pokemon.commands.spawning import has_natures
 from pokemon.dex.species import get_default_repository as get_species_repo
 from pokemon.dex.stat_keys import STAT_KEYS
 from pokemon.generations.ruleset import ALL_GENERATIONS
 from pokemon.ui.battle_view import start_boss_encounter
 
-boss_group = app_commands.Group(name="boss", description=".", parent=pokemon_group)
 
 _BOSS_PID_START = -1
 
@@ -109,7 +108,6 @@ def _boss_pokedata(slot_index: int, row: dict) -> dict:
         "dynamax_level": row.get("dynamax_level", 10),
         "gigantamax": row.get("gigantamax", 0)
     }
-    p["current_hp"] = pokemon_max_hp(p, species) if species else 1
     return p
 
 
@@ -178,13 +176,13 @@ def _preset_blurb(option: str, lang: str) -> str:
 
 
 @boss_admin_group.command(name="set", description="[Owner] Set a user up as a boss battle (or update their theming)")
-@app_commands.describe(**_AI_DESCRIBE)
-@app_commands.autocomplete(personality=personality_autocomplete)
+@describe(**_AI_DESCRIBE)
+@autocomplete(personality=personality_autocomplete)
 @is_owner()
 async def boss_set(
     ctx: Interaction, user: User, display_name: str,
     accept_label: str = "CHALLENGE", decline_label: str = "BACK DOWN", challenge_line: str = "You will fail.",
-    goodness: app_commands.Range[float, 0.0, 1.0] | None = None, personality: str | None = None
+    goodness: Range[float, 0.0, 1.0] | None = None, personality: str | None = None
 ):
     try:
         personality = _validated_personality(personality)
@@ -202,10 +200,10 @@ async def boss_set(
 
 
 @boss_admin_group.command(name="ai", description="[Owner] Show or change a boss's AI goodness and personality")
-@app_commands.describe(user="The boss", **_AI_DESCRIBE)
-@app_commands.autocomplete(personality=personality_autocomplete)
+@describe(user="The boss", **_AI_DESCRIBE)
+@autocomplete(personality=personality_autocomplete)
 @is_owner()
-async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[float, 0.0, 1.0] | None = None, personality: str | None = None):
+async def boss_ai(ctx: Interaction, user: User, goodness: Range[float, 0.0, 1.0] | None = None, personality: str | None = None):
     try:
         personality = _validated_personality(personality)
     except ValueError as ex:
@@ -231,7 +229,7 @@ async def boss_ai(ctx: Interaction, user: User, goodness: app_commands.Range[flo
 
 
 @boss_admin_group.command(name="unset", description="[Owner] Remove a user's boss-battle configuration")
-@app_commands.describe(user="The user to remove boss status from")
+@describe(user="The user to remove boss status from")
 @is_owner()
 async def boss_unset(ctx: Interaction, user: User):
     if await repository.delete_boss_config(user.id):
@@ -324,7 +322,7 @@ def _chosen_tera(sp, tera_type: str | None) -> str | None:
 
 
 @boss_admin_group.command(name="addmon", description="[Owner] Add a Pokémon to a boss's team")
-@app_commands.describe(
+@describe(
     species="Species name/dex number",
     moves="Up to 4 moves, comma-separated", nature="Nature",
     ability="Ability (defaults to the species' first standard ability)",
@@ -336,17 +334,17 @@ def _chosen_tera(sp, tera_type: str | None) -> str | None:
     gigantamax="Give it the Gigantamax factor (only matters for species with a G-Max move)",
     generation="Only use this Pokémon on servers limited to this generation or newer (default: all servers)"
 )
-@app_commands.autocomplete(species=species_autocomplete)
-@app_commands.choices(
+@autocomplete(species=species_autocomplete)
+@choices(
     nature=NATURE.choices, gender=GENDER.choices, tera_type=TERA_TYPE.choices, generation=_TEAM_GENERATION_CHOICES
 )
 @is_owner()
 async def boss_addmon(
-    ctx: Interaction, user: User, species: str, level: app_commands.Range[int, 1, 255], moves: str,
+    ctx: Interaction, user: User, species: str, level: Range[int, 1, 255], moves: str,
     nickname: str | None = None, held_item: str | None = None, nature: str | None = None,
     ability: str | None = None, gender: str | None = None, evs: str | None = None, ivs: str | None = None,
     shiny: bool = False, force: bool = False, tera_type: str | None = None,
-    dynamax_level: app_commands.Range[int, 0, 10] = 10, gigantamax: bool = False,
+    dynamax_level: Range[int, 0, 10] = 10, gigantamax: bool = False,
     generation: Choice[int] | None = None
 ):
     team_gen = generation.value if generation else 0
@@ -394,7 +392,7 @@ async def boss_addmon(
 
 
 @boss_admin_group.command(name="editmon", description="[Owner] Edit a Pokémon on a boss's team")
-@app_commands.describe(
+@describe(
     user="The boss", slot="Team slot to edit (1-6, see /pokemon boss team)",
     generation="Which generation's team the slot belongs to (default: the default team)",
     species="Change the species (name/dex number)", level="New level",
@@ -406,17 +404,17 @@ async def boss_addmon(
     dynamax_level="New Dynamax level, 0-10", gigantamax="Give or remove the Gigantamax factor",
     force="Force the change through, regardless of legality"
 )
-@app_commands.autocomplete(species=species_autocomplete)
-@app_commands.choices(
+@autocomplete(species=species_autocomplete)
+@choices(
     nature=NATURE.choices, gender=GENDER.choices, tera_type=TERA_TYPE.choices, generation=_TEAM_GENERATION_CHOICES
 )
 @is_owner()
 async def boss_editmon(
-    ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6], generation: Choice[int] | None = None,
-    species: str | None = None, level: app_commands.Range[int, 1, 255] | None = None, moves: str | None = None,
+    ctx: Interaction, user: User, slot: Range[int, 1, 6], generation: Choice[int] | None = None,
+    species: str | None = None, level: Range[int, 1, 255] | None = None, moves: str | None = None,
     nickname: str | None = None, held_item: str | None = None, nature: str | None = None,
     ability: str | None = None, gender: str | None = None, evs: str | None = None, ivs: str | None = None,
-    shiny: bool | None = None, tera_type: str | None = None, dynamax_level: app_commands.Range[int, 0, 10] | None = None,
+    shiny: bool | None = None, tera_type: str | None = None, dynamax_level: Range[int, 0, 10] | None = None,
     gigantamax: bool | None = None, force: bool = False
 ):
     team_gen = generation.value if generation else 0
@@ -493,14 +491,14 @@ async def boss_editmon(
 
 
 @boss_admin_group.command(name="removemon", description="[Owner] Remove a Pokémon from a boss's team")
-@app_commands.describe(
+@describe(
     user="The boss to remove from", slot="Team slot to remove (1-6, see /pokemon boss team)",
     generation="Which generation's team to remove from (default: the default team)"
 )
-@app_commands.choices(generation=_TEAM_GENERATION_CHOICES)
+@choices(generation=_TEAM_GENERATION_CHOICES)
 @is_owner()
 async def boss_removemon(
-    ctx: Interaction, user: User, slot: app_commands.Range[int, 1, 6], generation: Choice[int] | None = None
+    ctx: Interaction, user: User, slot: Range[int, 1, 6], generation: Choice[int] | None = None
 ):
     team_gen = generation.value if generation else 0
     lang = await i18n.get_user_language(ctx.user.id)
@@ -517,11 +515,11 @@ async def boss_removemon(
 
 
 @boss_group.command(name="team", description="View a configured boss's current team")
-@app_commands.describe(
+@describe(
     user="The boss to view",
     generation="Show the team for this generation"
 )
-@app_commands.choices(generation=_TEAM_GENERATION_CHOICES)
+@choices(generation=_TEAM_GENERATION_CHOICES)
 async def boss_team(ctx: Interaction, user: User, generation: Choice[int] | None = None):
     cfg = await repository.get_boss_config(user.id)
     if not cfg:
@@ -538,8 +536,9 @@ async def boss_team(ctx: Interaction, user: User, generation: Choice[int] | None
         await ctx.response.send_message(await i18n.t(ctx.user.id, "pokemon.commands.boss.no_team", cfg=cfg['display_name']), ephemeral=True)
         return
     lang = await i18n.get_user_language(ctx.user.id)
+    suffix = "" if has_natures(await repository.guild_generation(ctx.guild_id)) else "_no_nature"
     lines = [
-        i18n.tr(lang, "pokemon.commands.boss.team_line_item" if p.get("held_item") else "pokemon.commands.boss.team_line",
+        i18n.tr(lang, ("pokemon.commands.boss.team_line_item" if p.get("held_item") else "pokemon.commands.boss.team_line") + suffix,
                 number=i + 1, emoji=species_emoji(p['species_id'], True), name=pokedisplay_naked(p), level=p['level'],
                 nature=p['nature'], held_item=p.get("held_item"))
         + (i18n.tr(lang, "pokemon.commands.boss.team_suffix_tera", tera=p["tera_type"]) if p.get("tera_type") else "")
@@ -606,7 +605,7 @@ async def reward_show(ctx: Interaction, user: User):
 
 
 @boss_reward_group.command(name="set", description="[Owner] Replace a boss's reward rules with a JSON document")
-@app_commands.describe(user="The boss", file="A .json file with the reward document", json="...or paste the JSON here")
+@describe(user="The boss", file="A .json file with the reward document", json="...or paste the JSON here")
 @is_owner()
 async def reward_set(ctx: Interaction, user: User, file: Attachment | None = None, json: str | None = None):
     if not await _require_boss(ctx, user):
@@ -626,7 +625,7 @@ async def reward_set(ctx: Interaction, user: User, file: Attachment | None = Non
 
 
 @boss_reward_group.command(name="add", description="[Owner] Add (or replace, by id) a single reward rule")
-@app_commands.describe(user="The boss", rule="One rule as a JSON object")
+@describe(user="The boss", rule="One rule as a JSON object")
 @is_owner()
 async def reward_add(ctx: Interaction, user: User, rule: str):
     if not await _require_boss(ctx, user):
@@ -651,7 +650,7 @@ async def reward_add(ctx: Interaction, user: User, rule: str):
 
 
 @boss_reward_group.command(name="remove", description="[Owner] Remove one reward rule")
-@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_remove(ctx: Interaction, user: User, rule_id: str):
     if not await _require_boss(ctx, user):
@@ -690,7 +689,7 @@ async def reward_template(ctx: Interaction):
 
 
 @boss_reward_group.command(name="claims", description="[Owner] See who has already claimed a boss's limited rewards")
-@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None):
     rows = await repository.list_boss_claims(user.id, rule_id)
@@ -704,8 +703,8 @@ async def reward_claims(ctx: Interaction, user: User, rule_id: str | None = None
 
 
 @boss_reward_group.command(name="resetclaims", description="[Owner] Let a limited reward be earned again")
-@app_commands.describe(trainer="Only reset this trainer's claim (default: everyone's)")
-@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@describe(trainer="Only reset this trainer's claim (default: everyone's)")
+@autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer: User | None = None):
     n = await repository.reset_boss_claims(user.id, rule_id, trainer.id if trainer else None)
@@ -713,7 +712,7 @@ async def reward_resetclaims(ctx: Interaction, user: User, rule_id: str, trainer
 
 
 @boss_reward_group.command(name="markclaimed", description="[Owner] Record that someone already claimed a limited reward")
-@app_commands.autocomplete(rule_id=_rule_autocomplete)
+@autocomplete(rule_id=_rule_autocomplete)
 @is_owner()
 async def reward_markclaimed(ctx: Interaction, user: User, rule_id: str, trainer: User):
     await repository.claim_boss_reward(user.id, rule_id, trainer.id, scope="trainer", max_claims=None, per_days=None)

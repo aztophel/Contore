@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import random
+from random import randint
 from dataclasses import dataclass
 
+from ..dex.stat_keys import CORE_STAGE_KEYS
 from .ability_util import makes_contact, set_ability
 from .gimmick_data import MAX_GUARD_BYPASS
 from .battler import Battler, MoveSlot
@@ -10,9 +11,8 @@ from .context import Context, BattleContext, MoveContext
 from .move_spec import LEECH_SEED_HEAL, MoveCategory, MoveFlag, MoveTarget, bypasses_substitute_move
 from .stats import apply_stat_change
 from .status import inflict_status
-from .volatile_base import DynamaxState, UproarActive, Volatile
+from .volatile_base import Confusion, UproarActive, Volatile
 from .text import bt
-from ..dex.stat_keys import CORE_STAGE_KEYS
 
 
 @dataclass
@@ -65,21 +65,6 @@ class LeechSeed(Volatile):
         elif gain < 0:
             source.vitals.hp = max(0, source.vitals.hp + gain)
             ctx.log(bt("volatile.source_hurt_liquid_ooze", source=source.name))
-
-
-@dataclass
-class Confusion(Volatile):
-    turns_remaining: int = 0
-    slug: str = "confusion"
-
-    async def on_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
-        self.turns_remaining -= 1
-        if self.turns_remaining <= 0:
-            owner.remove(Confusion, ctx.battle.engine.events)
-            ctx.log(bt("volatile.owner_snapped_out_confusion", owner=owner.name))
-            return None
-        chance = ctx.ruleset.mechanics.confusion_self_hit_chance
-        return True if random.random() < chance else None
 
 
 @dataclass
@@ -137,6 +122,9 @@ class ProtectionActive(Volatile):
             return None
         if ctx.user.effective_ability() == "unseen-fist" and move.has_flag(MoveFlag.CONTACT):
             return None
+        if ctx.user.effective_ability() == "piercing-drill" and move.has_flag(MoveFlag.CONTACT):
+            ctx.pierced_protect.add(owner.id)
+            return None
 
         if ctx.ruleset.number >= _BREAKS_PROTECT.get(move.slug, 99):
             owner.remove(ProtectionActive, ctx.engine.events)
@@ -158,7 +146,7 @@ class ProtectionActive(Volatile):
             ctx.log(bt("volatile.owner_couldnt_fully_protect", owner=owner.name) if hasattr(owner, "name") else bt("volatile.team_couldnt_fully_protect"))
             ctx.__dict__["protect_broken"] = True
             if self.kind in CONTACT_PUNISHING_PROTECTS and makes_contact(ctx):
-                await self._punish_contact(ctx, king_drop=-1)  # a Z/Max move that breaks through is still punished, King's Shield only dropping Attack by 1
+                await self._punish_contact(ctx, king_drop=-1)
             return None
 
         if self.kind in ("king_shield", "obstruct", "silk_trap", "burning_bulwark", "mat_block") and move.category is MoveCategory.STATUS:
@@ -216,7 +204,7 @@ class LockedMove(Volatile):
             return
         if owner.effective_ability() == "own-tempo":
             return
-        owner.add(Confusion(turns_remaining=random.randint(2, 5)), ctx.engine.events)
+        owner.add(Confusion(turns_remaining=randint(2, 5)), ctx.engine.events)
         ctx.log(bt("volatile.owner_became_confused_due", owner=owner.name))
 
 
@@ -261,7 +249,8 @@ _INVULNERABILITY_BYPASS: dict[str, frozenset[str]] = {
     "dig": frozenset({ "earthquake", "magnitude" }),
     "dive": frozenset({ "surf", "whirlpool"}),
     "phantom-force": frozenset(),
-    "shadow-force": frozenset()
+    "shadow-force": frozenset(),
+    "sky-drop": frozenset({ "gust", "twister", "sky-uppercut", "thunder", "hurricane", "smack-down", "thousand-arrows" })
 }
 
 
@@ -269,7 +258,8 @@ _SEMI_INVULNERABLE_DOUBLED: dict[str, frozenset[str]] = {
     "fly": frozenset({ "gust", "twister" }),
     "bounce": frozenset({ "gust", "twister" }),
     "dig": frozenset({ "earthquake", "magnitude" }),
-    "dive": frozenset({ "surf", "whirlpool" })
+    "dive": frozenset({ "surf", "whirlpool" }),
+    "sky-drop": frozenset({ "gust", "twister" })
 }
 
 
@@ -294,6 +284,32 @@ class Charging(Volatile):
 
 
 @dataclass
+class SkyDropLink(Volatile):
+    target: Battler | None = None
+    slug: str = "sky-drop-link"
+
+
+@dataclass
+class SkyDropped(Volatile):
+    by: Battler | None = None
+    slug: str = "sky-dropped"
+    traps_switching = True
+
+    def grants_semi_invulnerability(self) -> bool:
+        return True
+
+    async def on_try_hit(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if ctx.user is self.by or ctx.move.slug in _INVULNERABILITY_BYPASS["sky-drop"]:
+            return None
+        return True
+
+    async def on_modify_damage_taken(self, ctx: MoveContext, owner: Battler, damage: int) -> int | None:
+        if owner is ctx.current_target and ctx.move.slug in _SEMI_INVULNERABLE_DOUBLED["sky-drop"]:
+            return damage * 2
+        return None
+
+
+@dataclass
 class Taunt(Volatile):
     turns_remaining: int = 3
     slug: str = "taunt"
@@ -312,6 +328,7 @@ class Disable(Volatile):
     move_slug: str = ""
     turns_remaining: int = 4
     slug: str = "disable"
+    counts_on_act: bool = False
 
     async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
         if owner.fainted:
@@ -319,6 +336,8 @@ class Disable(Volatile):
         slot = next((s for s in owner.moves.slots if s.move_slug == self.move_slug), None)
         if slot is None or slot.pp <= 0:
             owner.remove(Disable, ctx.engine.events)
+            return
+        if self.counts_on_act:
             return
         self.turns_remaining -= 1
         if self.turns_remaining <= 0:
@@ -470,6 +489,50 @@ class Bide(Volatile):
 
 
 @dataclass
+class Gen1Trapping(Volatile):
+    move_slug: str = ""
+    target_id: str = ""
+    hits_left: int = 0
+    damage: int = 0
+    slug: str = "gen1-trapping"
+
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if self.hits_left > 0:
+            return
+        owner.remove(Gen1Trapping, ctx.engine.events)
+        target = ctx.field.battler_by_id(self.target_id)
+        if target is not None and target.has(Gen1Trapped):
+            target.remove(Gen1Trapped, ctx.engine.events)
+
+
+@dataclass
+class Gen1Trapped(Volatile):
+    source_id: str = ""
+    slug: str = "gen1-trapped"
+
+
+@dataclass
+class Commanding(Volatile):
+    slug: str = "commanding"
+    traps_switching: bool = True
+
+    def grants_semi_invulnerability(self) -> bool:
+        return True
+
+    async def on_drag_out(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        return True if owner is ctx.drag_target else None
+
+
+@dataclass
+class Commanded(Volatile):
+    slug: str = "commanded"
+    traps_switching: bool = True
+
+    async def on_drag_out(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        return True if owner is ctx.drag_target else None
+
+
+@dataclass
 class Curse(Volatile):
     slug: str = "curse"
 
@@ -483,8 +546,6 @@ class Curse(Volatile):
         dmg = max(1, owner.vitals.max_hp // 4)
         owner.vitals.hp = max(0, owner.vitals.hp - dmg)
         ctx.log(bt("volatile.owner_afflicted_curse_dmg", owner=owner.name, dmg=dmg))
-
-
 
 
 _MINIMIZE_BASE = frozenset({

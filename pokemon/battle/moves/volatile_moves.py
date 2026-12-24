@@ -6,11 +6,15 @@ from dataclasses import dataclass
 
 from ..basic_move import BasicMove
 from ..fixed import modify_raw
-from ..move import Move
+from ..move import Move, SelfMove
 from ..registry import register_move
-from ..volatile import LockedMove, Trapped
+from ..volatile import LockedMove, Trapped, FocusEnergy, Substitute
 from ..volatile_base import Foresight, MiracleEye, UproarActive, Volatile
 from ..text import bt
+from config import DATA_DIR
+from ..move_spec import MoveCategory
+import json
+import math
 
 if TYPE_CHECKING:
     from ..context import Context
@@ -354,3 +358,212 @@ class GlaiveRushMove(BasicMove):
         user = ctx.user
         if connected and not user.fainted and not user.has(GlaiveRushDrawback):
             user.add(GlaiveRushDrawback(), ctx.engine.events)
+
+
+@register_move("raging-fury")
+class RagingFuryMove(_RampageMove):
+    pass
+
+
+@dataclass
+class MagicCoatActive(Volatile):
+    slug: str = "magic-coat"
+
+    async def on_bounce_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if owner in ctx.targets and ctx.move.category is MoveCategory.STATUS and not ctx.is_bounced:
+            return True
+        return None
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        owner.remove(MagicCoatActive, ctx.engine.events)
+
+
+@register_move("magic-coat")
+class MagicCoatMove(SelfMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.user.add(MagicCoatActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.magic_coat_shrouded", user=ctx.user.name))
+
+
+@dataclass
+class SnatchActive(Volatile):
+    slug: str = "snatch"
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        owner.remove(SnatchActive, ctx.engine.events)
+
+
+_SNATCHABLE: frozenset[str] | None = None
+
+
+def is_snatchable(slug: str) -> bool:
+    global _SNATCHABLE
+    if _SNATCHABLE is None:
+        _SNATCHABLE = frozenset(json.loads((DATA_DIR / "snatch_moves.json").read_text(encoding="utf-8")))
+    return slug in _SNATCHABLE
+
+
+@register_move("snatch")
+class SnatchMove(SelfMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.user.add(SnatchActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.snatch_waiting", user=ctx.user.name))
+
+
+@dataclass
+class LockedOn(Volatile):
+    target_id: object = None
+    turns: int = 2
+    slug: str = "lock-on"
+
+    async def on_check_accuracy(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if owner is ctx.user and any(t.id == self.target_id for t in ctx.targets):
+            return True
+        return None
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        self.turns -= 1
+        if self.turns <= 0:
+            owner.remove(LockedOn, ctx.engine.events)
+
+
+@register_move("lock-on")
+@register_move("mind-reader")
+class LockOnMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.user.add(LockedOn(target_id=target.id), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.took_aim", user=ctx.user.name, target=target.name))
+
+
+@dataclass
+class PowderActive(Volatile):
+    slug: str = "powder"
+
+    async def on_ability_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        if ctx.user is not owner or (ctx.move_type or ctx.move.spec.type_name) != "Fire":
+            return None
+        ctx.battle.engine.log.append(bt("moves.gap_fill.powder_exploded", user=owner.name))
+        if owner.effective_ability() != "magic-guard":
+            owner.vitals.hp = max(0, owner.vitals.hp - max(1, owner.vitals.max_hp // 4))
+            if owner.fainted:
+                ctx.battle.engine.log.append(bt("common.user_fainted", user=owner.name))
+        return True
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        owner.remove(PowderActive, ctx.engine.events)
+
+
+@register_move("powder")
+class PowderMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        immune = ("Grass" in target.effective_types() and ctx.ruleset.number >= 6) or target.effective_ability() == "overcoat" \
+            or target.effective_item() == "Safety Goggles"
+        if immune or target.has(PowderActive):
+            _failed(ctx)
+            return
+        target.add(PowderActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.covered_in_powder", target=target.name))
+
+
+@dataclass
+class ElectrifyActive(Volatile):
+    slug: str = "electrify"
+
+    async def on_modify_move_type(self, ctx: MoveContext, owner: Battler, move_type: str) -> str | None:
+        return "Electric" if ctx.user is owner else None
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        owner.remove(ElectrifyActive, ctx.engine.events)
+
+
+@register_move("electrify")
+class ElectrifyMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if target.acted_this_turn or target.has(ElectrifyActive):
+            _failed(ctx)
+            return
+        target.add(ElectrifyActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.electrified", target=target.name))
+
+
+@register_move("shed-tail")
+class ShedTailMove(SelfMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        user = ctx.user
+        if user.has(Substitute) or user.side is None or not user.side.alive_bench() or user.vitals.hp <= math.ceil(user.vitals.max_hp / 2):
+            return bt("common.but_failed")
+        return None
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        user.vitals.hp -= math.ceil(user.vitals.max_hp / 2)
+        ctx.engine._shed_tail_hp = math.ceil(user.vitals.max_hp / 4)
+        ctx.log(bt("moves.gap_fill.shed_tail", user=user.name))
+
+
+@dataclass
+class FairyLockActive(Volatile):
+    turns: int = 2
+    traps_switching: bool = True
+    slug: str = "fairy-lock"
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        self.turns -= 1
+        if self.turns <= 0:
+            owner.remove(FairyLockActive, ctx.engine.events)
+
+
+@register_move("fairy-lock")
+class FairyLockMove(Move):
+    async def get_targets(self, ctx: MoveContext) -> list:
+        return [ctx.user]
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        field = ctx.field
+        if any(b.has(FairyLockActive) for b in field.all_battlers()):
+            _failed(ctx)
+            return
+        for b in field.all_battlers():
+            if not b.fainted:
+                b.add(FairyLockActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.fairy_lock", user=ctx.user.name))
+
+
+@dataclass
+class GrudgeActive(Volatile):
+    slug: str = "grudge"
+
+    async def on_faint(self, ctx, owner: Battler) -> None:
+        killer = owner.last_damage_from
+        slug = killer.last_move_slug if killer is not None else None
+        slot = next((s for s in killer.moves.slots if s.move_slug == slug), None) if slug else None
+        if killer is not None and slot is not None and owner.last_damage_turn == ctx.engine.turn_number:
+            slot.pp = 0
+            ctx.log(bt("moves.gap_fill.grudge", killer=killer.name, move=ctx.engine.moves.spec(slug).display_name))
+
+
+@register_move("grudge")
+class GrudgeMove(SelfMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        ctx.user.add(GrudgeActive(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.grudge_set", user=ctx.user.name))
+
+
+@dataclass
+class DragonCheered(Volatile):
+    slug: str = "dragon-cheer"
+
+    async def on_modify_crit_stage(self, ctx: MoveContext, owner: Battler, stage: int) -> int | None:
+        if ctx.user is owner:
+            return stage + (2 if "Dragon" in owner.effective_types() else 1)
+        return None
+
+
+@register_move("dragon-cheer")
+class DragonCheerMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if target.has(DragonCheered) or target.has(FocusEnergy):
+            _failed(ctx)
+            return
+        target.add(DragonCheered(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.dragon_cheer", target=target.name))

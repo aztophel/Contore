@@ -20,7 +20,7 @@ class Language:
     name: str
     native: str
     flag: str
-    font: str = "latin"  # latin | greek | cyrillic | cjk | hangul
+    font: str = "latin" # latin | greek | cyrillic | cjk | hangul
     discord_locales: tuple[str, ...] = ()
 
     @property

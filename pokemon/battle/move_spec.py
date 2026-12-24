@@ -20,6 +20,9 @@ WISH_HEAL = "wish"
 Z_POWER_HEAL = "z-power"
 
 Z_POWERED_MOVE: ContextVar[bool] = ContextVar("z_powered_move", default=False)
+MEGA_SOL_MOVING: ContextVar[bool] = ContextVar("mega_sol_moving", default=False)
+RIPEN_BERRY: ContextVar[bool] = ContextVar("ripen_berry", default=False)
+COPYING_BOOST: ContextVar[bool] = ContextVar("copying_boost", default=False)
 
 
 class MoveCategory(Enum):

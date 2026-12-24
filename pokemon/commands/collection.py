@@ -5,8 +5,8 @@ from datetime import datetime
 from functools import lru_cache
 from re import sub, split
 
-from discord import AllowedMentions, Embed, Interaction, PartialEmoji, User, app_commands
-from discord.app_commands import Choice
+from discord import AllowedMentions, Embed, Interaction, PartialEmoji, User
+from discord.app_commands import Choice, Range, allowed_contexts, autocomplete, choices, describe
 from discord.utils import MISSING
 
 from core import i18n
@@ -175,7 +175,7 @@ async def notify_breed_ready(bot, user_id: int, pokemon_id: int, delay: float) -
 
 
 @pokemon_group.command(name="nickname", description="Give one of your Pokémon a nickname")
-@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
+@describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_nickname(ctx: Interaction, pokemon: str, nickname: str | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -199,7 +199,7 @@ async def pokemon_nickname(ctx: Interaction, pokemon: str, nickname: str | None 
 
 
 @pokemon_group.command(name="favorite", description="Mark a Pokémon as your favorite (shown first in your list)")
-@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
+@describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_favorite(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     p = await resolve_owned_pokemon(ctx, pokemon)
@@ -213,7 +213,7 @@ async def pokemon_favorite(ctx: Interaction, pokemon: str):
 
 
 @pokemon_group.command(name="release", description="Release one of your Pokémon back into the wild")
-@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
+@describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_release(ctx: Interaction, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -265,7 +265,7 @@ async def pokemon_release(ctx: Interaction, pokemon: str):
 
 
 @profile_group.command(name="wallet", description="View your Pokédollar balance")
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+@allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_wallet(ctx: Interaction, user: User | None = None):
     target = user or ctx.user
     balance = await repository.get_pokedollars(target.id)
@@ -278,7 +278,7 @@ async def pokemon_wallet(ctx: Interaction, user: User | None = None):
 
 
 @profile_group.command(name="notifications", description="Toggle DMs for when your hunt/breed cooldowns finish")
-@app_commands.describe(hunt="DM me when my hunt cooldown finishes", breed="DM me when a bred Pokémon can breed again")
+@describe(hunt="DM me when my hunt cooldown finishes", breed="DM me when a bred Pokémon can breed again")
 async def pokemon_notifications(ctx: Interaction, hunt: bool | None = None, breed: bool | None = None):
     lang = await i18n.get_user_language(ctx.user.id)
     prefs = await repository.get_notify_prefs(ctx.user.id)
@@ -300,7 +300,7 @@ ORDER = ChoiceSet(("Ascending", "Descending"))
 
 
 @pokemon_group.command(name="list", description="View your (or someone else's) Pokémon collection")
-@app_commands.describe(
+@describe(
     user="Whose collection to view (leave blank for your own)",
     species="Only show Pokémon of this species", gender="Only show Pokémon of this gender",
     nature="Only show Pokémon with this nature", shiny="Only show shiny (or only non-shiny) Pokémon",
@@ -308,17 +308,17 @@ ORDER = ChoiceSet(("Ascending", "Descending"))
     generation="Species generation", type="Type", ability="Ability",
     egg_groups="Egg group(s), comma-separated", rarity="Rarity"
 )
-@app_commands.autocomplete(
+@autocomplete(
     species=species_autocomplete, type=type_autocomplete, ability=ability_autocomplete,
     egg_groups=egg_group_autocomplete, rarity=rarity_autocomplete
 )
-@app_commands.choices(gender=GENDER.choices, nature=NATURE.choices, sort=SORT.choices, order=ORDER.choices)
+@choices(gender=GENDER.choices, nature=NATURE.choices, sort=SORT.choices, order=ORDER.choices)
 async def pokemon_boxes(
     ctx: Interaction, user: User | None = None, species: str | None = None,
     gender: str | None = None, nature: str | None = None,
     shiny: bool | None = None, favorite_only: bool | None = None,
     sort: str | None = None, order: str | None = None,
-    generation: app_commands.Range[int, 1, 9] | None = None, type: str | None = None, ability: str | None = None,
+    generation: Range[int, 1, 9] | None = None, type: str | None = None, ability: str | None = None,
     egg_groups: str | None = None, rarity: str | None = None
 ):
     await ctx.response.defer(ephemeral=(user is None))
@@ -416,8 +416,8 @@ async def pokemon_boxes(
 
 
 @pokemon_group.command(name="leaderboard", description="See who in this server has caught the most Pokémon")
-@app_commands.describe(top="Number of users to show (default: 10)")
-@app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+@describe(top="Number of users to show (default: 10)")
+@allowed_contexts(guilds=True, dms=False, private_channels=False)
 async def pokemon_leaderboard(ctx: Interaction, top: int = 10):
     lang = await i18n.get_user_language(ctx.user.id)
     member_ids = [m.id for m in ctx.guild.members if not m.bot]
@@ -463,7 +463,7 @@ async def pokemon_eggs(ctx: Interaction):
 
 
 @pokemon_group.command(name="give", description="Gift one of your Pokémon to another trainer")
-@app_commands.describe(pokemon="Pokémon ID, nickname, or species name")
+@describe(pokemon="Pokémon ID, nickname, or species name")
 async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
     lang = await i18n.get_user_language(ctx.user.id)
     if ctx.user.id in ACTIVE_BATTLES:
@@ -543,7 +543,7 @@ async def pokemon_give(ctx: Interaction, user: User, pokemon: str):
             await ctx.followup.send(i18n.tr(public, "pokemon.collection.stone_destroyed", stone=stone))
 
     await transfer.auto_add_received_to_team(user.id, pokemon_id)
-    await maybe_trigger_trade_evolution(ctx.client, pokemon_id)
+    await maybe_trigger_trade_evolution(ctx.client, pokemon_id, generation=await repository.guild_generation(ctx.guild_id))
 
 
 async def setup(bot) -> None:

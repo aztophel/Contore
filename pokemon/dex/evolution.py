@@ -5,10 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from config import DATA_DIR
+from pokemon.generations.ruleset import ALL_GENERATIONS
 
 DEFAULT_DATA_PATH = DATA_DIR / "evolution_chains.json"
 
 EvolutionTrigger = str
+
+_REGIONAL_FORM_GENERATION = {"alola": 7, "galar": 8, "hisui": 8, "paldea": 9}
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +53,14 @@ class EvolutionCondition:
         if self.not_form and tokens & set(self.not_form.split(",")):
             return False
         return True
+
+    def exists_in(self, generation: int | None) -> bool:
+        ruleset = ALL_GENERATIONS.get(generation)
+        if ruleset is None:
+            return True
+        if _REGIONAL_FORM_GENERATION.get(self.form, 0) > ruleset.number:
+            return False
+        return ruleset.species_allowed(self.to_id)
 
     @property
     def is_fulfillable(self) -> bool:

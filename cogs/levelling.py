@@ -14,9 +14,12 @@ from typing import Union
 from weakref import WeakValueDictionary
 
 from aiohttp import ClientSession, ClientTimeout
-from discord import AllowedMentions, Attachment, Embed, File, Guild, HTTPException, Interaction, Member, Message, Object, RawReactionActionEvent, Role, TextStyle, Thread, User, app_commands, ui
+from discord import (
+    AllowedMentions, Attachment, Embed, File, Guild, HTTPException, Interaction, Member, Message, Object, RawReactionActionEvent,
+    Role, TextStyle, Thread, User, ui
+)
 from discord.abc import GuildChannel, Messageable
-from discord.app_commands import Group, allowed_contexts, describe, guild_only
+from discord.app_commands import Group, checks, allowed_contexts, choices, command, describe, guild_only
 from discord.ext import commands, tasks
 from PIL import Image, ImageDraw
 
@@ -44,7 +47,7 @@ IMPORT_MODE = ChoiceSet(("keep", "rescale"))
 
 ARCANE_FORMULA = "level * 100 + 75"
 
-_manager = app_commands.checks.has_permissions(manage_guild=True)
+_manager = checks.has_permissions(manage_guild=True)
 _user_locks: WeakValueDictionary = WeakValueDictionary()
 
 _msg_cd: dict = {}
@@ -510,7 +513,10 @@ async def _handle_level_up(gid: int, uid: int, new_level: int, old_level: int, c
             kwargs = {}
             if card:
                 kwargs["file"] = card
-            await target.send(text, allowed_mentions=AllowedMentions(users=[Object(uid)], roles=False), **kwargs)
+            await target.send(text, allowed_mentions=AllowedMentions(
+                users=[Object(uid)], roles=False,
+                everyone=any(ping in cfg["levelup"]["message"] for ping in ("@everyone", "@here"))
+            ), **kwargs)
         except Exception as e:
             print(f"[Levelling] level-up send error: {e}")
 
@@ -711,9 +717,15 @@ async def grant_voice_stuff(bot: commands.Bot, channel, guild_id: int, user_id: 
 
 async def clear_voice_tracking(bot: commands.Bot):
     for guild_id, users in list(VOICE_TRACKING.items()):
-        guild = bot.get_guild(guild_id) or await bot.fetch_guild(guild_id)
+        try:
+            guild = bot.get_guild(guild_id) or await bot.fetch_guild(guild_id)
+        except HTTPException:
+            continue
         for user_id in list(users.keys()):
-            member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+            try:
+                member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+            except HTTPException:
+                continue
             if member and member.voice and member.voice.channel:
                 await grant_voice_stuff(bot, member.voice, guild_id, user_id, member)
 
@@ -796,6 +808,10 @@ class _ArcaneTokenModal(ui.Modal):
 
 
 async def _rank_card_response(bot: commands.Bot, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
+    if ctx.guild_id is None:
+        await ctx.response.send_message(await i18n.t(ctx.user.id, "levelling.not_in_guild"))
+        return
+
     await ctx.response.defer()
     target = user or ctx.user
     lang = await i18n.get_user_language(ctx.user.id)
@@ -880,7 +896,7 @@ class LevellingCog(commands.Cog):
     async def level_rank(self, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
         await _rank_card_response(self.bot, ctx, user, color, bg_url)
 
-    @app_commands.command(name="rank", description="View your rank card")
+    @command(name="rank", description="View your rank card")
     @describe(user="User to view", color="Accent color hex(es), comma-separated for gradient (e.g. #FF6B6B,#4ECDC4)", bg_url="Custom background URL (or 'reset')")
     @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def rank(self, ctx: Interaction, user: User = None, color: str = None, bg_url: str = None):
@@ -1189,7 +1205,7 @@ class LevellingCog(commands.Cog):
     @config_group.command(name="blacklist", description="Manage channel/role XP blacklists and whitelists")
     @_manager
     @describe(action="Add or remove an entry", list_type="Which list to modify", channel="Channel target", role="Role target")
-    @app_commands.choices(action=ADD_REMOVE.choices, list_type=XP_LIST.choices)
+    @choices(action=ADD_REMOVE.choices, list_type=XP_LIST.choices)
     async def xp_config_blacklist(
         self, ctx: Interaction, action: str,
         list_type: str,
@@ -1221,7 +1237,7 @@ class LevellingCog(commands.Cog):
     @config_group.command(name="noprefix", description="Messages starting with this prefix won't earn XP")
     @_manager
     @describe(action="Add or remove", prefix="The prefix string")
-    @app_commands.choices(action=ADD_REMOVE.choices)
+    @choices(action=ADD_REMOVE.choices)
     async def xp_config_noprefix(self, ctx: Interaction, action: str, prefix: str):
         action = ADD_REMOVE.resolve(action)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
@@ -1243,7 +1259,7 @@ class LevellingCog(commands.Cog):
     @config_group.command(name="voiceblacklist", description="Blacklist a voice channel from granting XP")
     @_manager
     @describe(action="Add or remove", channel="The voice channel")
-    @app_commands.choices(action=ADD_REMOVE.choices)
+    @choices(action=ADD_REMOVE.choices)
     async def xp_config_voiceblacklist(self, ctx: Interaction, action: str, channel: GuildChannel):
         action = ADD_REMOVE.resolve(action)
         cfg = await db.db_get_levelling_config(ctx.guild_id)
@@ -1352,7 +1368,7 @@ class LevellingCog(commands.Cog):
         channel="Channel (required for type = channel)", role="Role (required for type = role)",
         time_start="HH:MM start (required for type = time)", time_end="HH:MM end (required for type = time)"
     )
-    @app_commands.choices(type=MULTIPLIER_TYPE.choices)
+    @choices(type=MULTIPLIER_TYPE.choices)
     async def xp_mult_add(self, ctx: Interaction, type: str, multiplier: float,
                            channel: Union[GuildChannel, Thread] = None, role: Role = None, time_start: str = None, time_end: str = None):
         type = MULTIPLIER_TYPE.resolve(type)
@@ -1605,7 +1621,7 @@ class LevellingCog(commands.Cog):
         mode="keep: a file's levels mean what they say under this server's formula. rescale: they came from source_formula",
         source_formula="For rescale, if the file has no total_xp: the formula its levels came from"
     )
-    @app_commands.choices(mode=IMPORT_MODE.choices)
+    @choices(mode=IMPORT_MODE.choices)
     async def level_data_import(self, ctx: Interaction, file: Attachment, mode: str = None, source_formula: str = None):
         mode = IMPORT_MODE.resolve(mode) or "keep"
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1687,7 +1703,7 @@ class LevellingCog(commands.Cog):
         grant_achievement_xp="Also give each synced member the XP of achievements they hold",
         announce_level_ups="Announce level-ups caused by achievement XP"
     )
-    @app_commands.choices(mode=IMPORT_MODE.choices)
+    @choices(mode=IMPORT_MODE.choices)
     async def level_data_arcane_sync(self, ctx: Interaction, pages: int = 1, mode: str = None, grant_achievement_xp: bool = True, announce_level_ups: bool = False):
         mode = IMPORT_MODE.resolve(mode) or "rescale"
         lang = await i18n.get_user_language(ctx.user.id)

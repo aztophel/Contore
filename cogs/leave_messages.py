@@ -4,14 +4,14 @@ from typing import Union
 
 from discord import Attachment, Embed, Interaction, Member, Thread
 from discord.abc import GuildChannel
-from discord.app_commands import Group, default_permissions, describe, guild_only
+from discord.app_commands import Group, checks, default_permissions, describe, guild_only
 from discord.ext import commands
 from discord.utils import format_dt
 
 import core.db as db
 from core import i18n
 from core.attachments import persist_attachment
-from core.discord_utils import GUILD, GUILD_INSTALL
+from core.discord_utils import GUILD, GUILD_INSTALL, pings_in_template
 from core.emoji import descape
 from core.text import cmd_mention
 
@@ -75,10 +75,15 @@ class LeaveMessagesCog(commands.Cog):
     @leave_group.command(name="message", description="Set the leave message, channel, and (optionally) an image")
     @default_permissions(manage_guild=True)
     @guild_only()
-    @describe(message="Template (use \\n for newlines)", channel="Channel to send in",
-              image="An image to attach to the plain-text message", remove_image="Remove the currently attached image")
-    async def leave_message(self, ctx: Interaction, message: str = None, channel: Union[GuildChannel, Thread] = None,
-                             image: Attachment = None, remove_image: bool = False):
+    @describe(
+        message="Template (use \\n for newlines)", channel="Channel to send in",
+        image="An image to attach to the plain-text message", remove_image="Remove the currently attached image"
+    )
+    @checks.has_permissions(manage_guild=True)
+    async def leave_message(
+        self, ctx: Interaction, message: str = None, channel: Union[GuildChannel, Thread] = None,
+        image: Attachment = None, remove_image: bool = False
+    ):
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.no_permission"))
             return
@@ -109,9 +114,12 @@ class LeaveMessagesCog(commands.Cog):
         thumbnail="Small corner image (attachment, takes priority over thumbnail_url)", thumbnail_url="Small corner image (URL)",
         clear="Remove the embed and go back to plain text only",
     )
-    async def leave_embed(self, ctx: Interaction, title: str = None, description: str = None, color: str = None,
-                           image: Attachment = None, image_url: str = None,
-                           thumbnail: Attachment = None, thumbnail_url: str = None, clear: bool = False):
+    @checks.has_permissions(manage_guild=True)
+    async def leave_embed(
+        self, ctx: Interaction, title: str = None, description: str = None, color: str = None,
+        image: Attachment = None, image_url: str = None,
+        thumbnail: Attachment = None, thumbnail_url: str = None, clear: bool = False
+    ):
         if not ctx.permissions.manage_guild:
             await ctx.response.send_message(await i18n.t(ctx.user.id, "leave.no_permission"), ephemeral=True)
             return
@@ -173,14 +181,15 @@ class LeaveMessagesCog(commands.Cog):
         if not channel:
             return
         content = format_message(leave["msg"], member) if leave.get("msg") else None
+        mentions = pings_in_template(leave.get("msg") or "")
         if leave.get("embed"):
-            await channel.send(content=content, embed=build_leave_embed(leave["embed"], member))
+            await channel.send(content=content, embed=build_leave_embed(leave["embed"], member), allowed_mentions=mentions)
         elif leave.get("msg_image"):
             img_embed = Embed(color=0x2B2D31)
             img_embed.set_image(url=leave["msg_image"])
-            await channel.send(content=content, embed=img_embed)
+            await channel.send(content=content, embed=img_embed, allowed_mentions=mentions)
         elif leave.get("msg"):
-            await channel.send(content)
+            await channel.send(content, allowed_mentions=mentions)
 
 
 async def setup(bot: commands.Bot):

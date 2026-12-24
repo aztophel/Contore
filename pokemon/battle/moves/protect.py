@@ -99,3 +99,6 @@ class EndureMove(Move):
 
 SilkTrapMove = _protect_move("silk-trap", "silk_trap")
 BurningBulwarkMove = _protect_move("burning-bulwark", "burning_bulwark")
+
+
+ObstructMove = _protect_move("obstruct", "obstruct")

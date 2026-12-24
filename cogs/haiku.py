@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 
 import pyphen
 from discord import AllowedMentions, Embed, Interaction, Message
-from discord.app_commands import Group, default_permissions, guild_only
+from discord.app_commands import Group, checks, default_permissions, guild_only
 from discord.ext import commands
 
 import core.db as db
@@ -218,6 +218,7 @@ class HaikuCog(commands.Cog):
     @haiku_group.command(name="toggle", description="Enable or disable haiku detection in this server")
     @default_permissions(manage_guild=True)
     @guild_only()
+    @checks.has_permissions(manage_guild=True)
     async def haiku_toggle(self, ctx: Interaction, enabled: bool):
         if not ctx.permissions.manage_guild:
             return

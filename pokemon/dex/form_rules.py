@@ -13,33 +13,35 @@ GENDER_FORM_SPECIES: dict[int, dict[str, str | None]] = {
 }
 
 FORM_CHANGE_RULES: dict[int, list[dict]] = {
-    492: [  # Shaymin
+    492: [ # Shaymin
         { "from_slug": None, "to_slug": "shaymin-sky", "kind": "item", "item": "Gracidea", "hour_range": (4, 20), "blocked_status": { "freeze" }, "consume_item": True },
         { "from_slug": "shaymin-sky", "to_slug": None, "kind": "auto_revert", "hour_range": (4, 20), "revert_on_status": { "freeze" }}
     ],
-    487: [  # Giratina
+    487: [ # Giratina
         { "from_slug": None, "to_slug": "giratina-origin", "kind": "held_item", "item": "Griseous Orb" },
         { "from_slug": "giratina-origin", "to_slug": None, "kind": "held_item_removed", "item": "Griseous Orb" }
     ],
-    382: [{ "from_slug": None, "to_slug": "kyogre-primal", "kind": "held_item", "item": "Blue Orb", "battle_only": True }],
-    383: [{ "from_slug": None, "to_slug": "groudon-primal", "kind": "held_item", "item": "Red Orb", "battle_only": True }],
-    555: [  # Darmanitan
-        { "from_slug": None, "to_slug": "darmanitan-zen", "kind": "hp_threshold", "below_pct": 0.5 },
-        { "from_slug": "darmanitan-zen", "to_slug": None, "kind": "hp_threshold", "above_pct": 0.5 }
+    382: [{ "from_slug": None, "to_slug": "kyogre-primal", "kind": "held_item", "item": "Blue Orb", "battle_only": True }], # Kyogre
+    383: [{ "from_slug": None, "to_slug": "groudon-primal", "kind": "held_item", "item": "Red Orb", "battle_only": True }], # Groudon
+    555: [ # Darmanitan
+        { "ability": "zen-mode", "from_slug": None, "to_slug": "darmanitan-zen", "kind": "hp_threshold", "below_pct": 0.5 },
+        { "ability": "zen-mode", "from_slug": "darmanitan-zen", "to_slug": None, "kind": "hp_threshold", "above_pct": 0.5 },
+        { "ability": "zen-mode", "from_slug": "darmanitan-galar-standard", "to_slug": "darmanitan-galar-zen", "kind": "hp_threshold", "below_pct": 0.5 },
+        { "ability": "zen-mode", "from_slug": "darmanitan-galar-zen", "to_slug": "darmanitan-galar-standard", "kind": "hp_threshold", "above_pct": 0.5 }
     ],
-    351: [  # Castform
-        { "kind": "weather", "weathers": frozenset({ "sun", "harsh_sun" }), "to_slug": "castform-sunny" },
-        { "kind": "weather", "weathers": frozenset({ "rain", "heavy_rain" }), "to_slug": "castform-rainy" },
-        { "kind": "weather", "weathers": frozenset({ "hail" }), "to_slug": "castform-snowy" }
+    351: [ # Castform
+        { "ability": "forecast", "kind": "weather", "weathers": frozenset({ "sun", "harsh_sun" }), "to_slug": "castform-sunny" },
+        { "ability": "forecast", "kind": "weather", "weathers": frozenset({ "rain", "heavy_rain" }), "to_slug": "castform-rainy" },
+        { "ability": "forecast", "kind": "weather", "weathers": frozenset({ "hail", "snow" }), "to_slug": "castform-snowy" }
     ],
-    386: [  # Deoxys
+    386: [ # Deoxys
         { "kind": "item", "item": "Meteorite", "from_slug": None, "to_slug": "deoxys-attack", "consume_item": False },
         { "kind": "item", "item": "Meteorite", "from_slug": "deoxys-attack", "to_slug": "deoxys-defense", "consume_item": False },
         { "kind": "item", "item": "Meteorite", "from_slug": "deoxys-defense", "to_slug": "deoxys-speed", "consume_item": False },
         { "kind": "item", "item": "Meteorite", "from_slug": "deoxys-speed", "to_slug": None, "consume_item": False }
     ],
-    421: [{ "kind": "weather", "weathers": frozenset({ "sun", "harsh_sun" }), "to_slug": "cherrim-sunshine" }],  # Cherrim
-    493: [  # Arceus
+    421: [{ "ability": "flower-gift", "kind": "weather", "weathers": frozenset({ "sun", "harsh_sun" }), "to_slug": "cherrim-sunshine" }], # Cherrim
+    493: [ # Arceus
         { "kind": "held_item_override", "item": "Flame Plate", "to_slug": "arceus-fire" },
         { "kind": "held_item_override", "item": "Splash Plate", "to_slug": "arceus-water" },
         { "kind": "held_item_override", "item": "Zap Plate", "to_slug": "arceus-electric" },
@@ -57,20 +59,20 @@ FORM_CHANGE_RULES: dict[int, list[dict]] = {
         { "kind": "held_item_override", "item": "Iron Plate", "to_slug": "arceus-steel" },
         { "kind": "held_item_override", "item": "Pixie Plate", "to_slug": "arceus-fairy" }
     ],
-    641: [  # Tornadus
+    641: [ # Tornadus
         { "kind": "item", "item": "Reveal Glass", "from_slug": None, "to_slug": "tornadus-therian", "consume_item": False },
         { "kind": "item", "item": "Reveal Glass", "from_slug": "tornadus-therian", "to_slug": None, "consume_item": False }
     ],
-    642: [  # Thundurus
+    642: [ # Thundurus
         { "kind": "item", "item": "Reveal Glass", "from_slug": None, "to_slug": "thundurus-therian", "consume_item": False },
         { "kind": "item", "item": "Reveal Glass", "from_slug": "thundurus-therian", "to_slug": None, "consume_item": False }
     ],
-    645: [  # Landorus
+    645: [ # Landorus
         { "kind": "item", "item": "Reveal Glass", "from_slug": None, "to_slug": "landorus-therian", "consume_item": False },
         { "kind": "item", "item": "Reveal Glass", "from_slug": "landorus-therian", "to_slug": None, "consume_item": False }
     ],
-    646: [],  # Kyurem
-    649: [  # Genesect
+    646: [], # Kyurem
+    649: [ # Genesect
         { "kind": "held_item_override", "item": "Burn Drive", "to_slug": "genesect-burn" },
         { "kind": "held_item_override", "item": "Chill Drive", "to_slug": "genesect-chill" },
         { "kind": "held_item_override", "item": "Douse Drive", "to_slug": "genesect-douse" },
@@ -79,6 +81,19 @@ FORM_CHANGE_RULES: dict[int, list[dict]] = {
     720: [  # Hoopa
         { "kind": "item", "item": "Prison Bottle", "from_slug": None, "to_slug": "hoopa-unbound", "consume_item": False },
         { "kind": "item", "item": "Prison Bottle", "from_slug": "hoopa-unbound", "to_slug": None, "consume_item": False }
+    ],
+    888: [ # Zacian
+        { "from_slug": None, "to_slug": "zacian-crowned", "kind": "held_item", "item": "Rusted Sword" },
+        { "from_slug": "zacian-crowned", "to_slug": None, "kind": "held_item_removed", "item": "Rusted Sword" }
+    ],
+    889: [ # Zamazenta
+        { "from_slug": None, "to_slug": "zamazenta-crowned", "kind": "held_item", "item": "Rusted Shield" },
+        { "from_slug": "zamazenta-crowned", "to_slug": None, "kind": "held_item_removed", "item": "Rusted Shield" }
+    ],
+    1017: [ # Ogerpon
+        { "kind": "held_item_override", "item": "Wellspring Mask", "to_slug": "ogerpon-wellspring-mask" },
+        { "kind": "held_item_override", "item": "Hearthflame Mask", "to_slug": "ogerpon-hearthflame-mask" },
+        { "kind": "held_item_override", "item": "Cornerstone Mask", "to_slug": "ogerpon-cornerstone-mask" }
     ]
 }
 

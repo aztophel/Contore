@@ -1,4 +1,5 @@
 from __future__ import annotations
+from functools import wraps
 from typing import TYPE_CHECKING
 
 from random import choice, random
@@ -6,7 +7,7 @@ from random import choice, random
 from ..ability import Ability
 from ..ability_util import attacker_breaks_mold, weather_suppressed
 from ..fixed import chain_mod, modify, modify_raw
-from ..registry import register_ability
+from ..registry import _ability_classes, register_ability
 from .field_effects import get_raw_weather, get_weather
 from ..text import bt, status_name
 from pokemon.dex.stat_keys import CORE_STAGE_KEYS, STAGE_KEYS
@@ -264,3 +265,26 @@ class SandForce(Ability):
         if ctx.move.spec.type_name in ("Rock", "Ground", "Steel"):
             return modify_raw(power, 5325)
         return None
+
+
+_UMBRELLA_BLOCKED = {
+    "swift-swim": ("on_modify_spe",), "chlorophyll": ("on_modify_spe",), "rain-dish": ("on_end_turn",),
+    "dry-skin": ("on_end_turn",), "solar-power": ("on_modify_spa", "on_end_turn"),
+    "leaf-guard": ("on_status_immunity",), "hydration": ("on_end_turn",)
+}
+
+
+def _umbrella_hook(fn):
+    @wraps(fn)
+    async def hook(self, ctx, owner, *args):
+        if owner.effective_item() == "Utility Umbrella":
+            return None
+        return await fn(self, ctx, owner, *args)
+    return hook
+
+
+for _slug, _hooks in _UMBRELLA_BLOCKED.items():
+    _cls = _ability_classes.get(_slug)
+    for _name in _hooks:
+        if _cls is not None and _name in dir(_cls):
+            setattr(_cls, _name, _umbrella_hook(getattr(_cls, _name)))

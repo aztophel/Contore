@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from random import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..ecs.component import Effect
 from .context import BattleContext, MoveContext
 from .gimmick_data import DYNAMAX_DOUBLE_DAMAGE, DYNAMAX_IMMUNE_TO
+from .move_spec import DRAIN_HEAL, LEECH_SEED_HEAL, WISH_HEAL, Z_POWER_HEAL
 from .text import bt
 
 if TYPE_CHECKING:
@@ -80,3 +82,43 @@ class DynamaxState(Volatile):
         if owner is ctx.current_target and ctx.move.slug in DYNAMAX_DOUBLE_DAMAGE:
             return damage * 2
         return None
+
+
+HEAL_BLOCK_TURNS = 5
+HEAL_BLOCK_GEN4_CAUSES = frozenset({ DRAIN_HEAL, LEECH_SEED_HEAL, WISH_HEAL })
+
+
+@dataclass
+class HealBlocked(Volatile):
+    turns: int = HEAL_BLOCK_TURNS
+    slug: str = "heal-block"
+    residual_order = (20, 0)
+    residual_order_gen4 = (10, 17)
+
+    def blocks_heal(self, cause: str | None, generation: int | None) -> bool:
+        if cause == Z_POWER_HEAL:
+            return False
+        if generation is not None and generation <= 4:
+            return cause in HEAL_BLOCK_GEN4_CAUSES
+        return True
+
+    async def on_end_turn(self, ctx, owner: Battler) -> None:
+        self.turns -= 1
+        if self.turns <= 0:
+            owner.remove(HealBlocked, ctx.engine.events)
+            ctx.log(bt("moves.gap_fill.heal_block_ended", target=owner.name))
+
+
+@dataclass
+class Confusion(Volatile):
+    turns_remaining: int = 0
+    slug: str = "confusion"
+
+    async def on_before_move(self, ctx: MoveContext, owner: Battler) -> bool | None:
+        self.turns_remaining -= 1
+        if self.turns_remaining <= 0:
+            owner.remove(Confusion, ctx.battle.engine.events)
+            ctx.log(bt("volatile.owner_snapped_out_confusion", owner=owner.name))
+            return None
+        chance = ctx.ruleset.mechanics.confusion_self_hit_chance
+        return True if random() < chance else None

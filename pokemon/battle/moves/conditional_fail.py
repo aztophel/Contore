@@ -7,10 +7,10 @@ from ..move_spec import MoveCategory
 from ..registry import register_move
 from ..volatile import FocusPunchCharge, MustRecharge
 from ..text import bt
+from ..abilities.field_effects import Terrain
 
 if TYPE_CHECKING:
     from ..battler import Battler
-
 
 
 @register_move("fake-out")
@@ -113,3 +113,28 @@ class PoltergeistMove(BasicMove):
         if targets and not targets[0].identity.held_item:
             return bt("common.but_failed")
         return None
+
+
+@register_move("belch")
+class BelchMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        return None if ctx.user.ate_berry else bt("common.but_failed")
+
+
+@register_move("shell-trap")
+class ShellTrapMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        user = ctx.user
+        hit = user.last_damage_turn == ctx.engine.turn_number and user.last_damage_category is MoveCategory.PHYSICAL
+        return None if hit else bt("moves.gap_fill.shell_trap_not_set", user=user.name)
+
+
+@register_move("steel-roller")
+class SteelRollerMove(BasicMove):
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        return None if ctx.field.get(Terrain) is not None else bt("common.but_failed")
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        await super().on_hit(ctx, target)
+        if ctx.hit_landed and ctx.field.remove(Terrain, ctx.engine.events) is not None:
+            ctx.log(bt("moves.misc_status.terrain_disappeared"))

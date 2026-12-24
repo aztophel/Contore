@@ -109,3 +109,8 @@ class Move(ABC):
 
     async def on_target_faint(self, ctx: MoveContext, target: Battler) -> None:
         pass
+
+
+class SelfMove(Move):
+    async def get_targets(self, ctx: MoveContext) -> list:
+        return [ctx.user]

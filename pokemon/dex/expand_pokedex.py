@@ -533,7 +533,7 @@ def run(args: argparse.Namespace) -> int:
     for slug, gen in ability_gens.items():
         availability["abilities"].setdefault(slug, gen)
     for slug in added_moves:
-        availability["moves"].setdefault(slug.replace("-", ""), GENERATIONS.get(
+        availability["moves"].setdefault(slug, GENERATIONS.get(
             ((fetcher.get(f"move/{slug}") or {}).get("generation") or {}).get("name", ""), 9))
 
     sprite_ids = {slug: pid for slug, pid in ex.sprite_ids.items()

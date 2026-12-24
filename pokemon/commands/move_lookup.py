@@ -3,8 +3,8 @@ from __future__ import annotations
 import re
 from difflib import get_close_matches
 
-from discord import Embed, Interaction, app_commands
-from discord.app_commands import Choice
+from discord import Embed, Interaction
+from discord.app_commands import Choice, autocomplete, describe
 
 from core import i18n
 
@@ -30,6 +30,7 @@ def _all_move_slugs() -> list[str]:
         seen.update(ls.egg_moves)
         seen.update(ls.tm_moves)
         seen.update(ls.tutor_moves)
+        seen.update(ls.event_moves)
     return sorted(seen)
 
 
@@ -67,8 +68,8 @@ def _resolve_move_slug(text: str) -> str | None:
 
 
 @pokemon_group.command(name="move", description="View detailed info about a Pokémon move")
-@app_commands.describe(move="The move to look up", ephemeral="Whether to make this move visible only to you or not")
-@app_commands.autocomplete(move=move_name_autocomplete)
+@describe(move="The move to look up", ephemeral="Whether to make this move visible only to you or not")
+@autocomplete(move=move_name_autocomplete)
 async def pokemon_move(ctx: Interaction, move: str, ephemeral: bool = True):
     lang = await i18n.get_user_language(ctx.user.id)
     slug = _resolve_move_slug(move)

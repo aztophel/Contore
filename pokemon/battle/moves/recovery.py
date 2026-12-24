@@ -4,12 +4,16 @@ from typing import TYPE_CHECKING
 from ..ability_util import weather_suppressed
 from ..context import MoveContext
 from ..fixed import modify_raw
-from ..move import Move
+from ..move import Move, SelfMove
 from ..registry import register_move
 from ..status import inflict_status
 from ..text import bt
 from ..basic_move import BasicMove
-from .gap_fill_status import HealBlocked
+from ..volatile_base import HealBlocked
+from config import DATA_DIR
+from ..move_spec import REVIVAL_PIVOT
+from .misc_status import _failed
+import json
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -63,7 +67,7 @@ def _weather_recovery_move(slug: str) -> type[Move]:
             return None
 
         async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
-            weather = None if weather_suppressed(ctx.field) else ctx.field.weather
+            weather = None if weather_suppressed(ctx.field) else ctx.field.weather_for(ctx.user)
             max_hp = ctx.user.vitals.max_hp
             if ctx.ruleset.number >= 5:
                 amount = modify_raw(max_hp, 2732 if weather in ("sun", "harsh-sun") else 1024 if weather in ("rain", "heavy-rain", "sand", "hail", "snow") else 2048)
@@ -158,3 +162,67 @@ class PollenPuffMove(BasicMove):
             ctx.log(bt("common.target_had_hp_restored", target=target.name, healed=healed))
             return
         await super().on_hit(ctx, target)
+
+
+PSYCHIC_NOISE_HEAL_BLOCK_TURNS = 2
+
+
+_HEAL_BLOCK_MOVES: dict[int, frozenset[str]] | None = None
+
+
+def _heal_block_moves(gen: int) -> frozenset[str]:
+    global _HEAL_BLOCK_MOVES
+    if _HEAL_BLOCK_MOVES is None:
+        raw = json.loads((DATA_DIR / "heal_block_moves.json").read_text(encoding="utf-8"))
+        _HEAL_BLOCK_MOVES = { int(g): frozenset(moves) for g, moves in raw.items() }
+    return _HEAL_BLOCK_MOVES[max(4, min(9, gen))]
+
+
+@register_move("heal-block")
+class HealBlockMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if target.has(HealBlocked):
+            _failed(ctx)
+            return
+        target.add(HealBlocked(), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.heal_blocked", target=target.name))
+
+
+@register_move("psychic-noise")
+class PsychicNoiseMove(BasicMove):
+    async def on_secondary_effect(self, ctx: MoveContext, target: Battler) -> None:
+        await super().on_secondary_effect(ctx, target)
+        if target.fainted or target.has(HealBlocked) or not ctx.hits_on_target:
+            return
+        if await ctx.events.first("on_suppress_secondary_effect", ctx):
+            return
+        target.add(HealBlocked(turns=PSYCHIC_NOISE_HEAL_BLOCK_TURNS), ctx.engine.events)
+        ctx.log(bt("moves.gap_fill.heal_blocked", target=target.name))
+
+
+def heal_blocked_move(battler: Battler, slug: str, gen: int) -> bool:
+    return battler.has(HealBlocked) and slug in _heal_block_moves(gen)
+
+
+@register_move("purify")
+class PurifyMove(Move):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        if not target.vitals.status:
+            _failed(ctx)
+            return
+        target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
+        ctx.log(bt("moves.gap_fill.status_cured", target=target.name))
+        if not ctx.user.fainted and ctx.user is not target:
+            healed = ctx.user.heal((ctx.user.vitals.max_hp + 1) // 2)
+            if healed:
+                ctx.log(bt("moves.gap_fill.user_healed", user=ctx.user.name, hp=healed))
+
+
+@register_move("revival-blessing")
+class RevivalBlessingMove(SelfMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        user = ctx.user
+        if user.side is None or user not in user.side.active or not ctx.engine.revivable(user.side, user):
+            _failed(ctx)
+            return
+        ctx.engine._pending_pivot = { "user": user, "kind": REVIVAL_PIVOT }

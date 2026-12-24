@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+from random import randint
+
 from ..context import MoveContext
 from ..move import Move
 from ..registry import register_move
@@ -17,7 +19,7 @@ class BideMove(Move):
         user = ctx.user
         existing = user.get(Bide)
         if existing is None:
-            user.add(Bide(), ctx.events)
+            user.add(Bide(turns_remaining=randint(2, 3) if ctx.ruleset.number <= 2 else 2), ctx.events)
             return bt("moves.bide.user_began_storing_energy", user=user.name)
         existing.turns_remaining -= 1
         if existing.turns_remaining > 0:

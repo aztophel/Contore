@@ -5,7 +5,7 @@ import random
 from .battler import Battler
 from .context import MoveContext
 from .side_conditions import Safeguard
-from .volatile import Confusion
+from .volatile_base import Confusion
 from .text import bt
 
 

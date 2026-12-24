@@ -29,26 +29,29 @@ from pokemon.dex.time_slot import time_slot
 
 _MOVE_SEP = " \u17b5 · \u17b5 "
 _UNSUPPORTED_LEVEL_CONDITIONS = (
-    "location", "needs_rain", "party_species", "party_type", "near_special_rock",
+    "location", "needs_rain", "near_special_rock",
     "min_beauty", "min_steps", "min_damage_taken", "min_move_count"
 )
 
 
-async def check_item_evolution(pokemon: dict, item_name: str):
+_LEVEL_TRIGGERS = ("level-up", "in-battle-level-up")
+
+
+async def check_item_evolution(pokemon: dict, item_name: str, generation: int | None = None):
     item_slug = item_name.lower().replace(" ", "-")
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
-        if cond.trigger == "use-item" and cond.item == item_slug and cond.allows_form(pokemon.get("form")):
+        if cond.trigger == "use-item" and cond.item == item_slug and cond.allows_form(pokemon.get("form")) and cond.exists_in(generation):
             return cond
     return None
 
 
-async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = None):
+async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = None, generation: int | None = None):
     held_name = pokemon.get("held_item")
     if held_name == "Everstone":
         return None
     held_slug = TRADE_EVOLUTION_ITEMS.get(held_name, {}).get("slug") if held_name else None
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
-        if cond.trigger != "trade" or not cond.allows_form(pokemon.get("form")):
+        if cond.trigger != "trade" or not cond.allows_form(pokemon.get("form")) or not cond.exists_in(generation):
             continue
         if cond.held_item and cond.held_item != held_slug:
             continue
@@ -58,7 +61,7 @@ async def check_trade_evolution(pokemon: dict, partner_species_id: int | None = 
     return None
 
 
-async def check_level_evolutions(pokemon: dict) -> list:
+async def check_level_evolutions(pokemon: dict, generation: int | None = None) -> list:
     if pokemon.get("held_item") == "Everstone":
         return []
     found: dict[int, object] = {}
@@ -66,9 +69,9 @@ async def check_level_evolutions(pokemon: dict) -> list:
     known = {m["name"] for m in loads(pokemon.get("moves") or "[]")}
     held_slug = (pokemon.get("held_item") or "").lower().replace(" ", "-")
     for cond in get_evolution_repo().evolutions_from(pokemon["species_id"]):
-        if cond.trigger != "level-up" or any(getattr(cond, f) for f in _UNSUPPORTED_LEVEL_CONDITIONS):
+        if cond.trigger not in _LEVEL_TRIGGERS or any(getattr(cond, f) for f in _UNSUPPORTED_LEVEL_CONDITIONS):
             continue
-        if not cond.allows_form(pokemon.get("form")):
+        if not cond.allows_form(pokemon.get("form")) or not cond.exists_in(generation):
             continue
         if cond.min_level and pokemon["level"] < cond.min_level:
             continue
@@ -96,7 +99,7 @@ async def check_level_evolutions(pokemon: dict) -> list:
         if cond.gender is not None and pokemon.get("gender") != {1: "female", 2: "male"}.get(cond.gender):
             continue
         if cond.relative_physical_stats is not None:
-            stats = pokemon_stats(pokemon, species)
+            stats = pokemon_stats(pokemon, species, generation)
             if (stats["atk"] > stats["def"]) - (stats["atk"] < stats["def"]) != cond.relative_physical_stats:
                 continue
         found.setdefault(cond.to_id, cond)
@@ -122,9 +125,9 @@ async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int,
         if not p_now or p_now["species_id"] != species_id:
             return
         temp = {**p_now, "level": lvl}
-        conds = await check_level_evolutions(temp)
+        conds = await check_level_evolutions(temp, generation)
         if conds:
-            asyncio.create_task(offer_evolution(bot, temp, conds, resume_level=lvl, resume_to=to_level))
+            asyncio.create_task(offer_evolution(bot, temp, conds, resume_level=lvl, resume_to=to_level, generation=generation))
             return
         await _teach_moves_for_level(bot, pokemon_id, owner_id, species_id, lvl, generation)
         lvl += 1
@@ -133,10 +136,12 @@ async def process_level_up(bot, pokemon_id: int, owner_id: int, species_id: int,
 class EvolutionView(View):
     def __init__(
         self, bot, pokemon_id: int, conds: list, *, has_guise_charm: bool = False,
-        resume_level: int | None = None, resume_to: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE
+        resume_level: int | None = None, resume_to: int | None = None, lang: str = i18n.DEFAULT_LANGUAGE,
+        generation: int | None = None
     ):
         super().__init__(timeout=None)
         self.lang = lang
+        self.generation = generation
         self.bot = bot
         self.pokemon_id = pokemon_id
         self.conds = conds
@@ -178,7 +183,9 @@ class EvolutionView(View):
             p_after = await repository.get_pokemon(self.pokemon_id)
             if p_after:
                 asyncio.create_task(process_level_up(
-                    self.bot, self.pokemon_id, p_after["owner_id"], species_id, self.resume_level, self.resume_to))
+                    self.bot, self.pokemon_id, p_after["owner_id"], species_id,
+                    self.resume_level, self.resume_to, self.generation
+                ))
 
     @staticmethod
     def _new_name(species_id: int) -> str:
@@ -202,7 +209,7 @@ class EvolutionView(View):
             text = i18n.tr(lang, "pokemon.evolution.charm_gone") + "\n" + text
         if crumbled:
             text = i18n.join_sentences(lang, text, i18n.tr(lang, "pokemon.evolution.charm_crumbled"))
-        await evolve_pokemon(self.bot, self.pokemon_id, to_species_id)
+        await evolve_pokemon(self.bot, self.pokemon_id, to_species_id, self.generation)
         await ctx.response.edit_message(content=text, embed=None, view=None)
         await self._resume(to_species_id)
         self.stop()
@@ -225,13 +232,16 @@ class EvolutionView(View):
         if self.resume_level is not None and self.resume_to is not None:
             p = await repository.get_pokemon(self.pokemon_id)
             if p:
-                await _teach_moves_for_level(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level)
-                asyncio.create_task(process_level_up(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level, self.resume_to))
+                await _teach_moves_for_level(self.bot, self.pokemon_id, p["owner_id"], p["species_id"], self.resume_level, self.generation)
+                asyncio.create_task(process_level_up(
+                    self.bot, self.pokemon_id, p["owner_id"], p["species_id"],
+                    self.resume_level, self.resume_to, self.generation
+                ))
         self.stop()
 
 
 async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | None = None,
-                          resume_to: int | None = None) -> None:
+                          resume_to: int | None = None, generation: int | None = None) -> None:
     owner_id = pokemon["owner_id"]
     lang = await i18n.get_user_language(owner_id)
     try:
@@ -239,7 +249,7 @@ async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | N
         name = pokedisplay(pokemon)
         repo = get_species_repo()
         view = EvolutionView(bot, pokemon["id"], conds, has_guise_charm=pokemon.get("held_item") == "Guise Charm",
-                             resume_level=resume_level, resume_to=resume_to, lang=lang)
+                             resume_level=resume_level, resume_to=resume_to, lang=lang, generation=generation)
         if len(conds) == 1:
             to_sp = repo.get(conds[0].to_id)
             embed = Embed(
@@ -263,11 +273,13 @@ async def offer_evolution(bot, pokemon: dict, conds: list, resume_level: int | N
         pass
 
 
-async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id: int | None = None) -> None:
+async def maybe_trigger_trade_evolution(
+    bot, pokemon_id: int, partner_species_id: int | None = None, generation: int | None = None
+) -> None:
     p = await repository.get_pokemon(pokemon_id)
     if not p:
         return
-    cond = await check_trade_evolution(p, partner_species_id)
+    cond = await check_trade_evolution(p, partner_species_id, generation)
     if not cond:
         return
 
@@ -276,7 +288,7 @@ async def maybe_trigger_trade_evolution(bot, pokemon_id: int, partner_species_id
         old_name = pokedisplay(p)
         if cond.held_item:
             await repository.set_held_item(pokemon_id, None)
-        await evolve_pokemon(bot, pokemon_id, cond.to_id)
+        await evolve_pokemon(bot, pokemon_id, cond.to_id, generation)
         new_sp = get_species_repo().get(cond.to_id)
         new_name = new_sp.name if new_sp else cond.to_name
         try:
@@ -391,8 +403,6 @@ _REGION_TOKENS = ("alola", "galar", "hisui", "paldea")
 
 
 def evolved_form(old_form: str | None, new_species: Species, old_species: Species | None = None) -> str | None:
-    """The form a Pokémon has after evolving: its regional form carries over (Alolan Sandshrew -> Alolan Sandslash),
-    and so do cosmetic ones shared by both stages (Deerling Summer -> Sawsbuck Summer)."""
     if not old_form:
         return None
     if new_species.form(old_form) is not None:
@@ -408,7 +418,26 @@ def evolved_form(old_form: str | None, new_species: Species, old_species: Specie
     return None
 
 
-async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
+def _evolved_ability(current: str | None, old_sp: Species | None, new_sp: Species, generation: int | None) -> str:
+    repo = get_species_repo()
+    if generation is not None and generation <= 2:
+        if not current:
+            return ""
+        generation = None
+    views = [generation, None] if generation is not None else [None]
+    for view in views:
+        old = (repo.for_generation(old_sp.id, view) or old_sp) if old_sp else None
+        new = repo.for_generation(new_sp.id, view) or new_sp
+        old_abilities = old.abilities if old else ()
+        entry = next((a for a in old_abilities if a.name == current), None)
+        same_slot = [a for a in new.abilities if entry and a.is_hidden == entry.is_hidden]
+        if same_slot:
+            old_same = [a for a in old_abilities if a.is_hidden == entry.is_hidden]
+            return same_slot[min(old_same.index(entry), len(same_slot) - 1)].name
+    return pick_ability(new_sp, generation=generation)
+
+
+async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int, generation: int | None = None) -> None:
     species_repo = get_species_repo()
     new_sp: Species | None = species_repo.get(to_species_id)
     if not new_sp:
@@ -418,33 +447,21 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
         return
     old_sp = species_repo.get(p["species_id"])
 
-    old_max = pokemon_max_hp(p, old_sp) if old_sp else p.get("current_hp") or 1
-    new_max = pokemon_max_hp(p, new_sp)
+    old_max = pokemon_max_hp(p, old_sp, generation) if old_sp else p.get("current_hp") or 1
+    new_max = pokemon_max_hp({**p, "species_id": to_species_id}, new_sp, generation)
     hp_gain = max(0, new_max - old_max)
     cur_hp = p.get("current_hp")
     new_hp = (cur_hp + hp_gain) if (cur_hp is not None and not p.get("fainted_at") and cur_hp > 0) else cur_hp
 
-    old_abilities = old_sp.abilities if old_sp else ()
-    new_abilities = new_sp.abilities
-    cur_entry = next((a for a in old_abilities if a.name == p.get("ability")), None)
-    if cur_entry and new_abilities:
-        same_slot = [a for a in new_abilities if a.is_hidden == cur_entry.is_hidden]
-        if same_slot:
-            old_same = [a for a in old_abilities if a.is_hidden == cur_entry.is_hidden]
-            idx = old_same.index(cur_entry) if cur_entry in old_same else 0
-            new_ability = same_slot[min(idx, len(same_slot) - 1)].name
-        else:
-            new_ability = pick_ability(new_sp)
-    else:
-        new_ability = pick_ability(new_sp)
+    new_ability = _evolved_ability(p.get("ability"), old_sp, new_sp, generation)
 
     existing = loads(p.get("moves") or "[]")
     if existing:
         new_moves = existing
     else:
         new_moves = [
-            {"name": m.name, "pp": m.pp, "max_pp": m.max_pp}
-            for m in roll_initial_moveset(to_species_id, p["level"])
+            { "name": m.name, "pp": m.pp, "max_pp": m.max_pp }
+            for m in roll_initial_moveset(to_species_id, p["level"], generation)
         ]
     new_form = evolved_form(p.get("form"), new_sp, old_sp)
     if to_species_id in GENDER_FORM_SPECIES:
@@ -452,7 +469,7 @@ async def evolve_pokemon(bot, pokemon_id: int, to_species_id: int) -> None:
     await repository.evolve_pokemon_row(pokemon_id, to_species_id, new_moves, new_hp, new_ability, form=new_form)
 
     known = {m["name"] for m in new_moves}
-    learnset = get_learnsets().get(to_species_id)
+    learnset = get_learnsets().get(to_species_id, generation)
     new_move_names = [
         mv for mv in learnset.moves_at_or_below(p["level"]) if mv not in known
     ] + [mv for mv in learnset.moves_at_exactly(0) if mv not in known]

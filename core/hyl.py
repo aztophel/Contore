@@ -6,6 +6,7 @@ from typing import Callable, Iterable, Mapping, Union
 
 Value = Union[str, list]
 
+
 _WS = frozenset(
     "\t\n\x0b\x0c\r \x85\xa0   　"
     + "".join(chr(c) for c in range(0x2000, 0x200B))
@@ -33,7 +34,7 @@ class Entry:
 
 
 @dataclass
-class Warning:  # noqa: A001 - mirrors the reference decoder
+class Warning:
     line: int
     message: str
 
@@ -78,8 +79,6 @@ class Parsed:
         return len(self.entries) - 1
 
 
-# ---- text with escapes -------------------------------------------------------------------------
-
 def _tokens(s: str) -> list[tuple[str, bool]]:
     out: list[tuple[str, bool]] = []
     i, n = 0, len(s)
@@ -90,7 +89,7 @@ def _tokens(s: str) -> list[tuple[str, bool]]:
                 out.append((s[i + 1], True))
                 i += 2
             else:
-                out.append(("\\", True))  # a lone trailing backslash is itself
+                out.append(("\\", True))
                 i += 1
         else:
             out.append((c, False))
@@ -153,14 +152,12 @@ def _list_items(body: str) -> list[str]:
     return items
 
 
-# ---- parsing -----------------------------------------------------------------------------------
-
 def parse(text: str) -> Parsed:
     if text.startswith("﻿"):
         text = text[1:]
     lines = text.split("\n")
     if lines and lines[-1] == "":
-        lines.pop()  # str::lines drops the empty piece after a final newline
+        lines.pop()
     lines = [ln[:-1] if ln.endswith("\r") else ln for ln in lines]
 
     out = Parsed()

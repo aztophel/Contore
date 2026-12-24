@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 TYPE_CHART: dict[str, dict[str, float]] = {
     "Normal":   { "Rock": 0.5, "Steel": 0.5, "Ghost": 0.0 },
     "Fire":     { "Grass": 2.0, "Water": 0.5, "Fire": 0.5, "Ice": 2.0, "Steel": 2.0, "Bug": 2.0, "Rock": 0.5, "Dragon": 0.5 },
@@ -34,6 +35,8 @@ TYPE_COLOR: dict[str, tuple[int, int, int]] = {
     "Rock": (187, 170, 102), "Ghost": (102, 102, 187), "Dragon": (119, 102, 238),
     "Dark": (119, 85, 68), "Steel": (170, 170, 187), "Fairy": (238, 153, 238)
 }
+
+GEN3_PHYSICAL_TYPES = frozenset({ "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel" })
 
 
 def type_effectiveness(move_type: str, defender_types: list[str] | tuple[str, ...]) -> float:

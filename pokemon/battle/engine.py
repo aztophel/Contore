@@ -27,8 +27,10 @@ from .field import GRAVITY_BANNED_MOVES, Field, Side
 from .items import HeldItem, ItemRegistry
 from .mega import mega_status, perform_mega_evolution
 from .move import Move
-from .move_spec import REVIVAL_PIVOT, Z_POWERED_MOVE, MoveCategory, MoveFlag, MoveTarget, is_reflectable
-from .moves.gap_fill_status import SnatchActive, heal_blocked_move, is_snatchable
+from .move_spec import MEGA_SOL_MOVING, REVIVAL_PIVOT, Z_POWERED_MOVE, MoveCategory, MoveFlag, MoveTarget, is_reflectable
+from .moves.recovery import heal_blocked_move
+from .moves.volatile_moves import SnatchActive, is_snatchable
+from .volatile_base import HealBlocked
 from .moves.misc_status import AquaRing, FollowMeActive, HelpingHandActive, Imprison, IngrainTick, MagnetRiseTick
 from .registry import AbilityRegistry, MoveRegistry
 from .side_conditions import apply_entry_hazards
@@ -36,8 +38,8 @@ from .targeting import needs_target_prompt
 from .gimmick_actions import perform_dynamax, powered_move
 from .moves.gimmick_moves import z_called_move
 from .gimmicks import gimmick_status, perform_terastallize, tick_dynamax, z_option
-from .volatile import Attract, Bide, Charging, Confusion, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, ThroatChopped, Torment
-from .volatile_base import EndureActive, GastroAcid
+from .volatile import Attract, Commanding, Gen1Trapped, Gen1Trapping, Bide, Charging, SkyDropLink, SkyDropped, Curse, DestinyBond, Disable, Encore, Flinch, FocusEnergy, LeechSeed, LockedMove, MustRecharge, PerishSong, ProtectionActive, Substitute, Taunt, ThroatChopped, Torment
+from .volatile_base import Confusion, EndureActive, GastroAcid
 from .text import bt, in_battle_language
 
 _SIDE_OR_FIELD_TARGETS = frozenset((MoveTarget.ENTIRE_FIELD, MoveTarget.ALL_POKEMON, MoveTarget.OPPONENTS_FIELD, MoveTarget.USERS_FIELD, MoveTarget.USER_AND_ALLIES))
@@ -122,12 +124,16 @@ class BattleEngine:
         battler.add(self.items.get(battler.effective_item()), self.events)
 
     async def _process_faints(self, battle_ctx: BattleContext) -> None:
+        self._release_sky_drops()
         for b in list(self.field.all_battlers()):
             seq = b.vitals.faint_seq
             if b.fainted and seq and b.faint_seq_done != seq:
                 b.faint_seq_done = seq
                 self._record_faint(b)
                 await b.consult("on_faint", battle_ctx)
+                for other in list(self.field.all_battlers()):
+                    if not other.fainted:
+                        await other.consult("on_any_faint", battle_ctx, b)
 
     def make_faint_record(self, fainted: Battler) -> FaintRecord | None:
         side = fainted.side
@@ -251,9 +257,13 @@ class BattleEngine:
     def is_awaiting_revival(self, side: Side) -> bool:
         return any(key[0] == id(side) and kind == REVIVAL_PIVOT for key, kind in self._pivot_slots.items())
 
+    def revivable(self, side: Side, user: Battler) -> list[Battler]:
+        return [b for b in side.roster if b is not None and b.fainted and b is not user and b.owner_id == user.owner_id]
+
     def legal_switches(self, side: Side, battler: Battler | None = None) -> list[Battler]:
-        if self.is_awaiting_revival(side):
-            return side.fainted_bench()
+        for (side_key, slot), kind in self._pivot_slots.items():
+            if side_key == id(side) and kind == REVIVAL_PIVOT:
+                return self.revivable(side, side.active[slot])
         if any(key[0] == id(side) for key in self._pivot_slots) or self.is_awaiting_replacement(side):
             return side.alive_bench()
         if battler is not None:
@@ -435,10 +445,9 @@ class BattleEngine:
                 if b is not None:
                     await forms.primal_reversion(self, battle_ctx, b)
 
-        for side in self.sides:
-            for b in side.active:
-                if b is not None:
-                    await b.consult("on_switch_in", battle_ctx)
+        leads = [b for side in self.sides for b in side.active if b is not None]
+        for b in sorted(leads, key=lambda b: b.effective_ability() != "neutralizing-gas"):
+            await b.consult("on_switch_in", battle_ctx)
 
         self._record_participation()
         await forms.reconcile(self, battle_ctx)
@@ -475,7 +484,7 @@ class BattleEngine:
                     slots.remove(slot)
                     if self._pivot_slots.get((id(side), slot)) == REVIVAL_PIVOT:
                         del self._pivot_slots[(id(side), slot)]
-                        self._revive_teammate(side, action.replacement)
+                        await self._revive_teammate(battle_ctx, side, side.active[slot], action.replacement)
                     elif (id(side), slot) in self._pivot_slots:
                         kind = self._pivot_slots.pop((id(side), slot))
                         substitute_hp = self._shed_tail_hp if kind == "shed-tail" else None
@@ -614,6 +623,7 @@ class BattleEngine:
                 if foes is not None:
                     await self._gen2_curse(battle_ctx, user, foes)
                 await self._run_update(battle_ctx)
+                self._release_sky_drops()
                 await forms.reconcile(self, battle_ctx)
                 if self._begin_pivot(list(queue), was_fainted):
                     return
@@ -627,14 +637,13 @@ class BattleEngine:
         await self._finish_turn(battle_ctx, was_fainted)
 
     async def _gen2_curse(self, battle_ctx: BattleContext, user: Battler, foes: list[Battler]) -> None:
-        """Gen II: a cursed Pokémon is hurt right after its own turn, unless there's no foe left standing from it."""
         curse = user.get(Curse)
         if curse is None or user.fainted or user.side is None or self.is_over:
             return
         if not foes or any(f.fainted for f in foes):
             return
         if self._pending_pivot is not None and self._pending_pivot["user"] is user:
-            return  # it's on its way out (Baton Pass); the curse moves with it
+            return
         await curse.hurt(battle_ctx, user)
         if user.fainted:
             self.log.append(bt("engine.battler_fainted", battler=user.name))
@@ -661,7 +670,7 @@ class BattleEngine:
         side = user.side
         if user.fainted or side is None or self.is_over or user not in side.active:
             return False
-        if not (side.fainted_bench() if pivot["kind"] == REVIVAL_PIVOT else side.alive_bench()):
+        if not (self.revivable(side, user) if pivot["kind"] == REVIVAL_PIVOT else side.alive_bench()):
             return False
         slot = side.active.index(user)
         self._awaiting_replacement[id(side)] = [slot]
@@ -671,6 +680,7 @@ class BattleEngine:
         return True
 
     async def _finish_turn(self, battle_ctx: BattleContext, was_fainted: dict) -> None:
+        self._release_sky_drops()
         if not self.is_over:
             await self._end_of_turn(battle_ctx)
             await self._eject_packs(battle_ctx)
@@ -749,6 +759,8 @@ class BattleEngine:
         return priority, frac_bonus, speed
 
     async def _can_act(self, ctx: MoveContext, user: Battler) -> bool:
+        if user.has(SkyDropped):
+            return False
         if user.has(MustRecharge):
             user.remove(MustRecharge, self.events)
             self.log.append(bt("engine.user_must_recharge", user=user.name))
@@ -778,6 +790,16 @@ class BattleEngine:
                 self.log.append(bt("engine.user_frozen_solid", user=user.name))
                 return False
 
+        if user.has(Commanding):
+            self.log.append(bt("abilities.modern.commanding", owner=user.name))
+            return False
+        if user.gen1_loses_turn:
+            user.gen1_loses_turn = False
+            return False
+        if self._gen1_held_by_trap(user):
+            self.log.append(bt("engine.user_held_by_trap", user=user.name, move=ctx.move.spec.display_name))
+            return False
+
         if await user.consult_first("on_ability_before_move", ctx):
             return False
 
@@ -790,6 +812,12 @@ class BattleEngine:
 
         z_powered = ctx.move.powered == "z"  # Z-moves ignore Disable, Gravity, Taunt, Heal Block, Torment and Imprison
         disable = user.get(Disable)
+        if disable is not None and disable.counts_on_act:
+            disable.turns_remaining -= 1
+            if disable.turns_remaining <= 0:
+                user.remove(Disable, self.events)
+                self.log.append(bt("volatile.owner_no_longer_disabled", owner=user.name))
+                disable = None
         if disable is not None and ctx.move.slug == disable.move_slug and not z_powered:
             self.log.append(bt("engine.user_move_disabled", user=user.name, move=ctx.move.spec.display_name))
             return False
@@ -871,9 +899,11 @@ class BattleEngine:
 
     async def _execute_move(self, battle_ctx: BattleContext, user: Battler, action) -> None:
         token = Z_POWERED_MOVE.set(False)
+        sun = MEGA_SOL_MOVING.set(user.effective_ability() == "mega-sol")
         try:
             await self._execute_move_body(battle_ctx, user, action)
         finally:
+            MEGA_SOL_MOVING.reset(sun)
             Z_POWERED_MOVE.reset(token)
 
     async def _execute_move_body(self, battle_ctx: BattleContext, user: Battler, action) -> None:
@@ -911,6 +941,9 @@ class BattleEngine:
             self.log.extend(ctx.result.messages)
             return
 
+        if user.has(Gen1Trapping) and self._continue_gen1_trap(user):
+            return
+
         if await move.before_move_callback(ctx):
             self._abort_move(user)
             self.log.extend(ctx.result.messages)
@@ -943,7 +976,65 @@ class BattleEngine:
                 extra = int(await t.consult_reduce("on_modify_pp_cost", ctx, extra))
         slot.pp = max(0, slot.pp - extra)
 
+    def _release_sky_drops(self) -> None:
+        for captor in self.field.all_battlers():
+            link = captor.get(SkyDropLink)
+            if link is None or (captor.has(Charging) and not captor.fainted and not link.target.fainted):
+                continue
+            captor.remove(SkyDropLink, self.events)
+            lifted = link.target
+            if lifted.get(SkyDropped) is not None:
+                lifted.remove(SkyDropped, self.events)
+                if not lifted.fainted:
+                    self.log.append(bt("moves.sky_drop.freed", target=lifted.name))
+
+    def _gen1_held_by_trap(self, user: Battler) -> bool:
+        held = user.get(Gen1Trapped)
+        if held is None:
+            return False
+        source = self.field.battler_by_id(held.source_id)
+        trap = source.get(Gen1Trapping) if source is not None and not source.fainted else None
+        if trap is None or trap.target_id != user.id:
+            user.remove(Gen1Trapped, self.events)
+            return False
+        return True
+
+    def _end_gen1_trap(self, user: Battler) -> None:
+        trap = user.get(Gen1Trapping)
+        if trap is None:
+            return
+        user.remove(Gen1Trapping, self.events)
+        target = self.field.battler_by_id(trap.target_id)
+        if target is not None and target.has(Gen1Trapped):
+            target.remove(Gen1Trapped, self.events)
+
+    def _continue_gen1_trap(self, user: Battler) -> bool:
+        trap = user.get(Gen1Trapping)
+        target = self.field.battler_by_id(trap.target_id)
+        if target is None or target.fainted or not target.has(Gen1Trapped):
+            self._end_gen1_trap(user)
+            return False
+        self.log.append(bt("engine.user_used_move", user=user.name, move=self.moves.spec(trap.move_slug).display_name))
+        substitute = target.get(Substitute)
+        if substitute is not None:
+            substitute.hp = max(0, substitute.hp - trap.damage)
+            if substitute.hp == 0:
+                target.remove(Substitute, self.events)
+        else:
+            target.vitals.hp = max(0, target.vitals.hp - trap.damage)
+            bide = target.get(Bide)
+            if bide is not None:
+                bide.total_damage += trap.damage
+                bide.last_damage_source_id = user.id
+            if target.fainted:
+                self.log.append(bt("common.user_fainted", user=target.name))
+        trap.hits_left -= 1
+        if target.fainted:
+            self._end_gen1_trap(user)
+        return True
+
     def _abort_move(self, user: Battler) -> None:
+        self._end_gen1_trap(user)
         for volatile in (Charging, Bide):
             if user.has(volatile):
                 user.remove(volatile, self.events)
@@ -1014,6 +1105,7 @@ class BattleEngine:
 
         if preset_targets:
             preset_targets = [self._slot_occupant(t) for t in preset_targets]
+            preset_targets = [t for t in preset_targets if t.side is not None]
         targets = preset_targets or await move.get_targets(ctx)
         if preset_targets and move.spec.target is MoveTarget.SELECTED_POKEMON and all(t.fainted for t in preset_targets):
             ctx.targets = list(preset_targets)
@@ -1026,9 +1118,8 @@ class BattleEngine:
         await self._apply_pressure(ctx, user, targets)
         await move.on_move_start(ctx)
         await user.consult("on_prepare_hit", ctx)
-        if ctx.pledge_waiting_for is not None:
+        if ctx.hit_skipped:
             self.log.append(bt("engine.user_used_move", user=user.name, move=move.spec.display_name))
-            ctx.log(bt("moves.pledge.waiting", user=user.name, ally=ctx.pledge_waiting_for.name))
             user.last_move_slug, user.last_move_powered, user.last_move_id = move_slug, move.powered, move.slug
             self.log.extend(ctx.result.messages)
             return
@@ -1189,14 +1280,18 @@ class BattleEngine:
         await self._do_switch(ctx.battle, side, slot, replacement)
 
     async def _do_switch(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler, *, baton: bool = False, substitute_hp: int | None = None) -> None:
+        if any(b is replacement for i, b in enumerate(side.active) if i != slot):
+            return
         departing = side.active[slot]
         if departing is not None and not departing.fainted:
             await departing.consult("on_switch_out", battle_ctx)
         passed_stages, passed_effects = None, []
         if baton and departing is not None:
             passed_stages = dict(departing.stages)
-            passed_effects = [v for v in list(departing.effects()) if isinstance(v, (Substitute, LeechSeed, Confusion, Taunt, FocusEnergy, PerishSong, Curse,
-                                                                                      IngrainTick, AquaRing, MagnetRiseTick))]
+            passed_effects = [
+                v for v in list(departing.effects())
+                if isinstance(v, (Substitute, LeechSeed, Confusion, Taunt, FocusEnergy, PerishSong, Curse, IngrainTick, AquaRing, MagnetRiseTick, HealBlocked))
+            ]
             passed_effects += [c for c in (departing.get(_Ingrain), departing.get(_MagnetRise), departing.get(_PowerTrickMarker)) if c is not None]
             for v in passed_effects:
                 departing.remove(type(v), self.events)
@@ -1219,15 +1314,25 @@ class BattleEngine:
                 replacement.add(v, self.events)
         await self._do_switch_in(battle_ctx, side, slot, replacement)
 
-    def _revive_teammate(self, side: Side, chosen: Battler) -> None:
-        candidates = side.fainted_bench()
+    async def _revive_teammate(self, battle_ctx: BattleContext, side: Side, user: Battler, chosen: Battler) -> None:
+        candidates = self.revivable(side, user)
         target = chosen if chosen in candidates else (candidates[0] if candidates else None)
         if target is None:
             self.log.append(bt("common.but_failed"))
             return
+        target.clear_temp(self.events)
+        if self._mid_turn is not None:
+            rest, was_fainted = self._mid_turn
+            self._mid_turn = ([entry for entry in rest if entry[0] is not target], was_fainted)
         target.vitals.hp = max(1, target.vitals.max_hp // 2)
         target.vitals.status, target.vitals.status_turns, target.vitals.toxic_counter = None, 0, 0
         self.log.append(bt("moves.gap_fill.revived", target=target.name))
+        if target in side.active:
+            slot = side.active.index(target)
+            waiting = self._awaiting_replacement.get(id(side))
+            if waiting and slot in waiting:
+                waiting.remove(slot)
+            await self._do_switch_in(battle_ctx, side, slot, target)
 
     def _deliver_slot_condition(self, side: Side, slot: int, mon: Battler) -> None:
         if mon.fainted:
@@ -1253,6 +1358,8 @@ class BattleEngine:
                         else bt("engine.healing_wish_came_true", mon=mon.name))
 
     async def _do_switch_in(self, battle_ctx: BattleContext, side: Side, slot: int, replacement: Battler) -> None:
+        if any(b is replacement for i, b in enumerate(side.active) if i != slot):
+            return
         if replacement in side.bench:
             side.bench.remove(replacement)
         leaving = side.active[slot] if slot < len(side.active) else None
@@ -1365,7 +1472,6 @@ class BattleEngine:
             alive = [b for b in self.field.all_battlers() if not b.fainted]
             speeds = {id(b): await b.stat_async("spe", battle_ctx) for b in alive}
             for b in sorted(alive, key=lambda x: -speeds[id(x)]):
-                # Gen I takes poison/burn damage before Leech Seed, which matters once they share a counter
                 split = 0 if self.ruleset.number == 1 else status_key
                 await self.events.run("on_end_turn", battle_ctx, order_range=(0, split), owner_filter=lambda o, b=b: o is b)
                 await self._status_residual(battle_ctx, b)

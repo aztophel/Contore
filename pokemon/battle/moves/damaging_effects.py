@@ -254,7 +254,7 @@ async def _consecutive_hits(ctx: MoveContext, spec, limit: int) -> int:
     if ctx.user.effective_ability() == "skill-link" or spec.always_hits or not spec.accuracy:
         return limit
     hits = 1
-    while hits < limit and random.randint(1, 100) <= spec.accuracy:
+    while hits < limit and randint(1, 100) <= spec.accuracy:
         hits += 1
     return hits
 
@@ -263,6 +263,12 @@ async def _consecutive_hits(ctx: MoveContext, spec, limit: int) -> int:
 class TripleAxelMove(BasicMove):
     async def on_hit_count(self, ctx: MoveContext) -> int | None:
         return await _consecutive_hits(ctx, self.spec, 3)
+
+
+@register_move("triple-kick")
+class TripleKickMove(BasicMove):
+    async def on_hit_count(self, ctx: MoveContext) -> int | None:
+        return None if ctx.ruleset.number <= 2 else await _consecutive_hits(ctx, self.spec, 3)
 
 
 @register_move("population-bomb")

@@ -13,7 +13,8 @@ from ..ecs.component import Component, Entity
 from ..ecs.events import EventBus
 from .context import MoveContext
 from .gimmicks import end_dynamax
-from .move_spec import Z_POWER_HEAL, Z_POWERED_MOVE
+from .ability_util import CANT_SUPPRESS
+from .move_spec import COPYING_BOOST, RIPEN_BERRY, Z_POWER_HEAL, Z_POWERED_MOVE
 from .side_conditions import Swamp, Tailwind
 from .text import bt, stat_name
 from .volatile_base import SmackedDown
@@ -198,6 +199,13 @@ class Battler(Entity):
         self.illusion: Battler | None = None
         self.g1_speed_quarters: int = 0
         self.g1_attack_halves: int = 0
+        self.gas_ending: bool = False
+        self.ice_face_saw_snow: bool = False
+        self.mimicry_active: bool = False
+        self.opportunist_boosts: dict[str, int] = {}
+        self.mirror_boosts: dict[str, int] = {}
+        self.cud_chew: tuple[str, int] | None = None
+        self.gen1_loses_turn: bool = False
 
     def reset_status_penalties(self) -> None:
         self.g1_speed_quarters = int(self.vitals.status == "paralysis")
@@ -247,9 +255,14 @@ class Battler(Entity):
     def fainted(self) -> bool:
         return self.vitals.hp <= 0
 
+    def heal_prevented(self) -> bool:
+        return any(e.blocks_heal(None, self.generation) for e in self.effects())
+
     def heal(self, amount: int, cause: str | None = None) -> int:
         if cause is None and Z_POWERED_MOVE.get():
             cause = Z_POWER_HEAL
+        if RIPEN_BERRY.get():
+            amount *= 2
         if self.fainted or any(e.blocks_heal(cause, self.generation) for e in self.effects()):
             return 0
         healed = max(0, min(amount, self.vitals.max_hp - self.vitals.hp))
@@ -266,6 +279,20 @@ class Battler(Entity):
         return max(0.1, weight)
 
     def effective_ability(self) -> str:
+        slug = self.raw_ability()
+        if slug and slug not in CANT_SUPPRESS and self._gassed():
+            return ""
+        return slug
+
+    def _gassed(self) -> bool:
+        field = self.side.field if self.side is not None else None
+        if field is None or self.identity.held_item == "Ability Shield":
+            return False
+        return any(b is not self and not b.fainted and not b.gas_ending and b.raw_ability() == "neutralizing-gas"
+                   and not any(getattr(e, "slug", None) == "gastro-acid" for e in b.effects())
+                   for b in field.all_battlers())
+
+    def raw_ability(self) -> str:
         if self.ability_override is not None:
             return self.ability_override
         if self.current_species and self.current_species.get("ability"):
@@ -459,7 +486,7 @@ class Battler(Entity):
             return True
         if not negate_immunity and "Flying" in self.effective_types(base_types):
             return False
-        if not ignore_ability and self.effective_ability() == "levitate":
+        if not ignore_ability and self.effective_ability() in ("levitate", "eelevate"):
             return False
         if self.get(_MagnetRise) is not None or self.get(_Telekinesis) is not None:
             return False
@@ -490,12 +517,21 @@ class Battler(Entity):
             if blocked:
                 return ""
 
+        if delta > 0 and RIPEN_BERRY.get():
+            delta *= 2
         boosts = self.ensure(Boosts, Boosts)
         old = boosts.stages[key]
         boosts.stages[key] = max(-6, min(6, old + delta))
         diff = boosts.stages[key] - old
         if unified_special:
             boosts.stages["spd"] = boosts.stages[key]
+
+        if diff > 0 and not COPYING_BOOST.get() and self.side is not None and self.side.field is not None:
+            for foe in self.side.field.opponents_of(self):
+                if foe.effective_ability() == "opportunist":
+                    foe.opportunist_boosts[key] = foe.opportunist_boosts.get(key, 0) + diff
+                if foe.effective_item() == "Mirror Herb":
+                    foe.mirror_boosts[key] = foe.mirror_boosts.get(key, 0) + diff
 
         if diff < 0:
             self.stat_lowered_turn = ctx.engine.turn_number

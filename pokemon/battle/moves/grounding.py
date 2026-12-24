@@ -14,9 +14,8 @@ if TYPE_CHECKING:
 
 
 def _smack_down_applies(target: Battler, ctx: MoveContext) -> bool:
-    airborne = "Flying" in target.effective_types() or target.effective_ability() == "levitate"
-    forced_down = (target.effective_item() == "Iron Ball" or ctx.field.gravity
-                   or target.get(_Ingrain) is not None)
+    airborne = "Flying" in target.effective_types() or target.effective_ability() in ("levitate", "eelevate")
+    forced_down = target.effective_item() == "Iron Ball" or ctx.field.gravity or target.get(_Ingrain) is not None
     return airborne and not forced_down
 
 

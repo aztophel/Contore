@@ -39,7 +39,8 @@ class PledgeMove(BasicMove):
             queue.insert(0, entry)
             meta = ctx.engine._meta(action)
             meta["order"], meta["pledge"] = 3, self.spec.slug
-            ctx.pledge_waiting_for = ally
+            ctx.hit_skipped = True
+            ctx.log(bt("moves.pledge.waiting", user=ctx.user.name, ally=ally.name))
             return
 
     async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:

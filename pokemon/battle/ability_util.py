@@ -23,25 +23,35 @@ MOLD_BREAKER_SUPPRESSED: frozenset[str] = frozenset({
     "damp", "dry-skin", "filter", "flash-fire", "flower-gift", "flower-veil",
     "fur-coat", "grass-pelt", "heatproof", "heavy-metal", "hyper-cutter",
     "immunity", "inner-focus", "insomnia", "keen-eye", "leaf-guard",
-    "levitate", "light-metal", "lightning-rod", "limber", "magic-bounce",
-    "magma-armor", "marvel-scale", "motor-drive", "multiscale", "oblivious",
-    "overcoat", "own-tempo", "sand-veil", "sap-sipper", "shell-armor",
-    "shield-dust", "simple", "snow-cloak", "solid-rock", "soundproof",
-    "sticky-hold", "storm-drain", "sturdy", "suction-cups", "sweet-veil",
-    "tangled-feet", "thick-fat", "unaware", "vital-spirit", "volt-absorb",
-    "water-absorb", "water-veil", "white-smoke", "wonder-guard", "wonder-skin"
+    "aura-guard", "eelevate", "ice-face", "levitate", "light-metal",
+    "lightning-rod", "limber", "magic-bounce", "magma-armor", "marvel-scale",
+    "motor-drive", "multiscale", "oblivious", "overcoat", "own-tempo",
+    "sand-veil", "sap-sipper", "shell-armor", "shield-dust", "simple",
+    "snow-cloak", "solid-rock", "soundproof", "sticky-hold", "storm-drain",
+    "sturdy", "suction-cups", "sweet-veil", "tangled-feet", "thick-fat",
+    "unaware", "vital-spirit", "volt-absorb", "water-absorb", "water-veil",
+    "white-smoke", "wonder-guard", "wonder-skin"
 })
 
 ABILITY_CANT_BE_GIVEN: frozenset[str] = frozenset({
     "flower-gift", "forecast", "illusion", "imposter", "trace", "multitype",
     "rks-system", "stance-change", "schooling", "comatose", "shields-down",
     "disguise", "battle-bond", "power-construct", "zen-mode", "power-of-alchemy",
-    "receiver"
+    "receiver", "as-one-glastrier", "as-one-spectrier", "commander", "gulp-missile",
+    "ice-face", "tera-shift", "teraform-zero", "zero-to-hero", "neutralizing-gas"
 })
 
 ABILITY_CANT_BE_OVERWRITTEN: frozenset[str] = frozenset({
     "multitype", "rks-system", "schooling", "comatose", "shields-down",
-    "disguise", "stance-change", "battle-bond", "power-construct", "zen-mode"
+    "disguise", "stance-change", "battle-bond", "power-construct", "zen-mode",
+    "as-one-glastrier", "as-one-spectrier", "gulp-missile", "ice-face",
+    "tera-shift", "zero-to-hero"
+})
+
+CANT_SUPPRESS: frozenset[str] = frozenset({
+    "as-one-glastrier", "as-one-spectrier", "battle-bond", "comatose", "disguise", "gulp-missile", "ice-face",
+    "multitype", "neutralizing-gas", "power-construct", "rks-system", "schooling", "shields-down",
+    "stance-change", "tera-shift", "zen-mode", "zero-to-hero"
 })
 
 WEATHER_SUPPRESSING_SLUGS: frozenset[str] = frozenset({ "air-lock", "cloud-nine" })
@@ -86,7 +96,7 @@ def defender_ability_active(ctx: MoveContext, is_attacker_ability: bool) -> bool
 
 def weather_suppressed(field: Field) -> bool:
     return any(
-        b.identity.ability_slug in WEATHER_SUPPRESSING_SLUGS
+        b.effective_ability() in WEATHER_SUPPRESSING_SLUGS
         for b in field.all_battlers()
     )
 
@@ -119,6 +129,8 @@ def lose_held_item(owner: Battler, ctx: Context | None = None, taken: bool = Fal
     if item and not taken:
         if item.endswith("Berry"):
             owner.ate_berry = True
+            if ctx is not None and owner.effective_ability() == "cud-chew":
+                owner.cud_chew = (item, ctx.engine.turn_number)
         owner.last_item = item
         owner.used_item_this_turn = True
         if ctx is not None:
@@ -159,3 +171,26 @@ def makes_contact(ctx: MoveContext) -> bool:
     if not ctx.move.has_flag(MoveFlag.CONTACT) or ctx.user.effective_ability() == "long-reach":
         return False
     return not (ctx.move.has_flag(MoveFlag.PUNCH) and ctx.user.effective_item() == "Punching Glove")
+
+
+async def boost_stat(ctx, owner, stat: str, amount: int, *, from_foe: bool = False) -> None:
+    msg = await owner.clamp_stage(ctx, stat, amount, from_foe=from_foe)
+    if msg:
+        ctx.log(msg)
+
+
+def move_type_of(ctx) -> str:
+    return ctx.move_type or ctx.move.spec.type_name
+
+
+def is_hit_target(ctx, owner) -> bool:
+    return owner in ctx.targets and owner is not ctx.user
+
+
+def was_hit(ctx, owner, damage: int) -> bool:
+    return is_hit_target(ctx, owner) and damage > 0
+
+
+def active_allies(ctx, mon) -> list:
+    side = ctx.field.side_of(mon)
+    return [b for b in side.active if b is not None and not b.fainted and b is not mon]

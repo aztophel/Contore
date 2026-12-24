@@ -3,7 +3,8 @@ from __future__ import annotations
 from json import dumps, loads
 from math import inf
 
-from discord import AllowedMentions, ButtonStyle, Interaction, User, app_commands
+from discord import AllowedMentions, ButtonStyle, Interaction, User
+from discord.app_commands import allowed_contexts, choices, describe
 from discord.ui import Button, View
 
 from core import i18n
@@ -23,7 +24,9 @@ from pokemon.ui.battle_view import start_pvp_encounter
 from pokemon.ui.dm_panel import start_private_encounter
 
 
-def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_condition: bool) -> dict:
+def normalize_pokemon_for_practice(
+    p: dict, *, set_level: bool, restore_condition: bool, generation: int | None = None
+) -> dict:
     q = dict(p)
     if set_level:
         q["level"] = 50
@@ -40,13 +43,11 @@ def normalize_pokemon_for_practice(p: dict, *, set_level: bool, restore_conditio
     elif set_level and q.get("current_hp") is not None and not q.get("fainted_at"):
         species = get_species_repo().get(q["species_id"])
         if species:
-            old_max = pokemon_max_hp(p, species)
-            new_max = pokemon_max_hp(q, species)
+            old_max = pokemon_max_hp(p, species, generation)
+            new_max = pokemon_max_hp(q, species, generation)
             pct = (p["current_hp"] / old_max) if old_max > 0 else 1.0
             q["current_hp"] = max(1, min(new_max, round(new_max * pct)))
     return q
-
-
 
 
 def find_cheapest_heal_plan(deficit: int, item_qties: dict[str, int]) -> tuple[float, list]:
@@ -248,7 +249,7 @@ FORMAT = ChoiceSet(("Singles", "Doubles", "Doubles 2v2"))
 
 
 @pokemon_group.command(name="duel", description="Challenge trainer(s) to a Pokémon battle")
-@app_commands.describe(
+@describe(
     opponent="The trainer you're challenging (or one of the two opposing trainers, for 2v2)",
     format="Singles (1v1), Doubles (you & opponent each run 2 Pokémon), or Doubles 2v2 (4 separate trainers)",
     your_partner="Your tag partner (required for Doubles 2v2)",
@@ -259,8 +260,8 @@ FORMAT = ChoiceSet(("Singles", "Doubles", "Doubles 2v2"))
     normalize_levels="Practice only: sets every Pokémon's level to 50",
     normalize_condition="Practice only: full HP, no status, no faints, full PP for every Pokémon"
 )
-@app_commands.choices(format=FORMAT.choices)
-@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+@choices(format=FORMAT.choices)
+@allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def pokemon_duel(
     ctx: Interaction, opponent: User,
     format: str = "Singles",
@@ -321,8 +322,9 @@ async def pokemon_duel(
     async def _gather_roster(u: User) -> list[dict]:
         full_team = await get_battle_team(u.id)
         if practice and (normalize_levels or normalize_condition):
+            generation = await repository.guild_generation(ctx.guild_id)
             full_team = [
-                normalize_pokemon_for_practice(p, set_level=normalize_levels, restore_condition=normalize_condition)
+                normalize_pokemon_for_practice(p, set_level=normalize_levels, restore_condition=normalize_condition, generation=generation)
                 for p in full_team]
         return full_team
 

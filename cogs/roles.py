@@ -4,23 +4,22 @@ import asyncio
 import re
 from datetime import datetime
 
-from discord import AllowedMentions, Embed, Interaction, Member, Message, Role, app_commands
+from discord import AllowedMentions, Embed, Interaction, Member, Message, Role
 from discord.abc import Snowflake
-from discord.app_commands import describe
+from discord.app_commands import Group, allowed_contexts, command, choices, describe
 from discord.ext import commands, tasks
 from discord.utils import MISSING
 
 import core.db as db
-from config import OWNER_ID
 from core.choices import ChoiceSet
 from core import i18n
 from core.discord_utils import GUILD, GUILD_INSTALL, get_highest_role
 from core.permissions import is_admin
-from core.scheduling import sleep_until_next_hour
+from core.scheduling import spawn_task, sleep_until_next_hour
 from core.views import SimplePageView
 
 MESSAGE_TARGET = ChoiceSet(("Self", "Specific User", "Mentions"))
-AUTHORIZATION_LEVEL = ChoiceSet(("Everyone", "Specific User", "Specific Role", "Administrators"))
+AUTHORIZATION_LEVEL = ChoiceSet(("Everyone", "Specific User", "Specific Role", "Administrators", "Owner"))
 
 
 def _format_text(content: str) -> str:
@@ -29,12 +28,12 @@ def _format_text(content: str) -> str:
 
 def _format_message_role(params: dict, lang: str) -> str:
     action = "take" if params.get("take") else "grant"
-    target = {"Self": "self", "Specific User": "user"}.get(params["type"], "mentions")
+    target = { "Self": "self", "Specific User": "user" }.get(params["type"], "mentions")
     line = i18n.tr(lang, f"roles.rule.{action}.{target}", role=f"<@&{params['role']}>", user=f"<@{params.get('target_user', 0)}>")
     at = params["auth_type"]
     auth_id = params.get("auth_id", 0)
-    if at == "Alfred":
-        auth = i18n.tr(lang, "roles.rule.auth.alfred")
+    if at == "Owner":
+        auth = i18n.tr(lang, "roles.rule.auth.owner")
     elif at == "Administrators":
         auth = i18n.tr(lang, "roles.rule.auth.administrators")
     elif at == "Specific Role":
@@ -69,12 +68,12 @@ class RolesCog(commands.Cog):
     def cog_unload(self):
         self._scheduled_roles_task.cancel()
 
-    auto_group = app_commands.Group(name="auto", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
-    message_group = app_commands.Group(name="message", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    auto_group = Group(name="auto", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    message_group = Group(name="message", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @auto_group.command(name="role", description="Automatically apply a role to (specific) users when they join")
     @describe(role="The role to automatically apply to the target", user="The target (leave blank for the role to apply to everyone)")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def auto_role(self, ctx: Interaction, role: Role, user: Member = None):
         lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
@@ -97,17 +96,17 @@ class RolesCog(commands.Cog):
         take_role="Takes the role away instead of granting it",
         sub_match="Allows matching messages that contain the defined content but also have more text",
         authorized_user="Required if authorization level is \"Specific User\"",
-        authorized_role="Required if authorization level is \"Specific Role\"",
+        authorized_role="Required if authorization level is \"Specific Role\""
     )
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
-    @app_commands.choices(type=MESSAGE_TARGET.choices, authorization_level=AUTHORIZATION_LEVEL.choices)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @choices(type=MESSAGE_TARGET.choices, authorization_level=AUTHORIZATION_LEVEL.choices)
     async def role_on_message(
         self, ctx: Interaction, role: Role, content: str,
         type: str = "Mentions",
         specified_user: Member = None, time_limit: float = -1.0,
         take_role: bool = False, sub_match: bool = False,
         authorization_level: str = "Administrators",
-        authorized_user: Member = None, authorized_role: Role = None,
+        authorized_user: Member = None, authorized_role: Role = None
     ):
         type = MESSAGE_TARGET.resolve(type)
         authorization_level = AUTHORIZATION_LEVEL.resolve(authorization_level)
@@ -152,18 +151,18 @@ class RolesCog(commands.Cog):
 
     @message_group.command(name="roledelete", description="Delete a message-triggered role rule by ID")
     @describe(rule_id="The ID shown in /message list")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def message_role_roledelete(self, ctx: Interaction, rule_id: int):
         await self._delete_role_on_message_rule(ctx, rule_id)
 
     @message_group.command(name="delete", description="Delete a message-triggered role rule by ID")
     @describe(rule_id="The ID shown in /message list")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def message_role_delete(self, ctx: Interaction, rule_id: int):
         await self._delete_role_on_message_rule(ctx, rule_id)
 
     @message_group.command(name="rolelist", description="List all message-triggered role rules in this server")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def message_role_list(self, ctx: Interaction):
         lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
@@ -186,15 +185,15 @@ class RolesCog(commands.Cog):
             view=SimplePageView(embeds, ctx.user.id) if len(embeds) > 1 else MISSING,
             ephemeral=True, allowed_mentions=AllowedMentions.none())
 
-    date_group = app_commands.Group(name="date", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    date_group = Group(name="date", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @date_group.command(name="role", description="Schedule a role to be given to a user on a specific date")
     @describe(
         role="The role to automatically assign", user="The user to assign the role to",
         date_pattern="YYYY-MM-DD | YYYY-MM | YYYY | MM-DD | MMM | DD",
-        duration="The duration (in hours) the role should be kept before being removed",
+        duration="The duration (in hours) the role should be kept before being removed"
     )
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def schedule_role(self, ctx: Interaction, role: Role, user: Member, date_pattern: str, duration: int = None):
         lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx):
@@ -207,14 +206,14 @@ class RolesCog(commands.Cog):
                 date_type = "one-time"
                 target_date = datetime.strptime(date_pattern, "%Y-%m-%d")
                 duration = duration or 24
-                if target_date < now:
+                if target_date.date() < now.date():
                     await ctx.response.send_message(i18n.tr(lang, "roles.schedule.past_date"))
                     return
             elif re.fullmatch(r"\d{4}-\d{2}", date_pattern):
                 date_type = "yearly-month"
                 target_month = datetime.strptime(date_pattern, "%Y-%m")
                 duration = duration or 730
-                if target_month < now.replace(day=1):
+                if (target_month.year, target_month.month) < (now.year, now.month):
                     await ctx.response.send_message(i18n.tr(lang, "roles.schedule.past_month"))
                     return
             elif re.fullmatch(r"\d{4}", date_pattern):
@@ -250,10 +249,10 @@ class RolesCog(commands.Cog):
             await ctx.response.send_message(i18n.tr(lang, "roles.schedule.error"))
             print(f"[schedule_role] {e}")
 
-    reset_group = app_commands.Group(name="reset", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
+    reset_group = Group(name="reset", description=".", allowed_contexts=GUILD, allowed_installs=GUILD_INSTALL)
 
     @reset_group.command(name="roles", description="Resets all role data for this server")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reset_roles(self, ctx: Interaction):
         lang = await i18n.get_user_language(ctx.user.id)
         if not is_admin(ctx) and not ctx.user.guild_permissions.administrator:
@@ -265,7 +264,7 @@ class RolesCog(commands.Cog):
 
     @reset_group.command(name="role", description="Resets auto-role data for a specific user")
     @describe(user="User to reset (leave blank to reset global auto-roles)")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reset_role(self, ctx: Interaction, user: Member = None):
         lang = await i18n.get_user_language(ctx.user.id)
         uid = user.id if user else "everyone"
@@ -275,9 +274,9 @@ class RolesCog(commands.Cog):
         await db.db_remove_auto_role(ctx.guild_id, uid)
         await ctx.response.send_message(i18n.tr(lang, "roles.reset_user", name=user.name) if user else i18n.tr(lang, "roles.reset_everyone"))
 
-    @app_commands.command(name="reposition", description="Move a role's position in the hierarchy")
+    @command(name="reposition", description="Move a role's position in the hierarchy")
     @describe(role="Role to move", places="Places to move up")
-    @app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def reposition(self, ctx: Interaction, role: Role, places: int = 9999):
         if not is_admin(ctx):
             await ctx.response.send_message(await i18n.t(ctx.user.id, "roles.denied"))
@@ -287,49 +286,41 @@ class RolesCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
-        if message.author.id == self.bot.user.id or message.guild is None:
+        if message.author.id == self.bot.user.id or message.guild is None or not isinstance(message.author, Member):
             return
         for criteria in await db.db_get_roles_on_messages(message.guild.id):
             if not all(criteria.get(k) is not None for k in ("content", "type", "role", "auth_type")):
                 continue
             role = message.guild.get_role(criteria["role"])
             auth = criteria.get("auth_id", 0)
-            if criteria["auth_type"] == "Specific Role":
-                authorization = message.guild.get_role(auth) or await message.guild.fetch_role(auth)
-            elif criteria["auth_type"] == "Specific User":
-                authorization = message.guild.get_member(auth) or await message.guild.fetch_member(auth)
-            else:
-                authorization = ""
-
-            if role is None or authorization is None:
+            if role is None:
                 continue
 
             content_match = criteria.get("sub_match", False) and _format_text(criteria["content"]) in _format_text(message.content)
             exact_match = _format_text(criteria["content"]) == _format_text(message.content)
             if (content_match or exact_match) and (
-                (criteria["auth_type"] == "Alfred" and message.author.id == OWNER_ID) or
+                (criteria["auth_type"] == "Owner" and message.author.id == message.guild.owner_id) or
                 (criteria["auth_type"] == "Administrators" and message.author.guild_permissions.administrator) or
                 (criteria["auth_type"] == "Specific Role" and message.author.get_role(auth) is not None) or
                 (criteria["auth_type"] == "Specific User" and message.author.id == auth) or
                 criteria["auth_type"] == "Everyone"
             ):
-                if criteria["type"] == "Self":
-                    await _add_role(message.author, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
-                elif criteria["type"] == "Specific User":
-                    target = message.guild.get_member(criteria.get("target_user", 0))
-                    if target:
-                        await _add_role(target, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
-                else:
-                    if message.mention_everyone:
-                        for member in message.guild.members:
-                            await _add_role(member, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
-                    else:
-                        for mrole in message.role_mentions:
-                            for member in mrole.members:
-                                await _add_role(member, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
-                        for user in message.mentions:
-                            if isinstance(user, Member):
-                                await _add_role(user, role, take=criteria.get("take", False), time=criteria.get("time_limit", -1))
+                take, time_limit = criteria.get("take", False), criteria.get("time_limit", -1)
+                for member in self._rule_targets(message, criteria):
+                    spawn_task(_add_role(member, role, take=take, time=time_limit), name="message-role")
+
+    @staticmethod
+    def _rule_targets(message: Message, criteria: dict) -> list[Member]:
+        if criteria["type"] == "Self":
+            return [message.author]
+        if criteria["type"] == "Specific User":
+            target = message.guild.get_member(criteria.get("target_user", 0))
+            return [target] if target else []
+        if message.mention_everyone:
+            return list(message.guild.members)
+        targets = [member for role in message.role_mentions for member in role.members]
+        targets += [user for user in message.mentions if isinstance(user, Member)]
+        return list({member.id: member for member in targets}.values())
 
     @commands.Cog.listener()
     async def on_member_join(self, member: Member):
@@ -339,12 +330,11 @@ class RolesCog(commands.Cog):
                 r = member.guild.get_role(role_id)
                 if r:
                     await member.add_roles(r)
-        if str(member.id) in roles:
-            for role_id in roles[member.id]:
-                if role_id is not None:
-                    r = member.guild.get_role(role_id)
-                    if r:
-                        await member.add_roles(r)
+        for role_id in roles.get(str(member.id), []):
+            if role_id is not None:
+                r = member.guild.get_role(role_id)
+                if r:
+                    await member.add_roles(r)
 
     @tasks.loop(hours=1)
     async def _scheduled_roles_task(self):
@@ -384,6 +374,8 @@ class RolesCog(commands.Cog):
                         await user.remove_roles(role)
                         if t in ("one-time", "yearly", "yearly-month"):
                             await db.db_remove_scheduled_role(schedule["_id"])
+                        elif not apply_role:
+                            await db.db_set_scheduled_role_assigned(schedule["_id"], None)
 
     @_scheduled_roles_task.before_loop
     async def _align_scheduled_roles_task(self):

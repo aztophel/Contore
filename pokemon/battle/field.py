@@ -5,6 +5,7 @@ from ..ecs.component import Entity
 from .abilities.field_effects import Terrain, Weather, get_terrain, get_weather
 from .battler import Battler
 from .terrain import TerrainRules, rules_for
+from .move_spec import MEGA_SOL_MOVING
 from .text import bt
 
 
@@ -126,10 +127,18 @@ class Field(Entity):
         return self.wonder_room_turns > 0
 
     def get_weather(self) -> str | None:
+        if MEGA_SOL_MOVING.get():
+            return "sun"
         return get_weather(self)
 
     def get_terrain(self) -> str | None:
         return get_terrain(self)
+
+    def weather_for(self, battler: Battler) -> str | None:
+        weather = self.get_weather()
+        if weather in ("sun", "harsh-sun", "rain", "heavy-rain") and battler.effective_item() == "Utility Umbrella":
+            return None
+        return weather
 
     @property
     def weather(self) -> str | None:

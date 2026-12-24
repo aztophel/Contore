@@ -6,6 +6,7 @@ from random import choice
 from ..ability import Ability
 from ..registry import register_ability
 from ..text import bt
+from ..held_items.end_of_turn import eat_stolen_berry
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -29,3 +30,20 @@ class Pickup(Ability):
         owner.unburden_active = False
         ctx.engine.sync_ability_and_item(owner)
         ctx.log(bt("abilities.item_tracking_abilities.owner_found_one_item", owner=owner.name, item=item))
+
+
+@register_ability("ripen")
+class Ripen(Ability):
+    pass
+
+
+@register_ability("cud-chew")
+class CudChew(Ability):
+    async def on_end_turn(self, ctx: BattleContext, owner: Battler) -> None:
+        if owner.cud_chew is None or owner.fainted or ctx.engine.turn_number <= owner.cud_chew[1]:
+            return
+        berry, owner.cud_chew = owner.cud_chew[0], None
+        await eat_stolen_berry(ctx, owner, berry, message="abilities.modern.cud_chew")
+
+    async def on_switch_out(self, ctx: BattleContext, owner: Battler) -> None:
+        owner.cud_chew = None

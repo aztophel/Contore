@@ -69,7 +69,8 @@ def _target_hp_fraction_move(slug: str) -> type[Move]:
             hp, mx = target.vitals.hp, target.vitals.max_hp
             if ctx.ruleset.number <= 4:
                 return hp * 120 // mx + 1
-            return max(1, ((120 * (100 * (hp * 4096 // mx)) + 2047) // 4096) // 100)
+            p = (hp * 100 * 4096 * 2 + mx) // (2 * mx)
+            return max(1, ((120 * p + 2047) // 4096) // 100)
     _TargetHPFractionMove.__name__ = slug.replace("-", "_").title().replace("_", "") + "Move"
     return _TargetHPFractionMove
 
@@ -101,8 +102,8 @@ def _weight_ratio_move(slug: str) -> type[Move]:
     @register_move(slug)
     class _WeightRatioMove(BasicMove):
         async def on_base_power(self, ctx: MoveContext, target: Battler) -> int | None:
-            user_weight = await ctx.user.effective_weight(ctx)
-            target_weight = await target.effective_weight(ctx)
+            user_weight = round(await ctx.user.effective_weight(ctx) * 10)
+            target_weight = round(await target.effective_weight(ctx) * 10)
             for multiple, bp in _WEIGHT_RATIO_BREAKPOINTS:
                 if user_weight >= target_weight * multiple:
                     return bp

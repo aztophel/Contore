@@ -8,9 +8,9 @@ from datetime import datetime
 from io import BytesIO
 from typing import Callable, Union
 
-from discord import AllowedMentions, Attachment, ButtonStyle, Embed, File, Guild, Interaction, Member, Message, Role, User, app_commands
+from discord import AllowedMentions, Attachment, ButtonStyle, Embed, File, Guild, Interaction, Member, Message, Role, User
 from discord.abc import GuildChannel, Messageable
-from discord.app_commands import Group, allowed_contexts, default_permissions, describe, guild_only
+from discord.app_commands import Group, checks, allowed_contexts, choices, command, default_permissions, describe, guild_only
 from discord.ext import commands
 from discord.ui import Button, View, button
 from discord.utils import MISSING
@@ -782,7 +782,8 @@ class AchievementsCog(commands.Cog):
         icon="Emoji icon for the achievement", points="Points awarded for this achievement",
         rarity="Rarity level of the achievement", secret="Hide this achievement until earned"
     )
-    @app_commands.choices(rarity=RARITY.choices)
+    @choices(rarity=RARITY.choices)
+    @checks.has_permissions(manage_guild=True)
     async def achievement_create(
         self, ctx: Interaction, achievement_id: str, name: str, description: str = None,
         icon: str = "🏆", points: int = None,
@@ -831,6 +832,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(achievement_id="The achievement to move", position="New 1-based position")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_reorder(self, ctx: Interaction, achievement_id: str, position: int):
         if not ctx.permissions.manage_guild:
             return
@@ -857,7 +859,8 @@ class AchievementsCog(commands.Cog):
         content_match="Text content to match in user message", match_type="How to match the content (defaults to contains)",
         command_name="The name of the command that a user has to use"
     )
-    @app_commands.choices(trigger_type=AUTOMATION_TRIGGER.choices, match_type=MATCH_TYPE.choices)
+    @choices(trigger_type=AUTOMATION_TRIGGER.choices, match_type=MATCH_TYPE.choices)
+    @checks.has_permissions(manage_guild=True)
     async def achievement_setautomation(
         self, ctx: Interaction, achievement_id: str,
         trigger_type: str,
@@ -996,6 +999,7 @@ class AchievementsCog(commands.Cog):
         condition_json="JSON condition tree (leave blank if uploading condition_file instead)",
         condition_file="Upload a .json file with the condition tree instead of typing it"
     )
+    @checks.has_permissions(manage_guild=True)
     async def achievement_setcondition(self, ctx: Interaction, achievement_id: str, condition_json: str = None, condition_file: Attachment = None):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1071,7 +1075,8 @@ class AchievementsCog(commands.Cog):
         level="Level threshold (for level condition)", xp="XP threshold (for xp condition)",
         custom_metric="Custom metric name (for custom condition)"
     )
-    @app_commands.choices(gate=GATE.choices, trigger_type=CONDITION_TRIGGER.choices)
+    @choices(gate=GATE.choices, trigger_type=CONDITION_TRIGGER.choices)
+    @checks.has_permissions(manage_guild=True)
     async def achievement_addcondition(
         self, ctx: Interaction, achievement_id: str, gate: str,
         trigger_type: str, count: int = None, minutes: int = None,
@@ -1214,6 +1219,7 @@ class AchievementsCog(commands.Cog):
     @achievement_group.command(name="xpreward", description="Set how much XP is awarded when this achievement is earned")
     @default_permissions(manage_guild=True)
     @describe(achievement_id="The achievement ID", xp="XP to award (0 = no XP reward)")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_xpreward(self, ctx: Interaction, achievement_id: str, xp: int):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1245,7 +1251,8 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(achievement_id="The achievement ID", role="The role to add or remove", action="Add or remove this role from the reward list")
-    @app_commands.choices(action=ROLE_ACTION.choices)
+    @choices(action=ROLE_ACTION.choices)
+    @checks.has_permissions(manage_guild=True)
     async def achievement_rolereward(self, ctx: Interaction, achievement_id: str, role: Role, action: str = "Add"):
         action = ROLE_ACTION.resolve(action)
         lang = await i18n.get_user_language(ctx.user.id)
@@ -1299,6 +1306,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(achievement_id="The ID of the achievement to delete", keep_progress="Keep user progress (don't revoke from users)")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_delete(self, ctx: Interaction, achievement_id: str, keep_progress: bool = False):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1337,7 +1345,8 @@ class AchievementsCog(commands.Cog):
         icon="New icon (leave blank to keep current)", points="New point value (leave blank to keep current)",
         rarity="New rarity (leave blank to keep current)", secret="Change secret status (leave blank to keep current)"
     )
-    @app_commands.choices(rarity=RARITY.choices)
+    @choices(rarity=RARITY.choices)
+    @checks.has_permissions(manage_guild=True)
     async def achievement_edit(
         self, ctx: Interaction, achievement_id: str, name: str = None, description: str = None,
         icon: str = None, points: int = None,
@@ -1392,7 +1401,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(preset="Choose a preset achievement pack")
-    @app_commands.choices(preset=PRESET.choices)
+    @choices(preset=PRESET.choices)
     async def achievement_bulkimport(self, ctx: Interaction, preset: str):
         preset = PRESET.resolve(preset)
         if not ctx.permissions.manage_guild:
@@ -1432,6 +1441,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(user="The user to grant the achievement to", achievement_id="The ID of the achievement to grant", announce="Announce the achievement in the channel")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_grant(self, ctx: Interaction, user: User, achievement_id: str, announce: bool = True):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1513,6 +1523,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(user="The user to revoke the achievement from", achievement_id="The ID of the achievement to revoke")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_revoke(self, ctx: Interaction, user: User, achievement_id: str, revoke_xp: bool = None):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1538,6 +1549,7 @@ class AchievementsCog(commands.Cog):
 
     @achievement_group.command(name="channel", description="Set a channel for Contore to send achievement notifications in")
     @describe(channel="The channel to send achievement notifications into")
+    @checks.has_permissions(manage_guild=True)
     async def set_achievement_channel(self, ctx: Interaction, channel: GuildChannel):
         await db.db_set_achievement_channel(ctx.guild_id, channel.id)
         await ctx.response.send_message(await i18n.t(ctx.user.id, "achievements.channel_set", channel=channel.mention))
@@ -1546,6 +1558,7 @@ class AchievementsCog(commands.Cog):
     @default_permissions(manage_guild=True)
     @guild_only()
     @describe(user1="First user", user2="Second user", adjust_xp="Adjust each user's levelling XP to reflect the achievement XP rewards they now hold")
+    @checks.has_permissions(manage_guild=True)
     async def achievement_swap(self, ctx: Interaction, user1: User, user2: User, adjust_xp: bool = None):
         lang = await i18n.get_user_language(ctx.user.id)
         if not ctx.permissions.manage_guild:
@@ -1641,12 +1654,16 @@ class AchievementsCog(commands.Cog):
         await ctx.followup.send(embed=embed, ephemeral=True)
 
     @achievement_group.command(name="list", description="List all achievements in this server")
-    @describe(show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity",
-              ephemeral="Required to view the descriptions of any secret achievements you have")
-    @app_commands.choices(filter_rarity=RARITY_FILTER.choices)
-    async def achievement_list(self, ctx: Interaction, show_secret: bool = False,
-                                filter_rarity: str = "All",
-                                ephemeral: bool = False):
+    @describe(
+        show_secret="Show secret achievements (admin only)", filter_rarity="Filter by rarity",
+        ephemeral="Required to view the descriptions of any secret achievements you have"
+    )
+    @choices(filter_rarity=RARITY_FILTER.choices)
+    async def achievement_list(
+        self, ctx: Interaction, show_secret: bool = False,
+        filter_rarity: str = "All",
+        ephemeral: bool = False
+    ):
         filter_rarity = RARITY_FILTER.resolve(filter_rarity)
         lang = await i18n.get_user_language(ctx.user.id)
         user_achievements = await db.db_get_user_achievements(ctx.guild_id, ctx.user.id)
@@ -1720,7 +1737,7 @@ class AchievementsCog(commands.Cog):
 
         await ctx.response.send_message(embeds=embeds[:10], ephemeral=ephemeral)
 
-    @app_commands.command(name="achievements", description="View someone's achievements")
+    @command(name="achievements", description="View someone's achievements")
     @describe(user="The user to view achievements for (leave blank for yourself)", ephemeral="Required to view the descriptions of any secret achievements you have")
     @allowed_contexts(guilds=True, dms=False, private_channels=False)
     async def achievement_view(self, ctx: Interaction, user: User = None, ephemeral: bool = False):
@@ -1909,8 +1926,10 @@ class AchievementsCog(commands.Cog):
                 rarity = ach.get("rarity", "COMMON")
                 rarity_counts[rarity] = rarity_counts.get(rarity, 0) + 1
 
-            rarity_text = "\n".join(f"{RARITY_EMOJI[r]} {_rarity_label(lang, r)}: {count:,}"
-                                     for r, count in sorted(rarity_counts.items(), key=lambda x: list(RARITY_COLORS.keys()).index(x[0])))
+            rarity_text = "\n".join(
+                f"{RARITY_EMOJI[r]} {_rarity_label(lang, r)}: {count:,}"
+                for r, count in sorted(rarity_counts.items(), key=lambda x: list(RARITY_COLORS.keys()).index(x[0]))
+            )
 
             embed.add_field(name=i18n.tr(lang, "achievements.stats.total"), value=f"{total_achievements:,}", inline=True) \
                 .add_field(name=i18n.tr(lang, "achievements.stats.total_points"), value=f"{total_points:,}", inline=True) \
@@ -1927,7 +1946,8 @@ class AchievementsCog(commands.Cog):
 
                 most_completed = "\n".join(
                     f"{ach_def['icon']} **{ach_def['name']}**: {completed:,}/{total:,} ({completed/total*100:.1f}%)"
-                    for _, (completed, total, ach_def) in sorted_completions)
+                    for _, (completed, total, ach_def) in sorted_completions
+                )
 
                 embed.add_field(name=i18n.tr(lang, "achievements.stats.most_completed"), value=most_completed, inline=False)
 

@@ -332,31 +332,44 @@ def evaluate(cond: dict, facts: dict[str, Any]) -> bool:
     }[op]()
 
 
-def snapshot_boss_pokemon(p: dict, *, level: int | None, shiny: bool) -> dict:
+def apply_generation_rules(snap: dict, generation: int | None) -> dict:
+    if generation is None:
+        return snap
+    snap["generation"] = generation
+    if spawning.shiny_odds(generation) is None:
+        snap["shiny"] = False
+    if not spawning.has_natures(generation):
+        snap["nature"] = "Hardy"
+    if generation <= 2:
+        snap["ability"] = ""
+    return snap
+
+
+def snapshot_boss_pokemon(p: dict, *, level: int | None, shiny: bool, generation: int | None = None) -> dict:
     moves = loads(p["moves"]) if isinstance(p["moves"], str) else p["moves"]
-    return {
+    return apply_generation_rules({
         "species_id": p["species_id"], "nickname": p.get("nickname"), "level": level or p["level"],
         "gender": p.get("gender") or "genderless", "nature": p.get("nature") or "Hardy", "ability": p.get("ability") or "",
         "held_item": p.get("held_item"), "moves": moves, "evs": repository.parse_evs(p.get("evs")),
         "ivs": repository.parse_ivs(p["ivs"]), "shiny": shiny, "ball": "Cherish Ball",
         "tera_type": p.get("tera_type"), "gigantamax": bool(p.get("gigantamax"))
-    }
+    }, generation)
 
 
-def snapshot_custom_pokemon(spec: dict) -> dict:
+def snapshot_custom_pokemon(spec: dict, generation: int | None = None) -> dict:
     species = resolve_species(str(spec["species"]))
     slugs = [_resolve_move_slug(m) for m in spec.get("moves", [])] if spec.get("moves") else None
     level = spec.get("level", 5)
     ability = spec.get("ability")
-    return {
+    return apply_generation_rules({
         "species_id": species.id, "nickname": spec.get("nickname"), "level": level,
         "gender": spawning.roll_gender(species), "nature": spec.get("nature") or random.choice(NATURES),
-        "ability": (str(ability).strip().lower().replace(" ", "-") if ability else spawning.pick_ability(species)),
+        "ability": (str(ability).strip().lower().replace(" ", "-") if ability else spawning.pick_ability(species, generation=generation)),
         "held_item": resolve_item_name(spec["held_item"]) if spec.get("held_item") else None,
         "moves": ([{"name": s, "pp": move_pp(s), "max_pp": move_pp(s)} for s in slugs] if slugs else None),
         "evs": {}, "ivs": {k: random.randint(0, 31) for k in STAT_KEYS},
         "shiny": bool(spec.get("shiny", False)), "ball": spec.get("ball") or "Poké Ball"
-    }
+    }, generation)
 
 
 async def grant_pokemon(trainer_id: int, snap: dict, *, original_trainer_id: int | None = None) -> int:
@@ -365,7 +378,8 @@ async def grant_pokemon(trainer_id: int, snap: dict, *, original_trainer_id: int
         trainer_id, snap["species_id"], snap["level"], snap["ivs"], snap["nature"], shiny=bool(snap["shiny"]),
         ball_type=snap.get("ball") or "Poké Ball", initial_moves=moves, ability=snap.get("ability") or "",
         gender=snap.get("gender"), held_item=snap.get("held_item"), friendship=255 if snap.get("ball") == "Cherish Ball" else None,
-        tera_type=snap.get("tera_type"))
+        tera_type=snap.get("tera_type"), generation=snap.get("generation")
+    )
     if snap.get("gigantamax"):
         await repository.set_pokemon_gigantamax(pid, True)
     if snap.get("evs"):
@@ -479,7 +493,7 @@ async def _deliver_choice(bot, row_id: int, trainer_id: int, boss_user_id: int, 
 
 async def _grant_reward(
     bot, reward: dict, *, rule: dict, trainer_id: int, boss_user_id: int, boss_name: str, boss_team: list[dict],
-    channel_id: int | None, rolls: dict[int, int], index: int, public: str
+    channel_id: int | None, rolls: dict[int, int], index: int, public: str, generation: int | None = None
 ) -> list[str]:
     kind = str(reward["type"]).lower()
     if kind == "money":
@@ -498,7 +512,7 @@ async def _grant_reward(
         return []
 
     if kind == "pokemon":
-        snap = snapshot_custom_pokemon(reward)
+        snap = snapshot_custom_pokemon(reward, generation)
         await grant_pokemon(trainer_id, snap)
         return [f"**{_snap_label(snap)}** (Lv.{snap['level']})"]
 
@@ -509,7 +523,7 @@ async def _grant_reward(
     if not pool:
         return []
 
-    snaps = [snapshot_boss_pokemon(p, level=reward.get("level"), shiny=bool(reward.get("shiny", True))) for p in pool]
+    snaps = [snapshot_boss_pokemon(p, level=reward.get("level"), shiny=bool(reward.get("shiny", True)), generation=generation) for p in pool]
     count = min(int(reward.get("count", 1)), len(snaps))
     if mode == "all":
         picks = snaps
@@ -536,6 +550,7 @@ async def run_boss_rewards(
     lines: list[str] = []
     channel = bot.get_channel(channel_id) if channel_id else None
     guild = getattr(channel, "guild", None)
+    generation = await repository.guild_generation(guild.id) if guild else None
     public = await i18n.get_public_language(guild.id if guild else None, summary.challenger_ids[0] if summary.challenger_ids else boss_user_id)
     try:
         raw = await repository.get_boss_rewards_doc(boss_user_id)
@@ -572,16 +587,19 @@ async def run_boss_rewards(
                         continue
                     claimed = True
 
+                got: list[str] = []
                 try:
-                    got: list[str] = []
                     for i, reward in enumerate(rule["rewards"]):
                         got += await _grant_reward(
                             bot, reward, rule=rule, trainer_id=trainer_id, boss_user_id=boss_user_id,
-                            boss_name=boss_name, boss_team=boss_team, channel_id=channel_id, rolls=rolls, index=i, public=public)
+                            boss_name=boss_name, boss_team=boss_team, channel_id=channel_id, rolls=rolls, index=i, public=public,
+                            generation=generation)
                     phrases_by_trainer[trainer_id] = got
                 except Exception:
                     log.exception("boss reward rule %r failed for trainer %s", rule["id"], trainer_id)
-                    if claimed:
+                    if got:
+                        phrases_by_trainer[trainer_id] = got
+                    elif claimed:
                         await repository.release_boss_reward_claim(boss_user_id, rule["id"], trainer_id)
 
             groups: dict[tuple[str, ...], list[int]] = {}

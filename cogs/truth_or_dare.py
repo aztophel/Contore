@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import Literal
 from uuid import uuid4
 
-from discord import ButtonStyle, Embed, Guild, Interaction, Message, TextStyle, User
+from discord import ButtonStyle, Embed, Guild, Interaction, Message, TextStyle, User, NotFound
 from discord.app_commands import Group, describe
 from discord.ext import commands
 from discord.ui import Button, Modal, TextInput, View, button
@@ -421,7 +421,16 @@ def extract_question(entry) -> str:
 async def extract_submitter(bot: commands.Bot, entry, guild: Guild | None) -> tuple[str | None, str | None]:
     if isinstance(entry, dict):
         uid = entry.get("submitter_id")
-        user = uid and (guild and (guild.get_member(uid) or await guild.fetch_member(uid)) or bot.get_user(uid) or await bot.fetch_user(uid))
+        user = None
+        if uid:
+            try:
+                user = guild and (guild.get_member(uid) or await guild.fetch_member(uid))
+            except NotFound:
+                pass
+            try:
+                user = user or bot.get_user(uid) or await bot.fetch_user(uid)
+            except NotFound:
+                pass
         return (user and user.display_name or entry.get("submitted_by"), user and user.display_avatar.url)
     return (None, None)
 
@@ -1304,7 +1313,7 @@ class WouldYouRatherView(View):
         embed = build_wyr_embed(
             option_a, option_b,
             _wyr_votes[msg_id],
-            (ctx.guild and ctx.guild.get_member(cmd_id) or await ctx.guild.fetch_member(cmd_id)) or cmd_user,
+            (ctx.guild and ctx.guild.get_member(cmd_id)) or cmd_user,
             preamble=preamble,
             submitted_by=submitted_by,
             submitted_pfp=submitted_pfp,
@@ -1332,7 +1341,7 @@ class WouldYouRatherView(View):
 
         final_embed = build_wyr_embed(
             option_a, option_b, votes,
-            (ctx.guild and ctx.guild.get_member(cmd_id) or await ctx.guild.fetch_member(cmd_id)) or cmd_user,
+            (ctx.guild and ctx.guild.get_member(cmd_id)) or cmd_user,
             preamble=preamble, submitted_by=submitted_by, submitted_pfp=submitted_pfp, final=True, lang=lang
         )
         await ctx.response.edit_message(embed=final_embed, view=WouldYouRatherLockedView(lang))

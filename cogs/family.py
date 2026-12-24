@@ -4,8 +4,8 @@ from collections.abc import AsyncIterable
 from html import escape
 from io import BytesIO
 
-from discord import AllowedMentions, Embed, File, Interaction, User, app_commands
-from discord.app_commands import Group, allowed_contexts, default_permissions, guilds
+from discord import AllowedMentions, Embed, File, Interaction, User
+from discord.app_commands import Group, allowed_contexts, choices, command, default_permissions, guilds
 from discord.ext import commands
 from graphviz import Digraph
 
@@ -228,7 +228,7 @@ class FamilyCog(commands.Cog):
         g = await _build_family_graph(self.bot, ctx.guild.id if ctx.guild else None, user.id, straight_lines, show_usernames, await i18n.get_user_language(ctx.user.id))
         await ctx.followup.send(file=File(_render_graph_image(g), filename="family_tree.png"))
 
-    @app_commands.command(name="marry", description="Propose marriage to someone")
+    @command(name="marry", description="Propose marriage to someone")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def marry(self, ctx: Interaction, user: User):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -255,7 +255,7 @@ class FamilyCog(commands.Cog):
             await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_partner(ctx.user.id, user.id)
 
-    @app_commands.command(name="divorce", description="Divorce one of your partners")
+    @command(name="divorce", description="Divorce one of your partners")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def divorce(self, ctx: Interaction, user: User):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -272,7 +272,7 @@ class FamilyCog(commands.Cog):
             if yes.value:
                 await db.db_remove_family_partner(ctx.user.id, user.id)
 
-    @app_commands.command(name="adopt", description="Propose adoption to someone")
+    @command(name="adopt", description="Propose adoption to someone")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def adopt(self, ctx: Interaction, user: User):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -297,7 +297,7 @@ class FamilyCog(commands.Cog):
             await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_child(ctx.user.id, user.id)
 
-    @app_commands.command(name="disown", description="Disown one of your children")
+    @command(name="disown", description="Disown one of your children")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def disown(self, ctx: Interaction, user: User):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -312,7 +312,7 @@ class FamilyCog(commands.Cog):
             if yes.value:
                 await db.db_remove_family_child(ctx.user.id, user.id)
 
-    @app_commands.command(name="makeparent", description="Ask someone to be your parent")
+    @command(name="makeparent", description="Ask someone to be your parent")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def makeparent(self, ctx: Interaction, user: User):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -333,7 +333,7 @@ class FamilyCog(commands.Cog):
             await ctx.response.send_message(ctx.user.mention, embed=Embed(colour=0xffd500, description=i18n.tr(lang, key, user=user.mention)))
             await db.db_add_family_child(user.id, ctx.user.id)
 
-    @app_commands.command(name="runaway", description="Run away from your parents")
+    @command(name="runaway", description="Run away from your parents")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def runaway(self, ctx: Interaction, user: User = None):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -357,7 +357,7 @@ class FamilyCog(commands.Cog):
                     for p in list(parents):
                         await db.db_remove_family_child(p, ctx.user.id)
 
-    @app_commands.command(name="title", description="Set your family-tree title")
+    @command(name="title", description="Set your family-tree title")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def title(self, ctx: Interaction, title: str = None):
         lang = await i18n.get_user_language(ctx.user.id)
@@ -365,11 +365,14 @@ class FamilyCog(commands.Cog):
             await ctx.response.send_message(i18n.tr(lang, "family.title.too_long"), ephemeral=True)
             return
         await db.db_set_family_title(ctx.user.id, title)
-        await ctx.response.send_message(i18n.tr(lang, "family.title.set", title=title) if title else i18n.tr(lang, "family.title.removed"))
+        await ctx.response.send_message(
+            i18n.tr(lang, "family.title.set", title=title) if title else i18n.tr(lang, "family.title.removed"),
+            allowed_mentions=AllowedMentions.none()
+        )
 
     @restriction_group.command(name="mode", description="Set default restriction mode")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @app_commands.choices(mode=RESTRICTION_MODE.choices)
+    @choices(mode=RESTRICTION_MODE.choices)
     async def restriction_mode(self, ctx: Interaction, mode: str):
         mode = RESTRICTION_MODE.resolve(mode)
         restrictions = await db.db_get_family_restrictions(ctx.user.id)
@@ -380,7 +383,7 @@ class FamilyCog(commands.Cog):
 
     @restriction_group.command(name="set", description="Add/remove someone from a child's restriction list")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @app_commands.choices(mode=RESTRICTION_MODE.choices)
+    @choices(mode=RESTRICTION_MODE.choices)
     async def restriction_set(self, ctx: Interaction, child: User, target: User, mode: str | None = None):
         mode = RESTRICTION_MODE.resolve(mode)
         lang = await i18n.get_user_language(ctx.user.id)
@@ -403,13 +406,15 @@ class FamilyCog(commands.Cog):
             entry["users"].add(target.id)
             if mode:
                 entry["mode"] = mode.lower()
-            msg = i18n.tr(lang, "family.restriction.added", target=target.mention, child=child.mention,
-                          mode=i18n.tr(lang, f"family.restriction.{entry['mode']}"))
+            msg = i18n.tr(
+                lang, "family.restriction.added", target=target.mention, child=child.mention,
+                mode=i18n.tr(lang, f"family.restriction.{entry['mode']}")
+            )
 
         await db.db_set_family_restrictions(ctx.user.id, fam["restrictions"])
         await ctx.response.send_message(msg, allowed_mentions=AllowedMentions.none())
 
-    @app_commands.command(name="hidefromtree", description="Hide/unhide someone from your family tree")
+    @command(name="hidefromtree", description="Hide/unhide someone from your family tree")
     @allowed_contexts(guilds=True, dms=True, private_channels=True)
     async def hidefromtree(self, ctx: Interaction, user: User):
         hidden = (await db.db_get_family(ctx.user.id))["hidden"]
@@ -422,7 +427,7 @@ class FamilyCog(commands.Cog):
         await db.db_set_family_hidden(ctx.user.id, hidden)
         await ctx.response.send_message(msg, allowed_mentions=AllowedMentions.none())
 
-    @app_commands.command(name="forcedivorce", description="Force-divorce two users (owner only)")
+    @command(name="forcedivorce", description="Force-divorce two users (owner only)")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
     @is_owner()
@@ -434,7 +439,7 @@ class FamilyCog(commands.Cog):
         await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.divorced", user1=user1.mention, user2=user2.mention),
                                         allowed_mentions=AllowedMentions.none())
 
-    @app_commands.command(name="forceseparate", description="Force-remove a parent-child bond (owner only)")
+    @command(name="forceseparate", description="Force-remove a parent-child bond (owner only)")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
     @is_owner()
@@ -446,7 +451,7 @@ class FamilyCog(commands.Cog):
         await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.separated", parent=parent.mention, child=child.mention),
                                         allowed_mentions=AllowedMentions.none())
 
-    @app_commands.command(name="forcemarry", description="Force-marry two users (owner only)")
+    @command(name="forcemarry", description="Force-marry two users (owner only)")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
     @is_owner()
@@ -458,7 +463,7 @@ class FamilyCog(commands.Cog):
         await ctx.response.send_message(await i18n.t(ctx.user.id, "family.force.married", user1=user1.mention, user2=user2.mention),
                                         allowed_mentions=AllowedMentions.none())
 
-    @app_commands.command(name="forceadopt", description="Force-create parent-child bond (owner only)")
+    @command(name="forceadopt", description="Force-create parent-child bond (owner only)")
     @guilds(HOME_GUILD_ID)
     @default_permissions(PERMS)
     @is_owner()

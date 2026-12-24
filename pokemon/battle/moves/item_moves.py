@@ -10,6 +10,8 @@ from ..registry import register_move
 from ..status import inflict_status
 from ..volatile import try_flinch
 from ..text import bt
+from ..stats import apply_stat_change
+from ..held_items.end_of_turn import eat_stolen_berry
 
 if TYPE_CHECKING:
     from ..battler import Battler
@@ -163,3 +165,31 @@ class CorrosiveGasMove(Move):
             return
         lose_held_item(target, ctx, taken=True)
         ctx.log(bt("moves.item_moves.user_corroded_item", user=ctx.user.name, target=target.name, item=item))
+
+
+@register_move("stuff-cheeks")
+class StuffCheeksMove(Move):
+    async def get_targets(self, ctx: MoveContext) -> list:
+        return [ctx.user]
+
+    async def on_try_use(self, ctx: MoveContext) -> str | None:
+        item = ctx.user.identity.held_item
+        return None if item and item.endswith("Berry") and ctx.user.effective_ability() != "klutz" else bt("common.but_failed")
+
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        lose_held_item(ctx.user, ctx)
+        await apply_stat_change(ctx, ctx.user, "def", 2)
+
+
+@register_move("bug-bite")
+@register_move("pluck")
+class BugBiteMove(BasicMove):
+    async def on_hit(self, ctx: MoveContext, target: Battler) -> None:
+        berry = target.identity.held_item or ""
+        await super().on_hit(ctx, target)
+        if (not ctx.hit_landed or ctx.hit_substitute or target.fainted or ctx.user.fainted or not berry.endswith("Berry")
+                or target.identity.held_item != berry or target.effective_ability() == "sticky-hold"):
+            return
+        target.identity.held_item = None
+        ctx.engine.sync_ability_and_item(target)
+        await eat_stolen_berry(ctx, ctx.user, berry)

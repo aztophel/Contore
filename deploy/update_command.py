@@ -249,7 +249,6 @@ async def _apply(
 
 
 async def deploy(branch: str = "master", force: bool = False, *, lang: str = i18n.DEFAULT_LANGUAGE) -> DeployOutcome:
-    """Fetch, fast-forward to origin/<branch>, start the new version and roll back automatically if it fails to run."""
     if not _BRANCH_RE.match(branch):
         return DeployOutcome(False, i18n.tr(lang, "deploy.pull.invalid_branch", branch=branch))
     if _lock.locked():
